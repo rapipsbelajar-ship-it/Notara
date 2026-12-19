@@ -225,19 +225,42 @@ class MainActivity : FragmentActivity() {
         if (!ok) Toast.makeText(this, "Pemilih folder tidak tersedia di HP ini", Toast.LENGTH_LONG).show()
     }
 
-    /** Pilih foto dari galeri untuk catatan [noteId]. */
+    /**
+     * Pilih foto untuk catatan [noteId].
+     * v1.6.1: pakai pemilih foto sistem Android (Android 11+ dengan pembaruan
+     * sistem, atau 13+) yang selalu memberi izin baca; bila tidak ada, pakai
+     * pemilih dokumen (ACTION_OPEN_DOCUMENT). Galeri bawaan sebagian HP lewat
+     * ACTION_GET_CONTENT mengembalikan foto tanpa izin baca, itulah sebab
+     * "Foto gagal ditambahkan" di 1.6.
+     */
     fun launchPickImage(noteId: Long) {
         if (noteId == 0L) return
         pendingPhotoNoteId = noteId
-        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/*"
+        val candidates = buildList {
+            if (systemPhotoPickerAvailable()) add(Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply { type = "image/*" })
+            add(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            })
+            add(Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            })
         }
-        val ok = runCatching {
-            @Suppress("DEPRECATION")
-            startActivityForResult(Intent.createChooser(intent, "Pilih foto"), REQUEST_PICK_IMAGE)
-        }.isSuccess
-        if (!ok) Toast.makeText(this, "Galeri tidak tersedia", Toast.LENGTH_SHORT).show()
+        val ok = candidates.any { intent ->
+            runCatching {
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, REQUEST_PICK_IMAGE)
+            }.isSuccess
+        }
+        if (!ok) Toast.makeText(this, "Pemilih foto tidak tersedia", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun systemPhotoPickerAvailable(): Boolean = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> true
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+            runCatching { android.os.ext.SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2 }.getOrDefault(false)
+        else -> false
     }
 
     /** Ambil foto dengan kamera untuk catatan [noteId] (lewat aplikasi kamera HP). */
@@ -279,14 +302,16 @@ class MainActivity : FragmentActivity() {
     private fun addPhoto(noteId: Long, uri: Uri, tempFile: String?) {
         val repo = NotaraRepository.get(this)
         lifecycleScope.launch {
-            val ok = runCatching { repo.addAttachment(noteId, uri) }
-                .onFailure { CrashReporter.logError(this@MainActivity, "Tambah foto gagal", it) }
-                .isSuccess
+            val result = runCatching { repo.addAttachment(noteId, uri) }
+                .onFailure { CrashReporter.logError(this@MainActivity, "Tambah foto gagal ($uri)", it) }
             tempFile?.let { withContext(Dispatchers.IO) { runCatching { java.io.File(it).delete() } } }
             Toast.makeText(
                 this@MainActivity,
-                if (ok) "Foto ditambahkan" else "Foto gagal ditambahkan",
-                Toast.LENGTH_SHORT
+                result.fold(
+                    { "Foto ditambahkan" },
+                    { "Foto gagal ditambahkan: " + AttachmentStore.friendlyError(it) }
+                ),
+                Toast.LENGTH_LONG
             ).show()
         }
     }

@@ -42,35 +42,79 @@ object AttachmentStore {
 
     /** Ambil foto dari [uri] (galeri/kamera), perkecil, putar, enkripsi, simpan. Berat: thread latar. */
     fun importFromUri(context: Context, uri: Uri): Saved {
+        val decoded = decodeScaled(context, uri)
         val resolver = context.contentResolver
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            ?: error("Foto tidak bisa dibuka")
-        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "File bukan gambar" }
-
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
-        val decoded = resolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-        } ?: error("Foto tidak bisa dibaca")
-
         val orientation = runCatching {
             resolver.openInputStream(uri)?.use {
                 ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
             }
         }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
 
-        val scaled = scaleDown(decoded, MAX_SIDE)
-        val rotated = rotate(scaled, orientation)
+        val scaled = scaleDown(decoded.bitmap, MAX_SIDE)
+        // ImageDecoder sudah memutar gambar sesuai EXIF; BitmapFactory belum.
+        val rotated = if (decoded.alreadyRotated) scaled else rotate(scaled, orientation)
         val jpeg = ByteArrayOutputStream().use { out ->
             check(rotated.compress(Bitmap.CompressFormat.JPEG, QUALITY, out)) { "Gagal mengompres foto" }
             out.toByteArray()
         }
         val result = saveJpeg(context, jpeg, rotated.width, rotated.height)
-        if (rotated !== decoded) rotated.recycle()
-        if (scaled !== decoded && scaled !== rotated) scaled.recycle()
-        decoded.recycle()
+        if (rotated !== decoded.bitmap) rotated.recycle()
+        if (scaled !== decoded.bitmap && scaled !== rotated) scaled.recycle()
+        decoded.bitmap.recycle()
         return result
+    }
+
+    private class Decoded(val bitmap: Bitmap, val alreadyRotated: Boolean)
+
+    /** Pesan galat yang bisa dimengerti pengguna. */
+    fun friendlyError(error: Throwable): String = when (error) {
+        is SecurityException -> "aplikasi galeri tidak memberi izin membaca foto itu. Coba pilih lewat menu File/Dokumen."
+        is java.io.FileNotFoundException -> "file foto tidak ditemukan (mungkin masih di cloud)."
+        is OutOfMemoryError -> "foto terlalu besar untuk memori HP."
+        is IllegalArgumentException -> "format foto tidak didukung."
+        else -> error.message ?: error.javaClass.simpleName
+    }
+
+    /**
+     * Baca foto dengan ukuran diperkecil. Coba BitmapFactory dulu; bila gagal
+     * (mis. HEIC di sebagian HP), pakai ImageDecoder (Android 9+).
+     */
+    private fun decodeScaled(context: Context, uri: Uri): Decoded {
+        val resolver = context.contentResolver
+        var firstError: Throwable? = null
+        val viaFactory = runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                ?: throw java.io.FileNotFoundException("Foto tidak bisa dibuka")
+            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "File bukan gambar yang dikenali" }
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
+            resolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+            } ?: throw IllegalArgumentException("Foto tidak bisa dibaca")
+        }.onFailure { firstError = it }.getOrNull()
+        if (viaFactory != null) return Decoded(viaFactory, alreadyRotated = false)
+
+        // SecurityException/FileNotFound tidak akan berhasil dengan cara lain.
+        val err = firstError
+        if (err is SecurityException || err is java.io.FileNotFoundException) throw err
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            val viaDecoder = runCatching {
+                val source = android.graphics.ImageDecoder.createSource(resolver, uri)
+                android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                    val w = info.size.width
+                    val h = info.size.height
+                    val longest = maxOf(w, h)
+                    if (longest > MAX_SIDE) {
+                        val ratio = MAX_SIDE.toFloat() / longest
+                        decoder.setTargetSize((w * ratio).toInt().coerceAtLeast(1), (h * ratio).toInt().coerceAtLeast(1))
+                    }
+                }
+            }.getOrNull()
+            if (viaDecoder != null) return Decoded(viaDecoder, alreadyRotated = true)
+        }
+        throw err ?: IllegalArgumentException("Foto tidak bisa dibaca")
     }
 
     /** Simpan isi JPEG yang sudah jadi (dipakai saat import backup). */
