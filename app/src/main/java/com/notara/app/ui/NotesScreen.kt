@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Note
 import com.notara.app.data.NoteText
 import com.notara.app.data.Reminder
+import com.notara.app.ui.ios.SectionRadius
 import com.notara.app.ui.ios.BarIconButton
 import com.notara.app.ui.ios.BoldSectionHeader
 import com.notara.app.ui.ios.EmptyState
@@ -445,7 +446,7 @@ private fun SummaryTile(s: Summary, modifier: Modifier) {
     val c = Ios.colors
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(SectionRadius))
             .background(cellColor())
             .bounceClick(onClick = s.onClick)
             .heightIn(min = 82.dp)

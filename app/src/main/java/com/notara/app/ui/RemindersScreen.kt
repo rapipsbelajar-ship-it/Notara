@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Note
 import com.notara.app.data.Reminder
 import com.notara.app.data.RepeatType
+import com.notara.app.ui.ios.SectionRadius
 import com.notara.app.ui.ios.BarIconButton
 import com.notara.app.ui.ios.CheckCircle
 import com.notara.app.ui.ios.EmptyState
@@ -269,7 +270,7 @@ private fun SmartTile(
     val border by animateColorAsState(if (selected) color else Color.Transparent, label = "tileBorder")
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(SectionRadius))
             .background(cellColor())
             .then(Modifier.background(border.copy(alpha = if (selected) 0.12f else 0f)))
             .bounceClick(onClick = onClick)

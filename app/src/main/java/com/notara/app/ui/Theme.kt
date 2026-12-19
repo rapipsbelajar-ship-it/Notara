@@ -25,6 +25,8 @@ import com.notara.app.data.ThemeMode
  * Semua warna dibuat sendiri; tidak ada aset/ikon Apple yang dipakai.
  * Sengaja tanpa blur RenderEffect (pelajaran v1.1: berat di GPU tertentu);
  * bar "transparan" memakai warna semi-transparan saja.
+ * v1.7: pengecualian satu-satunya: menu bawah kaca (GlassTabBar) memakai blur
+ * di Android 12+, hanya seluas bar, dan bisa dimatikan di Pengaturan.
  */
 @Immutable
 data class NotaraColors(
@@ -96,13 +98,15 @@ private fun lightPalette(accent: Color) = NotaraColors(
     bar = Color(0xF2F9F9F9)
 )
 
+// v1.7: gelap ala referensi: latar hitam kebiruan yang lembut (bukan hitam
+// pekat), kartu abu gelap membulat, garis pemisah lebih samar.
 private fun darkPalette(accent: Color) = NotaraColors(
     dark = true,
-    groupedBackground = Color(0xFF000000),
-    cell = Color(0xFF1C1C1E),
-    elevated = Color(0xFF2C2C2E),
-    background = Color(0xFF000000),
-    separator = Color(0xFF38383A),
+    groupedBackground = Color(0xFF0C0D10),
+    cell = Color(0xFF17181C),
+    elevated = Color(0xFF222328),
+    background = Color(0xFF0C0D10),
+    separator = Color(0xFF2A2B31),
     label = Color(0xFFFFFFFF),
     secondaryLabel = Color(0x99EBEBF5),
     tertiaryLabel = Color(0x4DEBEBF5),
@@ -118,7 +122,7 @@ private fun darkPalette(accent: Color) = NotaraColors(
     purple = Color(0xFFBF5AF2),
     pink = Color(0xFFFF375F),
     gray = Color(0xFF8E8E93),
-    bar = Color(0xF2121212)
+    bar = Color(0xEB101114)
 )
 
 val LocalNotaraColors = staticCompositionLocalOf { darkPalette(AccentChoices[0].dark) }

@@ -483,3 +483,26 @@ grafik bulanan, backup format 4, dan migrasi 3 → 4 dicocokkan dengan schema Ro
   mana pun langsung disalin ke penyimpanan internal Notara sebelum diolah,
   dengan beberapa cara membuka file sebagai cadangan. Hasil kamera yang tidak
   ditulis ke file tujuan juga diterima. Requestcode izin foto: 1007.
+
+## Catatan versi 1.7
+
+- **Menu bawah kaca melayang:** tab bar kini kapsul kaca yang melayang di atas
+  isi (jarak dari tepi layar), dengan gelembung pada tab terpilih. Ketuk tab:
+  gelembung meluncur dengan pegas. Tahan lalu geser: gelembung berubah jadi
+  lensa kaca yang mengikuti jari (ikon di bawahnya membesar, tepi berkilau
+  pelangi tipis), melar sesuai kecepatan geser, getar halus tiap melewati tab,
+  lalu menempel ke tab terdekat saat jari diangkat. Tekan lama tanpa geser
+  tetap membuat item baru di tab itu.
+- **Blur asli** di Android 12+ (isi layar direkam ke GraphicsLayer lalu
+  diburamkan hanya seluas bar). Bisa dimatikan di Pengaturan › Tampilan ›
+  Efek kaca. Android 7–11 memakai warna tembus biasa.
+- **Tema gelap baru:** latar hitam kebiruan lembut, kartu abu gelap dengan
+  sudut lebih bulat (16dp). Tema terang tetap.
+- **Buka e-wallet** di tab Keuangan: tombol GoPay/Gojek, OVO, DANA,
+  ShopeePay/Shopee, LinkAja membuka aplikasinya (launch intent; paketnya
+  didaftarkan di `<queries>` manifest). Tekan lama = langsung catat transaksi
+  dari dompet itu. Yang belum terpasang tampil redup dan menawarkan Play
+  Store. Setelah kembali dari e-wallet (maks 30 menit) muncul kartu
+  "Habis buka ...? Catat" bila belum ada transaksi otomatis baru. Saldo
+  e-wallet tetap tidak bisa dibaca karena tidak ada API untuk pengguna pribadi.
+- Database tidak berubah (tetap versi 4), jadi tidak ada migrasi.

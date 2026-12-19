@@ -74,6 +74,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import com.notara.app.ui.GlassBar
+import com.notara.app.ui.GlassTab
+import com.notara.app.ui.GlassTabBar
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -134,6 +143,7 @@ import kotlinx.coroutines.withContext
  * state di ViewModel, FLAG_SECURE saat kunci PIN aktif, dan kunci ulang
  * otomatis setelah 1 menit di latar.
  * v1.5: tab ke-5 "Keuangan" (catatan keuangan + catat otomatis e-wallet).
+ * v1.7: menu bawah kaca melayang (GlassTabBar) dengan gelembung yang bisa digeser.
  */
 class MainActivity : FragmentActivity() {
 
@@ -604,17 +614,13 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-private data class TabItem(val label: String, val selected: ImageVector, val normal: ImageVector)
-
 private val Tabs = listOf(
-    TabItem("Catatan", Icons.Filled.EditNote, Icons.Outlined.EditNote),
-    TabItem("Pengingat", Icons.Filled.Checklist, Icons.Outlined.Checklist),
-    TabItem("Kalender", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
-    TabItem("Keuangan", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
-    TabItem("Pengaturan", Icons.Filled.Settings, Icons.Outlined.Settings)
+    GlassTab("Catatan", Icons.Filled.EditNote, Icons.Outlined.EditNote),
+    GlassTab("Pengingat", Icons.Filled.Checklist, Icons.Outlined.Checklist),
+    GlassTab("Kalender", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
+    GlassTab("Keuangan", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
+    GlassTab("Pengaturan", Icons.Filled.Settings, Icons.Outlined.Settings)
 )
-
-private val TabBarHeight = 50.dp
 
 @Composable
 private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
@@ -679,11 +685,30 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     BackHandler(enabled = !locked && noteRoute == null && tab != 0) { tab = 0 }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val contentBottom = TabBarHeight + navBottom
+    // v1.7: menu bawah melayang; daftar diberi ruang agar item terakhir tidak tertutup.
+    val contentBottom = GlassBar.Occupied + navBottom
+
+    // v1.7: isi tab direkam ke GraphicsLayer supaya menu kaca bisa memburamkannya
+    // (Android 12+ dan efek kaca menyala). Selain itu bar memakai warna tembus biasa.
+    val glassBlurOn by vm.glassBlur.collectAsStateWithLifecycle()
+    val useBlur = glassBlurOn && GlassBar.blurSupported
+    val backdrop = rememberGraphicsLayer()
+    var backdropOrigin by remember { mutableStateOf(Offset.Zero) }
 
     Box(Modifier.fillMaxSize().background(c.groupedBackground)) {
         if (everUnlocked) {
             Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics { } else Modifier)) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned { backdropOrigin = it.positionInRoot() }
+                        .then(
+                            if (useBlur) Modifier.drawWithContent {
+                                backdrop.record { this@drawWithContent.drawContent() }
+                                drawLayer(backdrop)
+                            } else Modifier
+                        )
+                ) {
                 AnimatedContent(
                     targetState = tab,
                     transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
@@ -736,17 +761,20 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                     }
                 }
 
-                TabBar(
+                }
+
+                GlassTabBar(
+                    tabs = Tabs,
                     selected = tab,
                     badges = mapOf(3 to pendingFinance),
+                    backdrop = if (useBlur) backdrop else null,
+                    backdropOrigin = { backdropOrigin },
                     modifier = Modifier.align(Alignment.BottomCenter),
-                    onSelect = { index ->
-                        if (index != tab) haptics.tick()
-                        tab = index
-                    },
+                    // Tab Pengaturan tidak punya aksi "buat baru".
+                    longPressEnabled = { it < Tabs.size - 1 },
+                    onSelect = { index -> tab = index },
                     onLongPress = { index ->
                         // Tekan lama ikon tab = buat item baru di tab itu.
-                        haptics.longPress()
                         when (index) {
                             0 -> openNote(0L)
                             1 -> { tab = 1; reminderCreate++ }
@@ -850,77 +878,6 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                     }) { Text("Tutup", color = c.accent) }
                 }
             )
-        }
-    }
-}
-
-/** Tab bar tembus pandang ala iOS: garis rambut di atas, ikon memantul saat dipilih. */
-@Composable
-private fun TabBar(
-    selected: Int,
-    badges: Map<Int, Int>,
-    modifier: Modifier,
-    onSelect: (Int) -> Unit,
-    onLongPress: (Int) -> Unit
-) {
-    val c = Ios.colors
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(c.bar)
-            .pointerInput(Unit) { detectTapGestures { } }
-            .navigationBarsPadding()
-    ) {
-        Hairline()
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(TabBarHeight)
-        ) {
-            Tabs.forEachIndexed { index, item ->
-                val isSelected = index == selected
-                val scale by animateFloatAsState(
-                    if (isSelected) 1f else 0.92f,
-                    spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
-                    label = "tabScale"
-                )
-                val tint = if (isSelected) c.accent else c.gray
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(12.dp))
-                        .bounceClick(
-                            pressedScale = 0.85f,
-                            onLongClick = if (index < Tabs.size - 1) ({ onLongPress(index) }) else null,
-                            onClick = { onSelect(index) }
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-                ) {
-                    Box {
-                        Icon(
-                            if (isSelected) item.selected else item.normal,
-                            contentDescription = item.label,
-                            tint = tint,
-                            modifier = Modifier
-                                .size(26.dp)
-                                .graphicsLayer { scaleX = scale; scaleY = scale }
-                        )
-                        // v1.5: titik merah = ada transaksi otomatis yang perlu dicek.
-                        if ((badges[index] ?: 0) > 0) {
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(9.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(c.red)
-                            )
-                        }
-                    }
-                    Text(item.label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                }
-            }
         }
     }
 }

@@ -28,6 +28,18 @@
     <!-- Biometrik opsional untuk kunci aplikasi. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
+    <!-- v1.7: tombol "Buka e-wallet" di tab Keuangan. Sejak Android 11 aplikasi
+         lain hanya terlihat bila didaftarkan di sini (hanya untuk mengecek
+         terpasang/tidak dan membukanya; tidak ada data yang dibaca). -->
+    <queries>
+        <package android:name="com.gojek.gopay" />
+        <package android:name="com.gojek.app" />
+        <package android:name="ovo.id" />
+        <package android:name="id.dana" />
+        <package android:name="com.shopee.id" />
+        <package android:name="com.telkom.mwallet" />
+    </queries>
+
     <application
         tools:targetApi="31"
         android:name=".NotaraApp"

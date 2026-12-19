@@ -69,6 +69,7 @@ import com.notara.app.data.RecurringMath
 import com.notara.app.data.RecurringTx
 import com.notara.app.data.RepeatType
 import com.notara.app.data.TxType
+import com.notara.app.ui.ios.SectionRadius
 import com.notara.app.ui.ios.IconSquare
 import com.notara.app.ui.ios.InSheet
 import com.notara.app.ui.ios.IosActionRow
@@ -103,7 +104,7 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit)
         modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(SectionRadius))
             .background(cellColor())
     ) { content() }
 }

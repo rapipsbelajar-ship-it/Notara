@@ -109,6 +109,7 @@ fun SettingsScreen(
     val haptics = rememberHaptics()
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val accent by vm.accentIndex.collectAsStateWithLifecycle()
+    val glassBlur by vm.glassBlur.collectAsStateWithLifecycle()
     val hasPin by vm.hasPin.collectAsStateWithLifecycle()
     val biometricEnabled by vm.biometricEnabled.collectAsStateWithLifecycle()
     val encrypted by vm.encrypted.collectAsStateWithLifecycle()
@@ -197,6 +198,21 @@ fun SettingsScreen(
                         }
                     }
                 }
+                SectionDivider()
+                // v1.7: blur di menu bawah kaca (RenderEffect, Android 12+).
+                IosRow(
+                    title = "Efek kaca",
+                    subtitle = if (GlassBar.blurSupported) "Menu bawah memburamkan isi di belakangnya. Matikan bila HP terasa berat."
+                    else "Butuh Android 12 ke atas. Di HP ini menu bawah memakai warna tembus biasa.",
+                    enabled = GlassBar.blurSupported,
+                    trailing = {
+                        IosSwitch(
+                            checked = glassBlur && GlassBar.blurSupported,
+                            onCheckedChange = { vm.setGlassBlur(it) },
+                            enabled = GlassBar.blurSupported
+                        )
+                    }
+                )
             }
         }
 

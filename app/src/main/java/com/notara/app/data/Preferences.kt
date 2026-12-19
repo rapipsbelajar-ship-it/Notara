@@ -31,6 +31,14 @@ class Preferences(context: Context) {
         get() = prefs.getInt(KEY_ACCENT, 0)
         set(value) = prefs.edit().putInt(KEY_ACCENT, value).apply()
 
+    /**
+     * v1.7: efek kaca (blur isi di belakang menu bawah). Hanya berpengaruh di
+     * Android 12+; bisa dimatikan bila HP terasa berat.
+     */
+    var glassBlur: Boolean
+        get() = prefs.getBoolean(KEY_GLASS_BLUR, true)
+        set(value) = prefs.edit().putBoolean(KEY_GLASS_BLUR, value).apply()
+
     /** True bila kunci PIN aktif. */
     val hasPin: Boolean get() = prefs.contains(KEY_PIN_HASH)
 
@@ -138,6 +146,7 @@ class Preferences(context: Context) {
     private companion object {
         const val KEY_THEME = "theme_mode"
         const val KEY_ACCENT = "accent_index"
+        const val KEY_GLASS_BLUR = "glass_blur"
         const val KEY_PIN_HASH = "pin_hash"
         const val KEY_PIN_SALT = "pin_salt"
         const val KEY_PIN_ALGO = "pin_algo"

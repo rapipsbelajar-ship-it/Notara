@@ -73,6 +73,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _accent = MutableStateFlow(prefs.accentIndex)
     val accentIndex: StateFlow<Int> = _accent.asStateFlow()
 
+    private val _glassBlur = MutableStateFlow(prefs.glassBlur)
+    val glassBlur: StateFlow<Boolean> = _glassBlur.asStateFlow()
+
     private val _hasPin = MutableStateFlow(prefs.hasPin)
     val hasPin: StateFlow<Boolean> = _hasPin.asStateFlow()
 
@@ -102,6 +105,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setThemeMode(mode: ThemeMode) {
         prefs.themeMode = mode
         _themeMode.value = mode
+    }
+
+    fun setGlassBlur(on: Boolean) {
+        prefs.glassBlur = on
+        _glassBlur.value = on
     }
 
     fun setAccent(index: Int) {

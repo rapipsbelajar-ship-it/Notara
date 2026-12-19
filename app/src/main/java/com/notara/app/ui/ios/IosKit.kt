@@ -450,6 +450,9 @@ fun SectionFooter(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** v1.7: sudut kartu/kelompok sedikit lebih bulat (gaya referensi). */
+val SectionRadius = 16.dp
+
 /** Kelompok sel bersudut membulat dengan inset 16dp (inset grouped). */
 @Composable
 fun IosSection(
@@ -464,7 +467,7 @@ fun IosSection(
             Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(SectionRadius))
                 .background(cellColor()),
             content = content
         )
@@ -477,7 +480,7 @@ fun IosSection(
  * sudut membulat hanya pada item pertama/terakhir + garis pemisah inset.
  */
 fun Modifier.groupedCell(index: Int, count: Int, dividerInset: Dp = 16.dp): Modifier = composed {
-    val radius = 12.dp
+    val radius = SectionRadius
     val shape = RoundedCornerShape(
         topStart = if (index == 0) radius else 0.dp,
         topEnd = if (index == 0) radius else 0.dp,

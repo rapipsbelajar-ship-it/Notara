@@ -99,6 +99,7 @@ import androidx.compose.material.icons.filled.EventRepeat
 import com.notara.app.data.Money
 import com.notara.app.data.TxType
 import com.notara.app.data.WalletNotificationParser
+import com.notara.app.ui.ios.SectionRadius
 import com.notara.app.ui.ios.BarIconButton
 import com.notara.app.ui.ios.EmptyState
 import com.notara.app.ui.ios.IconSquare
@@ -220,7 +221,19 @@ fun FinanceScreen(
     val txs = txsOrNull.orEmpty()
 
     // Izin akses notifikasi diubah di luar aplikasi: cek lagi setiap kembali.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshAccess() }
+    // v1.7: e-wallet yang terakhir dibuka dari Notara (untuk kartu "Habis buka ...?").
+    var walletLaunchName by rememberSaveable { mutableStateOf("") }
+    var walletLaunchAt by rememberSaveable { mutableStateOf(0L) }
+    var showWalletReturn by rememberSaveable { mutableStateOf(false) }
+    var createWallet by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        vm.refreshAccess()
+        val since = System.currentTimeMillis() - walletLaunchAt
+        if (walletLaunchName.isNotEmpty() && walletLaunchAt > 0L && since in 3_000L..(30 * 60_000L)) {
+            showWalletReturn = true
+        }
+    }
 
     var filter by rememberSaveable { mutableStateOf(0) } // 0 semua, 1 keluar, 2 masuk
     var editing by remember { mutableStateOf<FinanceTx?>(null) }
@@ -313,6 +326,41 @@ fun FinanceScreen(
 
         item(key = "summary") {
             SummaryCard(balance = balance, summary = summary, isCurrentMonth = isCurrentMonth)
+        }
+
+        // v1.7: baru kembali dari e-wallet dan belum ada transaksi baru tercatat otomatis.
+        val returnedFrom = walletLaunchName
+        val autoArrived = txs.any { it.isAuto && it.createdAt >= walletLaunchAt }
+        if (showWalletReturn && returnedFrom.isNotEmpty() && !autoArrived) {
+            item(key = "wallet-return") {
+                WalletReturnCard(
+                    wallet = returnedFrom,
+                    onLog = {
+                        showWalletReturn = false
+                        walletLaunchName = ""
+                        createWallet = returnedFrom
+                        creating = TxType.EXPENSE
+                    },
+                    onDismiss = {
+                        showWalletReturn = false
+                        walletLaunchName = ""
+                    }
+                )
+            }
+        }
+
+        item(key = "wallet-apps") {
+            WalletLaunchSection(
+                onOpened = { name ->
+                    walletLaunchName = name
+                    walletLaunchAt = System.currentTimeMillis()
+                    showWalletReturn = false
+                },
+                onLog = { name ->
+                    createWallet = name
+                    creating = TxType.EXPENSE
+                }
+            )
         }
 
         if (!autoLog || !access) {
@@ -493,18 +541,19 @@ fun FinanceScreen(
         TxEditorSheet(
             initial = editing,
             initialType = editorType ?: TxType.EXPENSE,
+            initialWallet = createWallet,
             wallets = knownWallets,
             categoriesFor = { knownCategories(it) },
-            onDismiss = { creating = null; editing = null },
+            onDismiss = { creating = null; editing = null; createWallet = null },
             onSave = { tx ->
                 vm.save(tx)
                 haptics.success()
                 // Tampilkan bulan transaksi yang baru disimpan.
                 vm.showMonthOf(tx.occurredAt)
-                creating = null; editing = null
+                creating = null; editing = null; createWallet = null
             },
             onDelete = { tx ->
-                creating = null; editing = null
+                creating = null; editing = null; createWallet = null
                 pendingDelete = tx
             }
         )
@@ -827,6 +876,7 @@ internal const val NEW_ITEM = "\u0000baru"
 private fun TxEditorSheet(
     initial: FinanceTx?,
     initialType: TxType,
+    initialWallet: String? = null,
     wallets: List<String>,
     categoriesFor: (TxType) -> List<String>,
     onDismiss: () -> Unit,
@@ -839,7 +889,7 @@ private fun TxEditorSheet(
         mutableStateOf(formatAmountField(initial?.amount?.toString() ?: ""))
     }
     var category by rememberSaveable { mutableStateOf(initial?.category ?: FinanceCatalog.defaultCategory(initialType)) }
-    var wallet by rememberSaveable { mutableStateOf(initial?.wallet?.ifBlank { null } ?: "Tunai") }
+    var wallet by rememberSaveable { mutableStateOf(initial?.wallet?.ifBlank { null } ?: initialWallet ?: "Tunai") }
     var toWallet by rememberSaveable { mutableStateOf(initial?.toWallet?.ifBlank { null } ?: "GoPay") }
     var note by rememberSaveable { mutableStateOf(initial?.note ?: "") }
     var occurredAt by rememberSaveable { mutableStateOf(initial?.occurredAt ?: System.currentTimeMillis()) }
@@ -1157,7 +1207,7 @@ private fun AutoLogSheet(
                     Modifier
                         .padding(horizontal = 16.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(SectionRadius))
                         .background(cellColor())
                 ) {
                     CellTextField(
