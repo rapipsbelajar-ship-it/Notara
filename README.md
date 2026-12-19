@@ -164,6 +164,21 @@ kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
   berhenti sendiri saat layar ditinggal, Notara ditutup/terkunci, atau 10 menit tanpa
   aktivitas. Catatan rahasia, foto, dan rekaman tidak dikirim ke laptop.
 
+### Belajar, fokus, jaga diri, suara sendiri (baru di 2.1)
+- **Belajar** (dari Hari ini): timer fokus, jadwal pelajaran mingguan per jam,
+  dan tugas per mata pelajaran dengan tenggat, centang selesai, dan pengingat.
+  Pelajaran dan tugas hari ini tampil di Hari ini.
+- **Mode fokus ketat:** aplikasi yang kamu pilih ditutup selama timer berjalan.
+  Berhenti lebih cepat butuh push up atau PIN kontrol.
+- **Hitung push up:** kamera depan + pembaca pose ML Kit (jalan di HP, model
+  ikut di APK) atau sensor jarak.
+- **Diri › Jaga diri:** hitungan hari bersih (rekor, target berikutnya),
+  tombol "Lagi kepengen" (push up, napas, jalan kaki, fokus, baca alasan),
+  dan pemblokir konten dewasa di browser serta kolom cari Google/YouTube.
+  Mematikannya butuh push up atau PIN kontrol. Semua dicek di HP.
+- **Suara sendiri:** nada HP atau file lagu untuk pengingat (bawaan atau per
+  pengingat) dan timer fokus.
+
 ### Tampilan
 - Desain ala iOS: judul besar yang mengecil jadi bar tembus pandang saat
   digulir, daftar berkelompok membulat, tab bar bawah tembus pandang,
@@ -656,3 +671,15 @@ lalu tiga fitur baru.
 - Database versi 6 (migrasi 5 -> 6 hanya menambah tabel baru), backup format 6.
   Data 1.9 tetap utuh saat install menimpa; backup lama tetap bisa diimport.
 - versionCode 13, versionName 2.0. Nama paket dan kunci tanda tangan tidak berubah.
+
+## Catatan versi 2.1
+
+- Database versi 7 (migrasi 6 -> 7 hanya menambah tabel dan kolom suara
+  pengingat), backup format 7. Backup lama tetap bisa diimport.
+- Izin baru: **Kamera** (diminta saat pertama menghitung push up) dan layanan
+  **Aksesibilitas** "Notara: fokus & pemblokir" (dinyalakan sendiri di
+  Pengaturan HP; bisa dimatikan kapan saja). Di Android 13+, APK di luar
+  Play Store mungkin perlu "Izinkan setelan terbatas" di Info aplikasi dulu.
+- Daftar situs dewasa: bawaan di kode + daftar unduhan saat build
+  (StevenBlack/hosts, ekstensi porn sinfonietta) di assets/blocklist.
+- Pengaturan pemblokir dan PIN kontrol tidak ikut backup.
