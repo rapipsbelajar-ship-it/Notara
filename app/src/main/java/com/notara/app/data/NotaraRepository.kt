@@ -120,6 +120,27 @@ class NotaraRepository private constructor(private val app: Context) {
         }
     }
 
+    /** v1.8: foto yang sudah disalin ke penyimpanan Notara (mis. dari menu Bagikan). */
+    suspend fun addAttachmentFromFile(noteId: Long, file: java.io.File): Long = withContext(Dispatchers.IO) {
+        val saved = AttachmentStore.importFromFile(app, file)
+        try {
+            val id = db().attachmentDao().insert(
+                NoteAttachment(
+                    noteId = noteId,
+                    fileName = saved.fileName,
+                    width = saved.width,
+                    height = saved.height,
+                    sizeBytes = saved.sizeBytes
+                )
+            )
+            touchNote(noteId)
+            id
+        } catch (e: Exception) {
+            AttachmentStore.delete(app, saved.fileName)
+            throw e
+        }
+    }
+
     suspend fun deleteAttachment(attachment: NoteAttachment) = withContext(Dispatchers.IO) {
         db().attachmentDao().delete(attachment)
         AttachmentStore.delete(app, attachment.fileName)
@@ -288,6 +309,10 @@ class NotaraRepository private constructor(private val app: Context) {
     suspend fun skipRecurring(item: RecurringTx) = withContext(Dispatchers.IO) {
         RecurringProcessor.skip(app, item)
     }
+
+    /** v1.8: data segar untuk laporan bulanan. */
+    suspend fun allFinance(): List<FinanceTx> = withContext(Dispatchers.IO) { db().financeDao().getAll() }
+    suspend fun allBudgets(): List<Budget> = withContext(Dispatchers.IO) { db().budgetDao().getAll() }
 
     suspend fun deleteFinance(tx: FinanceTx) = withContext(Dispatchers.IO) {
         db().financeDao().delete(tx)

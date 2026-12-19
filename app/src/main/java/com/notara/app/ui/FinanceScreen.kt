@@ -92,6 +92,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.FinanceCatalog
 import com.notara.app.data.FinanceMath
 import com.notara.app.data.FinanceTx
+import com.notara.app.data.ReceiptParser
+import androidx.compose.material.icons.filled.Search
 import com.notara.app.data.RecurringMath
 import com.notara.app.data.RecurringTx
 import com.notara.app.data.RepeatType
@@ -207,7 +209,15 @@ fun FinanceScreen(
     createRequest: Int,
     onCreateHandled: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
-    onOpenAppInfo: () -> Unit
+    onOpenAppInfo: () -> Unit,
+    // v1.8
+    onSearch: () -> Unit = {},
+    onScanReceipt: (ReceiptSource) -> Unit = {},
+    receiptResult: ReceiptParser.Result? = null,
+    onReceiptHandled: () -> Unit = {},
+    onExportReport: (Long, ReportFormat) -> Unit = { _, _ -> },
+    openTxRequest: FinanceTx? = null,
+    onOpenTxHandled: () -> Unit = {}
 ) {
     val c = Ios.colors
     val haptics = rememberHaptics()
@@ -254,6 +264,25 @@ fun FinanceScreen(
         }
     }
 
+    // v1.8: hasil scan struk dan transaksi yang dibuka dari pencarian.
+    var scanned by remember { mutableStateOf<ReceiptParser.Result?>(null) }
+    var showReceiptSource by rememberSaveable { mutableStateOf(false) }
+    var showReport by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(receiptResult) {
+        if (receiptResult != null) {
+            creating = null; editing = null; createWallet = null
+            scanned = receiptResult
+            onReceiptHandled()
+        }
+    }
+    LaunchedEffect(openTxRequest) {
+        if (openTxRequest != null) {
+            creating = null; scanned = null
+            editing = openTxRequest
+            onOpenTxHandled()
+        }
+    }
+
     val monthEnd = FinanceMath.addMonths(month, 1)
     val confirmed = txs.filter { !it.pending }
     val pending = txs.filter { it.pending }.sortedByDescending { it.occurredAt }
@@ -290,6 +319,7 @@ fun FinanceScreen(
         subtitle = if (pending.isNotEmpty()) "${pending.size} transaksi perlu dicek" else "Saldo ${Money.format(balance)}",
         bottomPadding = bottomPadding + 56.dp,
         trailing = {
+            BarIconButton(Icons.Filled.Search, "Cari di semua data", onClick = onSearch)
             BarIconButton(
                 Icons.Filled.Bolt,
                 "Catat otomatis",
@@ -326,6 +356,14 @@ fun FinanceScreen(
 
         item(key = "summary") {
             SummaryCard(balance = balance, summary = summary, isCurrentMonth = isCurrentMonth)
+        }
+
+        item(key = "tools") {
+            FinanceToolsCard(
+                monthLabel = Fmt.capitalized(Fmt.monthYear(month)),
+                onScan = { showReceiptSource = true },
+                onReport = { showReport = true }
+            )
         }
 
         // v1.7: baru kembali dari e-wallet dan belum ada transaksi baru tercatat otomatis.
@@ -537,25 +575,53 @@ fun FinanceScreen(
     }
 
     val editorType = creating
-    if (editorType != null || editing != null) {
+    val scan = scanned
+    if (editorType != null || editing != null || scan != null) {
+        androidx.compose.runtime.key(editing?.id, scan) {
         TxEditorSheet(
             initial = editing,
             initialType = editorType ?: TxType.EXPENSE,
             initialWallet = createWallet,
             wallets = knownWallets,
             categoriesFor = { knownCategories(it) },
-            onDismiss = { creating = null; editing = null; createWallet = null },
+            prefill = scan?.let { receiptDraft(it) },
+            scan = scan,
+            onDismiss = { creating = null; editing = null; createWallet = null; scanned = null },
             onSave = { tx ->
                 vm.save(tx)
                 haptics.success()
                 // Tampilkan bulan transaksi yang baru disimpan.
                 vm.showMonthOf(tx.occurredAt)
-                creating = null; editing = null; createWallet = null
+                creating = null; editing = null; createWallet = null; scanned = null
             },
             onDelete = { tx ->
-                creating = null; editing = null; createWallet = null
+                creating = null; editing = null; createWallet = null; scanned = null
                 pendingDelete = tx
             }
+        )
+        }
+    }
+
+    if (showReceiptSource) {
+        ReceiptSourceSheet(
+            onPick = { source ->
+                showReceiptSource = false
+                onScanReceipt(source)
+            },
+            onDismiss = { showReceiptSource = false }
+        )
+    }
+
+    if (showReport) {
+        ReportSheet(
+            initialMonth = month,
+            transactions = txs,
+            budgets = budgets,
+            onExport = { m, format ->
+                showReport = false
+                onExportReport(m, format)
+            },
+            onDismiss = { showReport = false }
         )
     }
 
@@ -879,20 +945,24 @@ private fun TxEditorSheet(
     initialWallet: String? = null,
     wallets: List<String>,
     categoriesFor: (TxType) -> List<String>,
+    // v1.8: isian awal dari scan struk (transaksi baru, belum tersimpan).
+    prefill: FinanceTx? = null,
+    scan: ReceiptParser.Result? = null,
     onDismiss: () -> Unit,
     onSave: (FinanceTx) -> Unit,
     onDelete: (FinanceTx) -> Unit
 ) {
     val c = Ios.colors
-    var type by rememberSaveable { mutableStateOf(initial?.txType ?: initialType) }
+    val seed = initial ?: prefill
+    var type by rememberSaveable { mutableStateOf(seed?.txType ?: initialType) }
     var amountField by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(formatAmountField(initial?.amount?.toString() ?: ""))
+        mutableStateOf(formatAmountField(seed?.amount?.takeIf { it > 0 }?.toString() ?: ""))
     }
-    var category by rememberSaveable { mutableStateOf(initial?.category ?: FinanceCatalog.defaultCategory(initialType)) }
-    var wallet by rememberSaveable { mutableStateOf(initial?.wallet?.ifBlank { null } ?: initialWallet ?: "Tunai") }
-    var toWallet by rememberSaveable { mutableStateOf(initial?.toWallet?.ifBlank { null } ?: "GoPay") }
-    var note by rememberSaveable { mutableStateOf(initial?.note ?: "") }
-    var occurredAt by rememberSaveable { mutableStateOf(initial?.occurredAt ?: System.currentTimeMillis()) }
+    var category by rememberSaveable { mutableStateOf(seed?.category?.ifBlank { null } ?: FinanceCatalog.defaultCategory(initialType)) }
+    var wallet by rememberSaveable { mutableStateOf(seed?.wallet?.ifBlank { null } ?: initialWallet ?: "Tunai") }
+    var toWallet by rememberSaveable { mutableStateOf(seed?.toWallet?.ifBlank { null } ?: "GoPay") }
+    var note by rememberSaveable { mutableStateOf(seed?.note ?: "") }
+    var occurredAt by rememberSaveable { mutableStateOf(seed?.occurredAt ?: System.currentTimeMillis()) }
     var prompt by remember { mutableStateOf<String?>(null) } // "category" / "wallet" / "toWallet"
 
     val amount = Money.parseInput(amountField.text) ?: 0L
@@ -916,6 +986,7 @@ private fun TxEditorSheet(
                 SheetHeader(
                     title = when {
                         isPending -> "Periksa Transaksi"
+                        initial == null && scan != null -> "Dari Struk"
                         initial == null -> "Transaksi Baru"
                         else -> "Detail"
                     },
@@ -1036,6 +1107,17 @@ private fun TxEditorSheet(
                         color = c.red,
                         modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
                     )
+                }
+
+                if (initial == null && scan != null) {
+                    IosSection(header = "Teks dari struk", footer = receiptSummary(scan)) {
+                        Text(
+                            scan.rows.take(40).joinToString("\n").ifBlank { "Tidak ada teks yang terbaca." },
+                            fontSize = 13.sp,
+                            color = c.secondaryLabel,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
                 }
 
                 if (initial?.isAuto == true && initial.rawText.isNotBlank()) {

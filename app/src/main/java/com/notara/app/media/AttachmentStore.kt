@@ -108,6 +108,23 @@ object AttachmentStore {
 
     private class Decoded(val bitmap: Bitmap, val alreadyRotated: Boolean)
 
+    /**
+     * v1.8: baca foto sebagai bitmap tegak (diputar sesuai EXIF), sisi terpanjang
+     * maks [maxSide]. Dipakai untuk membaca teks struk; tidak disimpan.
+     */
+    fun decodeUpright(file: File, maxSide: Int): Bitmap {
+        require(file.length() > 0L) { "File foto kosong" }
+        val decoded = decodeScaled(file, maxSide)
+        val orientation = runCatching {
+            ExifInterface(file.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val scaled = scaleDown(decoded.bitmap, maxSide)
+        val result = if (decoded.alreadyRotated) scaled else rotate(scaled, orientation)
+        if (scaled !== result && scaled !== decoded.bitmap) scaled.recycle()
+        if (decoded.bitmap !== result) decoded.bitmap.recycle()
+        return result
+    }
+
     /** Pesan galat yang bisa dimengerti pengguna. */
     fun friendlyError(error: Throwable): String = when (error) {
         is SecurityException -> "Notara tidak diberi izin membaca foto itu. Coba lewat Galeri HP di Notara."
@@ -121,13 +138,13 @@ object AttachmentStore {
      * Baca foto dengan ukuran diperkecil. Coba BitmapFactory dulu; bila gagal
      * (mis. HEIC di sebagian HP), pakai ImageDecoder (Android 9+).
      */
-    private fun decodeScaled(file: File): Decoded {
+    private fun decodeScaled(file: File, maxSide: Int = MAX_SIDE): Decoded {
         val viaFactory = runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, bounds)
             require(bounds.outWidth > 0 && bounds.outHeight > 0) { "File bukan gambar yang dikenali" }
             var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
             BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
                 ?: throw IllegalArgumentException("Foto tidak bisa dibaca")
         }
@@ -143,8 +160,8 @@ object AttachmentStore {
                     val w = info.size.width
                     val h = info.size.height
                     val longest = maxOf(w, h)
-                    if (longest > MAX_SIDE) {
-                        val ratio = MAX_SIDE.toFloat() / longest
+                    if (longest > maxSide) {
+                        val ratio = maxSide.toFloat() / longest
                         decoder.setTargetSize((w * ratio).toInt().coerceAtLeast(1), (h * ratio).toInt().coerceAtLeast(1))
                     }
                 }

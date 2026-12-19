@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -127,7 +128,11 @@ fun CalendarScreen(
     bottomPadding: Dp,
     createRequest: Int,
     onCreateHandled: () -> Unit,
-    onOpenReminders: () -> Unit
+    onOpenReminders: () -> Unit,
+    // v1.8: pencarian global
+    onSearch: () -> Unit = {},
+    openRequest: Event? = null,
+    onOpenHandled: () -> Unit = {}
 ) {
     val c = Ios.colors
     val haptics = rememberHaptics()
@@ -146,6 +151,12 @@ fun CalendarScreen(
         if (createRequest > 0) {
             draft = newEventFor(selectedDay)
             onCreateHandled()
+        }
+    }
+    LaunchedEffect(openRequest) {
+        if (openRequest != null) {
+            draft = openRequest
+            onOpenHandled()
         }
     }
 
@@ -212,6 +223,7 @@ fun CalendarScreen(
             }
         },
         trailing = {
+            BarIconButton(Icons.Filled.Search, "Cari di semua data", onClick = onSearch)
             BarIconButton(Icons.Filled.Add, "Acara baru") { draft = newEventFor(selectedDay) }
         }
     ) {

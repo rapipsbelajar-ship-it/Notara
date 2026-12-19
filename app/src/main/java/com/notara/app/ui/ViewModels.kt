@@ -23,6 +23,13 @@ import com.notara.app.data.Preferences
 import com.notara.app.data.Reminder
 import com.notara.app.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import com.notara.app.data.FinanceReport
+import com.notara.app.data.ReceiptParser
+import com.notara.app.data.ShareIntake
+import com.notara.app.finance.ReceiptScanner
+import com.notara.app.finance.ReportPdf
+import com.notara.app.media.AttachmentStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -306,6 +313,120 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Tab yang diminta dibuka dari notifikasi (-1 = tidak ada). */
     val openTabRequest = MutableStateFlow(-1)
+
+    // ------------------------------------------------------------ v1.8
+
+    /** True selama teks foto struk sedang dibaca. */
+    val receiptReading = MutableStateFlow(false)
+
+    /** Hasil scan struk yang menunggu diperiksa di tab Keuangan. */
+    val receiptResult = MutableStateFlow<ReceiptParser.Result?>(null)
+
+    /** Catatan yang dibuka setelah kunci dibuka (mis. hasil Simpan cepat dari aplikasi lain). 0 = tidak ada. */
+    val openNoteRequest = MutableStateFlow(0L)
+
+    /**
+     * Baca struk dari [uri] (galeri/pemilih) atau [file] (hasil kamera, dihapus sesudahnya).
+     * Jalan di viewModelScope agar tidak terputus saat layar diputar.
+     */
+    fun scanReceipt(uri: Uri?, file: java.io.File?) {
+        if (receiptReading.value) return
+        receiptReading.value = true
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val outcome = runCatching {
+                val local = file ?: withContext(Dispatchers.IO) {
+                    AttachmentStore.copyToInternal(app, requireNotNull(uri) { "Foto struk tidak ada" })
+                }
+                try {
+                    ReceiptScanner.scan(app, local)
+                } finally {
+                    withContext(NonCancellable + Dispatchers.IO) { runCatching { local.delete() } }
+                }
+            }
+            receiptReading.value = false
+            outcome
+                .onSuccess { result ->
+                    receiptResult.value = result
+                    CrashReporter.log(app, "Scan struk: ${result.rows.size} baris, total ${if (result.total != null) "terbaca" else "tidak terbaca"}")
+                }
+                .onFailure { error ->
+                    CrashReporter.logError(app, "Scan struk gagal", error)
+                    repo.messages.tryEmit("Struk gagal dibaca: " + AttachmentStore.friendlyError(error))
+                }
+        }
+    }
+
+    /** Tulis laporan keuangan [monthStart] ke file pilihan pengguna. */
+    fun exportReport(uri: Uri, monthStart: Long, format: ReportFormat) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val ok = runCatching {
+                val report = FinanceReport.build(repo.allFinance(), repo.allBudgets(), monthStart)
+                withContext(Dispatchers.IO) {
+                    val resolver = app.contentResolver
+                    val stream = runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
+                        ?: resolver.openOutputStream(uri)
+                        ?: error("Tidak bisa membuka file tujuan")
+                    stream.use { out ->
+                        val buffered = out.buffered()
+                        when (format) {
+                            ReportFormat.PDF -> ReportPdf.write(report, buffered)
+                            ReportFormat.EXCEL -> FinanceReport.writeXlsx(report, buffered)
+                        }
+                        buffered.flush()
+                    }
+                }
+            }.onFailure { CrashReporter.logError(app, "Ekspor laporan gagal", it) }.isSuccess
+            repo.messages.tryEmit(
+                if (ok) "Laporan ${FinanceReport.monthLabel(monthStart)} disimpan (${format.label})"
+                else "Laporan gagal disimpan"
+            )
+        }
+    }
+
+    /**
+     * Simpan isi dari menu Bagikan aplikasi lain sebagai catatan baru. Foto langsung
+     * disalin selagi izin bacanya masih berlaku; catatan dibuka setelah kunci dibuka.
+     */
+    fun saveShared(subject: String?, text: String?, uris: List<Uri>) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val files = withContext(Dispatchers.IO) {
+                uris.take(ShareIntake.MAX_IMAGES).mapNotNull { uri ->
+                    runCatching { AttachmentStore.copyToInternal(app, uri) }
+                        .onFailure { CrashReporter.logError(app, "Foto bagikan gagal dibuka (${uri.scheme}://${uri.authority})", it) }
+                        .getOrNull()
+                }
+            }
+            if (text.isNullOrBlank() && subject.isNullOrBlank() && files.isEmpty()) {
+                repo.messages.tryEmit(if (uris.isEmpty()) "Tidak ada teks atau foto untuk disimpan" else "Foto tidak bisa dibuka")
+                return@launch
+            }
+            val draft = ShareIntake.draft(subject, text, files.size)
+            val result = runCatching {
+                val noteId = repo.insertNoteEvenIfEmpty(Note(title = draft.title, content = draft.content))
+                var failed = 0
+                files.forEach { f ->
+                    runCatching { repo.addAttachmentFromFile(noteId, f) }
+                        .onFailure { failed++; CrashReporter.logError(app, "Foto bagikan gagal disimpan", it) }
+                }
+                noteId to failed
+            }
+            withContext(Dispatchers.IO) { files.forEach { runCatching { it.delete() } } }
+            result
+                .onSuccess { (noteId, failed) ->
+                    openNoteRequest.value = noteId
+                    repo.messages.tryEmit(
+                        if (failed > 0) "Disimpan ke catatan baru, $failed foto gagal" else "Disimpan ke catatan baru"
+                    )
+                }
+                .onFailure {
+                    CrashReporter.logError(app, "Simpan dari aplikasi lain gagal", it)
+                    repo.messages.tryEmit("Gagal menyimpan ke Notara")
+                }
+        }
+    }
 
     fun readDiagnosticLog(): String? = CrashReporter.readLog(getApplication())
     fun clearDiagnosticLog() = CrashReporter.clearLog(getApplication())

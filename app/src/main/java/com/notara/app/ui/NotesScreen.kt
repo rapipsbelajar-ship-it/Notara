@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Icon
@@ -95,7 +96,8 @@ fun NotesScreen(
     onOpenNote: (Long) -> Unit,
     onNewNote: () -> Unit,
     onOpenReminders: () -> Unit,
-    onOpenCalendar: () -> Unit
+    onOpenCalendar: () -> Unit,
+    onSearchAll: () -> Unit = {}
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -120,6 +122,8 @@ fun NotesScreen(
         subtitle = "${Fmt.greeting()} · $count catatan",
         bottomPadding = bottomPadding,
         trailing = {
+            // v1.8: cari di semua data (catatan, pengingat, acara, transaksi).
+            BarIconButton(Icons.Filled.TravelExplore, "Cari di semua data", onClick = onSearchAll)
             BarIconButton(Icons.Outlined.EditNote, "Catatan baru", onClick = onNewNote)
         }
     ) {

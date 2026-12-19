@@ -125,6 +125,15 @@ import com.notara.app.ui.NotaraTheme
 import com.notara.app.ui.RemindersScreen
 import com.notara.app.ui.RemindersViewModel
 import com.notara.app.ui.SettingsScreen
+import com.notara.app.ui.GlobalSearchScreen
+import com.notara.app.ui.ReceiptReadingOverlay
+import com.notara.app.ui.ReceiptSource
+import com.notara.app.ui.ReportFormat
+import com.notara.app.data.FinanceReport
+import com.notara.app.data.CalendarMath
+import com.notara.app.data.Event
+import com.notara.app.data.FinanceTx
+import com.notara.app.data.Reminder
 import com.notara.app.ui.ios.Hairline
 import com.notara.app.ui.ios.IosAlert
 import com.notara.app.ui.ios.bounceClick
@@ -132,6 +141,7 @@ import com.notara.app.ui.ios.rememberHaptics
 import com.notara.app.ui.resolveDark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -159,8 +169,13 @@ class MainActivity : FragmentActivity() {
         savedInstanceState?.let {
             pendingPhotoNoteId = it.getLong(STATE_PHOTO_NOTE, 0L)
             pendingCameraFile = it.getString(STATE_CAMERA_FILE)
+            pendingReceiptFile = it.getString(STATE_RECEIPT_FILE)
+            pendingReportMonth = it.getLong(STATE_REPORT_MONTH, 0L)
+            pendingReportFormat = it.getString(STATE_REPORT_FORMAT)
         }
         handleOpenTab(intent)
+        // v1.8: isi dari menu Bagikan aplikasi lain (sekali saja, bukan saat layar dibuat ulang).
+        if (savedInstanceState == null) handleShareIntent(intent)
 
         setContent {
             val vm = appViewModel
@@ -197,12 +212,16 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleOpenTab(intent)
+        handleShareIntent(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putLong(STATE_PHOTO_NOTE, pendingPhotoNoteId)
         pendingCameraFile?.let { outState.putString(STATE_CAMERA_FILE, it) }
+        pendingReceiptFile?.let { outState.putString(STATE_RECEIPT_FILE, it) }
+        outState.putLong(STATE_REPORT_MONTH, pendingReportMonth)
+        pendingReportFormat?.let { outState.putString(STATE_REPORT_FORMAT, it) }
     }
 
     /** v1.6: notifikasi keuangan/backup membuka tab tertentu. */
@@ -246,6 +265,11 @@ class MainActivity : FragmentActivity() {
      * "Foto gagal ditambahkan" di 1.6.
      */
     fun launchSystemPhotoPicker(noteId: Long) {
+        if (noteId == RECEIPT_GALLERY) {
+            appViewModel.galleryRequest.value = 0L
+            launchReceiptSystemPicker()
+            return
+        }
         if (noteId == 0L) return
         appViewModel.galleryRequest.value = 0L
         pendingPhotoNoteId = noteId
@@ -312,6 +336,10 @@ class MainActivity : FragmentActivity() {
     /** Tambahkan beberapa foto sekaligus dari galeri Notara. */
     fun addPhotos(noteId: Long, uris: List<Uri>) {
         appViewModel.galleryRequest.value = 0L
+        if (noteId == RECEIPT_GALLERY) {
+            uris.firstOrNull()?.let { appViewModel.scanReceipt(it, null) }
+            return
+        }
         if (noteId == 0L || uris.isEmpty()) return
         val repo = NotaraRepository.get(this)
         lifecycleScope.launch {
@@ -398,6 +426,118 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         appViewModel.onAppBackground()
+    }
+
+    // ------------------------------------------------------------------ v1.8
+
+    private var pendingReceiptFile: String? = null
+    private var pendingReportMonth: Long = 0L
+    private var pendingReportFormat: String? = null
+
+    /** Scan struk: foto dari kamera, Galeri HP di Notara, atau pemilih foto sistem. */
+    fun startReceiptScan(source: ReceiptSource) {
+        when (source) {
+            ReceiptSource.CAMERA -> launchReceiptCamera()
+            ReceiptSource.SYSTEM_PICKER -> launchReceiptSystemPicker()
+            ReceiptSource.GALLERY -> {
+                pendingPhotoNoteId = RECEIPT_GALLERY
+                if (DeviceGallery.hasAnyAccess(this)) {
+                    appViewModel.galleryRequest.value = RECEIPT_GALLERY
+                } else {
+                    val ok = runCatching {
+                        ActivityCompat.requestPermissions(this, DeviceGallery.permissions(), REQUEST_MEDIA_PERMISSION)
+                    }.isSuccess
+                    if (!ok) launchReceiptSystemPicker()
+                }
+            }
+        }
+    }
+
+    private fun launchReceiptCamera() {
+        val ok = runCatching {
+            val dir = java.io.File(cacheDir, "camera").apply { mkdirs() }
+            val file = java.io.File(dir, "STRUK_${System.currentTimeMillis()}.jpg")
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, FILE_AUTHORITY, file)
+            val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            pendingReceiptFile = file.absolutePath
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_RECEIPT_CAMERA)
+        }.isSuccess
+        if (!ok) Toast.makeText(this, "Aplikasi kamera tidak tersedia", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun launchReceiptSystemPicker() {
+        val candidates = buildList {
+            if (systemPhotoPickerAvailable()) add(Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply { type = "image/*" })
+            add(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            })
+            add(Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            })
+        }
+        val ok = candidates.any { intent ->
+            runCatching {
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, REQUEST_RECEIPT_PICK)
+            }.isSuccess
+        }
+        if (!ok) Toast.makeText(this, "Pemilih foto tidak tersedia", Toast.LENGTH_SHORT).show()
+    }
+
+    /** Laporan bulanan: pengguna memilih folder & nama file di penyimpanan HP. */
+    fun launchExportReport(monthStart: Long, format: ReportFormat) {
+        pendingReportMonth = monthStart
+        pendingReportFormat = format.name
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = format.mimeType
+            putExtra(Intent.EXTRA_TITLE, FinanceReport.fileName(monthStart, format.extension))
+        }
+        val ok = runCatching {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_EXPORT_REPORT)
+        }.isSuccess
+        if (!ok) Toast.makeText(this, "Pemilih file tidak tersedia", Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Simpan cepat: teks, link, atau foto yang dibagikan dari aplikasi lain jadi
+     * catatan baru. Catatan disimpan langsung; isinya baru terlihat setelah kunci dibuka.
+     */
+    private fun handleShareIntent(intent: Intent?) {
+        val action = intent?.action ?: return
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val result = runCatching {
+            val type = intent.type.orEmpty()
+            val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            val subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()
+            val streams = buildList {
+                if (action == Intent.ACTION_SEND) {
+                    androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let { add(it) }
+                } else {
+                    androidx.core.content.IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let { addAll(it) }
+                }
+                intent.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i)?.uri?.let { add(it) } }
+            }.distinct()
+            val images = streams.filter { uri ->
+                val mime = runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
+                mime.startsWith("image/") || (mime.isEmpty() && type.startsWith("image/"))
+            }
+            appViewModel.saveShared(subject, text, images)
+        }
+        result.onFailure {
+            CrashReporter.logError(this, "Isi dari aplikasi lain tidak bisa dibaca", it)
+            Toast.makeText(this, "Isi yang dibagikan tidak bisa dibaca", Toast.LENGTH_SHORT).show()
+        }
+        // Jangan diproses ulang (mis. saat onNewIntent berikutnya atau dibuka dari riwayat).
+        setIntent(Intent(this, MainActivity::class.java))
     }
 
     /**
@@ -504,6 +644,35 @@ class MainActivity : FragmentActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        // v1.8: scan struk & laporan bulanan.
+        if (requestCode == REQUEST_RECEIPT_CAMERA) {
+            val file = pendingReceiptFile?.let { java.io.File(it) }
+            pendingReceiptFile = null
+            if (resultCode == RESULT_OK && file != null && file.exists() && file.length() > 0) {
+                appViewModel.scanReceipt(null, file)
+            } else {
+                file?.delete()
+                val returned = data?.data ?: data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+                if (resultCode == RESULT_OK && returned != null) appViewModel.scanReceipt(returned, null)
+                else if (resultCode == RESULT_OK) Toast.makeText(this, "Aplikasi kamera tidak mengirim foto. Coba lewat Galeri HP.", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        if (requestCode == REQUEST_RECEIPT_PICK) {
+            val uri = data?.data ?: data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+            if (resultCode == RESULT_OK && uri != null) appViewModel.scanReceipt(uri, null)
+            return
+        }
+        if (requestCode == REQUEST_EXPORT_REPORT) {
+            val uri = data?.data
+            val format = pendingReportFormat?.let { name -> ReportFormat.entries.firstOrNull { it.name == name } }
+            val month = pendingReportMonth
+            pendingReportFormat = null
+            if (resultCode == RESULT_OK && uri != null && format != null && month != 0L) {
+                appViewModel.exportReport(uri, month, format)
+            }
+            return
+        }
         if (requestCode == REQUEST_TAKE_PHOTO) {
             val path = pendingCameraFile
             val noteId = pendingPhotoNoteId
@@ -608,8 +777,17 @@ class MainActivity : FragmentActivity() {
         private const val REQUEST_PICK_IMAGE = 1005
         private const val REQUEST_TAKE_PHOTO = 1006
         private const val REQUEST_MEDIA_PERMISSION = 1007
+        private const val REQUEST_RECEIPT_CAMERA = 1008
+        private const val REQUEST_RECEIPT_PICK = 1009
+        private const val REQUEST_EXPORT_REPORT = 1010
         private const val STATE_PHOTO_NOTE = "pending_photo_note"
         private const val STATE_CAMERA_FILE = "pending_camera_file"
+        private const val STATE_RECEIPT_FILE = "pending_receipt_file"
+        private const val STATE_REPORT_MONTH = "pending_report_month"
+        private const val STATE_REPORT_FORMAT = "pending_report_format"
+
+        /** Penanda galeri Notara sedang dipakai untuk scan struk (bukan id catatan). */
+        const val RECEIPT_GALLERY = -1L
         const val FILE_AUTHORITY = "com.notara.app.fileprovider"
     }
 }
@@ -647,6 +825,13 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     // Isi aplikasi baru disusun setelah kunci pertama kali dibuka.
     var everUnlocked by rememberSaveable { mutableStateOf(!locked) }
     var lastCrash by remember { mutableStateOf(vm.readLastCrash()) }
+    // v1.8: pencarian global dan item yang dibuka dari hasilnya.
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var reminderOpen by remember { mutableStateOf<Reminder?>(null) }
+    var eventOpen by remember { mutableStateOf<Event?>(null) }
+    var txOpen by remember { mutableStateOf<FinanceTx?>(null) }
+    val receiptResult by vm.receiptResult.collectAsStateWithLifecycle()
+    val receiptReading by vm.receiptReading.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
     val holder = rememberSaveableStateHolder()
 
@@ -683,6 +868,31 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
 
     BackHandler(enabled = locked) { activity.moveTaskToBack(true) }
     BackHandler(enabled = !locked && noteRoute == null && tab != 0) { tab = 0 }
+    BackHandler(enabled = !locked && noteRoute == null && searchOpen) { searchOpen = false }
+
+    // v1.8: hasil scan struk diperiksa di tab Keuangan.
+    LaunchedEffect(receiptResult) {
+        if (receiptResult != null) {
+            noteRoute = null
+            searchOpen = false
+            tab = 3
+        }
+    }
+
+    // v1.8: catatan dari Simpan cepat (menu Bagikan) dibuka setelah kunci dibuka.
+    val openNoteId by vm.openNoteRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(openNoteId, locked) {
+        if (openNoteId != 0L && !locked) {
+            // Tunggu catatannya muncul di daftar agar editor tidak terbuka kosong.
+            kotlinx.coroutines.withTimeoutOrNull(3_000L) {
+                notesVm.allNotes.first { list -> list?.any { it.id == openNoteId } == true }
+            }
+            searchOpen = false
+            tab = 0
+            openNote(openNoteId)
+            vm.openNoteRequest.value = 0L
+        }
+    }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // v1.7: menu bawah melayang; daftar diberi ruang agar item terakhir tidak tertutup.
@@ -723,7 +933,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onOpenNote = { openNote(it) },
                                 onNewNote = { openNote(0L) },
                                 onOpenReminders = { tab = 1 },
-                                onOpenCalendar = { tab = 2 }
+                                onOpenCalendar = { tab = 2 },
+                                onSearchAll = { searchOpen = true }
                             )
                             1 -> RemindersScreen(
                                 vm = remindersVm,
@@ -733,14 +944,20 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onOpenCalendarAt = { day ->
                                     calendarVm.select(day)
                                     tab = 2
-                                }
+                                },
+                                onSearch = { searchOpen = true },
+                                openRequest = reminderOpen,
+                                onOpenHandled = { reminderOpen = null }
                             )
                             2 -> CalendarScreen(
                                 vm = calendarVm,
                                 bottomPadding = contentBottom,
                                 createRequest = eventCreate,
                                 onCreateHandled = { eventCreate = 0 },
-                                onOpenReminders = { tab = 1 }
+                                onOpenReminders = { tab = 1 },
+                                onSearch = { searchOpen = true },
+                                openRequest = eventOpen,
+                                onOpenHandled = { eventOpen = null }
                             )
                             3 -> FinanceScreen(
                                 vm = financeVm,
@@ -748,7 +965,14 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 createRequest = financeCreate,
                                 onCreateHandled = { financeCreate = 0 },
                                 onOpenNotificationAccess = { activity.openNotificationAccessSettings() },
-                                onOpenAppInfo = { activity.openAppInfo() }
+                                onOpenAppInfo = { activity.openAppInfo() },
+                                onSearch = { searchOpen = true },
+                                onScanReceipt = { activity.startReceiptScan(it) },
+                                receiptResult = receiptResult,
+                                onReceiptHandled = { vm.receiptResult.value = null },
+                                onExportReport = { month, format -> activity.launchExportReport(month, format) },
+                                openTxRequest = txOpen,
+                                onOpenTxHandled = { txOpen = null }
                             )
                             else -> SettingsScreen(
                                 vm = vm,
@@ -784,6 +1008,42 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                     }
                 )
 
+                // v1.8: pencarian global menutupi tab dan menu bawah.
+                AnimatedVisibility(
+                    visible = searchOpen,
+                    enter = fadeIn(tween(160)) + slideInVertically(tween(220)) { it / 12 },
+                    exit = fadeOut(tween(160))
+                ) {
+                    GlobalSearchScreen(
+                        notesVm = notesVm,
+                        remindersVm = remindersVm,
+                        calendarVm = calendarVm,
+                        financeVm = financeVm,
+                        onClose = { searchOpen = false },
+                        onOpenNote = { id ->
+                            searchOpen = false
+                            openNote(id)
+                        },
+                        onOpenReminder = { r ->
+                            searchOpen = false
+                            tab = 1
+                            reminderOpen = r
+                        },
+                        onOpenEvent = { e ->
+                            searchOpen = false
+                            calendarVm.select(CalendarMath.startOfDay(e.startAt))
+                            tab = 2
+                            eventOpen = e
+                        },
+                        onOpenTx = { t ->
+                            searchOpen = false
+                            financeVm.showMonthOf(t.occurredAt)
+                            tab = 3
+                            txOpen = t
+                        }
+                    )
+                }
+
                 // Halaman catatan didorong dari kanan, menutupi tab bar.
                 AnimatedVisibility(
                     visible = noteRoute != null,
@@ -803,6 +1063,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             }
         }
 
+        if (receiptReading && !locked) ReceiptReadingOverlay()
+
         AnimatedVisibility(
             visible = locked,
             enter = fadeIn(tween(120)),
@@ -821,12 +1083,16 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
         val galleryVersion by vm.galleryVersion.collectAsStateWithLifecycle()
         if (galleryFor != 0L) {
             androidx.compose.runtime.key(galleryVersion) {
+                val forReceipt = galleryFor == MainActivity.RECEIPT_GALLERY
                 DeviceGalleryDialog(
                     partialAccess = DeviceGallery.hasPartialAccess(context),
                     onDismiss = { vm.galleryRequest.value = 0L },
                     onPicked = { uris -> activity.addPhotos(galleryFor, uris) },
                     onRequestMore = { activity.requestMorePhotos() },
-                    onUseSystemPicker = { activity.launchSystemPhotoPicker(galleryFor) }
+                    onUseSystemPicker = { activity.launchSystemPhotoPicker(galleryFor) },
+                    maxSelection = if (forReceipt) 1 else 10,
+                    title = if (forReceipt) "Pilih foto struk" else "Galeri HP",
+                    confirmText = if (forReceipt) "Baca" else "Tambah"
                 )
             }
         }

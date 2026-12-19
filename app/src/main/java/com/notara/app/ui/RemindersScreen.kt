@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -98,7 +99,11 @@ fun RemindersScreen(
     bottomPadding: Dp,
     createRequest: Int,
     onCreateHandled: () -> Unit,
-    onOpenCalendarAt: (Long) -> Unit
+    onOpenCalendarAt: (Long) -> Unit,
+    // v1.8: pencarian global
+    onSearch: () -> Unit = {},
+    openRequest: Reminder? = null,
+    onOpenHandled: () -> Unit = {}
 ) {
     val c = Ios.colors
     val haptics = rememberHaptics()
@@ -118,6 +123,13 @@ fun RemindersScreen(
             onCreateHandled()
         }
     }
+    LaunchedEffect(openRequest) {
+        if (openRequest != null) {
+            creating = false
+            editing = openRequest
+            onOpenHandled()
+        }
+    }
 
     val now = System.currentTimeMillis()
     val active = reminders.filter { it.enabled }.sortedBy { it.triggerAt }
@@ -130,6 +142,7 @@ fun RemindersScreen(
         subtitle = if (active.isEmpty()) "Semua beres" else "${active.size} aktif",
         bottomPadding = bottomPadding + 56.dp,
         trailing = {
+            BarIconButton(Icons.Filled.Search, "Cari di semua data", onClick = onSearch)
             BarIconButton(Icons.Filled.AddCircle, "Pengingat baru") { creating = true }
         }
     ) {

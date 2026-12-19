@@ -61,7 +61,11 @@ fun DeviceGalleryDialog(
     onDismiss: () -> Unit,
     onPicked: (List<Uri>) -> Unit,
     onRequestMore: () -> Unit,
-    onUseSystemPicker: () -> Unit
+    onUseSystemPicker: () -> Unit,
+    // v1.8: scan struk memakai galeri yang sama dengan satu foto saja.
+    maxSelection: Int = MAX_SELECTION,
+    title: String = "Galeri HP",
+    confirmText: String = "Tambah"
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -79,14 +83,14 @@ fun DeviceGalleryDialog(
                 Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp)) {
                     BarTextButton("Batal", Modifier.align(Alignment.CenterStart), onClick = onDismiss)
                     Text(
-                        if (selected.isEmpty()) "Galeri HP" else "${selected.size} dipilih",
+                        if (selected.isEmpty() || maxSelection == 1) title else "${selected.size} dipilih",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = c.label,
                         modifier = Modifier.align(Alignment.Center)
                     )
                     BarTextButton(
-                        "Tambah",
+                        confirmText,
                         Modifier.align(Alignment.CenterEnd),
                         bold = true,
                         enabled = selected.isNotEmpty()
@@ -138,7 +142,8 @@ fun DeviceGalleryDialog(
                                 selectedNumber = if (index >= 0) index + 1 else 0,
                                 onClick = {
                                     if (index >= 0) selected.remove(photo.id)
-                                    else if (selected.size < MAX_SELECTION) selected.add(photo.id)
+                                    else if (selected.size < maxSelection) selected.add(photo.id)
+                                    else if (maxSelection == 1) { selected.clear(); selected.add(photo.id) }
                                 }
                             )
                         }

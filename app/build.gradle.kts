@@ -16,8 +16,13 @@ android {
         applicationId = "com.notara.app"   // JANGAN diganti (update menimpa butuh nama sama)
         minSdk = 24          // minimal SDK 24 (Android 7.0)
         targetSdk = 34       // target SDK 34 (Android 14)
-        versionCode = 10
-        versionName = "1.7"
+        versionCode = 11
+        versionName = "1.8"
+        // v1.8: hanya arsitektur HP Android (ARM). Library native SQLCipher dan
+        // pembaca teks struk untuk emulator x86 tidak ikut, agar APK tidak membengkak.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
@@ -111,6 +116,10 @@ dependencies {
 
     // Kunci aplikasi opsional: sidik jari / wajah.
     implementation("androidx.biometric:biometric:1.1.0")
+
+    // v1.8: baca teks foto struk di HP. Versi "bundled": model ikut di APK, jalan
+    // tanpa internet dan tanpa Google Play Services.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     // Unit test logika murni (PBKDF2, pengulangan kalender, backup JSON).
     testImplementation("junit:junit:4.13.2")

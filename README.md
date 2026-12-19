@@ -101,6 +101,21 @@ dan tidak mengirim data ke mana pun.
   yang terlewat saat HP mati dicatat begitu Notara/alarm jalan lagi.
   Tekan lama transaksi → **Jadikan transaksi rutin** untuk membuatnya cepat.
 
+### Scan struk, pencarian, Simpan cepat, laporan (baru di 1.8)
+- **Scan struk:** Keuangan → Scan struk → foto struk (kamera, Galeri HP, atau
+  pemilih foto sistem). Teks dibaca di HP dengan ML Kit Text Recognition
+  (model ikut di APK, tanpa internet), lalu total, nama toko, tanggal, dan
+  tebakan kategori diisi ke lembar transaksi baru untuk diperiksa. Fotonya
+  tidak disimpan.
+- **Pencarian global:** ikon cari di judul tab Catatan, Pengingat, Kalender,
+  dan Keuangan. Satu kolom untuk catatan, pengingat, acara, dan transaksi
+  (nominal bisa dicari, mis. `25000` atau `25.000`). Ketuk hasil untuk membukanya.
+- **Simpan cepat:** di aplikasi lain (WhatsApp, browser, galeri) pilih
+  Bagikan → **Simpan ke Notara**. Teks, link, atau foto (maks 10) jadi catatan
+  baru. Bila PIN aktif, catatan baru terlihat setelah kunci dibuka.
+- **Laporan bulanan:** Keuangan → Laporan bulanan → pilih bulan → PDF atau
+  Excel (.xlsx), lalu pilih folder di penyimpanan HP.
+
 ### Tampilan
 - Desain ala iOS: judul besar yang mengecil jadi bar tembus pandang saat
   digulir, daftar berkelompok membulat, tab bar bawah tembus pandang,
@@ -192,7 +207,10 @@ debuggable).
   atau READ_EXTERNAL_STORAGE di Android 12 ke bawah) untuk **Galeri HP** di dalam
   Notara saat menambah foto ke catatan. Hanya membaca; foto asli tidak diubah.
   Bila ditolak, Notara memakai pemilih foto sistem.
-- Aplikasi **tidak** meminta izin internet, lokasi, kontak, atau kamera. Export/import, folder backup otomatis, dan foto memakai pemilih
+- Aplikasi **tidak** meminta izin internet, lokasi, kontak, atau kamera.
+  (v1.8: izin internet dan layanan statistik yang dibawa ML Kit dibuang dari
+  manifest dengan `tools:node="remove"`, dan langkah "Cek APK" di workflow
+  menggagalkan build bila izin INTERNET muncul lagi.) Export/import, folder backup otomatis, dan foto memakai pemilih
   file/folder sistem dan aplikasi kamera bawaan, jadi hanya file/folder yang
   kamu pilih yang diakses.
 
@@ -505,4 +523,29 @@ grafik bulanan, backup format 4, dan migrasi 3 → 4 dicocokkan dengan schema Ro
   Store. Setelah kembali dari e-wallet (maks 30 menit) muncul kartu
   "Habis buka ...? Catat" bila belum ada transaksi otomatis baru. Saldo
   e-wallet tetap tidak bisa dibaca karena tidak ada API untuk pengguna pribadi.
+- Database tidak berubah (tetap versi 4), jadi tidak ada migrasi.
+
+## Catatan versi 1.8
+
+- **Scan struk** (tab Keuangan): `finance/ReceiptScanner.kt` memakai ML Kit
+  Text Recognition versi bundled (`com.google.mlkit:text-recognition`), lalu
+  `data/ReceiptParser.kt` (diuji) menyusun potongan teks per baris struk
+  berdasarkan posisinya, mencari baris TOTAL / TOTAL BELANJA / GRAND TOTAL
+  (bukan SUBTOTAL, TUNAI, KEMBALI, DISKON, PPN, jumlah item), membaca nominal
+  gaya Indonesia (`Rp 25.000`, `25,000`, `25.000,00`), nama toko (daftar toko
+  terkenal atau baris atas struk), tanggal & jam, dan tebakan kategori. Hasil
+  dibuka di lembar "Dari Struk" untuk diperiksa; teks yang terbaca ikut tampil.
+- **Pencarian global:** `data/GlobalSearch.kt` (diuji) + `ui/GlobalSearchScreen.kt`.
+  Semua kata harus cocok, tanpa peduli huruf besar/kecil dan aksen.
+- **Simpan cepat:** intent-filter `SEND` (text/*, image/*) dan `SEND_MULTIPLE`
+  (image/*) di MainActivity. Foto langsung disalin ke penyimpanan Notara,
+  catatan dibuat (`data/ShareIntake.kt`, diuji), lalu dibuka setelah kunci dibuka.
+- **Laporan bulanan:** `data/FinanceReport.kt` (diuji) membuat ringkasan,
+  per kategori, anggaran, dan daftar transaksi; PDF digambar dengan
+  `PdfDocument` (`finance/ReportPdf.kt`), Excel ditulis langsung sebagai
+  `.xlsx` (dua lembar) tanpa pustaka tambahan. File disimpan lewat pemilih
+  file sistem (ACTION_CREATE_DOCUMENT, requestCode 1010).
+- requestCode baru: 1008 kamera struk, 1009 pemilih foto struk, 1010 laporan.
+- APK hanya berisi library native ARM (arm64-v8a, armeabi-v7a) agar ukurannya
+  tetap wajar setelah model pembaca teks ditambahkan.
 - Database tidak berubah (tetap versi 4), jadi tidak ada migrasi.
