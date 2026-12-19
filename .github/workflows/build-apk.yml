@@ -22,7 +22,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      # Android SDK sudah terpasang di runner ubuntu-latest (ANDROID_HOME),
+      # jadi tidak perlu action setup-android (versi v3 gagal mencari paket 'tools').
+      - name: Cek Android SDK
+        run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms"
 
       - name: Build release APK
         run: |
