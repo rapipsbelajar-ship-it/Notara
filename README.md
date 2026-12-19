@@ -116,6 +116,23 @@ dan tidak mengirim data ke mana pun.
 - **Laporan bulanan:** Keuangan → Laporan bulanan → pilih bulan → PDF atau
   Excel (.xlsx), lalu pilih folder di penyimpanan HP.
 
+### Target tabungan, utang piutang, widget keuangan (baru di 1.9)
+- **Target tabungan:** Keuangan → Target tabungan → buat target (mis. HP baru
+  Rp4.000.000), pilih ikon, tanggal target (opsional), dan pengingat setor
+  harian/mingguan/bulanan. Progres, sisa, dan **saran setoran per periode** agar
+  tercapai tepat waktu dihitung otomatis. Ketuk **Setor** / **Ambil**; riwayat bisa
+  dihapus (tekan lama). Pengingat berhenti sendiri saat target tercapai atau diarsipkan.
+- **Utang piutang:** catat "Saya berutang" atau "Orang berutang ke saya", nominal,
+  catatan, tanggal pinjam, jatuh tempo, dan pengingat (hari H / 1 / 3 / 7 hari
+  sebelumnya jam 09.00). Cicilan mengurangi sisa; lunas otomatis saat sisa nol,
+  atau tandai lunas manual. Ringkasan total utang & piutang di tab Keuangan.
+- Pengingat setoran dan jatuh tempo tampil di tab Pengingat dengan label
+  "Keuangan"; mengetuknya (atau notifikasinya) membuka tab Keuangan.
+- **Widget baru:** *Notara: catat cepat* (Pengeluaran / Pemasukan / Scan struk,
+  langsung ke lembar catat) dan *Notara: keuangan bulan ini* (saldo, masuk,
+  keluar, selisih, tombol catat; nominal bisa disembunyikan lewat "Sembunyikan").
+  Bila PIN aktif, lembar catat muncul setelah kunci dibuka. Widget pengingat lama tetap ada.
+
 ### Tampilan
 - Desain ala iOS: judul besar yang mengecil jadi bar tembus pandang saat
   digulir, daftar berkelompok membulat, tab bar bawah tembus pandang,
@@ -549,3 +566,52 @@ grafik bulanan, backup format 4, dan migrasi 3 → 4 dicocokkan dengan schema Ro
 - APK hanya berisi library native ARM (arm64-v8a, armeabi-v7a) agar ukurannya
   tetap wajar setelah model pembaca teks ditambahkan.
 - Database tidak berubah (tetap versi 4), jadi tidak ada migrasi.
+
+## Catatan versi 1.9
+
+Pemeriksaan menyeluruh kode 1.4–1.8 (yang dibuat cepat dan belum diuji di HP),
+lalu tiga fitur baru.
+
+**Perbaikan dari pemeriksaan (crash, data hilang, lambat):**
+- Catatan disimpan otomatis 2 detik setelah berhenti mengetik dan saat aplikasi
+  masuk latar; dulu tulisan bisa hilang bila HP menutup Notara dari latar.
+- Setelah "Selesai", isi catatan tidak lagi sempat kembali ke versi lama.
+- Membuka catatan lain saat halaman catatan masih menutup tidak lagi menampilkan
+  catatan sebelumnya. Catatan sangat panjang tidak lagi membuat crash saat ke latar.
+- Crash di bar format (judul/daftar/kutipan) saat kursor di awal baris diperbaiki.
+- Pemilih jam: mengubah menit setelah jam tidak lagi mengembalikan jam ke nilai awal
+  (berlaku di pengingat, acara, transaksi, transaksi rutin).
+- Penampil foto tidak lagi menampilkan foto yang salah saat berpindah/menghapus.
+- Saat kunci otomatis aktif, lembar/dialog/penampil foto yang terbuka tidak lagi
+  tetap terlihat di atas layar kunci; tombol Kembali di layar kunci tidak lagi
+  menutup catatan di belakangnya.
+- Kolom nominal: angka ke-14 tidak lagi mengosongkan kolom, dan "25.000,00" yang
+  ditempel dibaca Rp25.000 (dulu Rp2.500.000).
+- Membuang transaksi otomatis dengan geser kini minta konfirmasi.
+- Transaksi rutin: ketuk "Catat" dua kali tidak lagi mencatat dua kali; "Catat
+  sekarang"/"Lewati" dinonaktifkan selama ada perubahan yang belum disimpan.
+- Lembar transaksi yang sedang diisi bertahan saat layar diputar atau Notara
+  ditutup sistem saat kamu membuka e-wallet.
+- Backup: export, backup otomatis, dan import tidak lagi bisa membuat HP kehabisan
+  memori (ditulis bertahap, `largeHeap`, batas 200 MB saat import); export menimpa
+  file lama dengan benar; import tidak bisa berjalan dua kali bersamaan, tidak
+  terputus saat layar diputar, dan alarm pengingat selalu dipasang ulang.
+- Simpan/hapus tidak ikut batal saat layar ditutup cepat.
+- Android 13+: alarm pengingat tepat waktu tanpa izin manual (`USE_EXACT_ALARM`);
+  alarm dipasang ulang saat izin alarm diberikan dan pada "quick boot" sebagian HP.
+- Layar laporan crash berjalan di proses terpisah agar selalu sempat tampil; log
+  diagnostik aman ditulis dari beberapa thread.
+- Lebih ringan: hitungan tab Keuangan, pratinjau catatan, agenda kalender, dan
+  format tanggal tidak lagi diulang di setiap frame; kunci Keystore dibaca di latar;
+  izin notifikasi diminta sekali per sesi.
+
+**Teknis:**
+- Database versi 5: `MIGRATION_4_5` hanya menambah tabel `savings_goals`,
+  `savings_deposits`, `debts`, `debt_payments` (data 1.8 utuh). Dicek
+  `MigrationSchemaTest` terhadap schema 5.json di CI.
+- Pengingat setoran/jatuh tempo memakai tabel pengingat yang sama (kolom
+  `reminderId`, dikelola otomatis oleh `NotaraRepository`).
+- Backup format 5: + `savingsGoals`, `savingsDeposits`, `debts`, `debtPayments`.
+  Backup lama tetap bisa diimport dan tidak menghapus data baru ini.
+- Logika murni baru: `data/GoalMath.kt` (diuji di `GoalMathTest`).
+- Widget: `widget/FinanceWidgets.kt` (`QuickAddWidget`, `FinanceSummaryWidget`).

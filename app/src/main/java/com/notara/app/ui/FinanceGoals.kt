@@ -87,6 +87,7 @@ import com.notara.app.ui.ios.SectionDivider
 import com.notara.app.ui.ios.SectionHeader
 import com.notara.app.ui.ios.SheetHeader
 import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.ios.cellColor
 import com.notara.app.ui.ios.rowClick
 
 /*
