@@ -5,14 +5,24 @@ import org.junit.Test
 
 class PushupCounterTest {
 
+    /** Push up dilihat dari samping: siku menekuk dan bahu turun sekitar satu lengan atas. */
+    private fun sideFrame(angle: Double): PoseFrame {
+        // Bahu turun sebanding tekukan siku (170 -> 0 px, 80 -> 90 px). Lengan atas 100 px.
+        val drop = ((170.0 - angle).coerceAtLeast(0.0))
+        return PoseFrame(
+            elbowAngle = angle, shoulderX = 300.0, shoulderY = 400.0 + drop, upperArm = 100.0,
+            noseX = 360.0, noseY = 390.0 + drop
+        )
+    }
+
+    private val fullRep = listOf(170.0, 160.0, 120.0, 90.0, 80.0, 85.0, 130.0, 165.0)
+
     @Test
     fun elbowAngleCountsFullReps() {
         val c = PoseRepCounter()
         var t = 0L
         repeat(5) {
-            listOf(170.0, 160.0, 120.0, 90.0, 80.0, 85.0, 130.0, 165.0).forEach { a ->
-                c.feed(a, null, t); t += 100
-            }
+            fullRep.forEach { a -> c.feed(sideFrame(a), t); t += 100 }
         }
         assertEquals(5, c.count)
     }
@@ -22,7 +32,7 @@ class PushupCounterTest {
         val c = PoseRepCounter()
         var t = 0L
         repeat(5) {
-            listOf(170.0, 130.0, 110.0, 130.0, 170.0).forEach { a -> c.feed(a, null, t); t += 100 }
+            listOf(170.0, 130.0, 110.0, 130.0, 170.0).forEach { a -> c.feed(sideFrame(a), t); t += 100 }
         }
         assertEquals(0, c.count)
     }
@@ -30,22 +40,63 @@ class PushupCounterTest {
     @Test
     fun tooFastBounceIgnored() {
         val c = PoseRepCounter()
-        c.feed(170.0, null, 0)
-        c.feed(80.0, null, 10)
-        c.feed(170.0, null, 40) // turun hanya 30 ms
+        c.feed(sideFrame(170.0), 0)
+        c.feed(sideFrame(80.0), 10)
+        c.feed(sideFrame(170.0), 40) // turun hanya 30 ms
         assertEquals(0, c.count)
     }
 
     @Test
-    fun shoulderSpanFallback() {
+    fun headNodWithGuessedArmsDoesNotCount() {
+        // Laporan Apip 2.1: cuma kepala naik turun ikut terhitung. Siku "tebakan" ML Kit
+        // ikut berubah, tapi bahu diam dan hidung yang bergerak.
+        val c = PoseRepCounter()
+        var t = 0L
+        repeat(6) {
+            fullRep.forEach { a ->
+                val nod = (170.0 - a).coerceAtLeast(0.0)
+                c.feed(PoseFrame(a, 300.0, 400.0 + nod * 0.05, 100.0, 180.0, 300.0, 380.0 + nod), t)
+                t += 100
+            }
+        }
+        assertEquals(0, c.count)
+    }
+
+    @Test
+    fun noElbowsMeansNoCount() {
+        // Dulu: cadangan lebar bahu saat siku tidak terlihat. Sekarang tidak dihitung.
         val c = PoseRepCounter()
         var t = 0L
         repeat(4) {
             listOf(100.0, 102.0, 115.0, 135.0, 140.0, 132.0, 108.0, 100.0).forEach { s ->
-                c.feed(null, s, t); t += 120
+                c.feed(PoseFrame(null, 300.0, 400.0, null, s), t); t += 120
             }
         }
-        assertEquals(4, c.count)
+        assertEquals(0, c.count)
+        assertEquals(PoseRepCounter.Rejection.NO_ELBOW, c.lastRejection)
+    }
+
+    @Test
+    fun bodyStillIsRejected() {
+        val c = PoseRepCounter()
+        var t = 0L
+        fullRep.forEach { a -> c.feed(PoseFrame(a, 300.0, 400.0, 100.0, 180.0), t); t += 100 }
+        assertEquals(0, c.count)
+        assertEquals(PoseRepCounter.Rejection.BODY_STILL, c.lastRejection)
+    }
+
+    @Test
+    fun phoneUnderFaceCountsWhenShouldersWiden() {
+        // HP di bawah wajah: bahu hampir tidak bergeser di gambar, tapi tampak melebar.
+        val c = PoseRepCounter()
+        var t = 0L
+        repeat(3) {
+            fullRep.forEach { a ->
+                val span = 200.0 * (1.0 + (170.0 - a).coerceAtLeast(0.0) / 300.0)
+                c.feed(PoseFrame(a, 300.0, 400.0, 100.0, span, 300.0, 300.0), t); t += 100
+            }
+        }
+        assertEquals(3, c.count)
     }
 
     @Test

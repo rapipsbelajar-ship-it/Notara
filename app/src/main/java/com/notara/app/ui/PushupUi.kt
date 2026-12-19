@@ -56,6 +56,7 @@ import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseLandmark
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 import com.notara.app.CrashReporter
+import com.notara.app.data.PoseFrame
 import com.notara.app.data.PoseRepCounter
 import com.notara.app.data.ProximityRepCounter
 import com.notara.app.guard.GuardPrefs
@@ -163,7 +164,7 @@ fun PushupPanel(
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        hint.ifEmpty { "Taruh HP berdiri di lantai, sekitar 1-2 meter di samping atau depanmu, kamera depan menghadap badan." },
+                        hint.ifEmpty { "Taruh HP berdiri di lantai, sekitar 1-2 meter di sampingmu, kamera depan menghadap badan. Bahu, siku, dan tangan harus kelihatan." },
                         fontSize = 14.sp, color = c.secondaryLabel, textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 32.dp)
                     )
@@ -237,36 +238,73 @@ private fun PoseCamera(onRep: () -> Unit, onHint: (String) -> Unit, onError: (St
                         proxy.close()
                         return@setAnalyzer
                     }
-                    val image = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
+                    val rotation = proxy.imageInfo.rotationDegrees
+                    val image = InputImage.fromMediaImage(media, rotation)
+                    // Ukuran gambar tegak (sesudah diputar), untuk menolak titik di luar gambar.
+                    val imgW = (if (rotation % 180 == 0) proxy.width else proxy.height).toFloat()
+                    val imgH = (if (rotation % 180 == 0) proxy.height else proxy.width).toFloat()
                     detector.process(image)
                         .addOnSuccessListener(main) { pose ->
-                            fun lm(type: Int) = pose.getPoseLandmark(type)?.takeIf { it.inFrameLikelihood > 0.5f }
+                            // v2.2: titik harus yakin terlihat DAN di dalam gambar. ML Kit kadang
+                            // menebak siku/tangan di luar layar; tebakan itu dulu bikin anggukan terhitung.
+                            fun lm(type: Int, min: Float = 0.5f) = pose.getPoseLandmark(type)?.takeIf {
+                                it.inFrameLikelihood > min &&
+                                    it.position.x in (imgW * 0.02f)..(imgW * 0.98f) &&
+                                    it.position.y in (imgH * 0.02f)..(imgH * 0.98f)
+                            }
                             val ls = lm(PoseLandmark.LEFT_SHOULDER)
                             val rs = lm(PoseLandmark.RIGHT_SHOULDER)
+                            val le = lm(PoseLandmark.LEFT_ELBOW, 0.8f)
+                            val re = lm(PoseLandmark.RIGHT_ELBOW, 0.8f)
+                            val lw = lm(PoseLandmark.LEFT_WRIST, 0.8f)
+                            val rw = lm(PoseLandmark.RIGHT_WRIST, 0.8f)
+                            fun d(a: PoseLandmark, b: PoseLandmark) = PoseRepCounter.distance(
+                                a.position.x.toDouble(), a.position.y.toDouble(),
+                                b.position.x.toDouble(), b.position.y.toDouble()
+                            )
                             fun side(s: PoseLandmark?, e: PoseLandmark?, w: PoseLandmark?): Double? {
                                 if (s == null || e == null || w == null) return null
+                                // Lengan yang terlalu pendek di gambar biasanya tebakan, bukan lengan.
+                                val upper = d(s, e)
+                                val fore = d(e, w)
+                                if (upper < imgH * 0.04f || fore < imgH * 0.04f) return null
                                 return PoseRepCounter.angle(
                                     s.position.x.toDouble(), s.position.y.toDouble(),
                                     e.position.x.toDouble(), e.position.y.toDouble(),
                                     w.position.x.toDouble(), w.position.y.toDouble()
                                 )
                             }
-                            val angle = PoseRepCounter.average(
-                                side(ls, lm(PoseLandmark.LEFT_ELBOW), lm(PoseLandmark.LEFT_WRIST)),
-                                side(rs, lm(PoseLandmark.RIGHT_ELBOW), lm(PoseLandmark.RIGHT_WRIST))
+                            val leftAngle = side(ls, le, lw)
+                            val rightAngle = side(rs, re, rw)
+                            val angle = PoseRepCounter.average(leftAngle, rightAngle)
+                            val shoulders = listOfNotNull(ls, rs)
+                            val upperArm = PoseRepCounter.average(
+                                if (leftAngle != null) d(ls!!, le!!) else null,
+                                if (rightAngle != null) d(rs!!, re!!) else null
                             )
-                            val span = if (ls != null && rs != null) PoseRepCounter.distance(
-                                ls.position.x.toDouble(), ls.position.y.toDouble(),
-                                rs.position.x.toDouble(), rs.position.y.toDouble()
-                            ) else null
-                            if (counter.feed(angle, span, SystemClock.uptimeMillis())) latestRep()
+                            val nose = lm(PoseLandmark.NOSE)
+                            val frame = PoseFrame(
+                                elbowAngle = angle,
+                                shoulderX = shoulders.takeIf { it.isNotEmpty() }?.map { it.position.x.toDouble() }?.average(),
+                                shoulderY = shoulders.takeIf { it.isNotEmpty() }?.map { it.position.y.toDouble() }?.average(),
+                                upperArm = upperArm,
+                                shoulderSpan = if (ls != null && rs != null) d(ls, rs) else null,
+                                noseX = nose?.position?.x?.toDouble(),
+                                noseY = nose?.position?.y?.toDouble()
+                            )
+                            if (counter.feed(frame, SystemClock.uptimeMillis())) latestRep()
                             val now = SystemClock.uptimeMillis()
                             if (now - lastHintAt > 700) {
                                 lastHintAt = now
                                 latestHint(
                                     when {
-                                        angle == null && span == null -> "Badanmu belum kelihatan. Mundurkan HP sedikit."
+                                        shoulders.isEmpty() -> "Badanmu belum kelihatan. Mundurkan HP sedikit."
+                                        angle == null -> "Siku dan tanganmu harus kelihatan. Taruh HP agak ke samping."
                                         counter.isDown -> "Bagus, sekarang dorong naik"
+                                        counter.lastRejection == PoseRepCounter.Rejection.HEAD_ONLY ->
+                                            "Itu cuma kepala. Turunkan badan, bukan kepala saja."
+                                        counter.lastRejection == PoseRepCounter.Rejection.BODY_STILL ->
+                                            "Badan kurang turun. Turunkan dada mendekati lantai."
                                         else -> "Turun sampai siku menekuk"
                                     }
                                 )

@@ -179,7 +179,7 @@ internal fun BudgetSection(
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("Total", fontSize = 15.sp, color = c.secondaryLabel, modifier = Modifier.weight(1f))
                     Text(
-                        "${Money.format(spent)} dari ${Money.format(limit)}",
+                        "${fmtMoney(spent)} dari ${fmtMoney(limit)}",
                         fontSize = 15.sp,
                         color = if (spent > limit) c.red else c.label
                     )
@@ -228,7 +228,7 @@ private fun BudgetRow(st: FinanceMath.BudgetStatus, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    if (st.remaining >= 0) "Sisa ${Money.format(st.remaining)}" else "Lewat ${Money.format(-st.remaining)}",
+                    if (st.remaining >= 0) "Sisa ${fmtMoney(st.remaining)}" else "Lewat ${fmtMoney(-st.remaining)}",
                     fontSize = 14.sp,
                     fontWeight = if (st.level == FinanceMath.BudgetLevel.OK) FontWeight.Normal else FontWeight.SemiBold,
                     color = if (st.level == FinanceMath.BudgetLevel.OK) c.secondaryLabel else lc
@@ -238,7 +238,7 @@ private fun BudgetRow(st: FinanceMath.BudgetStatus, onClick: () -> Unit) {
             ProgressBar(st.fraction, lc)
             Spacer(Modifier.height(3.dp))
             Text(
-                "${Money.format(st.spent)} dari ${Money.format(st.limit)} · ${(st.fraction * 100).toInt()}%",
+                "${fmtMoney(st.spent)} dari ${fmtMoney(st.limit)} · ${(st.fraction * 100).toInt()}%",
                 fontSize = 12.sp,
                 color = c.secondaryLabel
             )
@@ -479,8 +479,8 @@ internal fun MonthlyChartCard(
             Spacer(Modifier.height(10.dp))
             val avgExpense = totals.map { it.expense }.filter { it > 0 }.let { if (it.isEmpty()) 0L else it.sum() / it.size }
             Text(
-                "${Fmt.capitalized(Fmt.monthName(selected.monthStart))}: keluar ${Money.format(selected.expense)}, masuk ${Money.format(selected.income)}." +
-                    (if (avgExpense > 0) " Rata-rata pengeluaran ${Money.format(avgExpense)}/bulan." else ""),
+                "${Fmt.capitalized(Fmt.monthName(selected.monthStart))}: keluar ${fmtMoney(selected.expense)}, masuk ${fmtMoney(selected.income)}." +
+                    (if (avgExpense > 0) " Rata-rata pengeluaran ${fmtMoney(avgExpense)}/bulan." else ""),
                 fontSize = 13.sp,
                 color = c.secondaryLabel
             )
@@ -527,7 +527,7 @@ internal fun CategoryDonutCard(items: List<Pair<String, Long>>, type: TxType) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Total", fontSize = 11.sp, color = c.secondaryLabel)
                     Text(
-                        compactAmount(total),
+                        maskOr(compactAmount(total)),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = c.label,
@@ -617,7 +617,7 @@ internal fun RecurringSection(
             if (monthly > 0) {
                 SectionDivider()
                 Text(
-                    "Tagihan rutin ±${Money.format(monthly)} per bulan",
+                    "Tagihan rutin ±${fmtMoney(monthly)} per bulan",
                     fontSize = 13.sp,
                     color = c.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -668,7 +668,7 @@ internal fun RecurringRow(item: RecurringTx, now: Long, onOpen: () -> Unit, onLo
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                (if (item.txType == TxType.INCOME) "+" else if (item.txType == TxType.EXPENSE) "-" else "") + Money.format(item.amount),
+                (if (item.txType == TxType.INCOME) "+" else if (item.txType == TxType.EXPENSE) "-" else "") + fmtMoney(item.amount),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 color = amountColor(item.txType)

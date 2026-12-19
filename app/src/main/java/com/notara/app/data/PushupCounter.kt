@@ -5,15 +5,36 @@ import kotlin.math.acos
 import kotlin.math.sqrt
 
 /**
- * v2.1: penghitung push up dari pose kamera (diuji unit test, tanpa Android).
+ * Satu frame hasil pembaca pose untuk [PoseRepCounter]. Semua jarak dalam piksel gambar.
  *
- * Dua sinyal, dipakai yang tersedia di tiap frame:
- * 1. Sudut siku (bahu-siku-pergelangan). Turun bila < [DOWN_ANGLE], naik bila > [UP_ANGLE].
- * 2. Bila siku tidak terlihat (HP di lantai di bawah wajah): lebar bahu di gambar.
- *    Makin dekat ke HP (posisi turun) bahu tampak makin lebar dibanding posisi atas.
+ * @param elbowAngle sudut siku (bahu-siku-pergelangan), hanya bila ketiga titik jelas terlihat.
+ * @param shoulderX titik tengah bahu (yang terlihat).
+ * @param shoulderY titik tengah bahu (yang terlihat).
+ * @param upperArm panjang lengan atas (bahu-siku), dipakai sebagai ukuran badan.
+ * @param shoulderSpan jarak bahu kiri-kanan, bila keduanya terlihat.
+ * @param noseX posisi hidung, untuk menolak gerakan yang hanya kepala.
+ * @param noseY posisi hidung.
+ */
+data class PoseFrame(
+    val elbowAngle: Double?,
+    val shoulderX: Double? = null,
+    val shoulderY: Double? = null,
+    val upperArm: Double? = null,
+    val shoulderSpan: Double? = null,
+    val noseX: Double? = null,
+    val noseY: Double? = null
+)
+
+/**
+ * Penghitung push up dari pose kamera (diuji unit test, tanpa Android).
  *
- * Satu push up = turun lalu naik lagi, minimal [MIN_REP_MS] sejak push up sebelumnya
- * dan minimal [MIN_DOWN_MS] di posisi bawah (agar goyangan kecil tidak terhitung).
+ * v2.2: dulu bila siku tidak terlihat dipakai cadangan "lebar bahu", sehingga kepala yang
+ * didekatkan ke HP saja sudah terhitung. Sekarang satu push up harus memenuhi semuanya:
+ * 1. Siku terlihat dan menekuk di bawah [DOWN_ANGLE], lalu lurus lagi di atas [UP_ANGLE].
+ * 2. Badan (bahu) ikut turun: bahu bergeser minimal [MIN_TRAVEL] x panjang lengan atas,
+ *    atau (HP di bawah wajah) bahu tampak melebar minimal [SPAN_GROWTH] kali.
+ * 3. Bukan cuma kepala: bila hidung bergerak jauh lebih banyak daripada bahu, ditolak.
+ * Ditambah minimal [MIN_DOWN_MS] di bawah dan [MIN_REP_MS] antar push up.
  */
 class PoseRepCounter {
     var count = 0
@@ -21,51 +42,108 @@ class PoseRepCounter {
     var isDown = false
         private set
 
+    /** Alasan terakhir sebuah gerakan ditolak, untuk petunjuk di layar. */
+    var lastRejection: Rejection? = null
+        private set
+
+    enum class Rejection { NO_ELBOW, BODY_STILL, HEAD_ONLY }
+
     private var downSince = 0L
     private var lastRep = -MIN_REP_MS
-    private var baseSpan = 0.0
+
+    // Patokan posisi atas (diperbarui selama lengan lurus).
+    private var topX = Double.NaN
+    private var topY = Double.NaN
+    private var topSpan = Double.NaN
+    private var topNoseX = Double.NaN
+    private var topNoseY = Double.NaN
+    private var arm = Double.NaN
+
+    // Gerakan terbesar selama fase turun.
+    private var maxTravel = 0.0
+    private var maxSpanRatio = 1.0
+    private var maxNoseTravel = 0.0
 
     /** Kembalikan true bila frame ini menyelesaikan satu push up. */
-    fun feed(elbowAngle: Double?, shoulderSpan: Double?, timeMs: Long): Boolean {
-        val down: Boolean? = when {
-            elbowAngle != null -> when {
-                elbowAngle < DOWN_ANGLE -> true
-                elbowAngle > UP_ANGLE -> false
-                else -> null
-            }
-            shoulderSpan != null && shoulderSpan > 0 -> spanState(shoulderSpan)
-            else -> null
-        }
-        if (down == null) return false
-        if (down && !isDown) {
-            isDown = true
-            downSince = timeMs
+    fun feed(frame: PoseFrame, timeMs: Long): Boolean {
+        val angle = frame.elbowAngle
+        if (angle == null) {
+            if (!isDown) lastRejection = Rejection.NO_ELBOW
             return false
         }
-        if (!down && isDown) {
+        val down: Boolean? = when {
+            angle < DOWN_ANGLE -> true
+            angle > UP_ANGLE -> false
+            else -> null
+        }
+        if (down == false && !isDown) {
+            rememberTop(frame)
+            return false
+        }
+        if (isDown) trackTravel(frame)
+        if (down == true && !isDown) {
+            if (topY.isNaN() && topSpan.isNaN()) return false // belum pernah terlihat lengan lurus
+            isDown = true
+            downSince = timeMs
+            maxTravel = 0.0
+            maxSpanRatio = 1.0
+            maxNoseTravel = 0.0
+            trackTravel(frame)
+            return false
+        }
+        if (down == false && isDown) {
             isDown = false
-            if (timeMs - downSince >= MIN_DOWN_MS && timeMs - lastRep >= MIN_REP_MS) {
+            val ok = timeMs - downSince >= MIN_DOWN_MS && timeMs - lastRep >= MIN_REP_MS && bodyMoved()
+            rememberTop(frame)
+            if (ok) {
                 lastRep = timeMs
                 count++
+                lastRejection = null
                 return true
             }
         }
         return false
     }
 
-    private fun spanState(span: Double): Boolean? {
-        if (baseSpan <= 0) {
-            baseSpan = span
+    private fun bodyMoved(): Boolean {
+        val travelOk = !arm.isNaN() && arm > 0 && maxTravel >= MIN_TRAVEL * arm
+        val spanOk = maxSpanRatio >= SPAN_GROWTH
+        if (!travelOk && !spanOk) {
+            lastRejection = Rejection.BODY_STILL
             return false
         }
-        // Posisi atas = bahu tampak paling sempit. Patokan pelan-pelan ikut naik
-        // bila HP digeser, dan langsung turun bila ada yang lebih sempit.
-        if (span < baseSpan) baseSpan = span else if (!isDown) baseSpan += (span - baseSpan) * 0.02
-        val ratio = span / baseSpan
-        return when {
-            ratio > SPAN_DOWN -> true
-            ratio < SPAN_UP -> false
-            else -> null
+        // Kepala bergerak jauh, bahu hampir diam: itu anggukan, bukan push up.
+        if (travelOk && !spanOk && maxNoseTravel > 0 && maxTravel < HEAD_RATIO * maxNoseTravel) {
+            lastRejection = Rejection.HEAD_ONLY
+            return false
+        }
+        return true
+    }
+
+    private fun rememberTop(f: PoseFrame) {
+        if (f.shoulderX != null && f.shoulderY != null) {
+            topX = f.shoulderX
+            topY = f.shoulderY
+        }
+        if (f.shoulderSpan != null && f.shoulderSpan > 0) topSpan = f.shoulderSpan
+        if (f.noseX != null && f.noseY != null) {
+            topNoseX = f.noseX
+            topNoseY = f.noseY
+        }
+        if (f.upperArm != null && f.upperArm > 0) {
+            arm = if (arm.isNaN()) f.upperArm else arm + (f.upperArm - arm) * 0.3
+        }
+    }
+
+    private fun trackTravel(f: PoseFrame) {
+        if (f.shoulderX != null && f.shoulderY != null && !topY.isNaN()) {
+            maxTravel = maxOf(maxTravel, distance(f.shoulderX, f.shoulderY, topX, topY))
+        }
+        if (f.shoulderSpan != null && !topSpan.isNaN() && topSpan > 0) {
+            maxSpanRatio = maxOf(maxSpanRatio, f.shoulderSpan / topSpan)
+        }
+        if (f.noseX != null && f.noseY != null && !topNoseY.isNaN()) {
+            maxNoseTravel = maxOf(maxNoseTravel, distance(f.noseX, f.noseY, topNoseX, topNoseY))
         }
     }
 
@@ -74,14 +152,18 @@ class PoseRepCounter {
         isDown = false
         downSince = 0
         lastRep = -MIN_REP_MS
-        baseSpan = 0.0
+        topX = Double.NaN; topY = Double.NaN; topSpan = Double.NaN
+        topNoseX = Double.NaN; topNoseY = Double.NaN; arm = Double.NaN
+        maxTravel = 0.0; maxSpanRatio = 1.0; maxNoseTravel = 0.0
+        lastRejection = null
     }
 
     companion object {
         const val DOWN_ANGLE = 100.0
         const val UP_ANGLE = 150.0
-        const val SPAN_DOWN = 1.28
-        const val SPAN_UP = 1.10
+        const val MIN_TRAVEL = 0.35
+        const val SPAN_GROWTH = 1.2
+        const val HEAD_RATIO = 0.4
         const val MIN_DOWN_MS = 120L
         const val MIN_REP_MS = 450L
 

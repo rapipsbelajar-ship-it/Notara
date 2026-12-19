@@ -179,6 +179,23 @@ kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
 - **Suara sendiri:** nada HP atau file lagu untuk pengingat (bawaan atau per
   pengingat) dan timer fokus.
 
+### Dompet kartu, rincian saldo, Mode online (baru di 2.2)
+- **Keuangan › kartu saldo:** total saldo dengan ikon mata untuk menyembunyikan
+  semua nominal di tab Keuangan, plus tombol Catat dan Transfer.
+- **Dompet bergaya kartu:** tiap dompet tampil sebagai kartu yang bertumpuk.
+  Ketuk kartu yang mengintip untuk memajukannya, geser kartu depan ke samping
+  untuk ganti dompet, ketuk kartu depan untuk lembar **Aktivitas** dompet itu
+  (Catat, Transfer, Rutin, Analitik, riwayat).
+- **Rincian saldo:** saldo awal + uang masuk − uang keluar = saldo akhir, untuk
+  bulan ini, 3 bulan, 6 bulan, atau tahun ini (berakhir di bulan yang dipilih).
+- **Tombol + di tengah menu bawah:** catat transaksi dari tab mana pun (bisa
+  dimatikan di Pengaturan).
+- **Mode online** (Pengaturan › Keuangan & online, bawaan mati): kurs USD, SGD,
+  EUR, MYR, JPY, SAR ke rupiah dan harga emas & perak dunia per gram, tampil di
+  atas Keuangan. Saat offline tampil kurs terakhir beserta jam ambilnya.
+- **Push up kamera lebih ketat:** siku harus terlihat menekuk dan bahu ikut
+  turun; gerakan kepala saja tidak dihitung.
+
 ### Tampilan
 - Desain ala iOS: judul besar yang mengecil jadi bar tembus pandang saat
   digulir, daftar berkelompok membulat, tab bar bawah tembus pandang,
@@ -683,3 +700,15 @@ lalu tiga fitur baru.
 - Daftar situs dewasa: bawaan di kode + daftar unduhan saat build
   (StevenBlack/hosts, ekstensi porn sinfonietta) di assets/blocklist.
 - Pengaturan pemblokir dan PIN kontrol tidak ikut backup.
+
+## Catatan versi 2.2
+
+- Tidak ada perubahan database (tetap versi 7) dan format backup (tetap 7).
+  Pengaturan tampilan keuangan & Mode online disimpan terpisah dan tidak ikut backup.
+- Tidak ada izin baru. Izin INTERNET (sejak 2.0) kini juga dipakai Mode online,
+  hanya bila dinyalakan: GET ke `api.frankfurter.dev` (kurs ECB) dan
+  `cdn.jsdelivr.net` / `currency-api.pages.dev` (kurs + emas/perak). Tanpa data pengguna.
+- Logika murni baru: `FinanceMath.breakdown/walletActivity/periodRange`,
+  `data/RatesParser.kt` (diuji di `Finance22Test`), penghitung push up baru
+  (`PoseFrame`, diuji di `PushupCounterTest`), slot tombol tengah di `GlassMath`.
+- versionCode 15, versionName 2.2. Nama paket dan kunci tanda tangan tidak berubah.

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Manifest Notara. v2.0: izin INTERNET HANYA untuk "Sinkron ke laptop" (server lokal di
-     Wi-Fi rumah yang menyala saat dibuka pengguna). Notara tidak menghubungi server mana pun.
+<!-- Manifest Notara. v2.0: izin INTERNET untuk "Sinkron ke laptop" (server lokal di
+     Wi-Fi rumah yang menyala saat dibuka pengguna).
+     v2.2: juga untuk "Mode online" (bawaan MATI): bila dinyalakan, hanya mengambil kurs
+     mata uang & harga emas/perak (GET ke frankfurter.dev dan jsDelivr). Tanpa data pengguna.
      Sebelum 2.0: TIDAK ada permission INTERNET — aplikasi 100% offline.
      v1.4: backup otomatis Android & transfer antar-perangkat dimatikan
      (allowBackup=false + data_extraction_rules), karena database kini
@@ -37,7 +39,7 @@
     <!-- v2.0: rekam suara di catatan (diminta saat pertama menekan tombol mikrofon). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- v2.0: "Sinkron ke laptop" membuka server kecil di jaringan lokal (Wi-Fi rumah),
-         hanya saat layar Sinkron dibuka dan dinyalakan. Tidak ada koneksi keluar. -->
+         hanya saat layar Sinkron dibuka dan dinyalakan. v2.2: plus "Mode online" (kurs), bila dinyalakan. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- v2.1: hitung push up lewat kamera depan (diminta saat pertama dipakai). Gambar
          hanya dibaca pembaca pose di HP, tidak disimpan atau dikirim. -->

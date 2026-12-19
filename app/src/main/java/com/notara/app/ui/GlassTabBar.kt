@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -118,6 +120,8 @@ fun GlassTabBar(
     backdropOrigin: () -> Offset,
     modifier: Modifier = Modifier,
     longPressEnabled: (Int) -> Boolean = { true },
+    // v2.2: tombol + bulat di tengah bar (null = tidak ada).
+    centerAction: (() -> Unit)? = null,
     onSelect: (Int) -> Unit,
     onLongPress: (Int) -> Unit
 ) {
@@ -125,6 +129,9 @@ fun GlassTabBar(
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val count = tabs.size
+    val center = if (centerAction != null && count >= 2) count / 2 else -1
+    val slots = count + if (center >= 0) 1 else 0
+    val currentCenterAction by rememberUpdatedState(centerAction)
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentLongPressEnabled by rememberUpdatedState(longPressEnabled)
@@ -204,10 +211,10 @@ fun GlassTabBar(
                 .drawBehind {
                     val alpha = (1f - lift.value).coerceIn(0f, 1f)
                     if (alpha > 0.01f && count > 0) {
-                        val tabW = size.width / count
+                        val tabW = size.width / slots
                         val w = tabW - 4.dp.toPx()
                         val h = size.height - 10.dp.toPx()
-                        val cx = ((pos.value + 0.5f) * tabW).coerceIn(w / 2f + 2.dp.toPx(), size.width - w / 2f - 2.dp.toPx())
+                        val cx = ((GlassMath.visualOf(pos.value, center) + 0.5f) * tabW).coerceIn(w / 2f + 2.dp.toPx(), size.width - w / 2f - 2.dp.toPx())
                         drawRoundRect(
                             restPill.copy(alpha = restPill.alpha * alpha),
                             topLeft = Offset(cx - w / 2f, (size.height - h) / 2f),
@@ -220,14 +227,20 @@ fun GlassTabBar(
                     rowLayer.record { this@drawWithContent.drawContent() }
                     drawLayer(rowLayer)
                 }
-                .pointerInput(count, selected) {
+                .pointerInput(count, selected, center) {
                     val slop = viewConfiguration.touchSlop
                     val longTimeout = viewConfiguration.longPressTimeoutMillis
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val width = size.width.toFloat()
-                        val tabW = width / count
-                        val startIndex = GlassMath.indexAt(down.position.x, width, count)
+                        val tabW = width / slots
+                        // -1 = tombol tengah.
+                        val startIndex = GlassMath.tabAtSlot(GlassMath.indexAt(down.position.x, width, slots), center)
+                        fun tabPosAt(x: Float) = GlassMath.tabPosOf(GlassMath.followPosition(x, width, slots), center)
+                        fun hoverAt(x: Float): Int {
+                            val t = GlassMath.tabAtSlot(GlassMath.indexAt(x, width, slots), center)
+                            return if (t >= 0) t else kotlin.math.round(tabPosAt(x)).toInt().coerceIn(0, count - 1)
+                        }
                         pressIndex = startIndex
                         // 0 = ketuk, 1 = geser, 2 = batal
                         var outcome = 0
@@ -252,10 +265,10 @@ fun GlassTabBar(
                         }
                         if (decided == null) {
                             // Ditahan tanpa geser.
-                            if (currentLongPressEnabled(startIndex)) {
+                            if (startIndex < 0 || currentLongPressEnabled(startIndex)) {
                                 pressIndex = -1
                                 haptics.longPress()
-                                currentOnLongPress(startIndex)
+                                if (startIndex < 0) currentCenterAction?.invoke() else currentOnLongPress(startIndex)
                                 // Habiskan sisa gestur sampai jari diangkat.
                                 while (true) {
                                     val event = awaitPointerEvent()
@@ -269,7 +282,11 @@ fun GlassTabBar(
                         }
                         when (outcome) {
                             2 -> pressIndex = -1
-                            0 -> {
+                            0 -> if (startIndex < 0) {
+                                pressIndex = -1
+                                haptics.tap()
+                                currentCenterAction?.invoke()
+                            } else {
                                 pressIndex = -1
                                 if (startIndex != selected) {
                                     haptics.tick()
@@ -291,8 +308,8 @@ fun GlassTabBar(
                                 dragging = true
                                 haptics.tick()
                                 scope.launch { lift.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 420f)) }
-                                scope.launch { pos.animateTo(GlassMath.followPosition(lastX, width, count), FollowSpring) }
-                                var hoverIndex = GlassMath.indexAt(lastX, width, count)
+                                scope.launch { pos.animateTo(tabPosAt(lastX), FollowSpring) }
+                                var hoverIndex = hoverAt(lastX)
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -304,11 +321,11 @@ fun GlassTabBar(
                                     val dt = (change.uptimeMillis - lastTime).coerceAtLeast(1L)
                                     val velocity = (x - lastX) * 1000f / dt
                                     lastX = x; lastTime = change.uptimeMillis
-                                    val target = GlassMath.followPosition(x, width, count)
+                                    val target = tabPosAt(x)
                                     val melt = GlassMath.stretchFor(velocity, tabW)
                                     scope.launch { pos.animateTo(target, FollowSpring) }
                                     scope.launch { stretch.animateTo(melt, spring(dampingRatio = 0.6f, stiffness = 300f)) }
-                                    val idx = GlassMath.indexAt(x, width, count)
+                                    val idx = hoverAt(x)
                                     if (idx != hoverIndex) {
                                         hoverIndex = idx
                                         haptics.tick()
@@ -328,6 +345,7 @@ fun GlassTabBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             tabs.forEachIndexed { index, item ->
+                if (index == center) CenterAddButton(Modifier.weight(1f)) { currentCenterAction?.invoke() }
                 val isSelected = index == selected
                 val tint by animateColorAsState(
                     if (isSelected) c.label else c.secondaryLabel,
@@ -373,7 +391,8 @@ fun GlassTabBar(
                     Text(
                         item.label,
                         color = tint,
-                        fontSize = 10.sp,
+                        fontSize = if (slots > 6) 9.5.sp else 10.sp,
+                        letterSpacing = if (slots > 6) (-0.2).sp else 0.sp,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Clip
@@ -388,8 +407,8 @@ fun GlassTabBar(
                 .matchParentSize()
                 .drawBehind {
                     drawLens(
-                        count = count,
-                        pos = pos.value,
+                        count = slots,
+                        pos = GlassMath.visualOf(pos.value, center),
                         lift = lift.value,
                         stretch = stretch.value,
                         blurred = if (backdrop != null) blurLayer else null,
@@ -399,6 +418,32 @@ fun GlassTabBar(
                     )
                 }
         )
+    }
+}
+
+/** v2.2: tombol + bulat di tengah menu bawah (catat transaksi dari tab mana pun). */
+@Composable
+private fun CenterAddButton(modifier: Modifier, action: () -> Unit) {
+    val c = Ios.colors
+    Box(
+        modifier
+            .fillMaxHeight()
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                onClick(label = "Catat transaksi") { action(); true }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .size(46.dp)
+                .shadow(6.dp, CircleShape, clip = false, ambientColor = c.accent, spotColor = c.accent)
+                .clip(CircleShape)
+                .drawBehind { drawCircle(c.accent) },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+        }
     }
 }
 

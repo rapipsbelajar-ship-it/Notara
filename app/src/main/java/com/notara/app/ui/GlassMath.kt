@@ -37,4 +37,34 @@ object GlassMath {
 
     /** Interpolasi linear kecil (hindari tergantung util Compose). */
     fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
+    // ------------------------------------------------------------ v2.2 tombol tengah
+
+    /**
+     * Dengan tombol + di tengah, bar punya satu slot ekstra di posisi [center] (slot visual).
+     * Tab di kiri tombol memakai slot yang sama, tab di kanan bergeser satu slot.
+     * [center] < 0 berarti tidak ada tombol tengah.
+     */
+    fun slotOfTab(tab: Int, center: Int): Int = if (center < 0 || tab < center) tab else tab + 1
+
+    /** Tab di slot [slot], atau -1 bila slot itu tombol tengah. */
+    fun tabAtSlot(slot: Int, center: Int): Int = when {
+        center < 0 || slot < center -> slot
+        slot == center -> -1
+        else -> slot - 1
+    }
+
+    /** Posisi gelembung (satuan tab) -> posisi visual (satuan slot), melompati tombol tengah. */
+    fun visualOf(pos: Float, center: Int): Float = when {
+        center < 0 || pos <= center - 1f -> pos
+        pos >= center.toFloat() -> pos + 1f
+        else -> (center - 1f) + (pos - (center - 1f)) * 2f
+    }
+
+    /** Kebalikan [visualOf]: posisi visual (slot) -> posisi gelembung (satuan tab). */
+    fun tabPosOf(visual: Float, center: Int): Float = when {
+        center < 0 || visual <= center - 1f -> visual
+        visual >= center + 1f -> visual - 1f
+        else -> (center - 1f) + (visual - (center - 1f)) / 2f
+    }
 }

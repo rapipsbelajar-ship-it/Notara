@@ -957,6 +957,9 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     var eventCreate by remember { mutableIntStateOf(0) }
     var financeCreate by remember { mutableIntStateOf(0) }
     var financeCreateType by remember { mutableStateOf(TxType.EXPENSE) }
+    // v2.2: tombol + di tengah menu bawah (bisa dimatikan di Pengaturan).
+    val financeUiVersion by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
+    val centerAddOn = remember(financeUiVersion) { com.notara.app.finance.FinanceUiPrefs.centerAdd(context) }
     // Isi aplikasi baru disusun setelah kunci pertama kali dibuka.
     var everUnlocked by rememberSaveable { mutableStateOf(!locked) }
     var lastCrash by remember { mutableStateOf(vm.readLastCrash()) }
@@ -1211,6 +1214,14 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                     modifier = Modifier.align(Alignment.BottomCenter),
                     // Hari ini & Diri tidak punya aksi "buat baru" (tahan = mulai geser).
                     longPressEnabled = { TabScreens.getOrNull(it) in setOf(0, 1, 2, 3) },
+                    // v2.2: tombol + di tengah = catat transaksi dari tab mana pun.
+                    centerAction = if (centerAddOn) ({
+                        searchOpen = false
+                        settingsOpen = false
+                        tab = MainActivity.SCREEN_FINANCE
+                        financeCreateType = TxType.EXPENSE
+                        financeCreate++
+                    }) else null,
                     onSelect = { index -> tab = TabScreens.getOrElse(index) { MainActivity.SCREEN_TODAY } },
                     onLongPress = { index ->
                         // Tekan lama ikon tab = buat item baru di tab itu.

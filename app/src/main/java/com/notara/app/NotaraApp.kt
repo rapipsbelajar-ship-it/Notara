@@ -26,6 +26,8 @@ class NotaraApp : Application() {
         // alarm tepat waktu tetap ditangani AlarmManager.
         Handler(Looper.getMainLooper()).postDelayed({
             runCatching { RescheduleWorker.enqueue(this) }
+            // v2.2: Mode online (kurs) hanya dijadwalkan bila dinyalakan pengguna.
+            runCatching { com.notara.app.finance.OnlineRates.schedule(this) }
             // v1.6: jadwal backup otomatis & bersihkan file foto sementara.
             // v1.9: di thread latar (membaca kunci Keystore bisa lambat di HP murah).
             Thread {

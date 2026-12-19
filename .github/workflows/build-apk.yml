@@ -50,6 +50,19 @@ jobs:
             echo "Daftar tambahan tidak bisa diunduh; memakai daftar bawaan saja"
           fi
 
+      # v2.2: cek sumber kurs "Mode online" (hanya info, tidak menggagalkan build).
+      # Di HP, kurs diambil langsung dari alamat yang sama, hanya bila Mode online dinyalakan.
+      - name: Cek sumber kurs Mode online
+        continue-on-error: true
+        run: |
+          echo "== ECB (frankfurter.dev)"
+          curl -fsS --max-time 30 "https://api.frankfurter.dev/v1/latest?base=USD&symbols=IDR,SGD,EUR,MYR,JPY" || echo "frankfurter.dev gagal"
+          echo
+          echo "== currency-api (jsDelivr): IDR per USD, USD per gram emas & perak"
+          curl -fsS --max-time 30 "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json" -o /tmp/usd.json \
+            && python3 -c "import json; d=json.load(open('/tmp/usd.json')); u=d['usd']; print(d['date'], 'IDR/USD', u['idr'], 'emas USD/gr', round(1/u['xau']/31.1034768,2), 'emas Rp/gr', round(u['idr']/u['xau']/31.1034768), 'perak Rp/gr', round(u['idr']/u['xag']/31.1034768))" \
+            || echo "currency-api gagal"
+
       # Unit test (PBKDF2, kalender, backup, keuangan, pembaca notifikasi e-wallet)
       # ikut jalan: bila ada yang gagal, APK tidak dipublikasikan.
       - name: Build release APK + unit test

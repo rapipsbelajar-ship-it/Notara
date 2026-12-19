@@ -33,4 +33,23 @@ class GlassMathTest {
         assertEquals(0.38f, GlassMath.stretchFor(100_000f, 100f), 1e-4f)
         assertEquals(slow, GlassMath.stretchFor(-200f, 100f), 1e-4f)
     }
+
+    @Test
+    fun centerButtonSlots() {
+        // 6 tab + tombol tengah di slot 3.
+        assertEquals(2, GlassMath.slotOfTab(2, 3))
+        assertEquals(4, GlassMath.slotOfTab(3, 3))
+        assertEquals(6, GlassMath.slotOfTab(5, 3))
+        assertEquals(-1, GlassMath.tabAtSlot(3, 3))
+        assertEquals(3, GlassMath.tabAtSlot(4, 3))
+        assertEquals(2, GlassMath.tabAtSlot(2, 3))
+        assertEquals(5, GlassMath.slotOfTab(5, -1))
+        // Gelembung melompati tombol tengah dan bolak-balik konsisten.
+        assertEquals(2f, GlassMath.visualOf(2f, 3), 0.0001f)
+        assertEquals(4f, GlassMath.visualOf(3f, 3), 0.0001f)
+        assertEquals(3f, GlassMath.visualOf(2.5f, 3), 0.0001f)
+        for (p in listOf(0f, 1.3f, 2f, 2.25f, 2.5f, 2.9f, 3f, 4.4f, 5f)) {
+            assertEquals(p, GlassMath.tabPosOf(GlassMath.visualOf(p, 3), 3), 0.0001f)
+        }
+    }
 }

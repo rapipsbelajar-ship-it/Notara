@@ -264,7 +264,7 @@ internal fun SavingsSection(
             if (active.size > 1) {
                 SectionDivider()
                 Text(
-                    "Terkumpul ${Money.format(saved)} dari ${Money.format(target)}",
+                    "Terkumpul ${fmtMoney(saved)} dari ${fmtMoney(target)}",
                     fontSize = 13.sp,
                     color = c.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -309,7 +309,7 @@ private fun GoalRow(p: SavingsMath.Progress, onOpen: () -> Unit, onDeposit: (() 
             ProgressBar(p.fraction, if (p.reached) c.green else color)
             Spacer(Modifier.height(3.dp))
             Text(
-                "${Money.format(p.saved)} dari ${Money.format(p.goal.targetAmount)}",
+                "${fmtMoney(p.saved)} dari ${fmtMoney(p.goal.targetAmount)}",
                 fontSize = 12.sp,
                 color = c.secondaryLabel
             )
@@ -722,11 +722,11 @@ internal fun DebtSection(
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Utang saya", fontSize = 13.sp, color = c.secondaryLabel)
-                    Text(Money.format(totals.owe), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (totals.owe > 0) c.red else c.label)
+                    Text(fmtMoney(totals.owe), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (totals.owe > 0) c.red else c.label)
                 }
                 Column(Modifier.weight(1f)) {
                     Text("Piutang", fontSize = 13.sp, color = c.secondaryLabel)
-                    Text(Money.format(totals.lend), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (totals.lend > 0) c.green else c.label)
+                    Text(fmtMoney(totals.lend), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (totals.lend > 0) c.green else c.label)
                 }
             }
             open.take(4).forEach { st ->
@@ -778,7 +778,7 @@ private fun DebtRow(st: DebtMath.Status, onOpen: () -> Unit, onPay: (() -> Unit)
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                Money.format(if (st.settled) st.debt.amount else st.remaining),
+                fmtMoney(if (st.settled) st.debt.amount else st.remaining),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (st.settled) c.secondaryLabel else c.label

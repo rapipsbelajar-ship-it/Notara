@@ -271,6 +271,25 @@ fun FinanceScreen(
     var showWalletReturn by rememberSaveable { mutableStateOf(false) }
     var createWallet by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // v2.2: sembunyikan saldo, dompet kartu, rincian saldo, dan kurs Mode online.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val uiVersion by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
+    val hideAmounts = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.hideAmounts(context) }
+    val onlineMode = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.onlineMode(context) }
+    val rates = remember(uiVersion) { com.notara.app.finance.OnlineRates.snapshot(context) }
+    val ratesError = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.ratesError(context) }
+    var ratesLoading by remember { mutableStateOf(false) }
+    var ratesForce by remember { mutableStateOf(0) }
+    LaunchedEffect(onlineMode, ratesForce) {
+        if (onlineMode) {
+            ratesLoading = true
+            com.notara.app.finance.OnlineRates.refresh(context, force = ratesForce > 0)
+            ratesLoading = false
+        }
+    }
+    var walletDetail by rememberSaveable { mutableStateOf<String?>(null) }
+    var breakdownPeriod by rememberSaveable { mutableStateOf(FinanceMath.Period.MONTH) }
+
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         vm.refreshAccess()
         val since = System.currentTimeMillis() - walletLaunchAt
@@ -344,7 +363,9 @@ fun FinanceScreen(
         }.sortedByDescending { it.occurredAt }
     }
     val shownGroups = remember(shownTx) { shownTx.groupBy { Fmt.capitalized(Fmt.relativeDay(it.occurredAt)) } }
-    val wallets = remember(confirmed) { FinanceMath.walletBalances(confirmed).filter { it.second != 0L } }
+    val walletCardList = remember(confirmed, month) { walletCards(confirmed, month, monthEnd) }
+    val breakdownRange = FinanceMath.periodRange(breakdownPeriod, month)
+    val breakdown = remember(confirmed, breakdownRange) { FinanceMath.breakdown(confirmed, breakdownRange.first, breakdownRange.second) }
     val categoryType = if (filter == 2) TxType.INCOME else TxType.EXPENSE
     val categories = remember(confirmed, categoryType, month) { FinanceMath.categoryTotals(confirmed, categoryType, month, monthEnd) }
     val isCurrentMonth = month == FinanceMath.monthStart(System.currentTimeMillis())
@@ -368,9 +389,10 @@ fun FinanceScreen(
     }
     fun knownCategories(type: TxType) = knownCategoryMap[type].orEmpty()
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalHideAmounts provides hideAmounts) {
     LargeTitleScreen(
         title = "Keuangan",
-        subtitle = if (pending.isNotEmpty()) "${pending.size} transaksi perlu dicek" else "Saldo ${Money.format(balance)}",
+        subtitle = if (pending.isNotEmpty()) "${pending.size} transaksi perlu dicek" else "Saldo ${if (hideAmounts) "Rp $AmountMask" else Money.format(balance)}",
         bottomPadding = bottomPadding + 56.dp,
         trailing = {
             BarIconButton(Icons.Filled.Search, "Cari di semua data", onClick = onSearch)
@@ -382,6 +404,11 @@ fun FinanceScreen(
             BarIconButton(Icons.Filled.AddCircle, "Transaksi baru") { creating = TxType.EXPENSE }
         }
     ) {
+        if (onlineMode) {
+            item(key = "rates") {
+                RatesStrip(rates, ratesError, ratesLoading, onRefresh = { ratesForce++ })
+            }
+        }
         item(key = "month") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -409,7 +436,39 @@ fun FinanceScreen(
         }
 
         item(key = "summary") {
-            SummaryCard(balance = balance, summary = summary, isCurrentMonth = isCurrentMonth)
+            BalanceHeroCard(
+                walletCount = walletCardList.size,
+                balance = balance,
+                summary = summary,
+                isCurrentMonth = isCurrentMonth,
+                hidden = hideAmounts,
+                onToggleHidden = {
+                    haptics.tick()
+                    com.notara.app.finance.FinanceUiPrefs.setHideAmounts(context, !hideAmounts)
+                },
+                onRecord = { creating = TxType.EXPENSE },
+                onTransfer = { creating = TxType.TRANSFER }
+            )
+        }
+
+        if (walletCardList.isNotEmpty()) {
+            item(key = "wallet-stack-h") { SectionHeader("Dompet · ketuk kartu untuk aktivitasnya") }
+            item(key = "wallet-stack") {
+                WalletStack(walletCardList, onOpen = { haptics.tap(); walletDetail = it })
+            }
+            item(key = "wallet-stack-f") {
+                Text(
+                    "Geser kartu depan ke samping untuk ganti dompet. Saldo dihitung dari transaksi yang kamu catat; tambahkan \"Saldo awal\" sebagai pemasukan agar sama dengan saldo aslinya.",
+                    fontSize = 13.sp,
+                    color = c.secondaryLabel,
+                    modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp)
+                )
+            }
+        }
+
+        item(key = "breakdown-h") { SectionHeader("Rincian saldo") }
+        item(key = "breakdown") {
+            BalanceBreakdownCard(breakdown, breakdownPeriod, breakdownRange, onPeriod = { haptics.tick(); breakdownPeriod = it })
         }
 
         item(key = "tools") {
@@ -562,34 +621,6 @@ fun FinanceScreen(
             }
         }
 
-        if (wallets.isNotEmpty() && filter == 0) {
-            item(key = "wallet-h") { SectionHeader("Saldo per dompet") }
-            itemsIndexed(wallets, key = { _, p -> "w-${p.first}" }) { index, (name, sum) ->
-                val (icon, color) = walletIcon(name)
-                IosRow(
-                    title = name,
-                    icon = icon,
-                    iconColor = color,
-                    trailing = {
-                        Text(
-                            Money.format(sum),
-                            fontSize = 17.sp,
-                            color = if (sum < 0) c.red else c.label
-                        )
-                    },
-                    modifier = Modifier.groupedCell(index, wallets.size, dividerInset = 59.dp)
-                )
-            }
-            item(key = "wallet-f") {
-                Text(
-                    "Saldo dihitung dari transaksi yang kamu catat. Tambahkan \"Saldo awal\" sebagai pemasukan agar sama dengan saldo aslinya.",
-                    fontSize = 13.sp,
-                    color = c.secondaryLabel,
-                    modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
-                )
-            }
-        }
-
         if (txsOrNull != null && shownTx.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
@@ -605,7 +636,7 @@ fun FinanceScreen(
                 SectionHeader(day, Modifier.animateItem()) {
                     val net = FinanceMath.dayNet(items)
                     if (net != 0L) {
-                        Text(Money.format(net, withSign = true), fontSize = 13.sp, color = c.secondaryLabel)
+                        Text(fmtMoney(net, withSign = true), fontSize = 13.sp, color = c.secondaryLabel)
                     }
                 }
             }
@@ -648,6 +679,39 @@ fun FinanceScreen(
                 Text("Transaksi Baru", color = c.accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+
+    }
+
+    walletCardList.firstOrNull { it.name == walletDetail }?.let { card ->
+        WalletDetailSheet(
+            card = card,
+            confirmed = confirmed,
+            recurring = recurring,
+            monthStart = month,
+            hidden = hideAmounts,
+            onRecord = { walletDetail = null; createWallet = card.name; creating = TxType.EXPENSE },
+            onTransfer = { walletDetail = null; createWallet = card.name; creating = TxType.TRANSFER },
+            onNewRecurring = {
+                walletDetail = null
+                openRecurring(
+                    RecurringTx(
+                        name = "",
+                        amount = 0L,
+                        wallet = card.name,
+                        anchorAt = 0L,
+                        nextDueAt = RecurringMath.nextAfter(System.currentTimeMillis(), RepeatType.MONTHLY, System.currentTimeMillis())
+                            ?: FinanceMath.addMonths(FinanceMath.monthStart(System.currentTimeMillis()), 1)
+                    )
+                )
+            },
+            onOpenRecurring = { walletDetail = null; openRecurring(it) },
+            onOpenTx = { walletDetail = null; setEditing(it) },
+            onDismiss = { walletDetail = null }
+        )
+    }
+    if (walletDetail != null && txsOrNull != null && walletCardList.none { it.name == walletDetail }) {
+        LaunchedEffect(walletDetail) { walletDetail = null }
     }
 
     val editorType = creating
@@ -938,69 +1002,6 @@ fun FinanceScreen(
 }
 
 @Composable
-private fun SummaryCard(balance: Long, summary: FinanceMath.Summary, isCurrentMonth: Boolean) {
-    val c = Ios.colors
-    Column(
-        Modifier
-            .padding(horizontal = 16.dp)
-            .padding(top = 4.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(cellColor())
-            .padding(16.dp)
-    ) {
-        Text("Saldo", fontSize = 15.sp, color = c.secondaryLabel)
-        Text(
-            Money.format(balance),
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (balance < 0) c.red else c.label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SummaryCell("Pemasukan", summary.income, Icons.Filled.ArrowDownward, c.green, Modifier.weight(1f))
-            SummaryCell("Pengeluaran", summary.expense, Icons.Filled.ArrowUpward, c.red, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            (if (isCurrentMonth) "Selisih bulan ini " else "Selisih bulan itu ") + Money.format(summary.net, withSign = true),
-            fontSize = 14.sp,
-            color = if (summary.net < 0) c.red else c.secondaryLabel
-        )
-    }
-}
-
-@Composable
-private fun SummaryCell(label: String, amount: Long, icon: ImageVector, color: Color, modifier: Modifier) {
-    val c = Ios.colors
-    Row(
-        modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(c.fill)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(28.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
-        }
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text(label, fontSize = 12.sp, color = c.secondaryLabel, maxLines = 1)
-            Text(
-                Money.format(amount),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = c.label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
 private fun CategoryRow(name: String, type: TxType, amount: Long, fraction: Float, modifier: Modifier) {
     val c = Ios.colors
     val (icon, color) = categoryStyle(name, type)
@@ -1016,7 +1017,7 @@ private fun CategoryRow(name: String, type: TxType, amount: Long, fraction: Floa
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, fontSize = 16.sp, color = c.label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(Money.format(amount), fontSize = 16.sp, color = c.label)
+                Text(fmtMoney(amount), fontSize = 16.sp, color = c.label)
             }
             Spacer(Modifier.height(5.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1077,7 +1078,7 @@ private fun TxRow(
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(signedLabel(tx), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = amountColor(tx.txType))
+                    Text(maskOr(signedLabel(tx)), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = amountColor(tx.txType))
                     if (tx.isAuto) {
                         Text("otomatis", fontSize = 11.sp, color = c.tertiaryLabel)
                     } else if (tx.isRecurring) {
@@ -1126,7 +1127,7 @@ private fun PendingRow(
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        signedLabel(tx),
+                        maskOr(signedLabel(tx)),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = amountColor(tx.txType)
@@ -1203,7 +1204,7 @@ private fun TxEditorSheet(
     }
     var category by rememberSaveable { mutableStateOf(seed?.category?.ifBlank { null } ?: FinanceCatalog.defaultCategory(seed?.txType ?: initialType)) }
     var wallet by rememberSaveable { mutableStateOf(seed?.wallet?.ifBlank { null } ?: initialWallet ?: "Tunai") }
-    var toWallet by rememberSaveable { mutableStateOf(seed?.toWallet?.ifBlank { null } ?: "GoPay") }
+    var toWallet by rememberSaveable { mutableStateOf(seed?.toWallet?.ifBlank { null } ?: if ((seed?.wallet?.ifBlank { null } ?: initialWallet).equals("GoPay", true)) "Tunai" else "GoPay") }
     var note by rememberSaveable { mutableStateOf(seed?.note ?: "") }
     var occurredAt by rememberSaveable { mutableStateOf(seed?.occurredAt ?: System.currentTimeMillis()) }
     var prompt by remember { mutableStateOf<String?>(null) } // "category" / "wallet" / "toWallet"

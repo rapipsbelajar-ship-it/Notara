@@ -34,6 +34,9 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Timer
@@ -301,6 +304,55 @@ fun SettingsScreen(
                             onCheckedChange = { vm.setGlassBlur(it) },
                             enabled = GlassBar.blurSupported
                         )
+                    }
+                )
+            }
+        }
+
+        // v2.2: Keuangan & Mode online.
+        item(key = "finance22") {
+            val finVersion by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
+            val online = remember(finVersion) { com.notara.app.finance.FinanceUiPrefs.onlineMode(context) }
+            val centerAdd = remember(finVersion) { com.notara.app.finance.FinanceUiPrefs.centerAdd(context) }
+            val hideAmounts = remember(finVersion) { com.notara.app.finance.FinanceUiPrefs.hideAmounts(context) }
+            IosSection(
+                header = "Keuangan & online",
+                footer = "Mode online mati dari awal. Bila dinyalakan, Notara hanya mengambil kurs mata uang (data ECB lewat frankfurter.dev) dan harga emas & perak dunia (currency-api lewat jsDelivr) sekitar tiap 6 jam dan saat tab Keuangan dibuka. Tidak ada catatan, transaksi, atau data lain yang dikirim; server itu hanya melihat permintaan biasa dari HP-mu, seperti saat membuka situs. Saat mati, kurs tersimpan dihapus."
+            ) {
+                IosRow(
+                    title = "Mode online",
+                    subtitle = "Kurs USD, SGD, EUR, MYR, JPY, SAR ke rupiah, plus emas & perak per gram",
+                    icon = Icons.Filled.Public,
+                    iconColor = c.blue,
+                    trailing = {
+                        IosSwitch(
+                            checked = online,
+                            onCheckedChange = { on ->
+                                com.notara.app.finance.FinanceUiPrefs.setOnlineMode(context, on)
+                                if (!on) com.notara.app.finance.FinanceUiPrefs.clearRates(context)
+                                runCatching { com.notara.app.finance.OnlineRates.schedule(context) }
+                            }
+                        )
+                    }
+                )
+                SectionDivider(56.dp)
+                IosRow(
+                    title = "Tombol + di menu bawah",
+                    subtitle = "Catat transaksi dari tab mana pun",
+                    icon = Icons.Filled.AddCircle,
+                    iconColor = c.accent,
+                    trailing = {
+                        IosSwitch(checked = centerAdd, onCheckedChange = { com.notara.app.finance.FinanceUiPrefs.setCenterAdd(context, it) })
+                    }
+                )
+                SectionDivider(56.dp)
+                IosRow(
+                    title = "Sembunyikan nominal",
+                    subtitle = "Saldo di tab Keuangan jadi titik-titik. Bisa juga lewat ikon mata.",
+                    icon = Icons.Filled.VisibilityOff,
+                    iconColor = c.gray,
+                    trailing = {
+                        IosSwitch(checked = hideAmounts, onCheckedChange = { com.notara.app.finance.FinanceUiPrefs.setHideAmounts(context, it) })
                     }
                 )
             }
