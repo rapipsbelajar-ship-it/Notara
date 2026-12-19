@@ -138,6 +138,7 @@ fun SelfScreen(
 
     LargeTitleScreen(
         title = "Diri",
+        modifier = Modifier.imePadding(),
         subtitle = if (section == 0) "Jurnal & mood" else "Kebiasaan harian",
         bottomPadding = bottomPadding,
         trailing = { BarIconButton(Icons.Filled.Settings, "Pengaturan") { onOpenSettings() } }
@@ -244,7 +245,7 @@ private fun JournalSection(vm: SelfViewModel, todayKey: Int) {
                         textStyle = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, color = c.label),
                         cursorBrush = SolidColor(c.accent),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.fillMaxWidth().imePadding()
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }

@@ -172,6 +172,7 @@ fun TodayScreen(
 
     LargeTitleScreen(
         title = "Hari ini",
+        modifier = Modifier.imePadding(),
         subtitle = Fmt.capitalized(Fmt.fullDate(dayStart)),
         bottomPadding = bottomPadding,
         trailing = {
