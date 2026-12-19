@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manifest Notara. Catatan: TIDAK ada permission INTERNET — aplikasi 100% offline.
+     v1.4: backup otomatis Android & transfer antar-perangkat dimatikan
+     (allowBackup=false + data_extraction_rules), karena database kini
+     terenkripsi dengan kunci Keystore yang tidak ikut pindah perangkat.
+     Backup tetap lewat Export JSON di Pengaturan. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Notifikasi pengingat (Android 13+ meminta izin runtime). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Alarm tepat waktu untuk pengingat. Di Android 14 izin ini harus
+         diaktifkan manual oleh pengguna di Pengaturan bila ditolak sistem;
+         aplikasi punya fallback alarm tidak-exact (lihat ReminderScheduler). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Jadwal ulang pengingat setelah perangkat restart. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Getar saat notifikasi muncul. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Biometrik opsional untuk kunci aplikasi. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <application
+        tools:targetApi="31"
+        android:name=".NotaraApp"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Notara">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Layar laporan crash (stack trace yang bisa disalin pengguna). -->
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
+        <!-- Penerima alarm pengingat + aksi snooze dari notifikasi. -->
+        <receiver
+            android:name=".reminder.ReminderReceiver"
+            android:exported="false" />
+
+        <!-- Jadwal ulang semua pengingat setelah reboot / update aplikasi. -->
+        <receiver
+            android:name=".reminder.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Widget 1x1: jumlah pengingat hari ini. -->
+        <receiver
+            android:name=".widget.ReminderWidgetSmall"
+            android:exported="false"
+            android:label="Pengingat hari ini (kecil)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_small_info" />
+        </receiver>
+
+        <!-- Widget 4x2: daftar pengingat hari ini. -->
+        <receiver
+            android:name=".widget.ReminderWidgetLarge"
+            android:exported="false"
+            android:label="Pengingat hari ini">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_large_info" />
+        </receiver>
+    </application>
+</manifest>

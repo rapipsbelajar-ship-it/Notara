@@ -1,0 +1,131 @@
+package com.notara.app.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.widget.RemoteViews
+import com.notara.app.MainActivity
+import com.notara.app.R
+import com.notara.app.data.AppDatabase
+import com.notara.app.data.CalendarMath
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import kotlin.concurrent.thread
+
+/** Satu baris agenda widget: jam + judul. */
+private data class WidgetItem(val time: Long, val title: String, val allDay: Boolean)
+
+/**
+ * Agenda hari ini (00.00–23.59 waktu setempat): pengingat aktif + acara
+ * kalender v1.4 (termasuk acara berulang). Pengingat milik acara tidak
+ * ditampilkan dua kali.
+ */
+private fun todaysItems(context: Context): List<WidgetItem> {
+    val start = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }
+    val end = (start.clone() as Calendar).apply {
+        set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59)
+    }
+    val database = AppDatabase.get(context)
+    val events = runCatching { database.eventDao().getAllBlocking() }.getOrDefault(emptyList())
+    val eventReminderIds = events.mapNotNull { it.reminderId }.toSet()
+    val reminders = database.reminderDao()
+        .getBetweenBlocking(start.timeInMillis, end.timeInMillis)
+        .filter { it.id !in eventReminderIds }
+        .map { WidgetItem(it.triggerAt, it.title, false) }
+    val eventItems = events.flatMap { event ->
+        CalendarMath.occurrences(
+            event.startAt, event.durationMillis, event.repeatType,
+            start.timeInMillis, end.timeInMillis + 1
+        ).map { WidgetItem(it, event.title, event.allDay) }
+    }
+    return (reminders + eventItems).sortedWith(compareBy({ !it.allDay }, { it.time }))
+}
+
+/** PendingIntent untuk membuka aplikasi saat widget diketuk. */
+private fun openAppIntent(context: Context): PendingIntent {
+    val intent = Intent(context, MainActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+    }
+    return PendingIntent.getActivity(
+        context, 0, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+}
+
+/** Widget 1x1: jumlah agenda (pengingat + acara) hari ini. */
+class ReminderWidgetSmall : AppWidgetProvider() {
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        // Query database di thread latar agar tidak memblokir UI sistem.
+        thread {
+            val count = runCatching { todaysItems(context).size }.getOrDefault(0)
+            appWidgetIds.forEach { id ->
+                val views = RemoteViews(context.packageName, R.layout.widget_small).apply {
+                    setTextViewText(R.id.widget_count, count.toString())
+                    setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
+                }
+                appWidgetManager.updateAppWidget(id, views)
+            }
+        }
+    }
+}
+
+/** Widget 4x2: daftar agenda hari ini (maks. 4 baris). */
+class ReminderWidgetLarge : AppWidgetProvider() {
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        thread {
+            val items = runCatching { todaysItems(context) }
+                .getOrDefault(emptyList())
+            val timeFormat = SimpleDateFormat("HH:mm", Locale("id", "ID"))
+            val text = if (items.isEmpty()) {
+                "Tidak ada agenda hari ini"
+            } else {
+                items.take(4).joinToString("\n") {
+                    val time = if (it.allDay) "Hari ini" else timeFormat.format(it.time)
+                    "$time  ${it.title.ifBlank { "(Tanpa judul)" }}"
+                }
+            }
+            appWidgetIds.forEach { id ->
+                val views = RemoteViews(context.packageName, R.layout.widget_large).apply {
+                    setTextViewText(R.id.widget_list, text)
+                    setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
+                }
+                appWidgetManager.updateAppWidget(id, views)
+            }
+        }
+    }
+}
+
+/** Minta sistem menyegarkan kedua widget (dipanggil setelah data berubah). */
+object WidgetUpdater {
+    fun updateAll(context: Context) {
+        runCatching {
+        val manager = AppWidgetManager.getInstance(context)
+        listOf(ReminderWidgetSmall::class.java, ReminderWidgetLarge::class.java)
+            .forEach { widgetClass ->
+                val ids = manager.getAppWidgetIds(ComponentName(context, widgetClass))
+                if (ids.isNotEmpty()) {
+                    val intent = Intent(context, widgetClass).apply {
+                        action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                    }
+                    context.sendBroadcast(intent)
+                }
+            }
+        }
+    }
+}

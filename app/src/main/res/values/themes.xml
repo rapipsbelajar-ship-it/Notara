@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tema dasar; tampilan utama diatur Compose (tema ala iOS di ui/Theme.kt). -->
+<resources>
+    <style name="Theme.Notara" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Hindari kilatan putih sebelum frame Compose pertama. -->
+        <item name="android:windowBackground">@color/notara_window_background</item>
+    </style>
+</resources>

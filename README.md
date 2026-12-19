@@ -1,2 +1,341 @@
 # Notara
-Note app
+
+Aplikasi Android native (Kotlin + Jetpack Compose) untuk catatan, pengingat,
+dan kalender pribadi. Semua data disimpan **lokal** di perangkat dalam
+database terenkripsi (Room + SQLCipher). Aplikasi tidak meminta izin internet
+dan tidak mengirim data ke mana pun.
+
+## Fitur
+
+### Catatan
+- Tambah, edit, hapus catatan dengan judul, isi, kategori, folder, tag, dan
+  sematkan (catatan tersemat tampil paling atas).
+- Editor ala Notes iPhone: mode baca dengan checklist yang bisa diketuk,
+  ketuk isi untuk mengedit, simpan otomatis saat kembali, bar format di atas
+  keyboard (judul, tebal, miring, coret, daftar, checklist, kutipan, kode),
+  daftar otomatis berlanjut saat menekan Enter, dan lembar Info (kategori,
+  folder, tag, sematkan, tanggal, jumlah kata).
+- Isi mendukung markdown sederhana: `# judul`, `**tebal**`, `*miring*`,
+  `~~coret~~`, `` `kode` ``, daftar `- item`, kutipan `> teks`, dan checklist
+  `- [ ] tugas` / `- [x] selesai`.
+- Pencarian ke judul, isi, kategori, folder, dan tag; chip filter
+  (Semua, Disematkan, kategori/folder/tag).
+- Geser baris ke kanan untuk menyematkan, ke kiri untuk hapus/bagikan; tekan
+  lama untuk menu cepat.
+
+### Pengingat
+- Judul, keterangan, tanggal, jam (kalender dan roda jam di tempat),
+  pengulangan (sekali, harian, mingguan, bulanan, tahunan), dan kaitan ke
+  catatan.
+- Daftar pintar ala Pengingat iPhone: Hari ini, Terjadwal, Semua, Selesai.
+- Ketuk lingkaran untuk menandai selesai; geser untuk tunda 1 jam atau hapus;
+  tekan lama untuk tunda 10 menit / 1 jam.
+- Notifikasi bersuara + getar dengan tombol **Tunda 5 / 10 / 30 menit**.
+- Dijadwalkan dengan AlarmManager (exact alarm bila diizinkan, fallback
+  otomatis bila tidak), dijadwal ulang setelah reboot, dan dicek berkala oleh
+  WorkManager.
+
+### Kalender (baru di 1.4)
+- Tampilan **Bulan** (geser kiri/kanan, titik warna per hari, ketuk dua kali
+  untuk membuat acara), **Minggu** (strip minggu + garis waktu harian dengan
+  garis "sekarang"; ketuk jam kosong untuk membuat acara), dan **Daftar**
+  (agenda 60 hari ke depan).
+- Acara: judul, lokasi, sepanjang hari, mulai, waktu selesai opsional,
+  pengulangan, peringatan (notifikasi lewat sistem pengingat yang sama, bisa
+  ditunda), warna, dan catatan. Geser untuk hapus, tekan lama untuk
+  edit/duplikat/hapus.
+- Pengingat biasa ikut tampil di kalender.
+
+### Tampilan
+- Desain ala iOS: judul besar yang mengecil jadi bar tembus pandang saat
+  digulir, daftar berkelompok membulat, tab bar bawah tembus pandang,
+  lembar (bottom sheet), menu tekan lama, getar halus (haptic), dan animasi
+  pegas. Terinspirasi aplikasi Notes, Pengingat, dan Kalender iPhone tanpa
+  memakai aset atau merek Apple.
+- 4 tab: **Catatan**, **Pengingat**, **Kalender**, **Pengaturan**. Tekan lama
+  ikon tab Catatan/Pengingat/Kalender untuk langsung membuat item baru.
+- Tema terang/gelap/ikuti sistem dan 7 pilihan warna aksen.
+- Widget layar utama 1×1 (jumlah agenda hari ini) dan 4×2 (daftar pengingat
+  dan acara hari ini).
+
+### Data & keamanan
+- Database dienkripsi SQLCipher; kuncinya dibungkus kunci Android Keystore
+  yang tidak bisa diambil dari perangkat.
+- Kunci aplikasi opsional dengan PIN 4 atau 6 digit (hash PBKDF2-HMAC-SHA256,
+  120.000 putaran, salt acak) dan buka dengan sidik jari/wajah. Setelah 5 kali
+  salah ada jeda bertahap (30 detik sampai 15 menit).
+- Saat PIN aktif: isi aplikasi tidak bisa di-screenshot dan tersembunyi di
+  daftar aplikasi terbaru (FLAG_SECURE), dan aplikasi terkunci lagi setelah
+  1 menit di latar.
+- Backup otomatis Android (cloud & transfer perangkat) dimatikan.
+- Export dan import backup `.json` lewat pemilih file sistem
+  (Pengaturan → Data). Import **mengganti** semua data saat ini.
+- Pengaturan → Tentang menampilkan status enkripsi, log diagnostik, dan
+  laporan crash terakhir.
+
+## Teknologi
+
+| Bagian | Pilihan |
+| --- | --- |
+| Bahasa | Kotlin 2.0.20 |
+| UI | Jetpack Compose (BOM 2024.09.03) + komponen ala iOS buatan sendiri |
+| Arsitektur | ViewModel + StateFlow, `collectAsStateWithLifecycle` |
+| Database | Room 2.6.1 + SQLCipher 4.10.0 (schema diekspor ke `app/schemas/`) |
+| Pengingat | AlarmManager + WorkManager 2.9.1 |
+| Biometrik | AndroidX Biometric 1.1.0 |
+| minSdk / targetSdk | 24 (Android 7.0) / 34 (Android 14) |
+| Gradle / AGP | 8.7 / 8.5.2 |
+
+## Cara membuka & build di Android Studio
+
+1. Buka Android Studio → **Open** → pilih folder `Notara` ini.
+2. Tunggu Gradle sync selesai (butuh internet sekali untuk unduh dependensi).
+3. Pilih build variant **release** (View → Tool Windows → Build Variants),
+   lalu **Build → Build App Bundle(s) / APK(s) → Build APK(s)**. Build release
+   sudah otomatis ditandatangani `debug.keystore` proyek, jadi tidak perlu
+   menu "Generate Signed APK".
+
+Dari terminal (bila sudah ada JDK 17 + Android SDK):
+
+```bash
+./gradlew assembleRelease
+# APK hasil build: app/build/outputs/apk/release/app-release.apk
+
+./gradlew testDebugUnitTest   # unit test PBKDF2, kalender, backup JSON
+```
+
+`assembleDebug` tetap bisa dipakai untuk debugging, tapi untuk dipakai
+sehari-hari gunakan build release (lebih kecil, lebih cepat, tidak
+debuggable).
+
+## Cara install APK
+
+1. Salin file APK ke HP Android.
+2. Ketuk file-nya, lalu izinkan "install dari sumber ini" bila diminta.
+3. Buka aplikasi, izinkan notifikasi saat diminta agar pengingat berbunyi.
+
+## Catatan izin (permission)
+
+- **Notifikasi** (Android 13+): diminta ±1 detik setelah aplikasi terbuka
+  (setelah kunci dibuka bila PIN aktif). Tanpa izin ini pengingat tetap
+  terjadwal, tapi notifikasinya tidak tampil.
+- **Alarm tepat waktu** (Android 12+, terutama 14): bila izin exact alarm
+  belum aktif, pengingat memakai alarm biasa dan bisa meleset beberapa menit.
+  Aktifkan lewat Pengaturan → Notifikasi → Alarm tepat waktu.
+- Aplikasi **tidak** meminta izin internet, lokasi, kontak, atau penyimpanan.
+  Export/import memakai pemilih file sistem, jadi hanya file yang kamu pilih
+  yang diakses.
+
+## Struktur folder
+
+```
+Notara/
+├── settings.gradle.kts          # modul & repository
+├── build.gradle.kts             # versi plugin (AGP/Kotlin/KSP)
+├── gradle.properties
+├── gradle/wrapper/              # Gradle wrapper 8.7
+├── debug.keystore               # kunci tanda tangan, JANGAN dihapus/diganti
+└── app/
+    ├── build.gradle.kts         # SDK, build release (R8), dependensi
+    ├── proguard-rules.pro       # aturan R8 (Room, SQLCipher, worker, receiver)
+    ├── schemas/                 # schema Room (terisi otomatis saat build)
+    └── src/
+        ├── main/
+        │   ├── AndroidManifest.xml
+        │   ├── java/com/notara/app/
+        │   │   ├── MainActivity.kt   # tab bar, kunci, FLAG_SECURE, izin, backup
+        │   │   ├── NotaraApp.kt      # inisialisasi channel & WorkManager
+        │   │   ├── CrashReporter.kt  # layar/laporan crash + log diagnostik
+        │   │   ├── data/             # Entity, DAO, migrasi, enkripsi, repository, PIN, backup, kalender
+        │   │   ├── reminder/         # AlarmManager, notifikasi+snooze, receiver, worker
+        │   │   ├── widget/           # widget 1x1 & 4x2
+        │   │   └── ui/               # ViewModel, tema, layar Catatan/Pengingat/Kalender/Pengaturan/kunci
+        │   │       └── ios/          # komponen ala iOS (daftar, sheet, swipe, picker, keypad)
+        │   └── res/                  # ikon, layout widget, tema, aturan backup
+        └── test/                     # unit test JVM
+```
+
+## Batasan yang diketahui (jujur)
+
+- Renderer markdown buatan sendiri dan sederhana: belum mendukung tabel,
+  gambar, tautan klik, atau blok kode multi-baris.
+- Pencarian memakai `LIKE` SQLite (cocok untuk pemakaian pribadi), bukan
+  indeks FTS khusus.
+- Kunci database tersimpan di Android Keystore perangkat ini. Bila Keystore
+  rusak/direset (sangat jarang, mis. setelah reset kunci layar di beberapa
+  HP), database tidak bisa dibuka lagi. Karena itu **rutin export backup
+  JSON**; file backup itu sendiri tidak terenkripsi, simpan di tempat aman.
+- Mengedit acara berulang mengubah semua kemunculannya (belum ada "hanya
+  acara ini").
+- Kalender hanya lokal; tidak sinkron dengan Google Calendar.
+- APK ditandatangani kunci debug proyek untuk pemakaian pribadi, bukan untuk
+  Play Store.
+- Widget menyegarkan diri berkala (±30 menit) dan setiap data berubah;
+  perubahan tepat tengah malam mungkin baru tampil pada penyegaran berikutnya.
+
+## Update aplikasi (penting, agar data tidak hilang)
+
+Notara bisa di-update dengan menginstall APK versi baru menimpa yang lama,
+**tanpa menghapus data**, asalkan dua hal ini tidak berubah:
+
+1. **Package name**: `com.notara.app` — jangan diganti.
+2. **Signing key**: APK ditandatangani dengan `debug.keystore` yang ada di
+   root proyek ini (dipakai build debug dan release, password standar
+   `android`, alias `androiddebugkey`).
+
+Cara membuat APK update:
+
+1. Naikkan `versionCode` (dan `versionName`) di `app/build.gradle.kts`.
+2. Bila mengubah tabel database: naikkan versi di `AppDatabase` dan tambahkan
+   migrasi di `data/Migrations.kt` (jangan pakai destructive migration).
+3. Build: `./gradlew assembleRelease`.
+4. Install APK baru di HP menimpa versi lama. Data tetap ada.
+
+Peringatan:
+
+- **Jangan hapus/ganti `debug.keystore`** dan jangan ganti package name.
+  Kalau salah satunya berubah, Android menolak install menimpa; satu-satunya
+  jalan adalah uninstall dulu, dan itu **menghapus semua data** (export
+  backup JSON dulu bila terpaksa).
+- Simpan salinan folder proyek ini (termasuk `debug.keystore`) di tempat aman.
+- Sebelum update besar, export backup JSON dari Pengaturan → Data.
+
+## Catatan versi 1.1
+
+Perbaikan force close (audit kode, belum ada logcat dari perangkat):
+- `NotificationChannel` (API 26+) kini dijaga `SDK_INT >= 26`; sebelumnya
+  aplikasi crash saat startup di Android 7.0/7.1 (API 24/25). Di Android lama
+  suara/getar notifikasi diatur lewat builder.
+- Semua `rememberLauncherForActivityResult` kini didaftarkan sebelum layar
+  kunci PIN tampil, agar urutan registrasi launcher selalu sama sejak
+  startup dan tidak berubah setelah membuka kunci.
+- Exact alarm yang ditolak sistem/OEM kini turun ke alarm biasa, bukan crash;
+  kegagalan database/alarm/widget di latar tidak lagi menjatuhkan proses.
+- Gelembung latar glass memakai gradien radial, bukan blur RenderEffect
+  besar, agar aman di GPU perangkat lemah.
+- Bila aplikasi force close, versi ini menampilkan layar laporan error
+  berisi stack trace yang bisa disalin/dibagikan (atau dialog laporan pada
+  pembukaan berikutnya), agar penyebabnya bisa didiagnosis tanpa logcat.
+  Perangkat pelapor crash startup v1.0: Tecno Pova LH7n, HiOS 14 /
+  Android 14; penyebab pasti di perangkat itu belum terbukti dari kode.
+
+## Catatan versi 1.2
+
+Perbaikan force close startup yang penyebab pastinya terkonfirmasi dari
+laporan crash layar error v1.1 di Tecno Pova LH7n (Android 14):
+
+```
+java.lang.IllegalArgumentException: Can only use lower 16 bits for requestCode
+    at androidx.fragment.app.FragmentActivity.checkForValidRequestCode
+    ...
+    at com.notara.app.MainActivityKt$NotaraRoot$1$1.invokeSuspend
+```
+
+Penyebabnya: `MainActivity` adalah `FragmentActivity` (dibutuhkan
+BiometricPrompt untuk kunci sidik jari/wajah), dan `FragmentActivity`
+menolak requestCode di atas 16 bit. Launcher activity-result Compose yang
+dipakai v1.0/v1.1 menghasilkan requestCode acak yang bisa melebihi batas
+itu, sehingga aplikasi crash tepat saat meminta izin notifikasi di startup
+(export/import JSON juga akan crash dengan cara yang sama saat dipakai).
+
+Perbaikannya: semua launcher activity-result dihapus. Izin notifikasi kini
+diminta lewat `ActivityCompat.requestPermissions` dan pemilih file
+export/import lewat `startActivityForResult` dengan Intent
+`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT`, semuanya dengan
+requestCode kecil (1001–1003) yang dikendalikan sendiri dan hasil
+ditangani di `onActivityResult`. Perilaku fitur tidak berubah: dialog izin
+tetap muncul ±1 detik setelah UI tampil, export/import JSON tetap lewat
+pemilih file sistem. Jangan kembalikan launcher activity-result Compose
+selama `MainActivity` masih `FragmentActivity`.
+
+Semua perbaikan defensif v1.1 (guard `NotificationChannel`, fallback exact
+alarm, gradien glass ringan, layar laporan crash) tetap dipertahankan.
+## Catatan versi 1.3
+
+Redesign UI mengikuti referensi video pengguna (tampilan gelap
+liquid-glass ala pemutar musik modern), diterjemahkan ke Notara tanpa
+meniru branding/konten layanan lain:
+
+- Mode gelap kini latar hampir hitam pekat, teks putih besar tebal,
+  kartu abu-abu gelap membulat, aksen hijau. Mode terang adalah
+  padanannya (latar terang, kartu putih/abu muda, aksen sama).
+  Pilihan tema terang/gelap/sistem tetap ada di Pengaturan; pengguna
+  yang belum pernah memilih tema kini mulai dari gelap.
+- Tab Catatan menjadi beranda: sapaan besar sesuai waktu
+  ("Selamat pagi/siang/sore/malam"), grid 2 kolom kartu ringkas
+  (catatan terakhir diubah, pengingat terdekat, catatan terpin,
+  jumlah pengingat hari ini) dengan thumbnail berwarna, pencarian
+  berbentuk pill, baris chip pill yang bisa digeser (Semua, Terpin,
+  kategori/folder/tag), seksi "Lanjutkan" berisi kartu besar
+  horizontal catatan terakhir diubah, seksi "Andalanmu" untuk catatan
+  terpin, lalu daftar semua catatan. Keadaan kosong ditangani dengan
+  kartu ajakan.
+- Bar kaca melayang di atas navigasi bawah ala mini-player:
+  menampilkan pengingat terdekat berikutnya (ikon, judul, waktu)
+  dengan tombol aksi cepat +; bila tidak ada pengingat mendatang,
+  menampilkan ajakan membuat catatan/pengingat.
+- Navigasi bawah kapsul kaca melayang dengan indikator gelembung yang
+  bergeser dan sedikit memantul (spring) saat pindah tab
+  Catatan/Pengingat. Transisi antar-tab dan perubahan isi mini-bar
+  dianimasikan dengan animasi Compose standar.
+- Kesan kaca tetap dibuat dari warna semi-transparan + border terang
+  tipis + gradien halus, TANPA RenderEffect blur besar (pelajaran
+  v1.1 soal GPU perangkat tertentu).
+
+Semua fitur lama utuh: CRUD catatan (markdown/checklist/kategori/
+folder/tag/pin/search), CRUD pengingat (pengulangan, snooze, link
+catatan), widget, backup export/import JSON, PIN/biometrik, layar
+laporan crash, dan izin notifikasi. Perbaikan v1.1/v1.2 juga tetap:
+requestCode kecil 1001–1003 dengan `onActivityResult`, dan TIDAK ada
+launcher activity-result Compose (penyebab crash startup v1.0/v1.1).
+
+## Catatan versi 1.4
+
+**Sebelum install 1.4: export backup JSON dulu** (Pengaturan → Export di
+v1.3), lalu install APK 1.4 menimpa versi lama. Jangan uninstall.
+
+Keamanan & struktur:
+- Build **release** untuk dipakai sehari-hari: tidak debuggable, kode
+  diperkecil R8 dan resource tak terpakai dibuang, tetap ditandatangani
+  `debug.keystore` yang sama sehingga bisa install menimpa v1.3.
+- **Database terenkripsi SQLCipher.** Saat pertama dibuka, `notara.db` lama
+  disalin ke database terenkripsi, dicek (integrity check, versi schema, dan
+  jumlah baris tiap tabel harus sama), baru kemudian file lama dihapus. Bila
+  ada yang gagal, database lama tetap dipakai, tidak ada data yang hilang, dan
+  migrasi dicoba lagi pada pembukaan berikutnya. Status bisa dilihat di
+  Pengaturan → Tentang → Enkripsi database.
+- **PIN memakai PBKDF2-HMAC-SHA256** (120.000 putaran). PIN lama otomatis
+  di-hash ulang saat pertama kali dimasukkan dengan benar, tanpa perlu
+  diatur ulang. Ada jeda bertahap setelah 5 kali salah.
+- **FLAG_SECURE** saat PIN aktif, dan kunci ulang otomatis setelah 1 menit di
+  latar.
+- **Backup otomatis Android dimatikan** (`allowBackup=false` + aturan
+  `data_extraction_rules.xml`), agar data dan kunci tidak ikut ke cloud atau
+  perangkat lain.
+- **Schema Room diekspor** (`app/schemas/`) dan database naik ke versi 2
+  dengan migrasi eksplisit (tabel `events`), tanpa destructive migration.
+- **ViewModel + `collectAsStateWithLifecycle`**: state layar tidak hilang saat
+  rotasi, query database tidak jalan saat aplikasi di latar, dan error
+  database ditampilkan sebagai dialog/pesan, bukan force close.
+
+Tampilan & fitur:
+- Desain ulang total ala iOS (lihat bagian Tampilan di atas), 4 tab dengan
+  tab Kalender dan Pengaturan baru.
+- Fitur **Kalender** baru: acara dengan peringatan, pengulangan, warna,
+  tampilan bulan/minggu/daftar.
+- Backup JSON naik ke format versi 2 (ikut menyimpan acara). Backup lama
+  versi 1 tetap bisa diimport.
+- Import kini meminta konfirmasi sebelum membuka pemilih file.
+
+Perbaikan bug:
+- **Tunda (snooze) pengingat sekali** dari notifikasi di v1.3 tidak pernah
+  berbunyi lagi, karena pengingatnya sudah ditandai nonaktif saat berbunyi.
+  Sekarang pengingat diaktifkan lagi dengan waktu tunda yang baru.
+
+Yang tetap dipertahankan: package `com.notara.app`, `debug.keystore`,
+`MainActivity` sebagai `FragmentActivity`, izin dan pemilih file dengan
+requestCode 1001–1003 + `onActivityResult` (TIDAK ada launcher
+activity-result Compose), layar laporan crash, dan semua fitur lama.
+
+Unit test baru (`app/src/test`): vektor uji PBKDF2, perhitungan pengulangan
+kalender (termasuk tanggal 31 dan 29 Februari), dan round-trip backup JSON.

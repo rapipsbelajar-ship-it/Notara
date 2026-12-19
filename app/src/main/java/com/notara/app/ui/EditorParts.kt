@@ -1,0 +1,184 @@
+package com.notara.app.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.notara.app.data.RepeatType
+import com.notara.app.ui.ios.IosContextMenu
+import com.notara.app.ui.ios.IosRow
+import com.notara.app.ui.ios.MenuAction
+import com.notara.app.ui.ios.MonthDatePicker
+import com.notara.app.ui.ios.SectionDivider
+import com.notara.app.ui.ios.TimeWheels
+import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.ios.withDate
+
+/*
+ * Potongan form yang dipakai lembar Pengingat dan Acara: kolom teks
+ * tanpa garis, baris tanggal/jam yang membuka kalender/roda di tempat
+ * (ala iOS), dan baris pilihan dengan menu.
+ */
+
+/** Kolom teks polos di dalam sel. */
+@Composable
+fun CellTextField(
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = true,
+    minHeight: Int = 46,
+    big: Boolean = false
+) {
+    val c = Ios.colors
+    val size = if (big) 20.sp else 17.sp
+    Box(modifier.fillMaxWidth().heightIn(min = minHeight.dp).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        if (value.isEmpty()) Text(placeholder, fontSize = size, color = c.tertiaryLabel)
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = singleLine,
+            textStyle = TextStyle(fontSize = size, color = c.label, lineHeight = 22.sp),
+            cursorBrush = SolidColor(c.accent),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+/** Nilai berbentuk kapsul abu (dipakai baris tanggal/jam). */
+@Composable
+private fun PillValue(text: String, active: Boolean) {
+    val c = Ios.colors
+    Text(
+        text,
+        fontSize = 17.sp,
+        color = if (active) c.accent else c.label,
+        modifier = Modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(c.fill)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    )
+}
+
+/**
+ * Baris tanggal + baris jam. Mengetuk nilai membuka kalender/roda
+ * di bawahnya (hanya satu yang terbuka).
+ */
+@Composable
+fun DateTimeRows(
+    label: String,
+    millis: Long,
+    onChange: (Long) -> Unit,
+    showTime: Boolean = true,
+    icon: ImageVector? = Icons.Filled.CalendarMonth,
+    iconColor: Color = Ios.colors.red
+) {
+    val haptics = rememberHaptics()
+    var open by remember { mutableStateOf(0) } // 0 tutup, 1 tanggal, 2 jam
+    IosRow(
+        title = label,
+        icon = icon,
+        iconColor = iconColor,
+        trailing = {
+            androidx.compose.foundation.layout.Row {
+                Box(Modifier.clip(RoundedCornerShape(7.dp)).bounceClick(pressedScale = 0.92f) { haptics.tick(); open = if (open == 1) 0 else 1 }) {
+                    PillValue(Fmt.mediumDate(millis), open == 1)
+                }
+                if (showTime) {
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+                    Box(Modifier.clip(RoundedCornerShape(7.dp)).bounceClick(pressedScale = 0.92f) { haptics.tick(); open = if (open == 2) 0 else 2 }) {
+                        PillValue(Fmt.time(millis), open == 2)
+                    }
+                }
+            }
+        }
+    )
+    AnimatedVisibility(open == 1, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        Column {
+            SectionDivider()
+            MonthDatePicker(selectedDay = millis, onSelect = { day -> onChange(withDate(millis, day)) })
+        }
+    }
+    AnimatedVisibility(open == 2 && showTime, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        Column {
+            SectionDivider()
+            TimeWheels(millis = millis, onChange = onChange, modifier = Modifier.padding(vertical = 8.dp))
+        }
+    }
+}
+
+/** Baris pilihan dengan menu (mis. Ulangi, Peringatan, Catatan terkait). */
+@Composable
+fun <T> MenuPickerRow(
+    title: String,
+    value: String,
+    options: List<Pair<T, String>>,
+    onPick: (T) -> Unit,
+    icon: ImageVector? = null,
+    iconColor: Color = Ios.colors.gray
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IosRow(
+            title = title,
+            icon = icon,
+            iconColor = iconColor,
+            value = value,
+            chevron = true,
+            onClick = { open = true }
+        )
+        Box(Modifier.align(androidx.compose.ui.Alignment.TopEnd)) {
+            IosContextMenu(
+                expanded = open,
+                onDismiss = { open = false },
+                actions = options.map { (key, label) ->
+                    MenuAction(label) { onPick(key) }
+                }
+            )
+        }
+    }
+}
+
+val RepeatOptions: List<Pair<RepeatType, String>> = listOf(
+    RepeatType.NONE to "Tidak pernah",
+    RepeatType.DAILY to "Setiap hari",
+    RepeatType.WEEKLY to "Setiap minggu",
+    RepeatType.MONTHLY to "Setiap bulan",
+    RepeatType.YEARLY to "Setiap tahun"
+)
+
+fun repeatLabel(type: RepeatType): String = RepeatOptions.first { it.first == type }.second
+
+val TimeIcon = Icons.Filled.Schedule

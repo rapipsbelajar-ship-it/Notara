@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#4C6FFF</color>
+    <!-- v1.4: latar jendela sebelum Compose tampil (abu-abu grouped ala iOS). -->
+    <color name="notara_window_background">#F2F2F7</color>
+</resources>
