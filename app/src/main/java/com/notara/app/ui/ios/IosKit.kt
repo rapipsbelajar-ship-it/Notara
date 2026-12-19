@@ -78,6 +78,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -326,6 +327,8 @@ fun LargeTitleScreen(
     background: Color = Ios.colors.groupedBackground,
     leading: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
+    /** v2.0: tekan lama judul besar (mis. pintasan tersembunyi). */
+    onTitleLongClick: (() -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
     val c = Ios.colors
@@ -354,7 +357,13 @@ fun LargeTitleScreen(
                         color = c.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.graphicsLayer { alpha = 1f - barAlpha * 0.9f }
+                        modifier = Modifier
+                            .graphicsLayer { alpha = 1f - barAlpha * 0.9f }
+                            .then(
+                                if (onTitleLongClick != null) Modifier.pointerInput(Unit) {
+                                    androidx.compose.foundation.gestures.detectTapGestures(onLongPress = { onTitleLongClick() })
+                                } else Modifier
+                            )
                     )
                     if (subtitle != null) {
                         Text(

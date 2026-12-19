@@ -126,6 +126,20 @@ import com.notara.app.ui.RemindersScreen
 import com.notara.app.ui.RemindersViewModel
 import com.notara.app.ui.SettingsScreen
 import com.notara.app.ui.GlobalSearchScreen
+import com.notara.app.ui.TodayScreen
+import com.notara.app.ui.TodayViewModel
+import com.notara.app.ui.SelfScreen
+import com.notara.app.ui.SelfViewModel
+import com.notara.app.ui.VaultScreen
+import com.notara.app.ui.VaultViewModel
+import com.notara.app.ui.SyncScreen
+import com.notara.app.ui.VoiceRecorderSheet
+import com.notara.app.data.SecretVault
+import com.notara.app.sync.LanSyncServer
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.outlined.WbSunny
 import com.notara.app.ui.ReceiptReadingOverlay
 import com.notara.app.ui.ReceiptSource
 import com.notara.app.ui.ReportFormat
@@ -173,6 +187,7 @@ class MainActivity : FragmentActivity() {
             pendingReceiptFile = it.getString(STATE_RECEIPT_FILE)
             pendingReportMonth = it.getLong(STATE_REPORT_MONTH, 0L)
             pendingReportFormat = it.getString(STATE_REPORT_FORMAT)
+            pendingVoiceNoteId = it.getLong(STATE_VOICE_NOTE, 0L)
         }
         handleOpenTab(intent)
         // v1.8: isi dari menu Bagikan aplikasi lain (sekali saja, bukan saat layar dibuat ulang).
@@ -222,6 +237,7 @@ class MainActivity : FragmentActivity() {
         pendingCameraFile?.let { outState.putString(STATE_CAMERA_FILE, it) }
         pendingReceiptFile?.let { outState.putString(STATE_RECEIPT_FILE, it) }
         outState.putLong(STATE_REPORT_MONTH, pendingReportMonth)
+        outState.putLong(STATE_VOICE_NOTE, pendingVoiceNoteId)
         pendingReportFormat?.let { outState.putString(STATE_REPORT_FORMAT, it) }
     }
 
@@ -329,6 +345,17 @@ class MainActivity : FragmentActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         @Suppress("DEPRECATION")
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_RECORD_AUDIO) {
+            val noteId = pendingVoiceNoteId
+            pendingVoiceNoteId = 0L
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            if (granted && noteId != 0L) {
+                appViewModel.voiceRecordRequest.value = noteId
+            } else if (!granted) {
+                Toast.makeText(this, "Izin mikrofon ditolak. Nyalakan di Pengaturan HP › Aplikasi › Notara › Izin.", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         if (requestCode != REQUEST_MEDIA_PERMISSION) return
         val noteId = pendingPhotoNoteId
         if (DeviceGallery.hasAnyAccess(this)) {
@@ -433,7 +460,31 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         appViewModel.onAppBackground()
+        // v2.0: brankas rahasia ditutup & sinkron laptop dimatikan saat aplikasi ditinggal.
+        if (!isChangingConfigurations) {
+            SecretVault.close()
+            LanSyncServer.stop("Berhenti: Notara ditutup atau layar HP mati")
+        }
     }
+
+    // ------------------------------------------------------------------ v2.0
+
+    /** Rekam suara untuk catatan [noteId]; minta izin mikrofon dulu bila perlu. */
+    fun launchRecordVoice(noteId: Long) {
+        if (noteId == 0L) return
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            appViewModel.voiceRecordRequest.value = noteId
+            return
+        }
+        pendingVoiceNoteId = noteId
+        val ok = runCatching {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_RECORD_AUDIO)
+        }.isSuccess
+        if (!ok) Toast.makeText(this, "Izin mikrofon tidak bisa diminta", Toast.LENGTH_SHORT).show()
+    }
+
+    private var pendingVoiceNoteId: Long = 0L
 
     // ------------------------------------------------------------------ v1.8
 
@@ -747,11 +798,23 @@ class MainActivity : FragmentActivity() {
         private const val REQUEST_RECEIPT_CAMERA = 1008
         private const val REQUEST_RECEIPT_PICK = 1009
         private const val REQUEST_EXPORT_REPORT = 1010
+        // v2.0
+        private const val REQUEST_RECORD_AUDIO = 1011
         private const val STATE_PHOTO_NOTE = "pending_photo_note"
         private const val STATE_CAMERA_FILE = "pending_camera_file"
         private const val STATE_RECEIPT_FILE = "pending_receipt_file"
         private const val STATE_REPORT_MONTH = "pending_report_month"
         private const val STATE_REPORT_FORMAT = "pending_report_format"
+        private const val STATE_VOICE_NOTE = "pending_voice_note"
+
+        // v2.0: nomor layar (nilai lama 0-4 tetap dipakai notifikasi & widget).
+        const val SCREEN_NOTES = 0
+        const val SCREEN_REMINDERS = 1
+        const val SCREEN_CALENDAR = 2
+        const val SCREEN_FINANCE = 3
+        const val SCREEN_SETTINGS = 4
+        const val SCREEN_TODAY = 5
+        const val SCREEN_SELF = 6
 
         /** Penanda galeri Notara sedang dipakai untuk scan struk (bukan id catatan). */
         const val RECEIPT_GALLERY = -1L
@@ -761,12 +824,22 @@ class MainActivity : FragmentActivity() {
     }
 }
 
+/**
+ * v2.0: menu bawah = Hari ini, Catatan, Pengingat, Kalender, Keuangan, Diri.
+ * Pengaturan pindah ke tombol roda gigi di Hari ini & Diri.
+ * [TabScreens] = nomor layar untuk tiap posisi tab.
+ */
 private val Tabs = listOf(
+    GlassTab("Hari ini", Icons.Filled.WbSunny, Icons.Outlined.WbSunny),
     GlassTab("Catatan", Icons.Filled.EditNote, Icons.Outlined.EditNote),
     GlassTab("Pengingat", Icons.Filled.Checklist, Icons.Outlined.Checklist),
     GlassTab("Kalender", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
     GlassTab("Keuangan", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
-    GlassTab("Pengaturan", Icons.Filled.Settings, Icons.Outlined.Settings)
+    GlassTab("Diri", Icons.Filled.SelfImprovement, Icons.Outlined.SelfImprovement)
+)
+private val TabScreens = listOf(
+    MainActivity.SCREEN_TODAY, MainActivity.SCREEN_NOTES, MainActivity.SCREEN_REMINDERS,
+    MainActivity.SCREEN_CALENDAR, MainActivity.SCREEN_FINANCE, MainActivity.SCREEN_SELF
 )
 
 @Composable
@@ -782,9 +855,22 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     val remindersVm: RemindersViewModel = viewModel()
     val calendarVm: CalendarViewModel = viewModel()
     val financeVm: FinanceViewModel = viewModel()
+    val todayVm: TodayViewModel = viewModel()
+    val selfVm: SelfViewModel = viewModel()
+    val vaultVm: VaultViewModel = viewModel()
     val pendingFinance by financeVm.pendingCount.collectAsStateWithLifecycle()
+    val vaultShortcut by vaultVm.shortcut.collectAsStateWithLifecycle()
 
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // v2.0: [tab] = nomor layar (lihat MainActivity.SCREEN_*). Dibuka di Hari ini.
+    var tab by rememberSaveable { mutableIntStateOf(MainActivity.SCREEN_TODAY) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var vaultOpen by rememberSaveable { mutableStateOf(false) }
+    var syncOpen by rememberSaveable { mutableStateOf(false) }
+    // Layar Pengaturan lama (versi tab) disimpan di state 4: arahkan ke Pengaturan baru.
+    if (tab == MainActivity.SCREEN_SETTINGS) {
+        tab = MainActivity.SCREEN_TODAY
+        settingsOpen = true
+    }
     // null = tidak ada halaman catatan; 0 = catatan baru; selain itu id catatan.
     var noteRoute by rememberSaveable { mutableStateOf<Long?>(null) }
     var lastNoteRoute by rememberSaveable { mutableStateOf(0L) }
@@ -830,7 +916,14 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     LaunchedEffect(openTab) {
         if (openTab >= 0) {
             noteRoute = null
-            tab = openTab.coerceIn(0, Tabs.size - 1)
+            vaultOpen = false
+            syncOpen = false
+            if (openTab == MainActivity.SCREEN_SETTINGS) {
+                settingsOpen = true
+            } else {
+                settingsOpen = false
+                tab = if (openTab in TabScreens) openTab else MainActivity.SCREEN_TODAY
+            }
             vm.openTabRequest.value = -1
         }
     }
@@ -841,7 +934,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     }
 
     BackHandler(enabled = locked) { activity.moveTaskToBack(true) }
-    BackHandler(enabled = !locked && noteRoute == null && tab != 0) { tab = 0 }
+    BackHandler(enabled = !locked && noteRoute == null && tab != MainActivity.SCREEN_TODAY) { tab = MainActivity.SCREEN_TODAY }
     BackHandler(enabled = !locked && noteRoute == null && searchOpen) { searchOpen = false }
 
     // v1.8: hasil scan struk diperiksa di tab Keuangan.
@@ -849,6 +942,9 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
         if (receiptResult != null && !locked) {
             noteRoute = null
             searchOpen = false
+            settingsOpen = false
+            vaultOpen = false
+            syncOpen = false
             tab = 3
         }
     }
@@ -862,6 +958,9 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                 notesVm.allNotes.first { list -> list?.any { it.id == openNoteId } == true }
             }
             searchOpen = false
+            settingsOpen = false
+            vaultOpen = false
+            syncOpen = false
             tab = 0
             openNote(openNoteId)
             vm.openNoteRequest.value = 0L
@@ -876,6 +975,9 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
         vm.quickAddRequest.value = null
         noteRoute = null
         searchOpen = false
+        settingsOpen = false
+        vaultOpen = false
+        syncOpen = false
         tab = 3
         when (kind) {
             "SCAN" -> activity.startReceiptScan(ReceiptSource.CAMERA)
@@ -928,7 +1030,9 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onNewNote = { openNote(0L) },
                                 onOpenReminders = { tab = 1 },
                                 onOpenCalendar = { tab = 2 },
-                                onSearchAll = { searchOpen = true }
+                                onSearchAll = { searchOpen = true },
+                                onOpenVault = { vaultOpen = true },
+                                showVaultShortcut = vaultShortcut
                             )
                             1 -> RemindersScreen(
                                 vm = remindersVm,
@@ -971,12 +1075,31 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 openTxRequest = txOpen,
                                 onOpenTxHandled = { txOpen = null }
                             )
-                            else -> SettingsScreen(
-                                vm = vm,
+                            MainActivity.SCREEN_SELF -> SelfScreen(
+                                vm = selfVm,
                                 bottomPadding = contentBottom,
-                                onExport = { activity.launchExportDocument() },
-                                onImport = { activity.launchImportDocument() },
-                                onPickBackupFolder = { activity.launchPickBackupFolder() }
+                                onOpenSettings = { settingsOpen = true }
+                            )
+                            else -> TodayScreen(
+                                vm = todayVm,
+                                bottomPadding = contentBottom,
+                                onOpenSettings = { settingsOpen = true },
+                                onSearch = { searchOpen = true },
+                                onOpenEvent = { e ->
+                                    calendarVm.select(CalendarMath.startOfDay(e.startAt))
+                                    tab = 2
+                                    eventOpen = e
+                                },
+                                onOpenReminder = { r ->
+                                    tab = 1
+                                    reminderOpen = r
+                                },
+                                onOpenCalendar = { tab = 2 },
+                                onOpenFinance = { tab = 3 },
+                                onOpenSelf = { section ->
+                                    selfVm.section.value = section
+                                    tab = MainActivity.SCREEN_SELF
+                                }
                             )
                         }
                     }
@@ -986,17 +1109,17 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
 
                 GlassTabBar(
                     tabs = Tabs,
-                    selected = tab,
-                    badges = mapOf(3 to pendingFinance),
+                    selected = TabScreens.indexOf(tab).coerceAtLeast(0),
+                    badges = mapOf(TabScreens.indexOf(MainActivity.SCREEN_FINANCE) to pendingFinance),
                     backdrop = if (useBlur) backdrop else null,
                     backdropOrigin = { backdropOrigin },
                     modifier = Modifier.align(Alignment.BottomCenter),
-                    // Tab Pengaturan tidak punya aksi "buat baru".
-                    longPressEnabled = { it < Tabs.size - 1 },
-                    onSelect = { index -> tab = index },
+                    // Hari ini & Diri tidak punya aksi "buat baru" (tahan = mulai geser).
+                    longPressEnabled = { TabScreens.getOrNull(it) in setOf(0, 1, 2, 3) },
+                    onSelect = { index -> tab = TabScreens.getOrElse(index) { MainActivity.SCREEN_TODAY } },
                     onLongPress = { index ->
                         // Tekan lama ikon tab = buat item baru di tab itu.
-                        when (index) {
+                        when (TabScreens.getOrNull(index)) {
                             0 -> openNote(0L)
                             1 -> { tab = 1; reminderCreate++ }
                             2 -> { tab = 2; eventCreate++ }
@@ -1004,6 +1127,40 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                         }
                     }
                 )
+
+                // v2.0: Pengaturan, catatan rahasia, dan sinkron laptop menutupi tab.
+                AnimatedVisibility(
+                    visible = settingsOpen,
+                    enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
+                    exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220))
+                ) {
+                    holder.SaveableStateProvider("settings") {
+                        SettingsScreen(
+                            vm = vm,
+                            bottomPadding = navBottom,
+                            onExport = { activity.launchExportDocument() },
+                            onImport = { activity.launchImportDocument() },
+                            onPickBackupFolder = { activity.launchPickBackupFolder() },
+                            onBack = { settingsOpen = false },
+                            onOpenVault = { vaultOpen = true },
+                            onOpenSync = { syncOpen = true }
+                        )
+                    }
+                }
+                AnimatedVisibility(
+                    visible = vaultOpen,
+                    enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
+                    exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220))
+                ) {
+                    VaultScreen(vm = vaultVm, onClose = { vaultOpen = false })
+                }
+                AnimatedVisibility(
+                    visible = syncOpen,
+                    enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
+                    exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220))
+                ) {
+                    SyncScreen(onClose = { syncOpen = false })
+                }
 
                 // v1.8: pencarian global menutupi tab dan menu bawah.
                 AnimatedVisibility(
@@ -1056,7 +1213,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                         onPickPhoto = { activity.launchPickImage(it) },
                         onPickPhotoSystem = { activity.launchSystemPhotoPicker(it) },
                         onTakePhoto = { activity.launchCamera(it) },
-                        onSharePhoto = { activity.shareAttachment(it) }
+                        onSharePhoto = { activity.shareAttachment(it) },
+                        onRecordVoice = { activity.launchRecordVoice(it) }
                     )
                     }
                 }
@@ -1078,6 +1236,17 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     }
 
     if (!locked) {
+        // v2.0: perekam suara catatan.
+        val voiceFor by vm.voiceRecordRequest.collectAsStateWithLifecycle()
+        if (voiceFor != 0L) {
+            androidx.compose.runtime.key(voiceFor) {
+                VoiceRecorderSheet(
+                    onDismiss = { vm.voiceRecordRequest.value = 0L },
+                    onSaved = { file, duration -> vm.saveVoice(voiceFor, file, duration) }
+                )
+            }
+        }
+
         // v1.6.2: galeri HP di dalam Notara.
         val galleryFor by vm.galleryRequest.collectAsStateWithLifecycle()
         val galleryVersion by vm.galleryVersion.collectAsStateWithLifecycle()

@@ -1,0 +1,409 @@
+package com.notara.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockReset
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Password
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.notara.app.ui.ios.BarIconButton
+import com.notara.app.ui.ios.BarTextButton
+import com.notara.app.ui.ios.EmptyState
+import com.notara.app.ui.ios.IosAlert
+import com.notara.app.ui.ios.IosContextMenu
+import com.notara.app.ui.ios.MenuAction
+import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.ios.groupedCell
+import com.notara.app.ui.ios.rememberHaptics
+import android.widget.Toast
+
+private const val SECRET_PIN_LENGTH = 6
+
+/**
+ * v2.0: brankas catatan rahasia. Terbuka hanya dengan PIN rahasia sendiri
+ * (terpisah dari PIN aplikasi) dan otomatis tertutup saat layar ini ditinggal
+ * atau aplikasi masuk latar.
+ */
+@Composable
+fun VaultScreen(vm: VaultViewModel, onClose: () -> Unit) {
+    val c = Ios.colors
+    val open by vm.isOpen.collectAsStateWithLifecycle()
+    val setUp by vm.setUp.collectAsStateWithLifecycle()
+
+    // Tutup brankas saat layar ini ditinggal.
+    DisposableEffect(Unit) { onDispose { vm.close() } }
+
+    Box(Modifier.fillMaxSize().background(c.groupedBackground)) {
+        when {
+            !setUp -> VaultSetup(vm, onClose)
+            !open -> VaultUnlock(vm, onClose)
+            else -> VaultContent(vm, onClose)
+        }
+    }
+}
+
+@Composable
+private fun VaultTopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
+    val c = Ios.colors
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            Modifier.clip(RoundedCornerShape(8.dp)).bounceClick { onBack() }.padding(end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
+            Text(title, color = c.accent, fontSize = 17.sp)
+        }
+        Spacer(Modifier.weight(1f))
+        trailing()
+    }
+}
+
+@Composable
+private fun VaultSetup(vm: VaultViewModel, onClose: () -> Unit) {
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    var first by rememberSaveable { mutableStateOf<String?>(null) }
+    var reset by remember { mutableIntStateOf(0) }
+    var shake by remember { mutableIntStateOf(0) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val haptics = rememberHaptics()
+    BackHandler { onClose() }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        VaultTopBar("Kembali", onClose)
+        Spacer(Modifier.weight(1f))
+        PinEntryPage(
+            title = if (first == null) "Buat PIN rahasia" else "Ulangi PIN rahasia",
+            subtitle = if (first == null) "6 angka, BERBEDA dari PIN aplikasi. Kalau lupa, isi brankas tidak bisa dibuka lagi." else null,
+            length = SECRET_PIN_LENGTH,
+            resetKey = reset,
+            shakeKey = shake,
+            busy = busy,
+            enabled = true,
+            message = message,
+            topIcon = Icons.Filled.Lock,
+            onComplete = { pin ->
+                val f = first
+                if (f == null) {
+                    first = pin
+                    message = null
+                    reset++
+                } else if (f == pin) {
+                    vm.create(pin) { haptics.success() }
+                } else {
+                    first = null
+                    message = "PIN tidak sama, ulangi dari awal"
+                    shake++
+                    reset++
+                    haptics.error()
+                }
+            }
+        )
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun VaultUnlock(vm: VaultViewModel, onClose: () -> Unit) {
+    val c = Ios.colors
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    var reset by remember { mutableIntStateOf(0) }
+    var shake by remember { mutableIntStateOf(0) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var forgot by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
+    BackHandler { onClose() }
+    LaunchedEffect(Unit) {
+        val until = vm.lockedUntil()
+        if (until > System.currentTimeMillis()) message = "Terlalu banyak salah. Coba lagi pukul ${Fmt.time(until)}"
+    }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        VaultTopBar("Kembali", onClose)
+        Spacer(Modifier.weight(1f))
+        PinEntryPage(
+            title = "Catatan rahasia",
+            subtitle = "Masukkan PIN rahasia",
+            length = SECRET_PIN_LENGTH,
+            resetKey = reset,
+            shakeKey = shake,
+            busy = busy,
+            enabled = true,
+            message = message,
+            topIcon = Icons.Filled.Lock,
+            onComplete = { pin ->
+                vm.unlock(pin) { ok ->
+                    if (ok) {
+                        haptics.success()
+                    } else {
+                        val until = vm.lockedUntil()
+                        message = if (until > System.currentTimeMillis()) "Terlalu banyak salah. Coba lagi pukul ${Fmt.time(until)}" else "PIN salah"
+                        shake++
+                        reset++
+                        haptics.error()
+                    }
+                }
+            },
+            footer = { BarTextButton("Lupa PIN rahasia?", color = c.secondaryLabel) { forgot = true } }
+        )
+        Spacer(Modifier.weight(1f))
+    }
+    if (forgot) {
+        IosAlert(
+            title = "Hapus brankas?",
+            message = "PIN rahasia tidak bisa dipulihkan. Brankas bisa dibuat ulang, tapi SEMUA catatan rahasia di dalamnya dihapus permanen.",
+            confirmText = "Hapus semua",
+            destructive = true,
+            onConfirm = { forgot = false; vm.reset { } },
+            onDismiss = { forgot = false }
+        )
+    }
+}
+
+@Composable
+private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
+    val c = Ios.colors
+    val context = LocalContext.current
+    val notesOrNull by vm.notes.collectAsStateWithLifecycle()
+    val shortcut by vm.shortcut.collectAsStateWithLifecycle()
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var changePin by remember { mutableStateOf(false) }
+
+    val editing = editingId?.let { id -> if (id == 0L) null else notesOrNull?.firstOrNull { it.note.id == id } }
+    if (editingId != null && (editingId == 0L || editing != null)) {
+        androidx.compose.runtime.key(editingId) {
+            val session = rememberSaveable { kotlin.random.Random.nextLong() }
+            val id = editingId ?: 0L
+            SecretEditor(
+                existing = editing,
+                onSave = { title, body -> vm.save(session, id, title, body) },
+                onDone = { title, body, changed ->
+                    if (title.isBlank() && body.isBlank()) vm.deleteSession(session, id)
+                    else if (changed) vm.save(session, id, title, body)
+                    editingId = null
+                },
+                onDelete = { vm.deleteSession(session, id); editingId = null }
+            )
+        }
+        return
+    }
+    if (changePin) {
+        ChangeSecretPin(vm, onDone = { ok ->
+            changePin = false
+            Toast.makeText(context, if (ok) "PIN rahasia diganti" else "PIN rahasia gagal diganti", Toast.LENGTH_SHORT).show()
+        })
+        return
+    }
+
+    BackHandler { onClose() }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        VaultTopBar("Tutup", onClose) {
+            BarIconButton(Icons.Filled.Add, "Catatan rahasia baru") { editingId = 0L }
+            Box {
+                BarIconButton(Icons.Filled.MoreHoriz, "Lainnya") { menu = true }
+                IosContextMenu(
+                    expanded = menu,
+                    onDismiss = { menu = false },
+                    actions = listOf(
+                        MenuAction(
+                            if (shortcut) "Sembunyikan pintasan di Catatan" else "Tampilkan pintasan di Catatan",
+                            if (shortcut) Icons.Filled.VisibilityOff else Icons.Filled.Visibility
+                        ) { vm.setShortcut(!shortcut) },
+                        MenuAction("Ganti PIN rahasia", Icons.Filled.Password) { changePin = true },
+                        MenuAction("Kunci brankas", Icons.Filled.Lock) { vm.close() }
+                    )
+                )
+            }
+        }
+        Text(
+            "Catatan rahasia",
+            fontSize = 34.sp, fontWeight = FontWeight.Bold, color = c.label,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+        Text(
+            "Terkunci PIN rahasia dan dienkripsi lagi di HP ini. Tidak ikut pencarian, widget, atau sinkron laptop.",
+            fontSize = 13.sp, color = c.secondaryLabel,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+        val notes = notesOrNull
+        if (notes != null && notes.isEmpty()) {
+            EmptyState(Icons.Filled.Lock, "Brankas kosong", "Ketuk + untuk menulis catatan rahasia pertama.")
+        }
+        LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 32.dp)) {
+            val list = notes.orEmpty()
+            itemsIndexed(list, key = { _, n -> n.note.id }) { i, n ->
+                Column(
+                    Modifier
+                        .groupedCell(i, list.size)
+                        .bounceClick(pressedScale = 0.98f) { editingId = n.note.id }
+                        .padding(horizontal = 16.dp, vertical = 11.dp)
+                        .fillMaxWidth()
+                ) {
+                    Text(n.title.ifBlank { "Tanpa judul" }, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        Fmt.noteDate(n.note.updatedAt) + (if (n.body.isNotBlank()) "  " + n.body.trim().replace('\n', ' ') else ""),
+                        fontSize = 14.sp, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecretEditor(
+    existing: OpenSecret?,
+    onSave: (String, String) -> Unit,
+    onDone: (String, String, Boolean) -> Unit,
+    onDelete: () -> Unit
+) {
+    val c = Ios.colors
+    var title by rememberSaveable { mutableStateOf(existing?.title ?: "") }
+    var body by rememberSaveable { mutableStateOf(existing?.body ?: "") }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var changed by rememberSaveable { mutableStateOf(false) }
+    val latest by rememberUpdatedState(Triple(title, body, changed))
+    var finished by remember { mutableStateOf(false) }
+    fun finish() {
+        if (finished) return
+        finished = true
+        onDone(latest.first.trim(), latest.second.trimEnd(), latest.third)
+    }
+    BackHandler { finish() }
+    // Simpan otomatis 1 detik setelah berhenti mengetik (brankas bisa tertutup paksa
+    // saat aplikasi ke latar, dan kuncinya ikut dibuang).
+    LaunchedEffect(title, body) {
+        if (!changed) return@LaunchedEffect
+        kotlinx.coroutines.delay(1_000)
+        if (title.isNotBlank() || body.isNotBlank()) onSave(title.trim(), body.trimEnd())
+    }
+    DisposableEffect(Unit) { onDispose { finish() } }
+    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().imePadding()) {
+        VaultTopBar("Rahasia", { finish() }) {
+            if (existing != null) BarIconButton(Icons.Filled.Delete, "Hapus", tint = c.red) { confirmDelete = true }
+            BarTextButton("Selesai", bold = true) { finish() }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            Box {
+                if (title.isEmpty()) Text("Judul", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.tertiaryLabel)
+                BasicTextField(
+                    value = title,
+                    onValueChange = { title = it.replace("\n", "").take(200); changed = true },
+                    textStyle = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.label),
+                    cursorBrush = SolidColor(c.accent),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Box {
+                if (body.isEmpty()) Text("Tulis rahasiamu…", fontSize = 17.sp, color = c.tertiaryLabel)
+                BasicTextField(
+                    value = body,
+                    onValueChange = { body = it.take(100_000); changed = true },
+                    textStyle = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, color = c.label),
+                    cursorBrush = SolidColor(c.accent),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp)
+                )
+            }
+        }
+    }
+    if (confirmDelete && existing != null) {
+        IosAlert(
+            title = "Hapus catatan rahasia?",
+            message = "Tidak bisa dibatalkan.",
+            confirmText = "Hapus",
+            destructive = true,
+            onConfirm = { confirmDelete = false; finished = true; onDelete() },
+            onDismiss = { confirmDelete = false }
+        )
+    }
+}
+
+@Composable
+private fun ChangeSecretPin(vm: VaultViewModel, onDone: (Boolean) -> Unit) {
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    var first by remember { mutableStateOf<String?>(null) }
+    var reset by remember { mutableIntStateOf(0) }
+    var shake by remember { mutableIntStateOf(0) }
+    var message by remember { mutableStateOf<String?>(null) }
+    BackHandler(enabled = !busy) { onDone(false) }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        VaultTopBar("Batal", { if (!busy) onDone(false) })
+        Spacer(Modifier.weight(1f))
+        PinEntryPage(
+            title = if (first == null) "PIN rahasia baru" else "Ulangi PIN baru",
+            subtitle = if (first == null) "Semua catatan rahasia akan dikunci ulang dengan PIN ini." else null,
+            length = SECRET_PIN_LENGTH,
+            resetKey = reset,
+            shakeKey = shake,
+            busy = busy,
+            enabled = true,
+            message = message,
+            topIcon = Icons.Filled.LockReset,
+            onComplete = { pin ->
+                val f = first
+                if (f == null) {
+                    first = pin; message = null; reset++
+                } else if (f == pin) {
+                    vm.changePin(pin, onDone)
+                } else {
+                    first = null; message = "PIN tidak sama, ulangi"; shake++; reset++
+                }
+            }
+        )
+        Spacer(Modifier.weight(1f))
+    }
+}

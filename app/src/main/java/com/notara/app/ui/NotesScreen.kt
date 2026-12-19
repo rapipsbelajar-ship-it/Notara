@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Icon
@@ -97,7 +98,10 @@ fun NotesScreen(
     onNewNote: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenCalendar: () -> Unit,
-    onSearchAll: () -> Unit = {}
+    onSearchAll: () -> Unit = {},
+    // v2.0: catatan rahasia (tekan lama judul, atau ikon gembok bila pintasan ditampilkan).
+    onOpenVault: () -> Unit = {},
+    showVaultShortcut: Boolean = false
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -121,7 +125,11 @@ fun NotesScreen(
         title = "Catatan",
         subtitle = "${Fmt.greeting()} · $count catatan",
         bottomPadding = bottomPadding,
+        onTitleLongClick = onOpenVault,
         trailing = {
+            if (showVaultShortcut) {
+                BarIconButton(Icons.Filled.Lock, "Catatan rahasia", onClick = onOpenVault)
+            }
             // v1.8: cari di semua data (catatan, pengingat, acara, transaksi).
             BarIconButton(Icons.Filled.TravelExplore, "Cari di semua data", onClick = onSearchAll)
             BarIconButton(Icons.Outlined.EditNote, "Catatan baru", onClick = onNewNote)

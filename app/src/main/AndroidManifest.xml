@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Manifest Notara. Catatan: TIDAK ada permission INTERNET — aplikasi 100% offline.
+<!-- Manifest Notara. v2.0: izin INTERNET HANYA untuk "Sinkron ke laptop" (server lokal di
+     Wi-Fi rumah yang menyala saat dibuka pengguna). Notara tidak menghubungi server mana pun.
+     Sebelum 2.0: TIDAK ada permission INTERNET — aplikasi 100% offline.
      v1.4: backup otomatis Android & transfer antar-perangkat dimatikan
      (allowBackup=false + data_extraction_rules), karena database kini
      terenkripsi dengan kunci Keystore yang tidak ikut pindah perangkat.
@@ -32,10 +34,15 @@
     <!-- Biometrik opsional untuk kunci aplikasi. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- v1.8: pembaca teks struk (ML Kit, model ikut terpasang) membawa izin internet
-         dan layanan pengiriman statistik pemakaian. Notara tetap 100% offline, jadi
-         izin dan layanan itu dibuang dari manifest akhir. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- v2.0: rekam suara di catatan (diminta saat pertama menekan tombol mikrofon). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- v2.0: "Sinkron ke laptop" membuka server kecil di jaringan lokal (Wi-Fi rumah),
+         hanya saat layar Sinkron dibuka dan dinyalakan. Tidak ada koneksi keluar. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- v1.8: pembaca teks struk (ML Kit, model ikut terpasang) membawa layanan
+         pengiriman statistik pemakaian. Layanan itu (dan izin status jaringannya)
+         tetap dibuang dari manifest akhir, jadi tidak ada statistik yang dikirim. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- v1.7: tombol "Buka e-wallet" di tab Keuangan. Sejak Android 11 aplikasi

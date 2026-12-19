@@ -91,6 +91,7 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Mic
 import com.notara.app.ui.ios.BarIconButton
 import com.notara.app.ui.ios.BarTextButton
 import com.notara.app.ui.ios.Hairline
@@ -123,7 +124,8 @@ fun NoteScreen(
     onPickPhoto: (Long) -> Unit = {},
     onTakePhoto: (Long) -> Unit = {},
     onSharePhoto: (NoteAttachment) -> Unit = {},
-    onPickPhotoSystem: (Long) -> Unit = {}
+    onPickPhotoSystem: (Long) -> Unit = {},
+    onRecordVoice: (Long) -> Unit = {}
 ) {
     val allNotes by vm.allNotes.collectAsStateWithLifecycle()
     val session = rememberSaveable { Random.nextLong() }
@@ -146,7 +148,8 @@ fun NoteScreen(
         onPickPhoto = onPickPhoto,
         onTakePhoto = onTakePhoto,
         onSharePhoto = onSharePhoto,
-        onPickPhotoSystem = onPickPhotoSystem
+        onPickPhotoSystem = onPickPhotoSystem,
+        onRecordVoice = onRecordVoice
     )
 }
 
@@ -178,7 +181,8 @@ private fun NoteEditorContent(
     onPickPhoto: (Long) -> Unit,
     onTakePhoto: (Long) -> Unit,
     onSharePhoto: (NoteAttachment) -> Unit,
-    onPickPhotoSystem: (Long) -> Unit
+    onPickPhotoSystem: (Long) -> Unit,
+    onRecordVoice: (Long) -> Unit
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -204,6 +208,9 @@ private fun NoteEditorContent(
     val allAttachments by vm.attachments.collectAsStateWithLifecycle()
     val photos = remember(allAttachments, noteId) { if (noteId == 0L) emptyList() else allAttachments.filter { it.noteId == noteId } }
     val tagSuggestions by vm.allTags.collectAsStateWithLifecycle()
+    // v2.0: rekaman suara.
+    val allVoices by vm.voiceNotes.collectAsStateWithLifecycle()
+    val voices = remember(allVoices, noteId) { if (noteId == 0L) emptyList() else allVoices.filter { it.noteId == noteId } }
 
     // Saat tidak menyunting, tampilan mengikuti data terbaru (mis. checklist diketuk).
     // v1.9: hanya bereaksi pada data baru, bukan saat "Selesai" diketuk; dulu isi
@@ -317,6 +324,7 @@ private fun NoteEditorContent(
                 Text("Catatan", color = c.accent, fontSize = 17.sp)
             }
             Spacer(Modifier.weight(1f))
+            BarIconButton(Icons.Filled.Mic, "Rekam suara") { withNoteId(onRecordVoice) }
             Box {
                 BarIconButton(Icons.Filled.AddPhotoAlternate, "Tambah foto") { photoMenu = true }
                 IosContextMenu(
@@ -406,6 +414,10 @@ private fun NoteEditorContent(
                                 onDelete = { pendingPhotoDelete = it }
                             )
                         }
+                        if (voices.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            VoiceStrip(voices, onDelete = { vm.deleteVoice(it) })
+                        }
                         Spacer(Modifier.height(10.dp))
                         Box {
                             if (body.text.isEmpty()) {
@@ -461,8 +473,12 @@ private fun NoteEditorContent(
                                 thumb = 110.dp
                             )
                         }
+                        if (voices.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            VoiceStrip(voices, onDelete = { vm.deleteVoice(it) })
+                        }
                         Spacer(Modifier.height(10.dp))
-                        if (body.text.isBlank() && photos.isEmpty()) {
+                        if (body.text.isBlank() && photos.isEmpty() && voices.isEmpty()) {
                             Text("Ketuk untuk menulis.", fontSize = 17.sp, color = c.tertiaryLabel)
                         } else if (body.text.isNotBlank()) {
                             MarkdownText(

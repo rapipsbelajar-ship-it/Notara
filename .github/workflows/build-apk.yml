@@ -52,15 +52,19 @@ jobs:
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk out/Notara.apk
 
-      # v1.8: cek APK akhir: paket, versi, izin (tanpa INTERNET), tidak debuggable, tanda tangan.
+      # v1.8: cek APK akhir: paket, versi, izin, tidak debuggable, tanda tangan.
+      # v2.0: INTERNET boleh (sinkron laptop lokal), tapi layanan statistik ML Kit tetap harus tidak ada.
       - name: Cek APK
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/aapt2" dump badging out/Notara.apk | grep -E "^package|^uses-permission|application-debuggable|^native-code|^sdkVersion|^targetSdkVersion" || true
           "$BT/apksigner" verify --print-certs out/Notara.apk | grep -iE "SHA-256|DN" || true
           ls -l out/Notara.apk
-          if "$BT/aapt2" dump permissions out/Notara.apk | grep -q "android.permission.INTERNET"; then
-            echo "GAGAL: APK meminta izin INTERNET"; exit 1
+          if "$BT/aapt2" dump xmltree --file AndroidManifest.xml out/Notara.apk | grep -q "datatransport"; then
+            echo "GAGAL: layanan statistik ML Kit (datatransport) ada di APK"; exit 1
+          fi
+          if "$BT/aapt2" dump permissions out/Notara.apk | grep -q "ACCESS_NETWORK_STATE"; then
+            echo "GAGAL: APK meminta ACCESS_NETWORK_STATE"; exit 1
           fi
           if "$BT/aapt2" dump badging out/Notara.apk | grep -q "application-debuggable"; then
             echo "GAGAL: APK debuggable"; exit 1

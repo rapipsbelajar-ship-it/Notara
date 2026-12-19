@@ -36,6 +36,9 @@ import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Laptop
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import com.notara.app.ui.ios.bounceClick
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Shield
@@ -102,7 +105,11 @@ fun SettingsScreen(
     bottomPadding: Dp,
     onExport: () -> Unit,
     onImport: () -> Unit,
-    onPickBackupFolder: () -> Unit = {}
+    onPickBackupFolder: () -> Unit = {},
+    // v2.0: Pengaturan dibuka dari tombol roda gigi (bukan tab lagi).
+    onBack: (() -> Unit)? = null,
+    onOpenVault: () -> Unit = {},
+    onOpenSync: () -> Unit = {}
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -135,9 +142,21 @@ fun SettingsScreen(
     }
     val (notifAllowed, exactAllowed) = permissions
 
+    if (onBack != null) androidx.activity.compose.BackHandler { onBack() }
     LargeTitleScreen(
         title = "Pengaturan",
-        bottomPadding = bottomPadding + 24.dp
+        bottomPadding = bottomPadding + 24.dp,
+        leading = {
+            if (onBack != null) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(8.dp)).bounceClick { onBack() }.padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
+                    Text("Kembali", color = c.accent, fontSize = 17.sp)
+                }
+            }
+        }
     ) {
         item(key = "profile") {
             IosSection {
@@ -164,6 +183,32 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // v2.0
+        item(key = "privacy20") {
+            IosSection(
+                header = "Privasi & perangkat lain",
+                footer = "Catatan rahasia juga bisa dibuka dengan menekan lama judul \"Catatan\". Sinkron ke laptop hanya menyala saat layarnya dibuka, lewat Wi-Fi yang sama, tanpa server luar."
+            ) {
+                IosRow(
+                    title = "Catatan rahasia",
+                    subtitle = "Brankas dengan PIN sendiri",
+                    icon = Icons.Filled.Lock,
+                    iconColor = c.indigo,
+                    chevron = true,
+                    onClick = onOpenVault
+                )
+                SectionDivider(56.dp)
+                IosRow(
+                    title = "Sinkron ke laptop",
+                    subtitle = "Buka Notara di browser laptop",
+                    icon = Icons.Filled.Laptop,
+                    iconColor = c.teal,
+                    chevron = true,
+                    onClick = onOpenSync
+                )
             }
         }
 

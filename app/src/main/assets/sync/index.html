@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Notara di laptop</title>
+<style>
+:root{--bg:#f2f2f7;--cell:#fff;--label:#1c1c1e;--sec:#6c6c70;--sep:#e5e5ea;--accent:#007aff;--red:#ff3b30;--green:#34c759;--orange:#ff9500;--fill:#e9e9ee}
+@media (prefers-color-scheme:dark){:root{--bg:#0c0d10;--cell:#17181c;--label:#f2f2f7;--sec:#9a9aa0;--sep:#2a2b31;--accent:#0a84ff;--red:#ff453a;--green:#30d158;--orange:#ff9f0a;--fill:#222328}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--label)}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(16px);border-bottom:1px solid var(--sep);padding:10px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0}nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:0;background:transparent;color:var(--sec);padding:7px 12px;border-radius:999px;font:inherit;cursor:pointer}
+nav button.on{background:var(--cell);color:var(--label);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+main{max-width:980px;margin:0 auto;padding:20px}
+.card{background:var(--cell);border-radius:16px;padding:14px 16px;margin-bottom:14px}
+.row{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--sep)}.row:first-child{border-top:0}
+.grow{flex:1;min-width:0}.muted{color:var(--sec);font-size:13px}.big{font-size:26px;font-weight:700}
+h2{font-size:13px;text-transform:uppercase;color:var(--sec);font-weight:500;margin:18px 4px 6px}
+input,textarea,select{font:inherit;color:var(--label);background:var(--fill);border:0;border-radius:10px;padding:9px 12px;width:100%}
+textarea{min-height:300px;resize:vertical;line-height:1.5}
+button.btn{border:0;background:var(--accent);color:#fff;border-radius:10px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+button.ghost{background:var(--fill);color:var(--label)}button.danger{background:var(--red)}
+.chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--sec);flex:none;cursor:pointer;background:transparent}
+.chk.on{background:var(--green);border-color:var(--green)}
+.split{display:grid;grid-template-columns:300px 1fr;gap:14px}@media(max-width:760px){.split{grid-template-columns:1fr}}
+.list .row{cursor:pointer}.list .row.sel{background:var(--fill);margin:0 -16px;padding:9px 16px}
+.quick{display:flex;gap:8px}.quick input{flex:1}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--fill);color:var(--sec)}
+.in{color:var(--green)}.out{color:var(--red)}
+.center{max-width:380px;margin:12vh auto;text-align:center}
+.code{font-size:30px;letter-spacing:10px;text-align:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--label);color:var(--bg);padding:9px 16px;border-radius:12px;opacity:0;transition:.2s;pointer-events:none}
+#toast.show{opacity:1}
+.mood button{font-size:26px;background:transparent;border:0;cursor:pointer;opacity:.45;padding:4px 8px}.mood button.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="pair" class="center" hidden>
+  <h1>Notara</h1>
+  <p class="muted">Masukkan kode 6 angka yang tampil di layar <b>Sinkron ke laptop</b> di HP.</p>
+  <input id="code" class="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+  <p><button class="btn" id="pairBtn">Sambungkan</button></p>
+  <p class="muted" id="pairMsg"></p>
+  <p class="muted">Data dibaca langsung dari HP lewat Wi-Fi rumah, tidak lewat server mana pun.</p>
+</div>
+<div id="app" hidden>
+<header>
+  <h1>Notara</h1>
+  <nav id="tabs"></nav>
+  <span class="muted" id="status" style="margin-left:auto"></span>
+</header>
+<main>
+  <div class="card quick"><input id="quick" placeholder="Ketik bebas: kopi 25rb tadi pagi, rapat besok jam 3, ingetin bayar kos tgl 5"><button class="btn" id="quickBtn">Proses</button></div>
+  <div id="quickPreview"></div>
+  <section id="view"></section>
+</main>
+</div>
+<div id="toast"></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+let token=sessionStorage.getItem("notara_token")||"";
+const MOODS=["😞","😕","😐","🙂","😄"];
+const fmtMoney=n=>"Rp"+Math.abs(n).toLocaleString("id-ID");
+const fmtTime=t=>new Date(t).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
+const fmtDate=t=>new Date(t).toLocaleDateString("id-ID",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+function el(tag,attrs,...kids){const e=document.createElement(tag);if(attrs)for(const[k,v]of Object.entries(attrs)){if(k==="class")e.className=v;else if(k==="text")e.textContent=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?"":v)}for(const k of kids){if(k==null||k===false)continue;e.append(k instanceof Node?k:document.createTextNode(String(k)))}return e}
+function toast(t){const x=$("#toast");x.textContent=t;x.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>x.classList.remove("show"),2200)}
+async function api(path,opts={}){
+  const res=await fetch("/api/"+path,{method:opts.method||"GET",headers:Object.assign({"Content-Type":"application/json"},token?{"Authorization":"Bearer "+token}:{}),body:opts.body?JSON.stringify(opts.body):undefined});
+  if(res.status===401&&path!=="pair"){token="";sessionStorage.removeItem("notara_token");showPair("Sambungan berakhir. Masukkan kode baru dari HP.");throw new Error("401")}
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||("Galat "+res.status));
+  return data;
+}
+function showPair(msg){$("#app").hidden=true;$("#pair").hidden=false;$("#pairMsg").textContent=msg||"";$("#code").value="";$("#code").focus()}
+async function pair(){try{const r=await api("pair",{method:"POST",body:{code:$("#code").value}});token=r.token;sessionStorage.setItem("notara_token",token);start()}catch(e){$("#pairMsg").textContent=e.message}}
+$("#pairBtn").onclick=pair;$("#code").addEventListener("keydown",e=>{if(e.key==="Enter")pair()});
+const TABS=[["today","Hari ini"],["notes","Catatan"],["reminders","Pengingat"],["events","Kalender"],["finance","Keuangan"],["journal","Jurnal"]];
+let tab="today";
+function renderTabs(){const n=$("#tabs");n.replaceChildren(...TABS.map(([k,l])=>el("button",{class:k===tab?"on":"",text:l,onclick:()=>{tab=k;renderTabs();load()}})))}
+async function start(){$("#pair").hidden=true;$("#app").hidden=false;renderTabs();await load();$("#status").textContent="Tersambung ke HP"}
+async function load(){const v=$("#view");v.replaceChildren(el("p",{class:"muted",text:"Memuat…"}));try{await VIEWS[tab](v)}catch(e){if(e.message!=="401")v.replaceChildren(el("p",{class:"out",text:e.message}))}}
+const VIEWS={
+ async today(v){const d=await api("today");const kids=[];
+  kids.push(el("h2",{text:fmtDate(d.date)}));
+  const ag=el("div",{class:"card"});if(!d.agenda.length)ag.append(el("div",{class:"muted",text:"Tidak ada agenda hari ini"}));
+  d.agenda.forEach(a=>ag.append(el("div",{class:"row"},a.kind==="reminder"?el("button",{class:"chk",title:"Selesai",onclick:async()=>{await api("reminders/"+a.id+"/done",{method:"POST",body:{}});load()}}):el("span",{class:"tag",text:"Acara"}),el("div",{class:"grow"},el("div",{text:a.title}),el("div",{class:"muted",text:a.allDay?"Sepanjang hari":fmtTime(a.start)})))));
+  kids.push(el("h2",{text:"Agenda"}),ag);
+  if(d.habits.length){const hb=el("div",{class:"card"});d.habits.forEach(h=>hb.append(el("div",{class:"row"},el("button",{class:"chk"+(h.done?" on":""),onclick:async()=>{await api("habits/"+h.id+"/toggle",{method:"POST",body:{done:!h.done}});load()}}),el("div",{class:"grow",text:h.name}),el("span",{class:"muted",text:h.streak?("🔥 "+h.streak+" hari"):""}))));kids.push(el("h2",{text:"Kebiasaan"}),hb)}
+  const mo=el("div",{class:"card mood"});MOODS.forEach((m,i)=>mo.append(el("button",{class:d.mood===i+1?"on":"",text:m,onclick:async()=>{await api("journal",{method:"POST",body:{dayKey:d.dayKey,mood:d.mood===i+1?0:i+1,text:d.journal}});load()}})));
+  kids.push(el("h2",{text:"Mood hari ini"}),mo);
+  const fin=el("div",{class:"card"});
+  if(d.budgetLimit!=null){const left=d.budgetLimit-d.budgetSpent;fin.append(el("div",{class:"muted",text:left>=0?"Sisa anggaran":"Lewat anggaran"}),el("div",{class:"big "+(left>=0?"":"out"),text:fmtMoney(left)}))}
+  fin.append(el("div",{class:"muted"},"Bulan ini masuk ",el("span",{class:"in",text:fmtMoney(d.income)})," · keluar ",el("span",{class:"out",text:fmtMoney(d.expense)})));
+  kids.push(el("h2",{text:"Keuangan bulan ini"}),fin);v.replaceChildren(...kids)},
+ async notes(v){let list=await api("notes");let current=null;
+  const search=el("input",{placeholder:"Cari catatan"});const left=el("div",{class:"card list"});const right=el("div",{class:"card"});
+  const draw=()=>{left.replaceChildren(el("div",{style:"padding-bottom:8px;display:flex;gap:8px"},search,el("button",{class:"btn",text:"Baru",onclick:()=>open(null)})));list.forEach(n=>left.append(el("div",{class:"row"+(current&&current.id===n.id?" sel":""),onclick:()=>open(n.id)},el("div",{class:"grow"},el("div",{style:"font-weight:600",text:(n.pinned?"📌 ":"")+(n.title||"Tanpa judul")}),el("div",{class:"muted",text:n.snippet.replace(/\n/g," ")})))))};
+  search.oninput=async()=>{list=await api("notes?q="+encodeURIComponent(search.value));draw()};
+  async function open(id){current=id?await api("notes/"+id):{id:0,title:"",content:""};draw();
+   const t=el("input",{placeholder:"Judul",value:current.title});const c=el("textarea",{placeholder:"Isi catatan (markdown, - [ ] checklist)"});c.value=current.content;
+   const save=el("button",{class:"btn",text:"Simpan",onclick:async()=>{try{const r=await api("notes",{method:"POST",body:{id:current.id,title:t.value,content:c.value}});current.id=r.id;toast("Tersimpan di HP");list=await api("notes?q="+encodeURIComponent(search.value));draw()}catch(e){toast(e.message)}}});
+   const del=current.id?el("button",{class:"btn danger",text:"Hapus",onclick:async()=>{if(!confirm("Hapus catatan ini dari HP?"))return;await api("notes/"+current.id,{method:"DELETE"});current=null;list=await api("notes");draw();right.replaceChildren(el("p",{class:"muted",text:"Dihapus"}))}}):null;
+   right.replaceChildren(t,el("div",{style:"height:8px"}),c,el("div",{style:"display:flex;gap:8px;margin-top:8px"},save,del))}
+  draw();right.append(el("p",{class:"muted",text:"Pilih catatan di kiri, atau buat yang baru. Catatan rahasia tidak pernah tampil di sini."}));
+  v.replaceChildren(el("div",{class:"split"},left,right))},
+ async reminders(v){const list=await api("reminders");const card=el("div",{class:"card"});
+  const t=el("input",{placeholder:"Judul pengingat"});const w=el("input",{type:"datetime-local"});
+  const add=el("div",{class:"card"},el("div",{class:"grid2"},t,w),el("p",{},el("button",{class:"btn",text:"Tambah pengingat",onclick:async()=>{if(!t.value||!w.value)return toast("Isi judul dan waktu");await api("reminders",{method:"POST",body:{title:t.value,triggerAt:new Date(w.value).getTime()}});toast("Pengingat dipasang di HP");load()}})));
+  list.forEach(r=>card.append(el("div",{class:"row",style:r.enabled?"":"opacity:.5"},r.enabled?el("button",{class:"chk",onclick:async()=>{await api("reminders/"+r.id+"/done",{method:"POST",body:{}});load()}}):el("span",{class:"chk on"}),el("div",{class:"grow"},el("div",{text:r.title}),el("div",{class:"muted",text:fmtDate(r.triggerAt)+" "+fmtTime(r.triggerAt)+(r.repeat!=="NONE"?" · berulang":"")})))));
+  if(!list.length)card.append(el("div",{class:"muted",text:"Belum ada pengingat"}));
+  v.replaceChildren(add,card)},
+ async events(v){const list=await api("events");const card=el("div",{class:"card"});let lastDay="";
+  list.forEach(e=>{const day=fmtDate(e.start);if(day!==lastDay){card.append(el("h2",{text:day,style:"margin:12px 0 4px"}));lastDay=day}card.append(el("div",{class:"row"},el("span",{class:"muted",style:"width:64px",text:e.allDay?"Seharian":fmtTime(e.start)}),el("div",{class:"grow"},el("div",{text:e.title}),e.location?el("div",{class:"muted",text:e.location}):null)))});
+  if(!list.length)card.append(el("div",{class:"muted",text:"Tidak ada acara 31 hari ke depan"}));
+  const t=el("input",{placeholder:"Nama acara"});const s=el("input",{type:"datetime-local"});const loc=el("input",{placeholder:"Lokasi (opsional)"});
+  const add=el("div",{class:"card"},el("div",{class:"grid2"},t,s),el("div",{style:"height:8px"}),loc,el("p",{},el("button",{class:"btn",text:"Tambah acara",onclick:async()=>{if(!t.value||!s.value)return toast("Isi nama dan waktu");await api("events",{method:"POST",body:{title:t.value,startAt:new Date(s.value).getTime(),location:loc.value}});toast("Acara ditambahkan di HP");load()}})));
+  v.replaceChildren(add,card)},
+ async finance(v){const now=new Date();const sel=el("input",{type:"month",value:now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")});
+  const box=el("div");const draw=async()=>{const d=await api("finance?month="+sel.value);
+   const sum=el("div",{class:"card"},el("div",{class:"muted",text:"Saldo bulan ini"}),el("div",{class:"big",text:(d.income-d.expense<0?"-":"")+fmtMoney(d.income-d.expense)}),el("div",{class:"muted"},"Masuk ",el("span",{class:"in",text:fmtMoney(d.income)})," · Keluar ",el("span",{class:"out",text:fmtMoney(d.expense)})));
+   const type=el("select",{},el("option",{value:"EXPENSE",text:"Pengeluaran"}),el("option",{value:"INCOME",text:"Pemasukan"}));const amt=el("input",{placeholder:"Nominal",inputmode:"numeric"});const cat=el("select");const note=el("input",{placeholder:"Keterangan"});
+   const fill=()=>cat.replaceChildren(...d.categories[type.value].map(c=>el("option",{value:c,text:c})));type.onchange=fill;fill();
+   const add=el("div",{class:"card"},el("div",{class:"grid2"},type,amt,cat,note),el("p",{},el("button",{class:"btn",text:"Catat",onclick:async()=>{const n=parseInt(amt.value.replace(/\D/g,""),10);if(!n)return toast("Isi nominal");await api("finance",{method:"POST",body:{type:type.value,amount:n,category:cat.value,note:note.value}});toast("Dicatat di HP");draw()}})));
+   const list=el("div",{class:"card"});d.items.forEach(t=>list.append(el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:t.note||t.category}),el("div",{class:"muted",text:fmtDate(t.occurredAt)+" · "+t.category+(t.wallet?" · "+t.wallet:"")})),el("div",{class:t.type==="INCOME"?"in":t.type==="EXPENSE"?"out":"muted",text:(t.type==="INCOME"?"+":t.type==="EXPENSE"?"-":"")+fmtMoney(t.amount)}))));
+   if(!d.items.length)list.append(el("div",{class:"muted",text:"Belum ada transaksi bulan ini"}));
+   box.replaceChildren(sum,add,list)};sel.onchange=draw;await draw();v.replaceChildren(el("div",{class:"card"},sel),box)},
+ async journal(v){const today=new Date();const key=today.getFullYear()*10000+(today.getMonth()+1)*100+today.getDate();const d=await api("journal?day="+key);let mood=d.mood;
+  const mo=el("div",{class:"mood"});const drawMood=()=>mo.replaceChildren(...MOODS.map((m,i)=>el("button",{class:mood===i+1?"on":"",text:m,onclick:()=>{mood=mood===i+1?0:i+1;drawMood()}})));drawMood();
+  const t=el("textarea",{placeholder:"Tulis jurnal hari ini…"});t.value=d.text;
+  v.replaceChildren(el("div",{class:"card"},el("h2",{text:"Jurnal hari ini",style:"margin-top:0"}),mo,t,el("p",{},el("button",{class:"btn",text:"Simpan",onclick:async()=>{await api("journal",{method:"POST",body:{dayKey:key,mood:mood,text:t.value}});toast("Jurnal tersimpan di HP")}}))))}
+};
+async function quick(){const text=$("#quick").value.trim();if(!text)return;const p=await api("quick",{method:"POST",body:{text}}).catch(e=>{toast(e.message);return null});if(!p)return;
+ const info=[p.label,p.title,p.amount!=null?fmtMoney(p.amount):null,p.at?(p.allDay?fmtDate(p.at):fmtDate(p.at)+" "+fmtTime(p.at)):null].filter(Boolean).join(" · ");
+ $("#quickPreview").replaceChildren(el("div",{class:"card"},el("div",{class:"muted",text:"Cek dulu"}),el("div",{style:"font-weight:600;margin:4px 0 10px",text:info}),el("div",{style:"display:flex;gap:8px"},el("button",{class:"btn",text:"Simpan",onclick:async()=>{try{const r=await api("quick/save",{method:"POST",body:{text,kind:p.kind}});toast(r.saved+" disimpan di HP");$("#quick").value="";$("#quickPreview").replaceChildren();load()}catch(e){toast(e.message)}}}),el("button",{class:"btn ghost",text:"Batal",onclick:()=>$("#quickPreview").replaceChildren()}))))}
+$("#quickBtn").onclick=quick;$("#quick").addEventListener("keydown",e=>{if(e.key==="Enter")quick()});
+if(token)start().catch(()=>showPair());else showPair();
+</script>
+</body>
+</html>

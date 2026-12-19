@@ -264,13 +264,36 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         _shortcut.value = show
     }
 
-    fun save(existing: SecretNote?, title: String, body: String, onDone: () -> Unit = {}) {
-        val key = SecretVault.key() ?: return
+    private val saveLock = kotlinx.coroutines.sync.Mutex()
+    /** Sesi editor -> id catatan baru (agar simpan otomatis tidak membuat catatan ganda). */
+    private val sessionIds = HashMap<Long, Long>()
+
+    /** Simpan dari editor [session]; [id] 0 = catatan baru. */
+    fun save(session: Long, id: Long, title: String, body: String) {
+        val key = SecretVault.key()?.copyOf() ?: return
         launchSafe20(repo, "Catatan rahasia gagal disimpan") {
-            val payload = withContext(Dispatchers.Default) { SecretCrypto.encryptContent(key, SecretCrypto.Content(title, body)) }
-            val now = System.currentTimeMillis()
-            repo.saveSecret(existing?.copy(payload = payload, updatedAt = now) ?: SecretNote(payload = payload))
-            withContext(Dispatchers.Main) { onDone() }
+            saveLock.lock()
+            try {
+                val payload = withContext(Dispatchers.Default) { SecretCrypto.encryptContent(key, SecretCrypto.Content(title, body)) }
+                val now = System.currentTimeMillis()
+                val targetId = if (id != 0L) id else sessionIds[session] ?: 0L
+                val existing = repo.allSecrets().firstOrNull { it.id == targetId }
+                val newId = repo.saveSecret(existing?.copy(payload = payload, updatedAt = now) ?: SecretNote(payload = payload))
+                if (targetId == 0L) sessionIds[session] = newId
+            } finally {
+                saveLock.unlock()
+                key.fill(0)
+            }
+        }
+    }
+
+    fun deleteSession(session: Long, id: Long) = launchSafe20(repo, "Catatan rahasia gagal dihapus") {
+        saveLock.lock()
+        try {
+            val targetId = if (id != 0L) id else sessionIds[session] ?: return@launchSafe20
+            repo.allSecrets().firstOrNull { it.id == targetId }?.let { repo.deleteSecret(it) }
+        } finally {
+            saveLock.unlock()
         }
     }
 

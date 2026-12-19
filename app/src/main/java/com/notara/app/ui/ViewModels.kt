@@ -393,6 +393,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** v1.9: catat cepat dari widget ("EXPENSE", "INCOME", "SCAN"); null = tidak ada. */
     val quickAddRequest = MutableStateFlow<String?>(null)
 
+    /** v2.0: catatan yang sedang merekam suara (0 = tidak ada). */
+    val voiceRecordRequest = MutableStateFlow(0L)
+
+    /** v2.0: simpan rekaman (dienkripsi) ke catatan [noteId]; file sementara dihapus. */
+    fun saveVoice(noteId: Long, file: java.io.File, durationMs: Long) {
+        val app = getApplication<Application>()
+        viewModelScope.launch(NonCancellable) {
+            val ok = runCatching { repo.addVoice(noteId, file, durationMs) }
+                .onFailure { CrashReporter.logError(app, "Rekaman gagal disimpan", it) }
+                .isSuccess
+            withContext(Dispatchers.IO) { runCatching { file.delete() } }
+            repo.messages.tryEmit(if (ok) "Rekaman disimpan" else "Rekaman gagal disimpan")
+        }
+    }
+
     // ------------------------------------------------------------ v1.8
 
     /** True selama teks foto struk sedang dibaca. */
@@ -618,6 +633,13 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
                 onReady(id)
             }
         }
+
+    // v2.0: rekaman suara catatan.
+    val voiceNotes: StateFlow<List<com.notara.app.data.VoiceNote>> = repo.voiceNotes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+
+    fun deleteVoice(voice: com.notara.app.data.VoiceNote) =
+        launchSafe(repo, "Rekaman gagal dihapus") { repo.deleteVoice(voice) }
 
     fun deleteAttachment(attachment: NoteAttachment) =
         launchSafe(repo, "Foto gagal dihapus") { repo.deleteAttachment(attachment) }
