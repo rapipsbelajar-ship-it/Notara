@@ -16,6 +16,8 @@ class PushupCounterTest {
     }
 
     private val fullRep = listOf(170.0, 160.0, 120.0, 90.0, 80.0, 85.0, 130.0, 165.0)
+    /** Diam di atas sebentar sesudah push up terakhir (penghalus sudut butuh 1-2 frame). */
+    private val rest = listOf(170.0, 170.0, 170.0)
 
     @Test
     fun elbowAngleCountsFullReps() {
@@ -24,6 +26,7 @@ class PushupCounterTest {
         repeat(5) {
             fullRep.forEach { a -> c.feed(sideFrame(a), t); t += 100 }
         }
+        rest.forEach { a -> c.feed(sideFrame(a), t); t += 100 }
         assertEquals(5, c.count)
     }
 
@@ -32,9 +35,10 @@ class PushupCounterTest {
         val c = PoseRepCounter()
         var t = 0L
         repeat(5) {
-            listOf(170.0, 130.0, 110.0, 130.0, 170.0).forEach { a -> c.feed(sideFrame(a), t); t += 100 }
+            listOf(170.0, 130.0, 110.0, 130.0, 170.0, 170.0).forEach { a -> c.feed(sideFrame(a), t); t += 100 }
         }
         assertEquals(0, c.count)
+        assertEquals(PoseRepCounter.Rejection.SHALLOW, c.lastRejection)
     }
 
     @Test
@@ -59,6 +63,7 @@ class PushupCounterTest {
                 t += 100
             }
         }
+        rest.forEach { a -> c.feed(PoseFrame(a, 300.0, 400.0, 100.0, 180.0, 300.0, 380.0), t); t += 100 }
         assertEquals(0, c.count)
     }
 
@@ -80,7 +85,7 @@ class PushupCounterTest {
     fun bodyStillIsRejected() {
         val c = PoseRepCounter()
         var t = 0L
-        fullRep.forEach { a -> c.feed(PoseFrame(a, 300.0, 400.0, 100.0, 180.0), t); t += 100 }
+        (fullRep + rest).forEach { a -> c.feed(PoseFrame(a, 300.0, 400.0, 100.0, 180.0), t); t += 100 }
         assertEquals(0, c.count)
         assertEquals(PoseRepCounter.Rejection.BODY_STILL, c.lastRejection)
     }
@@ -96,7 +101,44 @@ class PushupCounterTest {
                 c.feed(PoseFrame(a, 300.0, 400.0, 100.0, span, 300.0, 300.0), t); t += 100
             }
         }
+        rest.forEach { a -> c.feed(PoseFrame(a, 300.0, 400.0, 100.0, 200.0, 300.0, 300.0), t); t += 100 }
         assertEquals(3, c.count)
+    }
+
+    @Test
+    fun elbowsHiddenAtBottomStillCount() {
+        // v2.2.1: di posisi bawah siku tertutup badan, tapi bahu jelas turun.
+        val c = PoseRepCounter()
+        var t = 0L
+        repeat(3) {
+            listOf(170.0, 160.0, 140.0, 125.0).forEach { a ->
+                val drop = 170.0 - a
+                c.feed(PoseFrame(a, 300.0, 400.0 + drop * 0.5, 100.0, null, 360.0, 390.0 + drop * 0.5), t); t += 100
+            }
+            repeat(3) { c.feed(PoseFrame(null, 300.0, 460.0, null, null, 360.0, 450.0), t); t += 100 }
+            listOf(150.0, 160.0, 170.0, 170.0).forEach { a ->
+                c.feed(PoseFrame(a, 300.0, 400.0, 100.0, null, 360.0, 390.0), t); t += 100
+            }
+        }
+        assertEquals(3, c.count)
+    }
+
+    @Test
+    fun bentTopCountsOnLooseOnly() {
+        // HP di depan: siku tampak tidak pernah lurus (atas 135°), bawah 105°.
+        fun run(s: PoseRepCounter.Sensitivity): Int {
+            val c = PoseRepCounter(s)
+            var t = 0L
+            repeat(4) {
+                listOf(135.0, 132.0, 120.0, 110.0, 105.0, 108.0, 120.0, 133.0, 135.0, 135.0).forEach { a ->
+                    val drop = (135.0 - a) * 1.5
+                    c.feed(PoseFrame(a, 300.0, 400.0 + drop, 100.0, null, 330.0, 380.0 + drop), t); t += 100
+                }
+            }
+            return c.count
+        }
+        assertEquals(4, run(PoseRepCounter.Sensitivity.LOOSE))
+        assertEquals(0, run(PoseRepCounter.Sensitivity.STRICT))
     }
 
     @Test

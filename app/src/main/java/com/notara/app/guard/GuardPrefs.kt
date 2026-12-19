@@ -75,6 +75,10 @@ object GuardPrefs {
     fun pushupMode(c: Context): String = p(c).getString("pushup_mode", MODE_CAMERA) ?: MODE_CAMERA
     fun setPushupMode(c: Context, v: String) = p(c).edit().putString("pushup_mode", v).apply()
 
+    /** v2.2.1: ketelitian hitung push up kamera: 0 longgar, 1 normal, 2 ketat. */
+    fun pushupSensitivity(c: Context): Int = p(c).getInt("pushup_sensitivity", 1).coerceIn(0, 2)
+    fun setPushupSensitivity(c: Context, v: Int) = p(c).edit().putInt("pushup_sensitivity", v.coerceIn(0, 2)).apply()
+
     fun hasControlPin(c: Context) = p(c).contains("pin_hash")
     fun controlPinLength(c: Context) = p(c).getInt("pin_length", 4)
 

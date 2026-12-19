@@ -712,3 +712,15 @@ lalu tiga fitur baru.
   `data/RatesParser.kt` (diuji di `Finance22Test`), penghitung push up baru
   (`PoseFrame`, diuji di `PushupCounterTest`), slot tombol tengah di `GlassMath`.
 - versionCode 15, versionName 2.2. Nama paket dan kunci tanda tangan tidak berubah.
+
+## Catatan versi 2.2.1
+
+- Push up kamera: sebagian push up asli di 2.2 tidak terhitung. Penghitung kini menghaluskan
+  sudut siku, memakai sudut "atas" milikmu sendiri (bila siku tampak tidak pernah lurus),
+  tetap menghitung saat siku tertutup badan di posisi bawah asal bahu jelas turun, dan punya
+  tiga tingkat ketelitian (Longgar, Normal, Ketat). Anggukan kepala tetap ditolak.
+- Tampilan push up baru: kamera penuh dengan kerangka badan yang terbaca, cincin hitungan,
+  pengukur kedalaman, label TURUN/NAIK. Ringkasan tiap sesi (terhitung + alasan ditolak)
+  masuk Log diagnostik.
+- versionCode 16, versionName 2.2.1. Tanpa perubahan database, backup, atau izin.
+
