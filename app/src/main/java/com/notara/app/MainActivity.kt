@@ -45,10 +45,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.EditNote
@@ -95,6 +97,9 @@ import com.notara.app.data.Preferences
 import com.notara.app.ui.AppViewModel
 import com.notara.app.ui.CalendarScreen
 import com.notara.app.ui.CalendarViewModel
+import com.notara.app.ui.FinanceScreen
+import com.notara.app.ui.FinanceViewModel
+import com.notara.app.finance.NotificationAccess
 import com.notara.app.ui.Ios
 import com.notara.app.ui.LockScreen
 import com.notara.app.ui.NoteScreen
@@ -121,6 +126,7 @@ import kotlinx.coroutines.withContext
  * v1.4: UI ala iOS dengan 4 tab (Catatan, Pengingat, Kalender, Pengaturan),
  * state di ViewModel, FLAG_SECURE saat kunci PIN aktif, dan kunci ulang
  * otomatis setelah 1 menit di latar.
+ * v1.5: tab ke-5 "Keuangan" (catatan keuangan + catat otomatis e-wallet).
  */
 class MainActivity : FragmentActivity() {
 
@@ -252,6 +258,25 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /**
+     * v1.5: buka halaman izin "Akses notifikasi" Android untuk catat otomatis.
+     * Cukup startActivity biasa (tanpa hasil); statusnya dicek ulang saat
+     * kembali ke aplikasi.
+     */
+    fun openNotificationAccessSettings() {
+        val opened = runCatching { startActivity(NotificationAccess.settingsIntent(this)) }.isSuccess ||
+            runCatching { startActivity(NotificationAccess.fallbackIntent()) }.isSuccess
+        if (!opened) {
+            Toast.makeText(this, "Buka Pengaturan › Notifikasi › Akses notifikasi secara manual", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** v1.5: halaman Info aplikasi (untuk "Izinkan setelan terbatas" di Android 13+). */
+    fun openAppInfo() {
+        val ok = runCatching { startActivity(NotificationAccess.appInfoIntent(this)) }.isSuccess
+        if (!ok) Toast.makeText(this, "Info aplikasi tidak bisa dibuka", Toast.LENGTH_SHORT).show()
+    }
+
     @Deprecated("Mekanisme klasik disengaja, lihat catatan di atas")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
@@ -297,7 +322,8 @@ class MainActivity : FragmentActivity() {
                 }
                 val parsed = repo.importJson(text)
                 "Import berhasil: ${parsed.notes.size} catatan, ${parsed.reminders.size} pengingat, " +
-                    "${parsed.events.size} acara"
+                    "${parsed.events.size} acara" +
+                    (if (parsed.hasFinance) ", ${parsed.finance.size} transaksi" else "")
             }.getOrElse {
                 CrashReporter.logError(this@MainActivity, "Import backup gagal", it)
                 "Import gagal: file backup tidak valid"
@@ -320,6 +346,7 @@ private val Tabs = listOf(
     TabItem("Catatan", Icons.Filled.EditNote, Icons.Outlined.EditNote),
     TabItem("Pengingat", Icons.Filled.Checklist, Icons.Outlined.Checklist),
     TabItem("Kalender", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
+    TabItem("Keuangan", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
     TabItem("Pengaturan", Icons.Filled.Settings, Icons.Outlined.Settings)
 )
 
@@ -337,6 +364,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     val notesVm: NotesViewModel = viewModel()
     val remindersVm: RemindersViewModel = viewModel()
     val calendarVm: CalendarViewModel = viewModel()
+    val financeVm: FinanceViewModel = viewModel()
+    val pendingFinance by financeVm.pendingCount.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // null = tidak ada halaman catatan; 0 = catatan baru; selain itu id catatan.
@@ -344,6 +373,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     var lastNoteRoute by rememberSaveable { mutableStateOf(0L) }
     var reminderCreate by remember { mutableIntStateOf(0) }
     var eventCreate by remember { mutableIntStateOf(0) }
+    var financeCreate by remember { mutableIntStateOf(0) }
     // Isi aplikasi baru disusun setelah kunci pertama kali dibuka.
     var everUnlocked by rememberSaveable { mutableStateOf(!locked) }
     var lastCrash by remember { mutableStateOf(vm.readLastCrash()) }
@@ -413,6 +443,14 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onCreateHandled = { eventCreate = 0 },
                                 onOpenReminders = { tab = 1 }
                             )
+                            3 -> FinanceScreen(
+                                vm = financeVm,
+                                bottomPadding = contentBottom,
+                                createRequest = financeCreate,
+                                onCreateHandled = { financeCreate = 0 },
+                                onOpenNotificationAccess = { activity.openNotificationAccessSettings() },
+                                onOpenAppInfo = { activity.openAppInfo() }
+                            )
                             else -> SettingsScreen(
                                 vm = vm,
                                 bottomPadding = contentBottom,
@@ -425,6 +463,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
 
                 TabBar(
                     selected = tab,
+                    badges = mapOf(3 to pendingFinance),
                     modifier = Modifier.align(Alignment.BottomCenter),
                     onSelect = { index ->
                         if (index != tab) haptics.tick()
@@ -437,6 +476,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                             0 -> openNote(0L)
                             1 -> { tab = 1; reminderCreate++ }
                             2 -> { tab = 2; eventCreate++ }
+                            3 -> { tab = 3; financeCreate++ }
                         }
                     }
                 )
@@ -518,6 +558,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
 @Composable
 private fun TabBar(
     selected: Int,
+    badges: Map<Int, Int>,
     modifier: Modifier,
     onSelect: (Int) -> Unit,
     onLongPress: (Int) -> Unit
@@ -551,20 +592,32 @@ private fun TabBar(
                         .clip(RoundedCornerShape(12.dp))
                         .bounceClick(
                             pressedScale = 0.85f,
-                            onLongClick = if (index < 3) ({ onLongPress(index) }) else null,
+                            onLongClick = if (index < Tabs.size - 1) ({ onLongPress(index) }) else null,
                             onClick = { onSelect(index) }
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
                 ) {
-                    Icon(
-                        if (isSelected) item.selected else item.normal,
-                        contentDescription = item.label,
-                        tint = tint,
-                        modifier = Modifier
-                            .size(26.dp)
-                            .graphicsLayer { scaleX = scale; scaleY = scale }
-                    )
+                    Box {
+                        Icon(
+                            if (isSelected) item.selected else item.normal,
+                            contentDescription = item.label,
+                            tint = tint,
+                            modifier = Modifier
+                                .size(26.dp)
+                                .graphicsLayer { scaleX = scale; scaleY = scale }
+                        )
+                        // v1.5: titik merah = ada transaksi otomatis yang perlu dicek.
+                        if ((badges[index] ?: 0) > 0) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(9.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(c.red)
+                            )
+                        }
+                    }
                     Text(item.label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                 }
             }

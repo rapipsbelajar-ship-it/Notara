@@ -119,3 +119,33 @@ interface EventDao {
     @Query("DELETE FROM events")
     suspend fun deleteAll()
 }
+
+/** v1.5: akses data catatan keuangan. */
+@Dao
+interface FinanceDao {
+    /** Semua transaksi, terbaru dulu. */
+    @Query("SELECT * FROM finance_tx ORDER BY occurredAt DESC, id DESC")
+    fun observeAll(): Flow<List<FinanceTx>>
+
+    @Query("SELECT * FROM finance_tx")
+    suspend fun getAll(): List<FinanceTx>
+
+    @Query("SELECT * FROM finance_tx WHERE id = :id")
+    suspend fun getById(id: Long): FinanceTx?
+
+    /** Cek catatan ganda dari notifikasi yang sama dalam rentang waktu dekat. */
+    @Query("SELECT COUNT(*) FROM finance_tx WHERE dedupKey = :key AND occurredAt >= :since")
+    suspend fun countByKeySince(key: String, since: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(tx: FinanceTx): Long
+
+    @Update
+    suspend fun update(tx: FinanceTx)
+
+    @Delete
+    suspend fun delete(tx: FinanceTx)
+
+    @Query("DELETE FROM finance_tx")
+    suspend fun deleteAll()
+}

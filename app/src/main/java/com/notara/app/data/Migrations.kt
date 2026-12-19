@@ -42,5 +42,38 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    /**
+     * v2 (Notara 1.4) -> v3 (Notara 1.5): tambah tabel catatan keuangan.
+     * SQL ini harus sama persis dengan yang dibuat Room untuk [FinanceTx]
+     * (lihat app/schemas/.../3.json) karena Room memvalidasi tabel setelah migrasi.
+     */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `finance_tx` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`type` TEXT NOT NULL, " +
+                    "`amount` INTEGER NOT NULL, " +
+                    "`category` TEXT NOT NULL, " +
+                    "`wallet` TEXT NOT NULL, " +
+                    "`toWallet` TEXT NOT NULL, " +
+                    "`note` TEXT NOT NULL, " +
+                    "`occurredAt` INTEGER NOT NULL, " +
+                    "`source` TEXT NOT NULL, " +
+                    "`pending` INTEGER NOT NULL, " +
+                    "`rawText` TEXT NOT NULL, " +
+                    "`dedupKey` TEXT NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_finance_tx_occurredAt` ON `finance_tx` (`occurredAt`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_finance_tx_dedupKey` ON `finance_tx` (`dedupKey`)"
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

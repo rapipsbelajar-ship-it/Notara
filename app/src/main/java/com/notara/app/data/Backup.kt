@@ -12,16 +12,19 @@ import org.json.JSONObject
  * - 1 (Notara 1.0–1.3): notes + reminders.
  * - 2 (Notara 1.4): + events (acara kalender). Backup versi 1 tetap bisa
  *   diimport; backup versi 2 di aplikasi lama cukup mengabaikan "events".
+ * - 3 (Notara 1.5): + finance (catatan keuangan). Backup lama tanpa
+ *   "finance" tidak menghapus catatan keuangan yang sudah ada saat diimport.
  */
 object Backup {
 
-    const val FORMAT_VERSION = 2
+    const val FORMAT_VERSION = 3
 
     /** Ubah semua data menjadi teks JSON. */
     fun toJson(
         notes: List<Note>,
         reminders: List<Reminder>,
-        events: List<Event> = emptyList()
+        events: List<Event> = emptyList(),
+        finance: List<FinanceTx> = emptyList()
     ): String {
         val root = JSONObject()
         root.put("app", "Notara")
@@ -81,6 +84,28 @@ object Backup {
             )
         }
         root.put("events", eventsArray)
+
+        val financeArray = JSONArray()
+        finance.forEach { t ->
+            financeArray.put(
+                JSONObject()
+                    .put("id", t.id)
+                    .put("type", t.type)
+                    .put("amount", t.amount)
+                    .put("category", t.category)
+                    .put("wallet", t.wallet)
+                    .put("toWallet", t.toWallet)
+                    .put("note", t.note)
+                    .put("occurredAt", t.occurredAt)
+                    .put("source", t.source)
+                    .put("pending", t.pending)
+                    .put("rawText", t.rawText)
+                    .put("dedupKey", t.dedupKey)
+                    .put("createdAt", t.createdAt)
+                    .put("updatedAt", t.updatedAt)
+            )
+        }
+        root.put("finance", financeArray)
         return root.toString(2)
     }
 
@@ -88,7 +113,10 @@ object Backup {
     data class Parsed(
         val notes: List<Note>,
         val reminders: List<Reminder>,
-        val events: List<Event> = emptyList()
+        val events: List<Event> = emptyList(),
+        val finance: List<FinanceTx> = emptyList(),
+        /** False bila backup dari versi lama (tanpa bagian "finance"). */
+        val hasFinance: Boolean = false
     )
 
     /**
@@ -156,6 +184,31 @@ object Backup {
                 updatedAt = o.optLong("updatedAt", now)
             )
         }
-        return Parsed(notes, reminders, events)
+        val financeArray = root.optJSONArray("finance")
+        val finance = mutableListOf<FinanceTx>()
+        if (financeArray != null) {
+            for (i in 0 until financeArray.length()) {
+                val o = financeArray.getJSONObject(i)
+                val amount = o.optLong("amount")
+                if (amount <= 0L) continue
+                finance += FinanceTx(
+                    id = o.optLong("id"),
+                    type = TxType.fromName(o.optString("type")).name,
+                    amount = amount,
+                    category = o.optString("category"),
+                    wallet = o.optString("wallet"),
+                    toWallet = o.optString("toWallet"),
+                    note = o.optString("note"),
+                    occurredAt = o.optLong("occurredAt", now),
+                    source = o.optString("source", FinanceTx.SOURCE_MANUAL),
+                    pending = o.optBoolean("pending"),
+                    rawText = o.optString("rawText"),
+                    dedupKey = o.optString("dedupKey"),
+                    createdAt = o.optLong("createdAt", now),
+                    updatedAt = o.optLong("updatedAt", now)
+                )
+            }
+        }
+        return Parsed(notes, reminders, events, finance, hasFinance = financeArray != null)
     }
 }

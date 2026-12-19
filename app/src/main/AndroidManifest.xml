@@ -63,6 +63,20 @@
             </intent-filter>
         </receiver>
 
+        <!-- v1.5: catat otomatis transaksi e-wallet dari notifikasi (opsional).
+             Hanya aktif bila pengguna memberi "Akses notifikasi" di pengaturan
+             Android DAN menyalakan "Catat otomatis" di tab Keuangan. Hanya
+             notifikasi GoPay/OVO/DANA/ShopeePay/LinkAja yang dipilih yang dibaca. -->
+        <service
+            android:name=".finance.WalletNotificationListener"
+            android:exported="true"
+            android:label="Notara: catat transaksi e-wallet"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Widget 1x1: jumlah pengingat hari ini. -->
         <receiver
             android:name=".widget.ReminderWidgetSmall"

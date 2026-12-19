@@ -49,4 +49,22 @@ class BackupTest {
         assertNull(parsed.reminders.single().noteId)
         assertNull(parsed.events.single().reminderId)
     }
+
+    @Test
+    fun financeRoundTrip() {
+        val finance = listOf(
+            FinanceTx(id = 1, type = TxType.EXPENSE.name, amount = 25_000, category = "Makan & minum", wallet = "GoPay", note = "Kopi", occurredAt = 100, source = FinanceTx.SOURCE_AUTO, pending = true, rawText = "Bayar Rp25.000", dedupKey = "abc", createdAt = 1, updatedAt = 2),
+            FinanceTx(id = 2, type = TxType.TRANSFER.name, amount = 100_000, category = "Top up", wallet = "Bank", toWallet = "OVO", occurredAt = 200, createdAt = 3, updatedAt = 4)
+        )
+        val parsed = Backup.fromJson(Backup.toJson(emptyList(), emptyList(), emptyList(), finance))
+        assertEquals(finance, parsed.finance)
+        assertEquals(true, parsed.hasFinance)
+    }
+
+    @Test
+    fun oldBackupHasNoFinanceSection() {
+        val parsed = Backup.fromJson("""{"version":2,"notes":[],"reminders":[],"events":[]}""")
+        assertEquals(false, parsed.hasFinance)
+        assertEquals(0, parsed.finance.size)
+    }
 }

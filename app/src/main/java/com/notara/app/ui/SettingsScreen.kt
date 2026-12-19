@@ -295,7 +295,7 @@ fun SettingsScreen(
         item(key = "data") {
             IosSection(
                 header = "Data",
-                footer = "File backup berupa JSON biasa (tidak terenkripsi), simpan di tempat aman. Import mengganti semua catatan, pengingat, dan acara saat ini. Backup otomatis Android dimatikan agar data tidak keluar dari perangkat tanpa sepengetahuanmu."
+                footer = "File backup berupa JSON biasa (tidak terenkripsi), simpan di tempat aman. Import mengganti semua catatan, pengingat, acara, dan transaksi keuangan saat ini (backup dari versi lama tanpa data keuangan tidak menghapus transaksi). Backup otomatis Android dimatikan agar data tidak keluar dari perangkat tanpa sepengetahuanmu."
             ) {
                 IosRow(
                     title = "Export backup",
@@ -391,7 +391,7 @@ fun SettingsScreen(
     if (confirmImport) {
         IosAlert(
             title = "Import backup?",
-            message = "Semua catatan, pengingat, dan acara saat ini akan diganti isi file backup. Export dulu bila ingin menyimpan data sekarang.",
+            message = "Semua catatan, pengingat, acara, dan transaksi keuangan saat ini akan diganti isi file backup. Export dulu bila ingin menyimpan data sekarang.",
             confirmText = "Pilih File",
             destructive = true,
             onConfirm = onImport,

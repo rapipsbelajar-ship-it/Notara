@@ -16,16 +16,20 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
  *   Keystore. Database lama yang belum terenkripsi (notara.db) dipindah SEKALI
  *   ke database terenkripsi (notara-secure.db) oleh [DatabaseEncryption];
  *   file lama baru dihapus setelah salinannya terbukti utuh.
+ *
+ * v1.5: versi 3 (tabel catatan keuangan `finance_tx`) dengan migrasi 2 -> 3,
+ * jadi data 1.4 tetap utuh saat aplikasi diinstall menimpa.
  */
 @Database(
-    entities = [Note::class, Reminder::class, Event::class],
-    version = 2,
+    entities = [Note::class, Reminder::class, Event::class, FinanceTx::class],
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
     abstract fun reminderDao(): ReminderDao
     abstract fun eventDao(): EventDao
+    abstract fun financeDao(): FinanceDao
 
     companion object {
         @Volatile

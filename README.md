@@ -46,14 +46,46 @@ dan tidak mengirim data ke mana pun.
   edit/duplikat/hapus.
 - Pengingat biasa ikut tampil di kalender.
 
+### Keuangan (baru di 1.5)
+- Tab **Keuangan** khusus catatan uang: pemasukan, pengeluaran, dan transfer
+  antar-dompet (mis. top up GoPay dari bank), dengan kategori (Makan & minum,
+  Transportasi, Belanja, Tagihan, Gaji, dll., bisa tambah sendiri), dompet
+  (Tunai, Bank, GoPay, OVO, DANA, ShopeePay, LinkAja, atau buat sendiri),
+  keterangan, dan waktu.
+- Ringkasan per bulan (geser bulan dengan panah): saldo total, pemasukan,
+  pengeluaran, selisih, pengeluaran/pemasukan per kategori dengan persentase,
+  saldo per dompet, dan daftar transaksi per hari. Geser untuk hapus, tekan
+  lama untuk menu, tekan lama ikon tab untuk transaksi baru.
+- **Catat otomatis dari e-wallet (opsional).** GoPay, OVO, DANA, ShopeePay,
+  dan LinkAja tidak punya sambungan (API) resmi untuk pengguna pribadi, jadi
+  Notara membaca **notifikasi transaksi** aplikasi tersebut di HP-mu
+  (NotificationListenerService), menebak nominal, jenis, toko/pengirim, dan
+  kategorinya, lalu menyimpannya sebagai **"Perlu dicek"**. Transaksi itu
+  belum masuk hitungan saldo sampai kamu centang (atau edit lalu simpan).
+  - Mati sampai kamu menyalakannya: tombol petir di tab Keuangan → Catat
+    otomatis, lalu izinkan **Akses notifikasi** untuk Notara di pengaturan
+    Android.
+  - Android 13+: APK yang diinstall manual bisa terkena "Setelan terbatas"
+    (tombol izin abu-abu). Buka Info aplikasi Notara → menu ⋮ → **Izinkan
+    setelan terbatas**, lalu izinkan akses notifikasi lagi.
+  - Hanya notifikasi dari aplikasi e-wallet yang dipilih yang dibaca;
+    notifikasi lain diabaikan berdasarkan nama paket sebelum isinya dibaca.
+    Notifikasi berisi OTP/PIN/kode verifikasi tidak pernah disimpan. Promo,
+    transaksi gagal, dan tagihan yang belum dibayar diabaikan.
+  - Hanya transaksi yang memunculkan notifikasi yang bisa tercatat, dan
+    format notifikasi tiap aplikasi bisa berubah. Ada kolom **Coba teks
+    notifikasi** di lembar Catat otomatis untuk mengecek apakah sebuah
+    teks notifikasi bisa dibaca.
+
 ### Tampilan
 - Desain ala iOS: judul besar yang mengecil jadi bar tembus pandang saat
   digulir, daftar berkelompok membulat, tab bar bawah tembus pandang,
   lembar (bottom sheet), menu tekan lama, getar halus (haptic), dan animasi
   pegas. Terinspirasi aplikasi Notes, Pengingat, dan Kalender iPhone tanpa
   memakai aset atau merek Apple.
-- 4 tab: **Catatan**, **Pengingat**, **Kalender**, **Pengaturan**. Tekan lama
-  ikon tab Catatan/Pengingat/Kalender untuk langsung membuat item baru.
+- 5 tab: **Catatan**, **Pengingat**, **Kalender**, **Keuangan**, **Pengaturan**.
+  Tekan lama ikon tab Catatan/Pengingat/Kalender/Keuangan untuk langsung
+  membuat item baru.
 - Tema terang/gelap/ikuti sistem dan 7 pilihan warna aksen.
 - Widget layar utama 1×1 (jumlah agenda hari ini) dan 4×2 (daftar pengingat
   dan acara hari ini).
@@ -122,6 +154,9 @@ debuggable).
 - **Alarm tepat waktu** (Android 12+, terutama 14): bila izin exact alarm
   belum aktif, pengingat memakai alarm biasa dan bisa meleset beberapa menit.
   Aktifkan lewat Pengaturan → Notifikasi → Alarm tepat waktu.
+- **Akses notifikasi** (opsional, v1.5): hanya untuk catat otomatis
+  transaksi e-wallet di tab Keuangan, diberikan manual oleh pengguna di
+  pengaturan Android dan bisa dicabut kapan saja.
 - Aplikasi **tidak** meminta izin internet, lokasi, kontak, atau penyimpanan.
   Export/import memakai pemilih file sistem, jadi hanya file yang kamu pilih
   yang diakses.
@@ -146,10 +181,11 @@ Notara/
         │   │   ├── MainActivity.kt   # tab bar, kunci, FLAG_SECURE, izin, backup
         │   │   ├── NotaraApp.kt      # inisialisasi channel & WorkManager
         │   │   ├── CrashReporter.kt  # layar/laporan crash + log diagnostik
-        │   │   ├── data/             # Entity, DAO, migrasi, enkripsi, repository, PIN, backup, kalender
+        │   │   ├── data/             # Entity, DAO, migrasi, enkripsi, repository, PIN, backup, kalender, keuangan
+        │   │   ├── finance/          # pembaca notifikasi e-wallet (catat otomatis)
         │   │   ├── reminder/         # AlarmManager, notifikasi+snooze, receiver, worker
         │   │   ├── widget/           # widget 1x1 & 4x2
-        │   │   └── ui/               # ViewModel, tema, layar Catatan/Pengingat/Kalender/Pengaturan/kunci
+        │   │   └── ui/               # ViewModel, tema, layar Catatan/Pengingat/Kalender/Keuangan/Pengaturan/kunci
         │   │       └── ios/          # komponen ala iOS (daftar, sheet, swipe, picker, keypad)
         │   └── res/                  # ikon, layout widget, tema, aturan backup
         └── test/                     # unit test JVM
@@ -168,6 +204,12 @@ Notara/
 - Mengedit acara berulang mengubah semua kemunculannya (belum ada "hanya
   acara ini").
 - Kalender hanya lokal; tidak sinkron dengan Google Calendar.
+- Catat otomatis keuangan hanya membaca notifikasi, bukan riwayat di
+  aplikasi e-wallet. Transaksi tanpa notifikasi (atau saat notifikasi
+  e-wallet dimatikan, atau Notara dihentikan penghemat baterai) tidak
+  tercatat, dan tebakan dari teks notifikasi bisa keliru, karena itu selalu
+  masuk "Perlu dicek" dulu. Pola teks dibuat dari format umum notifikasi
+  e-wallet Indonesia dan belum dicocokkan dengan notifikasi asli di HP-mu.
 - APK ditandatangani kunci debug proyek untuk pemakaian pribadi, bukan untuk
   Play Store.
 - Widget menyegarkan diri berkala (±30 menit) dan setiap data berubah;
@@ -339,3 +381,28 @@ activity-result Compose), layar laporan crash, dan semua fitur lama.
 
 Unit test baru (`app/src/test`): vektor uji PBKDF2, perhitungan pengulangan
 kalender (termasuk tanggal 31 dan 29 Februari), dan round-trip backup JSON.
+
+## Catatan versi 1.5
+
+Install APK 1.5 **menimpa** 1.4 (jangan uninstall). Database naik ke versi 3
+lewat migrasi eksplisit 2 → 3 yang hanya menambah tabel `finance_tx`, jadi
+catatan, pengingat, dan acara 1.4 tetap utuh.
+
+- Tab **Keuangan** baru (lihat bagian Keuangan di atas) dengan catat
+  otomatis opsional dari notifikasi GoPay, OVO, DANA, ShopeePay, dan LinkAja.
+- Titik merah di ikon tab Keuangan bila ada transaksi otomatis yang perlu dicek.
+- Backup JSON naik ke format versi 3 (ikut menyimpan transaksi keuangan).
+  Backup versi 1–2 tetap bisa diimport dan tidak menghapus transaksi yang
+  sudah ada.
+- Workflow GitHub kini ikut menjalankan unit test (`testReleaseUnitTest`)
+  sebelum mempublikasikan APK, dan mengunggah schema Room sebagai artifact.
+
+Yang tetap dipertahankan: package `com.notara.app`, `debug.keystore`,
+`MainActivity` sebagai `FragmentActivity`, izin dan pemilih file dengan
+requestCode 1001–1003 + `onActivityResult` (pengaturan akses notifikasi
+dibuka dengan `startActivity` biasa, tanpa launcher activity-result), layar
+laporan crash, dan semua fitur lama.
+
+Unit test baru: pembaca notifikasi e-wallet (format nominal, promo, OTP,
+gagal, transfer masuk/keluar, top up, refund, kategori), hitungan keuangan
+(ringkasan, saldo per dompet, kategori, bulan), dan round-trip backup v3.

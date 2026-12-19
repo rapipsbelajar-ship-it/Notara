@@ -1,0 +1,1069 @@
+package com.notara.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.MoveToInbox
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Outbox
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Redeem
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.notara.app.data.FinanceCatalog
+import com.notara.app.data.FinanceMath
+import com.notara.app.data.FinanceTx
+import com.notara.app.data.Money
+import com.notara.app.data.TxType
+import com.notara.app.data.WalletNotificationParser
+import com.notara.app.ui.ios.BarIconButton
+import com.notara.app.ui.ios.EmptyState
+import com.notara.app.ui.ios.IconSquare
+import com.notara.app.ui.ios.InSheet
+import com.notara.app.ui.ios.IosActionRow
+import com.notara.app.ui.ios.IosAlert
+import com.notara.app.ui.ios.IosChip
+import com.notara.app.ui.ios.IosContextMenu
+import com.notara.app.ui.ios.IosRow
+import com.notara.app.ui.ios.IosSection
+import com.notara.app.ui.ios.IosSegmented
+import com.notara.app.ui.ios.IosSwitch
+import com.notara.app.ui.ios.LargeTitleScreen
+import com.notara.app.ui.ios.MenuAction
+import com.notara.app.ui.ios.SectionDivider
+import com.notara.app.ui.ios.SectionHeader
+import com.notara.app.ui.ios.SheetHeader
+import com.notara.app.ui.ios.SwipeAction
+import com.notara.app.ui.ios.SwipeRow
+import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.ios.cellColor
+import com.notara.app.ui.ios.groupedCell
+import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.ios.rowClick
+
+/*
+ * Tab "Keuangan" (v1.5): catatan pemasukan & pengeluaran pribadi.
+ * Ringkasan bulanan, saldo per dompet, pengeluaran per kategori, dan
+ * transaksi e-wallet yang dicatat otomatis dari notifikasi ("perlu dicek").
+ * Semua data lokal di database terenkripsi; tidak ada koneksi ke e-wallet.
+ */
+
+/** Ikon & warna per kategori/dompet (kategori buatan sendiri memakai ikon umum). */
+@Composable
+private fun categoryStyle(category: String, type: TxType): Pair<ImageVector, Color> {
+    val c = Ios.colors
+    if (type == TxType.TRANSFER) return Icons.Filled.SwapHoriz to c.teal
+    return when (category) {
+        "Makan & minum" -> Icons.Filled.Restaurant to c.orange
+        "Transportasi" -> Icons.Filled.DirectionsCar to c.blue
+        "Belanja" -> Icons.Filled.ShoppingBag to c.pink
+        "Tagihan" -> Icons.Filled.Receipt to c.red
+        "Pulsa & data" -> Icons.Filled.PhoneAndroid to c.indigo
+        "Hiburan" -> Icons.Filled.SportsEsports to c.purple
+        "Kesehatan" -> Icons.Filled.LocalHospital to c.red
+        "Pendidikan" -> Icons.Filled.School to c.indigo
+        "Rumah" -> Icons.Filled.Home to c.teal
+        "Kirim uang" -> Icons.Filled.Outbox to c.orange
+        "Gaji" -> Icons.Filled.Work to c.green
+        "Bonus" -> Icons.Filled.CardGiftcard to c.green
+        "Terima uang" -> Icons.Filled.MoveToInbox to c.green
+        "Penjualan" -> Icons.Filled.Storefront to c.green
+        "Cashback" -> Icons.Filled.Redeem to c.green
+        "Refund" -> Icons.Filled.Replay to c.green
+        "Saldo awal" -> Icons.Filled.Savings to c.green
+        else -> Icons.Filled.MoreHoriz to (if (type == TxType.INCOME) c.green else c.gray)
+    }
+}
+
+@Composable
+private fun walletIcon(wallet: String): Pair<ImageVector, Color> {
+    val c = Ios.colors
+    return when (wallet) {
+        "Tunai" -> Icons.Filled.Payments to c.green
+        "Bank" -> Icons.Filled.AccountBalance to c.blue
+        "GoPay" -> Icons.Filled.AccountBalanceWallet to c.green
+        "OVO" -> Icons.Filled.AccountBalanceWallet to c.purple
+        "DANA" -> Icons.Filled.AccountBalanceWallet to c.blue
+        "ShopeePay" -> Icons.Filled.AccountBalanceWallet to c.orange
+        "LinkAja" -> Icons.Filled.AccountBalanceWallet to c.red
+        else -> Icons.Filled.AccountBalanceWallet to c.gray
+    }
+}
+
+@Composable
+private fun amountColor(type: TxType): Color = when (type) {
+    TxType.INCOME -> Ios.colors.green
+    TxType.EXPENSE -> Ios.colors.label
+    TxType.TRANSFER -> Ios.colors.secondaryLabel
+}
+
+private fun signedLabel(tx: FinanceTx): String = when (tx.txType) {
+    TxType.INCOME -> "+" + Money.format(tx.amount)
+    TxType.EXPENSE -> "-" + Money.format(tx.amount)
+    TxType.TRANSFER -> Money.format(tx.amount)
+}
+
+private fun txTitle(tx: FinanceTx): String =
+    tx.note.trim().ifBlank { tx.category.trim().ifBlank { tx.txType.label } }
+
+private fun txSubtitle(tx: FinanceTx): String = buildString {
+    if (tx.note.isNotBlank() && tx.category.isNotBlank()) append(tx.category).append(" · ")
+    if (tx.txType == TxType.TRANSFER) {
+        append(tx.wallet.ifBlank { "?" }).append(" → ").append(tx.toWallet.ifBlank { "?" })
+    } else {
+        append(tx.wallet.ifBlank { "Tanpa dompet" })
+    }
+    append(" · ").append(Fmt.time(tx.occurredAt))
+}
+
+@Composable
+fun FinanceScreen(
+    vm: FinanceViewModel,
+    bottomPadding: Dp,
+    createRequest: Int,
+    onCreateHandled: () -> Unit,
+    onOpenNotificationAccess: () -> Unit,
+    onOpenAppInfo: () -> Unit
+) {
+    val c = Ios.colors
+    val haptics = rememberHaptics()
+    val txsOrNull by vm.transactions.collectAsStateWithLifecycle()
+    val month by vm.month.collectAsStateWithLifecycle()
+    val autoLog by vm.autoLogEnabled.collectAsStateWithLifecycle()
+    val sources by vm.autoLogSources.collectAsStateWithLifecycle()
+    val access by vm.accessGranted.collectAsStateWithLifecycle()
+    val txs = txsOrNull.orEmpty()
+
+    // Izin akses notifikasi diubah di luar aplikasi: cek lagi setiap kembali.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshAccess() }
+
+    var filter by rememberSaveable { mutableStateOf(0) } // 0 semua, 1 keluar, 2 masuk
+    var editing by remember { mutableStateOf<FinanceTx?>(null) }
+    var creating by remember { mutableStateOf<TxType?>(null) }
+    var pendingDelete by remember { mutableStateOf<FinanceTx?>(null) }
+    var showAutoLog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(createRequest) {
+        if (createRequest > 0) {
+            creating = TxType.EXPENSE
+            onCreateHandled()
+        }
+    }
+
+    val monthEnd = FinanceMath.addMonths(month, 1)
+    val confirmed = txs.filter { !it.pending }
+    val pending = txs.filter { it.pending }.sortedByDescending { it.occurredAt }
+    val summary = FinanceMath.summary(confirmed, month, monthEnd)
+    val balance = FinanceMath.balance(confirmed)
+    val inMonth = confirmed.filter { it.occurredAt in month until monthEnd }
+    val shownTx = inMonth.filter {
+        when (filter) {
+            1 -> it.txType == TxType.EXPENSE
+            2 -> it.txType == TxType.INCOME
+            else -> true
+        }
+    }.sortedByDescending { it.occurredAt }
+    val wallets = FinanceMath.walletBalances(confirmed).filter { it.second != 0L }
+    val categoryType = if (filter == 2) TxType.INCOME else TxType.EXPENSE
+    val categories = FinanceMath.categoryTotals(confirmed, categoryType, month, monthEnd)
+    val isCurrentMonth = month == FinanceMath.monthStart(System.currentTimeMillis())
+
+    val knownWallets = (FinanceCatalog.wallets + txs.flatMap { listOf(it.wallet, it.toWallet) })
+        .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    fun knownCategories(type: TxType) = (FinanceCatalog.categoriesFor(type) +
+        txs.filter { it.txType == type }.map { it.category.trim() })
+        .filter { it.isNotEmpty() }.distinct()
+
+    LargeTitleScreen(
+        title = "Keuangan",
+        subtitle = if (pending.isNotEmpty()) "${pending.size} transaksi perlu dicek" else "Saldo ${Money.format(balance)}",
+        bottomPadding = bottomPadding + 56.dp,
+        trailing = {
+            BarIconButton(
+                Icons.Filled.Bolt,
+                "Catat otomatis",
+                tint = if (autoLog && access) c.accent else c.gray
+            ) { showAutoLog = true }
+            BarIconButton(Icons.Filled.AddCircle, "Transaksi baru") { creating = TxType.EXPENSE }
+        }
+    ) {
+        item(key = "month") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Bulan sebelumnya") {
+                    haptics.tick(); vm.shiftMonth(-1)
+                }
+                Text(
+                    Fmt.capitalized(Fmt.monthYear(month)),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.label,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .bounceClick { vm.showMonthOf(System.currentTimeMillis()) }
+                        .padding(vertical = 6.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                BarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Bulan berikutnya") {
+                    haptics.tick(); vm.shiftMonth(1)
+                }
+            }
+        }
+
+        item(key = "summary") {
+            SummaryCard(balance = balance, summary = summary, isCurrentMonth = isCurrentMonth)
+        }
+
+        if (!autoLog || !access) {
+            item(key = "autolog-card") {
+                IosSection {
+                    IosRow(
+                        title = if (autoLog) "Akses notifikasi belum aktif" else "Catat otomatis dari e-wallet",
+                        subtitle = if (autoLog) "Ketuk untuk mengizinkan Notara membaca notifikasi e-wallet"
+                        else "GoPay, OVO, DANA, ShopeePay, LinkAja. Dicek dulu sebelum masuk hitungan.",
+                        icon = Icons.Filled.NotificationsActive,
+                        iconColor = if (autoLog) c.orange else c.accent,
+                        chevron = true,
+                        onClick = { showAutoLog = true }
+                    )
+                }
+            }
+        }
+
+        if (pending.isNotEmpty()) {
+            item(key = "pending-h") {
+                SectionHeader("Perlu dicek · ${pending.size}", Modifier.animateItem())
+            }
+            itemsIndexed(pending, key = { _, t -> "p${t.id}" }) { index, tx ->
+                PendingRow(
+                    tx = tx,
+                    modifier = Modifier.animateItem().groupedCell(index, pending.size, dividerInset = 60.dp),
+                    onConfirm = { haptics.success(); vm.confirm(tx) },
+                    onEdit = { editing = tx },
+                    onDelete = { vm.delete(tx) }
+                )
+            }
+            item(key = "pending-f") {
+                Text(
+                    "Dicatat dari notifikasi e-wallet. Ketuk untuk memeriksa, centang untuk menyimpan, geser kiri untuk membuang.",
+                    fontSize = 13.sp,
+                    color = c.secondaryLabel,
+                    modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
+                )
+            }
+        }
+
+        item(key = "filter") {
+            IosSegmented(
+                options = listOf("Semua", "Pengeluaran", "Pemasukan"),
+                selected = filter,
+                onSelect = { filter = it },
+                modifier = Modifier.padding(horizontal = 16.dp).padding(top = 22.dp)
+            )
+        }
+
+        if (categories.isNotEmpty()) {
+            item(key = "cat-h") {
+                SectionHeader(if (categoryType == TxType.INCOME) "Pemasukan per kategori" else "Pengeluaran per kategori")
+            }
+            val total = categories.sumOf { it.second }.coerceAtLeast(1L)
+            itemsIndexed(categories, key = { _, p -> "c-${p.first}" }) { index, (name, sum) ->
+                CategoryRow(
+                    name = name,
+                    type = categoryType,
+                    amount = sum,
+                    fraction = sum.toFloat() / total,
+                    modifier = Modifier.groupedCell(index, categories.size, dividerInset = 59.dp)
+                )
+            }
+        }
+
+        if (wallets.isNotEmpty() && filter == 0) {
+            item(key = "wallet-h") { SectionHeader("Saldo per dompet") }
+            itemsIndexed(wallets, key = { _, p -> "w-${p.first}" }) { index, (name, sum) ->
+                val (icon, color) = walletIcon(name)
+                IosRow(
+                    title = name,
+                    icon = icon,
+                    iconColor = color,
+                    trailing = {
+                        Text(
+                            Money.format(sum),
+                            fontSize = 17.sp,
+                            color = if (sum < 0) c.red else c.label
+                        )
+                    },
+                    modifier = Modifier.groupedCell(index, wallets.size, dividerInset = 59.dp)
+                )
+            }
+            item(key = "wallet-f") {
+                Text(
+                    "Saldo dihitung dari transaksi yang kamu catat. Tambahkan \"Saldo awal\" sebagai pemasukan agar sama dengan saldo aslinya.",
+                    fontSize = 13.sp,
+                    color = c.secondaryLabel,
+                    modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
+                )
+            }
+        }
+
+        if (txsOrNull != null && shownTx.isEmpty()) {
+            item(key = "empty") {
+                EmptyState(
+                    Icons.Filled.AccountBalanceWallet,
+                    if (txs.isEmpty()) "Belum ada transaksi" else "Tidak ada transaksi bulan ini",
+                    "Ketuk + untuk mencatat pemasukan atau pengeluaran."
+                )
+            }
+        }
+
+        shownTx.groupBy { Fmt.capitalized(Fmt.relativeDay(it.occurredAt)) }.forEach { (day, items) ->
+            item(key = "d-$day") {
+                SectionHeader(day, Modifier.animateItem()) {
+                    val net = FinanceMath.dayNet(items)
+                    if (net != 0L) {
+                        Text(Money.format(net, withSign = true), fontSize = 13.sp, color = c.secondaryLabel)
+                    }
+                }
+            }
+            itemsIndexed(items, key = { _, t -> "t${t.id}" }) { index, tx ->
+                TxRow(
+                    tx = tx,
+                    modifier = Modifier.animateItem().groupedCell(index, items.size, dividerInset = 59.dp),
+                    onOpen = { editing = tx },
+                    onDelete = { pendingDelete = tx }
+                )
+            }
+        }
+
+        item(key = "new-row") {
+            Row(
+                Modifier
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .bounceClick { creating = TxType.EXPENSE }
+                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.AddCircle, null, tint = c.accent, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Transaksi Baru", color = c.accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+
+    val editorType = creating
+    if (editorType != null || editing != null) {
+        TxEditorSheet(
+            initial = editing,
+            initialType = editorType ?: TxType.EXPENSE,
+            wallets = knownWallets,
+            categoriesFor = { knownCategories(it) },
+            onDismiss = { creating = null; editing = null },
+            onSave = { tx ->
+                vm.save(tx)
+                haptics.success()
+                // Tampilkan bulan transaksi yang baru disimpan.
+                vm.showMonthOf(tx.occurredAt)
+                creating = null; editing = null
+            },
+            onDelete = { tx ->
+                creating = null; editing = null
+                pendingDelete = tx
+            }
+        )
+    }
+
+    if (showAutoLog) {
+        AutoLogSheet(
+            enabled = autoLog,
+            sources = sources,
+            accessGranted = access,
+            onToggle = { on ->
+                vm.setAutoLog(on)
+                if (on && !access) onOpenNotificationAccess()
+            },
+            onToggleSource = { id, on -> vm.setSource(id, on) },
+            onOpenAccess = onOpenNotificationAccess,
+            onOpenAppInfo = onOpenAppInfo,
+            onDismiss = { showAutoLog = false }
+        )
+    }
+
+    pendingDelete?.let { tx ->
+        IosAlert(
+            title = "Hapus transaksi?",
+            message = "${txTitle(tx)} ${Money.format(tx.amount)} akan dihapus dari catatan.",
+            confirmText = "Hapus",
+            destructive = true,
+            onConfirm = { vm.delete(tx) },
+            onDismiss = { pendingDelete = null }
+        )
+    }
+}
+
+@Composable
+private fun SummaryCard(balance: Long, summary: FinanceMath.Summary, isCurrentMonth: Boolean) {
+    val c = Ios.colors
+    Column(
+        Modifier
+            .padding(horizontal = 16.dp)
+            .padding(top = 4.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(cellColor())
+            .padding(16.dp)
+    ) {
+        Text("Saldo", fontSize = 15.sp, color = c.secondaryLabel)
+        Text(
+            Money.format(balance),
+            fontSize = 32.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (balance < 0) c.red else c.label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SummaryCell("Pemasukan", summary.income, Icons.Filled.ArrowDownward, c.green, Modifier.weight(1f))
+            SummaryCell("Pengeluaran", summary.expense, Icons.Filled.ArrowUpward, c.red, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            (if (isCurrentMonth) "Selisih bulan ini " else "Selisih bulan itu ") + Money.format(summary.net, withSign = true),
+            fontSize = 14.sp,
+            color = if (summary.net < 0) c.red else c.secondaryLabel
+        )
+    }
+}
+
+@Composable
+private fun SummaryCell(label: String, amount: Long, icon: ImageVector, color: Color, modifier: Modifier) {
+    val c = Ios.colors
+    Row(
+        modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(c.fill)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(28.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(label, fontSize = 12.sp, color = c.secondaryLabel, maxLines = 1)
+            Text(
+                Money.format(amount),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryRow(name: String, type: TxType, amount: Long, fraction: Float, modifier: Modifier) {
+    val c = Ios.colors
+    val (icon, color) = categoryStyle(name, type)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconSquare(icon, color)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, fontSize = 16.sp, color = c.label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Money.format(amount), fontSize = 16.sp, color = c.label)
+            }
+            Spacer(Modifier.height(5.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(c.fill)
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(color)
+                    )
+                }
+                Text(
+                    "${(fraction * 100).toInt()}%",
+                    fontSize = 12.sp,
+                    color = c.secondaryLabel,
+                    modifier = Modifier.padding(start = 8.dp).width(36.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TxRow(tx: FinanceTx, modifier: Modifier, onOpen: () -> Unit, onDelete: () -> Unit) {
+    val c = Ios.colors
+    var menu by remember { mutableStateOf(false) }
+    val (icon, color) = categoryStyle(tx.category, tx.txType)
+    Box(modifier) {
+        SwipeRow(endActions = listOf(SwipeAction("Hapus", Icons.Filled.Delete, c.red, onDelete))) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(cellColor())
+                    .rowClick(onLongClick = { menu = true }, onClick = onOpen)
+                    .heightIn(min = 58.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconSquare(icon, color)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(txTitle(tx), fontSize = 17.sp, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(txSubtitle(tx), fontSize = 13.sp, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(signedLabel(tx), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = amountColor(tx.txType))
+                    if (tx.isAuto) {
+                        Text("otomatis", fontSize = 11.sp, color = c.tertiaryLabel)
+                    }
+                }
+            }
+        }
+        IosContextMenu(
+            expanded = menu,
+            onDismiss = { menu = false },
+            actions = listOf(
+                MenuAction("Edit", Icons.Filled.Edit, onClick = onOpen),
+                MenuAction("Hapus", Icons.Filled.Delete, destructive = true, onClick = onDelete)
+            )
+        )
+    }
+}
+
+@Composable
+private fun PendingRow(
+    tx: FinanceTx,
+    modifier: Modifier,
+    onConfirm: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val c = Ios.colors
+    val (icon, color) = walletIcon(if (tx.txType == TxType.TRANSFER) tx.toWallet else tx.wallet)
+    Box(modifier) {
+        SwipeRow(
+            endActions = listOf(SwipeAction("Buang", Icons.Filled.Delete, c.red, onDelete)),
+            startActions = listOf(SwipeAction("Simpan", Icons.Filled.CheckCircle, c.green, onConfirm))
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(cellColor())
+                    .rowClick(onClick = onEdit)
+                    .heightIn(min = 60.dp)
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconSquare(icon, color)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        signedLabel(tx),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = amountColor(tx.txType)
+                    )
+                    Text(
+                        "${txTitle(tx)} · ${Fmt.relativeDay(tx.occurredAt)} ${Fmt.time(tx.occurredAt)}",
+                        fontSize = 13.sp,
+                        color = c.secondaryLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .bounceClick(pressedScale = 0.85f, onClick = onConfirm),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.CheckCircle, "Simpan", tint = c.green, modifier = Modifier.size(28.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Isi kolom nominal sebagai "25.000" (titik ribuan otomatis, kursor di akhir). */
+private fun formatAmountField(raw: String): TextFieldValue {
+    val value = Money.parseInput(raw)
+    val text = if (value == null || value == 0L) "" else Money.group(value)
+    return TextFieldValue(text, TextRange(text.length))
+}
+
+private const val NEW_ITEM = "\u0000baru"
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TxEditorSheet(
+    initial: FinanceTx?,
+    initialType: TxType,
+    wallets: List<String>,
+    categoriesFor: (TxType) -> List<String>,
+    onDismiss: () -> Unit,
+    onSave: (FinanceTx) -> Unit,
+    onDelete: (FinanceTx) -> Unit
+) {
+    val c = Ios.colors
+    var type by rememberSaveable { mutableStateOf(initial?.txType ?: initialType) }
+    var amountField by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(formatAmountField(initial?.amount?.toString() ?: ""))
+    }
+    var category by rememberSaveable { mutableStateOf(initial?.category ?: FinanceCatalog.defaultCategory(initialType)) }
+    var wallet by rememberSaveable { mutableStateOf(initial?.wallet?.ifBlank { null } ?: "Tunai") }
+    var toWallet by rememberSaveable { mutableStateOf(initial?.toWallet?.ifBlank { null } ?: "GoPay") }
+    var note by rememberSaveable { mutableStateOf(initial?.note ?: "") }
+    var occurredAt by rememberSaveable { mutableStateOf(initial?.occurredAt ?: System.currentTimeMillis()) }
+    var prompt by remember { mutableStateOf<String?>(null) } // "category" / "wallet" / "toWallet"
+
+    val amount = Money.parseInput(amountField.text) ?: 0L
+    val valid = amount > 0L && (type != TxType.TRANSFER || wallet.trim() != toWallet.trim())
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isPending = initial?.pending == true
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = if (c.dark) c.cell else c.groupedBackground
+    ) {
+        InSheet {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .padding(bottom = 32.dp)
+            ) {
+                SheetHeader(
+                    title = when {
+                        isPending -> "Periksa Transaksi"
+                        initial == null -> "Transaksi Baru"
+                        else -> "Detail"
+                    },
+                    confirmText = if (initial == null) "Tambah" else "Simpan",
+                    confirmEnabled = valid,
+                    onCancel = onDismiss,
+                    onConfirm = {
+                        val base = initial ?: FinanceTx(amount = amount)
+                        onSave(
+                            base.copy(
+                                type = type.name,
+                                amount = amount,
+                                category = category.trim(),
+                                wallet = wallet.trim(),
+                                toWallet = if (type == TxType.TRANSFER) toWallet.trim() else "",
+                                note = note.trim(),
+                                occurredAt = occurredAt,
+                                pending = false
+                            )
+                        )
+                    }
+                )
+
+                IosSegmented(
+                    options = listOf("Pengeluaran", "Pemasukan", "Transfer"),
+                    selected = TxType.entries.indexOf(type),
+                    onSelect = { index ->
+                        val next = TxType.entries[index]
+                        if (next != type) {
+                            type = next
+                            if (category !in categoriesFor(next)) category = FinanceCatalog.defaultCategory(next)
+                        }
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 4.dp)
+                )
+
+                IosSection {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Rp", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.weight(1f)) {
+                            if (amountField.text.isEmpty()) {
+                                Text("0", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = c.tertiaryLabel)
+                            }
+                            BasicTextField(
+                                value = amountField,
+                                onValueChange = { amountField = formatAmountField(it.text) },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = amountColor(type).takeIf { type != TxType.EXPENSE } ?: c.label
+                                ),
+                                cursorBrush = SolidColor(c.accent),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                    SectionDivider()
+                    CellTextField(
+                        note,
+                        { note = it },
+                        when (type) {
+                            TxType.EXPENSE -> "Keterangan (mis. nama toko)"
+                            TxType.INCOME -> "Keterangan (mis. dari siapa)"
+                            TxType.TRANSFER -> "Keterangan"
+                        }
+                    )
+                }
+
+                SectionHeader("Kategori")
+                val options = (categoriesFor(type) + listOf(category)).filter { it.isNotBlank() }.distinct()
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(options, key = { it }) { name ->
+                        IosChip(name, selected = name == category, onClick = { category = name })
+                    }
+                    item(key = NEW_ITEM) {
+                        IosChip("+ Kategori", selected = false, onClick = { prompt = "category" })
+                    }
+                }
+
+                IosSection {
+                    val walletOptions = (wallets + listOf(wallet, toWallet)).filter { it.isNotBlank() }.distinct()
+                        .map { it to it } + (NEW_ITEM to "Dompet baru…")
+                    MenuPickerRow(
+                        title = if (type == TxType.TRANSFER) "Dari dompet" else "Dompet",
+                        value = wallet,
+                        options = walletOptions,
+                        onPick = { if (it == NEW_ITEM) prompt = "wallet" else wallet = it },
+                        icon = walletIcon(wallet).first,
+                        iconColor = walletIcon(wallet).second
+                    )
+                    if (type == TxType.TRANSFER) {
+                        SectionDivider(59.dp)
+                        MenuPickerRow(
+                            title = "Ke dompet",
+                            value = toWallet,
+                            options = walletOptions,
+                            onPick = { if (it == NEW_ITEM) prompt = "toWallet" else toWallet = it },
+                            icon = walletIcon(toWallet).first,
+                            iconColor = walletIcon(toWallet).second
+                        )
+                    }
+                    SectionDivider(59.dp)
+                    DateTimeRows("Waktu", occurredAt, { occurredAt = it })
+                }
+                if (type == TxType.TRANSFER && !valid && amount > 0L) {
+                    Text(
+                        "Dompet asal dan tujuan harus berbeda.",
+                        fontSize = 13.sp,
+                        color = c.red,
+                        modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
+                    )
+                }
+
+                if (initial?.isAuto == true && initial.rawText.isNotBlank()) {
+                    IosSection(
+                        header = "Teks notifikasi asli",
+                        footer = if (isPending) "Notara menebak nominal, jenis, dan kategori dari notifikasi ini. Periksa lalu ketuk Simpan." else null
+                    ) {
+                        Text(
+                            initial.rawText,
+                            fontSize = 14.sp,
+                            color = c.secondaryLabel,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                }
+
+                if (initial != null) {
+                    IosSection {
+                        IosActionRow(
+                            if (isPending) "Buang Transaksi" else "Hapus Transaksi",
+                            color = c.red,
+                            centered = true
+                        ) { onDelete(initial) }
+                    }
+                }
+            }
+        }
+    }
+
+    prompt?.let { target ->
+        TextPromptDialog(
+            title = if (target == "category") "Kategori baru" else "Dompet baru",
+            placeholder = if (target == "category") "Nama kategori" else "Mis. BCA, Jago, SeaBank",
+            onDismiss = { prompt = null },
+            onDone = { text ->
+                when (target) {
+                    "category" -> category = text
+                    "wallet" -> wallet = text
+                    else -> toWallet = text
+                }
+                prompt = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun TextPromptDialog(
+    title: String,
+    placeholder: String,
+    onDismiss: () -> Unit,
+    onDone: (String) -> Unit
+) {
+    val c = Ios.colors
+    var text by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.elevated,
+        shape = RoundedCornerShape(16.dp),
+        title = { Text(title, color = c.label, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(c.fill)) {
+                CellTextField(text, { text = it.take(30) }, placeholder)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onDone(text.trim()) }, enabled = text.isNotBlank()) {
+                Text("Tambah", color = if (text.isNotBlank()) c.accent else c.tertiaryLabel, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal", color = c.accent) }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AutoLogSheet(
+    enabled: Boolean,
+    sources: Set<String>,
+    accessGranted: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onToggleSource: (String, Boolean) -> Unit,
+    onOpenAccess: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = Ios.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var sample by rememberSaveable { mutableStateOf("") }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = if (c.dark) c.cell else c.groupedBackground
+    ) {
+        InSheet {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .padding(bottom = 32.dp)
+            ) {
+                SheetHeader(
+                    title = "Catat Otomatis",
+                    cancelText = "Tutup",
+                    onCancel = onDismiss,
+                    onConfirm = null
+                )
+                IosSection(
+                    footer = "Notara membaca notifikasi transaksi dari aplikasi e-wallet yang kamu pilih, lalu mencatatnya sebagai \"perlu dicek\". " +
+                        "Notifikasi aplikasi lain diabaikan, notifikasi berisi kode OTP/PIN tidak pernah disimpan, dan Notara tidak punya izin internet: " +
+                        "semua tetap di HP ini. E-wallet tidak menyediakan sambungan resmi, jadi hanya transaksi yang muncul sebagai notifikasi yang bisa tercatat."
+                ) {
+                    IosRow(
+                        title = "Catat otomatis",
+                        icon = Icons.Filled.Bolt,
+                        iconColor = c.orange,
+                        trailing = { IosSwitch(enabled, onToggle) }
+                    )
+                }
+
+                IosSection(
+                    header = "Izin Android",
+                    footer = "Android 13 ke atas: kalau tombol Notara di halaman akses notifikasi abu-abu atau muncul \"Setelan terbatas\", " +
+                        "buka Info aplikasi, ketuk menu ⋮ di kanan atas, pilih \"Izinkan setelan terbatas\", lalu coba lagi. " +
+                        "Matikan juga penghemat baterai untuk Notara kalau transaksi sering tidak tercatat."
+                ) {
+                    IosRow(
+                        title = "Akses notifikasi",
+                        icon = Icons.Filled.NotificationsActive,
+                        iconColor = if (accessGranted) c.green else c.red,
+                        value = if (accessGranted) "Aktif" else "Belum aktif",
+                        chevron = true,
+                        onClick = onOpenAccess
+                    )
+                    SectionDivider(59.dp)
+                    IosRow(
+                        title = "Info aplikasi Notara",
+                        icon = Icons.Filled.Info,
+                        iconColor = c.gray,
+                        chevron = true,
+                        onClick = onOpenAppInfo
+                    )
+                }
+
+                IosSection(header = "Aplikasi yang dibaca") {
+                    WalletNotificationParser.SOURCES.forEachIndexed { index, source ->
+                        if (index > 0) SectionDivider(59.dp)
+                        val (icon, color) = walletIcon(source.wallet)
+                        IosRow(
+                            title = source.wallet,
+                            subtitle = if (source.id == "gopay") "Aplikasi GoPay & Gojek"
+                            else if (source.id == "shopeepay") "Lewat aplikasi Shopee" else null,
+                            icon = icon,
+                            iconColor = color,
+                            enabled = enabled,
+                            trailing = {
+                                IosSwitch(source.id in sources, { onToggleSource(source.id, it) }, enabled = enabled)
+                            }
+                        )
+                    }
+                }
+
+                SectionHeader("Coba teks notifikasi")
+                Column(
+                    Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(cellColor())
+                ) {
+                    CellTextField(
+                        sample,
+                        { sample = it.take(400) },
+                        "Tempel isi notifikasi, mis. \"Pembayaran Rp25.000 ke Kopi Kita berhasil\"",
+                        singleLine = false,
+                        minHeight = 70
+                    )
+                    if (sample.isNotBlank()) {
+                        SectionDivider()
+                        val parsed = WalletNotificationParser.parse("E-wallet", "", sample)
+                        Text(
+                            if (parsed == null) "Tidak dikenali sebagai transaksi (promo, OTP, gagal, atau tanpa nominal)."
+                            else "${parsed.type.label} ${Money.format(parsed.amount)} · ${parsed.category}" +
+                                (if (parsed.counterpart.isNotBlank()) " · ${parsed.counterpart}" else ""),
+                            fontSize = 15.sp,
+                            color = if (parsed == null) c.secondaryLabel else c.label,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                }
+                Text(
+                    "Untuk mengecek apakah format notifikasi bisa dibaca. Teks ini tidak disimpan.",
+                    fontSize = 13.sp,
+                    color = c.secondaryLabel,
+                    modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
+                )
+            }
+        }
+    }
+}

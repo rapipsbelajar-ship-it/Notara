@@ -27,10 +27,20 @@ jobs:
       - name: Cek Android SDK
         run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms"
 
-      - name: Build release APK
+      # Unit test (PBKDF2, kalender, backup, keuangan, pembaca notifikasi e-wallet)
+      # ikut jalan: bila ada yang gagal, APK tidak dipublikasikan.
+      - name: Build release APK + unit test
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleRelease testReleaseUnitTest
+
+      # Schema Room hasil build (untuk mengecek SQL migrasi database).
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: room-schemas
+          path: app/schemas/
+          if-no-files-found: ignore
 
       - name: Rename APK
         run: |

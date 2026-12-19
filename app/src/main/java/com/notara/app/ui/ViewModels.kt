@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.notara.app.CrashReporter
 import com.notara.app.data.CalendarMath
 import com.notara.app.data.Event
+import com.notara.app.data.FinanceMath
+import com.notara.app.data.FinanceTx
+import com.notara.app.finance.NotificationAccess
 import com.notara.app.data.Note
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.Preferences
@@ -381,5 +384,65 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
             }
             return items.sortedWith(compareBy<AgendaItem>({ !it.allDay }, { it.start }))
         }
+    }
+}
+
+// --------------------------------------------------------------- Keuangan
+
+/** v1.5: catatan keuangan + pengaturan catat otomatis dari notifikasi e-wallet. */
+class FinanceViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = NotaraRepository.get(app)
+    private val prefs = Preferences(app)
+
+    /** Null = masih memuat. */
+    val transactions: StateFlow<List<FinanceTx>?> = repo.finance
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), null)
+
+    /** Jumlah transaksi otomatis yang belum dicek (titik merah di tab). */
+    val pendingCount: StateFlow<Int> = repo.finance
+        .map { list -> list.count { it.pending } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), 0)
+
+    /** Awal bulan yang sedang dilihat. */
+    val month = MutableStateFlow(FinanceMath.monthStart(System.currentTimeMillis()))
+
+    private val _autoLog = MutableStateFlow(prefs.autoLogEnabled)
+    val autoLogEnabled: StateFlow<Boolean> = _autoLog.asStateFlow()
+
+    private val _sources = MutableStateFlow(prefs.autoLogSources)
+    val autoLogSources: StateFlow<Set<String>> = _sources.asStateFlow()
+
+    private val _access = MutableStateFlow(NotificationAccess.isGranted(app))
+    val accessGranted: StateFlow<Boolean> = _access.asStateFlow()
+
+    fun refreshAccess() {
+        _access.value = NotificationAccess.isGranted(getApplication())
+    }
+
+    fun setAutoLog(enabled: Boolean) {
+        prefs.autoLogEnabled = enabled
+        _autoLog.value = enabled
+    }
+
+    fun setSource(id: String, enabled: Boolean) {
+        val next = if (enabled) _sources.value + id else _sources.value - id
+        prefs.autoLogSources = next
+        _sources.value = next
+    }
+
+    fun shiftMonth(delta: Int) {
+        month.value = FinanceMath.addMonths(month.value, delta)
+    }
+
+    fun showMonthOf(millis: Long) {
+        month.value = FinanceMath.monthStart(millis)
+    }
+
+    fun save(tx: FinanceTx) = launchSafe(repo, "Transaksi gagal disimpan") { repo.saveFinance(tx) }
+    fun delete(tx: FinanceTx) = launchSafe(repo, "Transaksi gagal dihapus") { repo.deleteFinance(tx) }
+
+    /** Simpan transaksi otomatis apa adanya (tandai sudah dicek). */
+    fun confirm(tx: FinanceTx) = launchSafe(repo, "Transaksi gagal disimpan") {
+        repo.saveFinance(tx.copy(pending = false))
     }
 }

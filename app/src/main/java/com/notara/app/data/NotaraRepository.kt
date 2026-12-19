@@ -50,6 +50,7 @@ class NotaraRepository private constructor(private val app: Context) {
     val notes: Flow<List<Note>> = dbFlow(emptyList()) { it.noteDao().observeAll() }
     val reminders: Flow<List<Reminder>> = dbFlow(emptyList()) { it.reminderDao().observeAll() }
     val events: Flow<List<Event>> = dbFlow(emptyList()) { it.eventDao().observeAll() }
+    val finance: Flow<List<FinanceTx>> = dbFlow(emptyList()) { it.financeDao().observeAll() }
 
     fun searchNotes(query: String): Flow<List<Note>> =
         if (query.isBlank()) notes else dbFlow(emptyList()) { it.noteDao().search(query.trim()) }
@@ -169,6 +170,56 @@ class NotaraRepository private constructor(private val app: Context) {
         WidgetUpdater.updateAll(app)
     }
 
+    // ---------------- Keuangan (v1.5) ----------------
+
+    suspend fun saveFinance(tx: FinanceTx): Long = withContext(Dispatchers.IO) {
+        val dao = db().financeDao()
+        val now = System.currentTimeMillis()
+        if (tx.id == 0L) dao.insert(tx.copy(createdAt = now, updatedAt = now)) else {
+            dao.update(tx.copy(updatedAt = now)); tx.id
+        }
+    }
+
+    suspend fun deleteFinance(tx: FinanceTx) = withContext(Dispatchers.IO) {
+        db().financeDao().delete(tx)
+    }
+
+    /**
+     * Catat transaksi dari notifikasi e-wallet sebagai "perlu dicek".
+     * Notifikasi yang sama (diperbarui/diposting ulang) dalam 10 menit
+     * tidak dicatat dua kali. Mengembalikan true bila tersimpan.
+     */
+    suspend fun logAutoTransaction(
+        parsed: ParsedWalletTx,
+        title: String,
+        text: String,
+        postedAt: Long
+    ): Boolean = withContext(Dispatchers.IO) {
+        val dao = db().financeDao()
+        val key = WalletNotificationParser.dedupKey(parsed.wallet, parsed.amount, title, text)
+        if (dao.countByKeySince(key, postedAt - DEDUP_WINDOW_MS) > 0) return@withContext false
+        val transfer = parsed.type == TxType.TRANSFER
+        dao.insert(
+            FinanceTx(
+                type = parsed.type.name,
+                amount = parsed.amount,
+                category = parsed.category,
+                // Top up: uang pindah ke e-wallet; asalnya ditebak "Bank" dan bisa diubah saat dicek.
+                wallet = if (transfer) "Bank" else parsed.wallet,
+                toWallet = if (transfer) parsed.wallet else "",
+                note = parsed.counterpart,
+                occurredAt = postedAt,
+                source = FinanceTx.SOURCE_AUTO,
+                pending = true,
+                rawText = listOf(title.trim(), text.trim()).filter { it.isNotEmpty() }
+                    .joinToString("\n").take(500),
+                dedupKey = key
+            )
+        )
+        CrashReporter.log(app, "Transaksi ${parsed.wallet} dicatat otomatis (perlu dicek)")
+        true
+    }
+
     // ---------------- Backup ----------------
 
     suspend fun exportJson(): String = withContext(Dispatchers.IO) {
@@ -176,7 +227,8 @@ class NotaraRepository private constructor(private val app: Context) {
         Backup.toJson(
             database.noteDao().getAll(),
             database.reminderDao().getAll(),
-            database.eventDao().getAll()
+            database.eventDao().getAll(),
+            database.financeDao().getAll()
         )
     }
 
@@ -193,6 +245,11 @@ class NotaraRepository private constructor(private val app: Context) {
             parsed.notes.forEach { database.noteDao().insert(it) }
             parsed.reminders.forEach { database.reminderDao().insert(it) }
             parsed.events.forEach { database.eventDao().insert(it) }
+            // Backup lama (tanpa bagian keuangan) tidak menghapus catatan keuangan.
+            if (parsed.hasFinance) {
+                database.financeDao().deleteAll()
+                parsed.finance.forEach { database.financeDao().insert(it) }
+            }
         }
         ReminderScheduler.rescheduleAll(app)
         WidgetUpdater.updateAll(app)
@@ -210,6 +267,8 @@ class NotaraRepository private constructor(private val app: Context) {
     }
 
     companion object {
+        private const val DEDUP_WINDOW_MS = 10 * 60_000L
+
         @Volatile
         private var instance: NotaraRepository? = null
 

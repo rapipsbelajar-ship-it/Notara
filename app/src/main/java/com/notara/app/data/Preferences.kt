@@ -45,6 +45,20 @@ class Preferences(context: Context) {
         get() = prefs.getBoolean(KEY_BIOMETRIC, false)
         set(value) = prefs.edit().putBoolean(KEY_BIOMETRIC, value).apply()
 
+    /**
+     * v1.5: catat otomatis transaksi dari notifikasi e-wallet. Mati sampai
+     * pengguna menyalakannya sendiri (selain izin akses notifikasi sistem).
+     */
+    var autoLogEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_LOG, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_LOG, value).apply()
+
+    /** v1.5: id aplikasi e-wallet yang notifikasinya boleh dibaca (lihat WalletNotificationParser.SOURCES). */
+    var autoLogSources: Set<String>
+        get() = prefs.getStringSet(KEY_AUTO_LOG_SOURCES, null)?.toSet()
+            ?: WalletNotificationParser.SOURCES.map { it.id }.toSet()
+        set(value) = prefs.edit().putStringSet(KEY_AUTO_LOG_SOURCES, value.toSet()).apply()
+
     /** Simpan PIN baru (PBKDF2 + salt baru). Berat: panggil dari thread latar. */
     fun setPin(pin: String) {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
@@ -133,5 +147,7 @@ class Preferences(context: Context) {
         const val KEY_FAILED = "pin_failed_attempts"
         const val KEY_LOCKED_UNTIL = "pin_locked_until"
         const val ALGO_PBKDF2 = "pbkdf2-sha256"
+        const val KEY_AUTO_LOG = "finance_auto_log"
+        const val KEY_AUTO_LOG_SOURCES = "finance_auto_log_sources"
     }
 }
