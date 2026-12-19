@@ -19,10 +19,12 @@ import org.json.JSONObject
  *   lama tidak menghapus data sejenis yang sudah ada.
  * - 5 (Notara 1.9): + savingsGoals & savingsDeposits (target tabungan), debts &
  *   debtPayments (utang piutang). Backup lama tanpa bagian ini tidak menghapusnya.
+ * - 6 (Notara 2.0): + journal, habits, habitChecks, secretNotes (tetap terenkripsi
+ *   PIN rahasia) + secretVault, dan voiceNotes (rekaman suara, base64). Lihat [Backup20].
  */
 object Backup {
 
-    const val FORMAT_VERSION = 5
+    const val FORMAT_VERSION = 6
 
     /** Ubah semua data menjadi teks JSON. */
     fun toJson(
@@ -38,7 +40,8 @@ object Backup {
         goals: List<SavingsGoal> = emptyList(),
         deposits: List<SavingsDeposit> = emptyList(),
         debts: List<Debt> = emptyList(),
-        payments: List<DebtPayment> = emptyList()
+        payments: List<DebtPayment> = emptyList(),
+        extras: Backup20.Extras = Backup20.Extras()
     ): String {
         val root = JSONObject()
         root.put("app", "Notara")
@@ -224,6 +227,9 @@ object Backup {
             }
         })
 
+        // v2.0
+        Backup20.put(root, extras)
+
         val attachmentsArray = JSONArray()
         attachments.forEach { a ->
             attachmentsArray.put(attachmentMeta(a.meta).put("data", a.dataBase64))
@@ -252,33 +258,56 @@ object Backup {
         debts: List<Debt>,
         payments: List<DebtPayment>,
         photos: List<NoteAttachment>?,
+        extras: Backup20.Extras = Backup20.Extras(),
+        voices: List<VoiceNote>? = null,
+        voiceData: (VoiceNote) -> String? = { null },
         photoData: (NoteAttachment) -> String?
     ) {
         val head = toJson(
             notes, reminders, events, finance, budgets, recurring,
             includeAttachments = false,
-            goals = goals, deposits = deposits, debts = debts, payments = payments
+            goals = goals, deposits = deposits, debts = debts, payments = payments,
+            extras = extras
         ).trimEnd()
-        if (photos == null) {
+        if (photos == null && voices == null) {
             out.write(head)
             return
         }
         check(head.endsWith("}"))
         out.write(head, 0, head.length - 1)
-        out.write(",\n\"attachments\":[")
-        var first = true
-        photos.forEach { a ->
-            val data = photoData(a) ?: return@forEach
-            val meta = attachmentMeta(a).toString()
-            if (!first) out.write(",")
-            first = false
-            // Isi foto (base64, tanpa karakter khusus) disisipkan langsung tanpa disalin ke JSONObject.
-            out.write(meta, 0, meta.length - 1)
-            out.write(",\"data\":\"")
-            out.write(data)
-            out.write("\"}")
+        if (photos != null) {
+            out.write(",\n\"attachments\":[")
+            var first = true
+            photos.forEach { a ->
+                val data = photoData(a) ?: return@forEach
+                val meta = attachmentMeta(a).toString()
+                if (!first) out.write(",")
+                first = false
+                // Isi foto (base64, tanpa karakter khusus) disisipkan langsung tanpa disalin ke JSONObject.
+                out.write(meta, 0, meta.length - 1)
+                out.write(",\"data\":\"")
+                out.write(data)
+                out.write("\"}")
+            }
+            out.write("]")
         }
-        out.write("]}")
+        // v2.0: rekaman suara, satu per satu (seperti foto).
+        if (voices != null) {
+            out.write(",\n\"voiceNotes\":[")
+            var first = true
+            voices.forEach { v ->
+                val data = voiceData(v) ?: return@forEach
+                val meta = Backup20.voiceMeta(v).toString()
+                if (!first) out.write(",")
+                first = false
+                out.write(meta, 0, meta.length - 1)
+                out.write(",\"data\":\"")
+                out.write(data)
+                out.write("\"}")
+            }
+            out.write("]")
+        }
+        out.write("}")
     }
 
     private fun attachmentMeta(a: NoteAttachment): JSONObject = JSONObject()
@@ -312,7 +341,11 @@ object Backup {
         val debts: List<Debt> = emptyList(),
         val payments: List<DebtPayment> = emptyList(),
         val hasGoals: Boolean = false,
-        val hasDebts: Boolean = false
+        val hasDebts: Boolean = false,
+        // v2.0
+        val extras: Backup20.Extras = Backup20.Extras(),
+        /** Null = backup tanpa bagian rekaman suara (rekaman yang ada dipertahankan). */
+        val voices: List<Backup20.BackupVoice>? = null
     )
 
     /**
@@ -575,7 +608,9 @@ object Backup {
             debts = debts,
             payments = payments,
             hasGoals = goalsArray != null,
-            hasDebts = debtsArray != null
+            hasDebts = debtsArray != null,
+            extras = Backup20.parse(root, notes.map { it.id }.toSet()),
+            voices = Backup20.parseVoices(root, notes.map { it.id }.toSet())
         )
     }
 }

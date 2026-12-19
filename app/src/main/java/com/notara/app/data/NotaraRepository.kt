@@ -67,6 +67,12 @@ class NotaraRepository private constructor(private val app: Context) {
     val savingsDeposits: Flow<List<SavingsDeposit>> = dbFlow(emptyList()) { it.savingsDao().observeDeposits() }
     val debts: Flow<List<Debt>> = dbFlow(emptyList()) { it.debtDao().observeDebts() }
     val debtPayments: Flow<List<DebtPayment>> = dbFlow(emptyList()) { it.debtDao().observePayments() }
+    // v2.0
+    val journal: Flow<List<JournalEntry>> = dbFlow(emptyList()) { it.journalDao().observeAll() }
+    val habits: Flow<List<Habit>> = dbFlow(emptyList()) { it.habitDao().observeHabits() }
+    val habitChecks: Flow<List<HabitCheck>> = dbFlow(emptyList()) { it.habitDao().observeChecks() }
+    val secretNotes: Flow<List<SecretNote>> = dbFlow(emptyList()) { it.secretDao().observeAll() }
+    val voiceNotes: Flow<List<VoiceNote>> = dbFlow(emptyList()) { it.voiceDao().observeAll() }
 
     /**
      * v1.9: import, export, dan penambahan foto tidak boleh berjalan bersamaan
@@ -96,8 +102,11 @@ class NotaraRepository private constructor(private val app: Context) {
         val database = db()
         // v1.6: hapus juga file foto lampirannya.
         val files = database.attachmentDao().getForNote(note.id)
+        val voices = database.voiceDao().getForNote(note.id)
         database.noteDao().delete(note)
         files.forEach { AttachmentStore.delete(app, it.fileName) }
+        // v2.0: rekaman suaranya juga.
+        voices.forEach { com.notara.app.media.VoiceStore.delete(app, it.fileName) }
         WidgetUpdater.updateAll(app)
     }
 
@@ -383,6 +392,12 @@ class NotaraRepository private constructor(private val app: Context) {
             val database = db()
             val attachmentRows = database.attachmentDao().getAll()
             val photosFit = includePhotos && attachmentRows.sumOf { it.sizeBytes } <= MAX_BACKUP_PHOTO_BYTES
+            // v2.0: rekaman suara ikut bila totalnya tidak terlalu besar.
+            val voiceRows = database.voiceDao().getAll()
+            val voicesFit = includePhotos && voiceRows.sumOf { it.sizeBytes } <= MAX_BACKUP_PHOTO_BYTES
+            if (includePhotos && !voicesFit && voiceRows.isNotEmpty()) {
+                CrashReporter.log(app, "Rekaman suara tidak ikut backup: total terlalu besar")
+            }
             if (includePhotos && !photosFit && attachmentRows.isNotEmpty()) {
                 CrashReporter.log(app, "Foto tidak ikut backup: total terlalu besar")
             }
@@ -399,7 +414,20 @@ class NotaraRepository private constructor(private val app: Context) {
                 deposits = database.savingsDao().getDeposits(),
                 debts = database.debtDao().getDebts(),
                 payments = database.debtDao().getPayments(),
-                photos = if (photosFit) attachmentRows else null
+                photos = if (photosFit) attachmentRows else null,
+                extras = Backup20.Extras(
+                    journal = database.journalDao().getAll(),
+                    habits = database.habitDao().getHabits(),
+                    habitChecks = database.habitDao().getChecks(),
+                    secretNotes = database.secretDao().getAll(),
+                    vault = SecretVault.meta(app)
+                ),
+                voices = if (voicesFit) voiceRows else null,
+                voiceData = { v ->
+                    runCatching { Base64.encodeToString(com.notara.app.media.VoiceStore.readBytes(app, v.fileName), Base64.NO_WRAP) }
+                        .onFailure { CrashReporter.logError(app, "Rekaman ${v.id} tidak bisa dibaca untuk backup", it) }
+                        .getOrNull()
+                }
             ) { a ->
                 runCatching { Base64.encodeToString(AttachmentStore.readJpeg(app, a.fileName), Base64.NO_WRAP) }
                     .onFailure { CrashReporter.logError(app, "Foto ${a.id} tidak bisa dibaca untuk backup", it) }
@@ -449,8 +477,17 @@ class NotaraRepository private constructor(private val app: Context) {
                 }.onFailure { CrashReporter.logError(app, "Foto backup ${a.meta.id} gagal dipulihkan", it) }.getOrNull()
             }
         } else emptyList()
+        // v2.0: rekaman suara dari backup ditulis dulu (di luar transaksi database).
+        val restoredVoices = parsed.voices?.mapNotNull { v ->
+            runCatching {
+                val (name, size) = com.notara.app.media.VoiceStore.saveBytes(app, Base64.decode(v.dataBase64, Base64.NO_WRAP))
+                v.meta.copy(fileName = name, sizeBytes = size)
+            }.onFailure { CrashReporter.logError(app, "Rekaman backup ${v.meta.id} gagal dipulihkan", it) }.getOrNull()
+        } ?: emptyList()
         // Backup tanpa bagian foto: foto yang sudah ada dipertahankan untuk catatan yang masih ada.
         val newNoteIds = parsed.notes.map { it.id }.toSet()
+        val keptVoices = if (parsed.voices != null) emptyList() else
+            database.voiceDao().getAll().filter { it.noteId in newNoteIds }
         val keptPhotos = if (parsed.hasAttachments) emptyList() else
             database.attachmentDao().getAll().filter { it.noteId in newNoteIds }
         database.withTransaction {
@@ -498,7 +535,32 @@ class NotaraRepository private constructor(private val app: Context) {
             } else {
                 debtDao.getDebts().forEach { debtDao.updateDebt(it.copy(reminderId = null)) }
             }
+            // v2.0: rekaman suara, jurnal, kebiasaan, catatan rahasia.
+            database.voiceDao().deleteAll()
+            (restoredVoices + keptVoices).forEach { database.voiceDao().insert(it) }
+            val extras = parsed.extras
+            if (extras.hasJournal) {
+                database.journalDao().deleteAll()
+                extras.journal.forEach { database.journalDao().insert(it) }
+            }
+            val habitDao = database.habitDao()
+            if (extras.hasHabits) {
+                habitDao.deleteAllChecks()
+                habitDao.deleteAllHabits()
+                extras.habits.forEach { habitDao.insertHabit(it.copy(reminderId = null)) }
+                extras.habitChecks.forEach { habitDao.insertCheck(it) }
+            } else {
+                habitDao.getHabits().forEach { habitDao.updateHabit(it.copy(reminderId = null)) }
+            }
+            if (extras.hasSecret) {
+                database.secretDao().deleteAll()
+                extras.secretNotes.forEach { database.secretDao().insert(it) }
+            }
         }
+        parsed.extras.vault?.takeIf { parsed.extras.hasSecret }?.let { SecretVault.restore(app, it) }
+        com.notara.app.media.VoiceStore.cleanupOrphans(app, database.voiceDao().getAll().map { it.fileName }.toSet())
+        runCatching { database.habitDao().getHabits().forEach { syncHabitReminder(it.id) } }
+            .onFailure { CrashReporter.logError(app, "Pengingat kebiasaan gagal dibuat ulang", it) }
         // File foto yang tidak lagi dipakai dibersihkan.
         AttachmentStore.cleanupOrphans(app, database.attachmentDao().getAll().map { it.fileName }.toSet())
         // v1.9: pengingat setoran & jatuh tempo dibuat ulang dari datanya.
@@ -709,6 +771,124 @@ class NotaraRepository private constructor(private val app: Context) {
             database.debtDao().getDebtByReminder(reminderId) != null -> "debt"
             else -> null
         }
+    }
+
+    // ---------------- Jurnal & mood (v2.0) ----------------
+
+    /** Simpan jurnal hari [dayKey]. Mood 0 dan teks kosong = entri dihapus. */
+    suspend fun saveJournal(dayKey: Int, mood: Int, text: String) = withContext(Dispatchers.IO) {
+        val dao = db().journalDao()
+        val existing = dao.getByDay(dayKey)
+        val cleanText = text.trimEnd()
+        val now = System.currentTimeMillis()
+        when {
+            mood == 0 && cleanText.isBlank() -> existing?.let { dao.delete(it) }
+            existing == null -> dao.insert(JournalEntry(dayKey = dayKey, mood = mood.coerceIn(0, 5), text = cleanText))
+            else -> dao.update(existing.copy(mood = mood.coerceIn(0, 5), text = cleanText, updatedAt = now))
+        }
+        Unit
+    }
+
+    suspend fun journalFor(dayKey: Int): JournalEntry? = withContext(Dispatchers.IO) { db().journalDao().getByDay(dayKey) }
+
+    // ---------------- Kebiasaan (v2.0) ----------------
+
+    suspend fun saveHabit(habit: Habit): Long = withContext(Dispatchers.IO) {
+        val dao = db().habitDao()
+        val now = System.currentTimeMillis()
+        val id = if (habit.id == 0L) {
+            val order = (dao.getHabits().maxOfOrNull { it.sortOrder } ?: 0) + 1
+            dao.insertHabit(habit.copy(sortOrder = order, createdAt = now, updatedAt = now))
+        } else {
+            val current = dao.getHabit(habit.id)
+            dao.updateHabit(habit.copy(reminderId = current?.reminderId ?: habit.reminderId, updatedAt = now))
+            habit.id
+        }
+        syncHabitReminder(id)
+        id
+    }
+
+    suspend fun deleteHabit(habit: Habit) = withContext(Dispatchers.IO) {
+        val dao = db().habitDao()
+        val current = dao.getHabit(habit.id) ?: return@withContext
+        dao.deleteHabit(current)
+        removeLinkedReminder(current.reminderId)
+    }
+
+    suspend fun setHabitDone(habitId: Long, dayKey: Int, done: Boolean) = withContext(Dispatchers.IO) {
+        val dao = db().habitDao()
+        if (done) dao.insertCheck(HabitCheck(habitId = habitId, dayKey = dayKey)) else dao.deleteCheck(habitId, dayKey)
+        Unit
+    }
+
+    /**
+     * Untuk penerima alarm: null bila [reminderId] bukan pengingat kebiasaan,
+     * true bila kebiasaannya sudah dicentang hari ini (notifikasi dilewati).
+     */
+    suspend fun habitDoneToday(reminderId: Long): Boolean? = withContext(Dispatchers.IO) {
+        val dao = db().habitDao()
+        val habit = dao.getHabitByReminder(reminderId) ?: return@withContext null
+        dao.isChecked(habit.id, CalendarMath.dayKey(System.currentTimeMillis())) > 0
+    }
+
+    private suspend fun syncHabitReminder(habitId: Long) {
+        val dao = db().habitDao()
+        val habit = dao.getHabit(habitId) ?: return
+        val anchor = if (habit.archived || !habit.hasReminder) null else {
+            CalendarMath.startOfDay(System.currentTimeMillis()) + habit.remindMinutes * 60_000L
+        }
+        val id = syncLinkedReminder(
+            habit.reminderId,
+            anchor,
+            RepeatType.DAILY,
+            "Kebiasaan: " + habit.name,
+            "Jangan lupa centang di bagian Diri"
+        )
+        if (id != habit.reminderId) dao.updateHabit(habit.copy(reminderId = id))
+    }
+
+    // ---------------- Catatan rahasia (v2.0) ----------------
+
+    suspend fun saveSecret(note: SecretNote): Long = withContext(Dispatchers.IO) {
+        val dao = db().secretDao()
+        if (note.id == 0L) dao.insert(note) else {
+            dao.update(note); note.id
+        }
+    }
+
+    suspend fun deleteSecret(note: SecretNote) = withContext(Dispatchers.IO) { db().secretDao().delete(note) }
+
+    suspend fun allSecrets(): List<SecretNote> = withContext(Dispatchers.IO) { db().secretDao().getAll() }
+
+    /** Ganti PIN rahasia: semua catatan dienkripsi ulang dalam satu transaksi. */
+    suspend fun replaceSecrets(notes: List<SecretNote>) = withContext(Dispatchers.IO) {
+        val database = db()
+        database.withTransaction { notes.forEach { database.secretDao().update(it) } }
+    }
+
+    /** Lupa PIN rahasia: semua catatan rahasia dihapus (tidak bisa dibuka lagi). */
+    suspend fun wipeSecrets() = withContext(Dispatchers.IO) { db().secretDao().deleteAll() }
+
+    // ---------------- Rekaman suara (v2.0) ----------------
+
+    suspend fun addVoice(noteId: Long, recording: java.io.File, durationMs: Long): Long = withContext(Dispatchers.IO) {
+        dataMutex.withLock {
+            val (name, size) = com.notara.app.media.VoiceStore.saveFromFile(app, recording)
+            try {
+                val id = db().voiceDao().insert(VoiceNote(noteId = noteId, fileName = name, durationMs = durationMs, sizeBytes = size))
+                touchNote(noteId)
+                id
+            } catch (e: Exception) {
+                com.notara.app.media.VoiceStore.delete(app, name)
+                throw e
+            }
+        }
+    }
+
+    suspend fun deleteVoice(voice: VoiceNote) = withContext(Dispatchers.IO) {
+        db().voiceDao().delete(voice)
+        com.notara.app.media.VoiceStore.delete(app, voice.fileName)
+        touchNote(voice.noteId)
     }
 
     private fun alertDescription(event: Event): String {

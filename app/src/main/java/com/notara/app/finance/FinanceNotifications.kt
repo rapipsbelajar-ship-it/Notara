@@ -21,6 +21,10 @@ object FinanceNotifications {
     private const val CHANNEL_ID = "keuangan"
     const val EXTRA_OPEN_TAB = "open_tab"
     const val TAB_FINANCE = 3
+    /** v2.0: layar Pengaturan, beranda Hari ini, dan bagian Diri. */
+    const val TAB_SETTINGS = 4
+    const val TAB_TODAY = 5
+    const val TAB_SELF = 6
 
     // Rentang id notifikasi (pengingat biasa memakai id pengingat).
     private const val BASE_RECURRING = 1_500_000

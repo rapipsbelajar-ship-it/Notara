@@ -64,10 +64,20 @@ class ReminderReceiver : BroadcastReceiver() {
                         val financeOwner = runCatching {
                             com.notara.app.data.NotaraRepository.get(context).financeOwnerOf(reminder.id)
                         }.getOrNull()
-                        Notifications.showReminder(
-                            context, reminder,
-                            openTab = if (financeOwner != null) com.notara.app.finance.FinanceNotifications.TAB_FINANCE else -1
-                        )
+                        // v2.0: pengingat kebiasaan yang sudah dicentang hari ini tidak berbunyi.
+                        val habitDone = runCatching {
+                            com.notara.app.data.NotaraRepository.get(context).habitDoneToday(reminder.id)
+                        }.getOrNull()
+                        if (habitDone != true) {
+                            Notifications.showReminder(
+                                context, reminder,
+                                openTab = when {
+                                    financeOwner != null -> com.notara.app.finance.FinanceNotifications.TAB_FINANCE
+                                    habitDone == false -> com.notara.app.finance.FinanceNotifications.TAB_SELF
+                                    else -> -1
+                                }
+                            )
+                        }
 
                         // v1.4: peringatan acara kalender dihitung ulang dari
                         // acaranya, agar acara tanggal 31 tidak bergeser.

@@ -97,12 +97,24 @@ class MigrationSchemaTest {
     }
 
     @Test
+    fun migration5to6MatchesRoomSchema() {
+        val database = currentSchema() ?: return
+        val actual = capture(Migrations.MIGRATION_5_6).map(::norm)
+        val expected = expectedSql(
+            database,
+            listOf("journal_entries", "habits", "habit_checks", "secret_notes", "voice_notes")
+        )
+        assertEquals(expected.size, actual.size)
+        assertEquals(expected, actual.toSet())
+    }
+
+    @Test
     fun migrationsChainToCurrentVersion() {
         val versions = Migrations.ALL.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5), versions)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6), versions)
     }
 
     private companion object {
-        const val CURRENT_VERSION = 5
+        const val CURRENT_VERSION = 6
     }
 }

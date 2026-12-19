@@ -214,5 +214,76 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+    /**
+     * v2.0: versi 5 -> 6. Hanya tabel baru (jurnal, kebiasaan, catatan rahasia,
+     * rekaman suara); tabel lama tidak disentuh, jadi data 1.9 tetap utuh.
+     */
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `journal_entries` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`dayKey` INTEGER NOT NULL, " +
+                    "`mood` INTEGER NOT NULL, " +
+                    "`text` TEXT NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_journal_entries_dayKey` ON `journal_entries` (`dayKey`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `habits` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`name` TEXT NOT NULL, " +
+                    "`iconIndex` INTEGER NOT NULL, " +
+                    "`remindMinutes` INTEGER NOT NULL, " +
+                    "`reminderId` INTEGER, " +
+                    "`archived` INTEGER NOT NULL, " +
+                    "`sortOrder` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`reminderId`) REFERENCES `reminders`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_habits_reminderId` ON `habits` (`reminderId`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `habit_checks` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`habitId` INTEGER NOT NULL, " +
+                    "`dayKey` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`habitId`) REFERENCES `habits`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_habit_checks_habitId_dayKey` ON `habit_checks` (`habitId`, `dayKey`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `secret_notes` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`payload` TEXT NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `voice_notes` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`noteId` INTEGER NOT NULL, " +
+                    "`fileName` TEXT NOT NULL, " +
+                    "`durationMs` INTEGER NOT NULL, " +
+                    "`sizeBytes` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_voice_notes_noteId` ON `voice_notes` (`noteId`)"
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 }

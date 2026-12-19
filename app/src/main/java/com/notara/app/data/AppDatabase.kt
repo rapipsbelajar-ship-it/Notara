@@ -22,15 +22,18 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
  *
  * v1.6: versi 4 (anggaran, transaksi rutin, lampiran foto) dengan migrasi 3 -> 4.
  * v1.9: versi 5 (target tabungan, utang piutang) dengan migrasi 4 -> 5.
+ * v2.0: versi 6 (jurnal, kebiasaan, catatan rahasia, rekaman suara) dengan migrasi 5 -> 6.
  */
 @Database(
     entities = [
         Note::class, Reminder::class, Event::class, FinanceTx::class,
         Budget::class, RecurringTx::class, NoteAttachment::class,
         // v1.9
-        SavingsGoal::class, SavingsDeposit::class, Debt::class, DebtPayment::class
+        SavingsGoal::class, SavingsDeposit::class, Debt::class, DebtPayment::class,
+        // v2.0
+        JournalEntry::class, Habit::class, HabitCheck::class, SecretNote::class, VoiceNote::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -43,6 +46,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun attachmentDao(): AttachmentDao
     abstract fun savingsDao(): SavingsDao
     abstract fun debtDao(): DebtDao
+    abstract fun journalDao(): JournalDao
+    abstract fun habitDao(): HabitDao
+    abstract fun secretDao(): SecretDao
+    abstract fun voiceDao(): VoiceDao
 
     companion object {
         @Volatile
