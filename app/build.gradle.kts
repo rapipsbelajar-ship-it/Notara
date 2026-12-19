@@ -16,8 +16,8 @@ android {
         applicationId = "com.notara.app"   // JANGAN diganti (update menimpa butuh nama sama)
         minSdk = 24          // minimal SDK 24 (Android 7.0)
         targetSdk = 34       // target SDK 34 (Android 14)
-        versionCode = 8
-        versionName = "1.6.1"
+        versionCode = 9
+        versionName = "1.6.2"
     }
 
     signingConfigs {

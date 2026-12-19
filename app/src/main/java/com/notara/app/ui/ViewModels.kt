@@ -292,6 +292,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** v1.6.2: catatan yang sedang memilih foto dari galeri Notara (0 = tertutup). */
+    val galleryRequest = MutableStateFlow(0L)
+    val galleryVersion = MutableStateFlow(0)
+
     /** Tab yang diminta dibuka dari notifikasi (-1 = tidak ada). */
     val openTabRequest = MutableStateFlow(-1)
 

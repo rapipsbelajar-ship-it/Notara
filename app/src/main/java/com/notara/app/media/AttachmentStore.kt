@@ -40,15 +40,57 @@ object AttachmentStore {
 
     fun file(context: Context, fileName: String): File = File(dir(context), fileName)
 
-    /** Ambil foto dari [uri] (galeri/kamera), perkecil, putar, enkripsi, simpan. Berat: thread latar. */
+    /**
+     * Ambil foto dari [uri] (galeri/kamera), perkecil, putar, enkripsi, simpan. Berat: thread latar.
+     *
+     * v1.6.2: isi foto LANGSUNG disalin dulu ke penyimpanan internal Notara
+     * (files/incoming), lalu diolah dari salinan itu. Beberapa galeri HP
+     * (mis. ColorOS) hanya mengizinkan URI dibuka sebentar atau lewat cara
+     * tertentu, jadi dicoba beberapa cara membuka file.
+     */
     fun importFromUri(context: Context, uri: Uri): Saved {
-        val decoded = decodeScaled(context, uri)
+        val local = copyToInternal(context, uri)
+        try {
+            return importFromFile(context, local)
+        } finally {
+            local.delete()
+        }
+    }
+
+    /** Salin isi [uri] ke files/incoming. Melempar galat pertama yang paling berarti bila semua cara gagal. */
+    fun copyToInternal(context: Context, uri: Uri): File {
+        val dir = File(context.applicationContext.filesDir, "incoming").apply { mkdirs() }
+        val out = File(dir, "in-${System.nanoTime()}.tmp")
         val resolver = context.contentResolver
-        val orientation = runCatching {
-            resolver.openInputStream(uri)?.use {
-                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        val openers: List<() -> java.io.InputStream?> = listOf(
+            { resolver.openInputStream(uri) },
+            { resolver.openFileDescriptor(uri, "r")?.let { android.os.ParcelFileDescriptor.AutoCloseInputStream(it) } },
+            { resolver.openTypedAssetFileDescriptor(uri, "image/*", null)?.createInputStream() },
+            { resolver.openAssetFileDescriptor(uri, "r")?.createInputStream() },
+            { if (uri.scheme == "file") uri.path?.let { java.io.FileInputStream(it) } else null }
+        )
+        var firstError: Throwable? = null
+        for (open in openers) {
+            try {
+                val input = open() ?: continue
+                input.use { ins -> out.outputStream().use { ins.copyTo(it, 64 * 1024) } }
+                if (out.length() > 0L) return out
+            } catch (e: Throwable) {
+                if (e is OutOfMemoryError) throw e
+                if (firstError == null || firstError is java.io.FileNotFoundException) firstError = e
             }
-        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+        }
+        out.delete()
+        throw firstError ?: java.io.FileNotFoundException("Foto kosong atau tidak bisa dibuka: ${uri.scheme}://${uri.authority}")
+    }
+
+    /** Olah foto dari file lokal (salinan galeri atau hasil kamera). */
+    fun importFromFile(context: Context, file: File): Saved {
+        require(file.length() > 0L) { "File foto kosong" }
+        val decoded = decodeScaled(file)
+        val orientation = runCatching {
+            ExifInterface(file.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
 
         val scaled = scaleDown(decoded.bitmap, MAX_SIDE)
         // ImageDecoder sudah memutar gambar sesuai EXIF; BitmapFactory belum.
@@ -68,8 +110,8 @@ object AttachmentStore {
 
     /** Pesan galat yang bisa dimengerti pengguna. */
     fun friendlyError(error: Throwable): String = when (error) {
-        is SecurityException -> "aplikasi galeri tidak memberi izin membaca foto itu. Coba pilih lewat menu File/Dokumen."
-        is java.io.FileNotFoundException -> "file foto tidak ditemukan (mungkin masih di cloud)."
+        is SecurityException -> "Notara tidak diberi izin membaca foto itu. Coba lewat Galeri HP di Notara."
+        is java.io.FileNotFoundException -> "foto tidak bisa dibuka dari aplikasi pemilih. Coba lewat Galeri HP di Notara."
         is OutOfMemoryError -> "foto terlalu besar untuk memori HP."
         is IllegalArgumentException -> "format foto tidak didukung."
         else -> error.message ?: error.javaClass.simpleName
@@ -79,28 +121,23 @@ object AttachmentStore {
      * Baca foto dengan ukuran diperkecil. Coba BitmapFactory dulu; bila gagal
      * (mis. HEIC di sebagian HP), pakai ImageDecoder (Android 9+).
      */
-    private fun decodeScaled(context: Context, uri: Uri): Decoded {
-        val resolver = context.contentResolver
-        var firstError: Throwable? = null
+    private fun decodeScaled(file: File): Decoded {
         val viaFactory = runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                ?: throw java.io.FileNotFoundException("Foto tidak bisa dibuka")
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
             require(bounds.outWidth > 0 && bounds.outHeight > 0) { "File bukan gambar yang dikenali" }
             var sample = 1
             while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
-            resolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-            } ?: throw IllegalArgumentException("Foto tidak bisa dibaca")
-        }.onFailure { firstError = it }.getOrNull()
-        if (viaFactory != null) return Decoded(viaFactory, alreadyRotated = false)
+            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+                ?: throw IllegalArgumentException("Foto tidak bisa dibaca")
+        }
+        viaFactory.getOrNull()?.let { return Decoded(it, alreadyRotated = false) }
+        val err = viaFactory.exceptionOrNull()
+        if (err is OutOfMemoryError) throw err
 
-        // SecurityException/FileNotFound tidak akan berhasil dengan cara lain.
-        val err = firstError
-        if (err is SecurityException || err is java.io.FileNotFoundException) throw err
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
             val viaDecoder = runCatching {
-                val source = android.graphics.ImageDecoder.createSource(resolver, uri)
+                val source = android.graphics.ImageDecoder.createSource(file)
                 android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                     decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
                     val w = info.size.width
@@ -114,7 +151,7 @@ object AttachmentStore {
             }.getOrNull()
             if (viaDecoder != null) return Decoded(viaDecoder, alreadyRotated = true)
         }
-        throw err ?: IllegalArgumentException("Foto tidak bisa dibaca")
+        throw IllegalArgumentException(err?.message ?: "Foto tidak bisa dibaca")
     }
 
     /** Simpan isi JPEG yang sudah jadi (dipakai saat import backup). */
@@ -192,6 +229,7 @@ object AttachmentStore {
         listOf("shared", "camera").forEach { name ->
             File(context.cacheDir, name).listFiles()?.forEach { if (it.lastModified() < limit) runCatching { it.delete() } }
         }
+        File(context.filesDir, "incoming").listFiles()?.forEach { if (it.lastModified() < limit) runCatching { it.delete() } }
     }
 
     // ------------------------------------------------------------ kripto

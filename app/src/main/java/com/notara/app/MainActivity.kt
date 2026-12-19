@@ -97,6 +97,8 @@ import com.notara.app.data.BackupCrypto
 import com.notara.app.data.NoteAttachment
 import com.notara.app.finance.FinanceNotifications
 import com.notara.app.media.AttachmentStore
+import com.notara.app.media.DeviceGallery
+import com.notara.app.ui.DeviceGalleryDialog
 import com.notara.app.ui.EncryptedImportDialog
 import com.notara.app.data.Preferences
 import com.notara.app.ui.AppViewModel
@@ -233,8 +235,9 @@ class MainActivity : FragmentActivity() {
      * ACTION_GET_CONTENT mengembalikan foto tanpa izin baca, itulah sebab
      * "Foto gagal ditambahkan" di 1.6.
      */
-    fun launchPickImage(noteId: Long) {
+    fun launchSystemPhotoPicker(noteId: Long) {
         if (noteId == 0L) return
+        appViewModel.galleryRequest.value = 0L
         pendingPhotoNoteId = noteId
         val candidates = buildList {
             if (systemPhotoPickerAvailable()) add(Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply { type = "image/*" })
@@ -254,6 +257,72 @@ class MainActivity : FragmentActivity() {
             }.isSuccess
         }
         if (!ok) Toast.makeText(this, "Pemilih foto tidak tersedia", Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * v1.6.2: pilih foto lewat galeri di dalam Notara, yang membaca langsung
+     * dari penyimpanan internal HP. Minta izin foto dulu bila belum ada; bila
+     * ditolak, pakai pemilih foto sistem.
+     */
+    fun launchPickImage(noteId: Long) {
+        if (noteId == 0L) return
+        pendingPhotoNoteId = noteId
+        if (DeviceGallery.hasAnyAccess(this)) {
+            appViewModel.galleryRequest.value = noteId
+            return
+        }
+        val ok = runCatching {
+            ActivityCompat.requestPermissions(this, DeviceGallery.permissions(), REQUEST_MEDIA_PERMISSION)
+        }.isSuccess
+        if (!ok) launchSystemPhotoPicker(noteId)
+    }
+
+    /** Android 14: izinkan foto lain (akses sebagian). */
+    fun requestMorePhotos() {
+        runCatching {
+            ActivityCompat.requestPermissions(this, DeviceGallery.permissions(), REQUEST_MEDIA_PERMISSION)
+        }
+    }
+
+    @Deprecated("Mekanisme klasik disengaja, lihat catatan di bawah")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        @Suppress("DEPRECATION")
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_MEDIA_PERMISSION) return
+        val noteId = pendingPhotoNoteId
+        if (DeviceGallery.hasAnyAccess(this)) {
+            appViewModel.galleryVersion.value++
+            if (noteId != 0L) appViewModel.galleryRequest.value = noteId
+        } else if (appViewModel.galleryRequest.value == 0L && noteId != 0L) {
+            Toast.makeText(this, "Izin foto tidak diberikan, membuka pemilih foto sistem", Toast.LENGTH_LONG).show()
+            launchSystemPhotoPicker(noteId)
+        }
+    }
+
+    /** Tambahkan beberapa foto sekaligus dari galeri Notara. */
+    fun addPhotos(noteId: Long, uris: List<Uri>) {
+        appViewModel.galleryRequest.value = 0L
+        if (noteId == 0L || uris.isEmpty()) return
+        val repo = NotaraRepository.get(this)
+        lifecycleScope.launch {
+            var ok = 0
+            var firstError: Throwable? = null
+            uris.forEach { uri ->
+                runCatching { repo.addAttachment(noteId, uri) }
+                    .onSuccess { ok++ }
+                    .onFailure {
+                        if (firstError == null) firstError = it
+                        CrashReporter.logError(this@MainActivity, "Tambah foto gagal (${uri.scheme}://${uri.authority})", it)
+                    }
+            }
+            val err = firstError
+            val message = when {
+                err == null -> if (ok == 1) "Foto ditambahkan" else "$ok foto ditambahkan"
+                ok == 0 -> "Foto gagal ditambahkan: " + AttachmentStore.friendlyError(err)
+                else -> "$ok foto ditambahkan, ${uris.size - ok} gagal: " + AttachmentStore.friendlyError(err)
+            }
+            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun systemPhotoPickerAvailable(): Boolean = when {
@@ -303,7 +372,7 @@ class MainActivity : FragmentActivity() {
         val repo = NotaraRepository.get(this)
         lifecycleScope.launch {
             val result = runCatching { repo.addAttachment(noteId, uri) }
-                .onFailure { CrashReporter.logError(this@MainActivity, "Tambah foto gagal ($uri)", it) }
+                .onFailure { CrashReporter.logError(this@MainActivity, "Tambah foto gagal (${uri.scheme}://${uri.authority})", it) }
             tempFile?.let { withContext(Dispatchers.IO) { runCatching { java.io.File(it).delete() } } }
             Toast.makeText(
                 this@MainActivity,
@@ -434,11 +503,23 @@ class MainActivity : FragmentActivity() {
                 addPhoto(noteId, Uri.fromFile(file), file.absolutePath)
             } else {
                 file?.delete()
+                // Sebagian aplikasi kamera mengabaikan file tujuan dan mengirim URI sendiri.
+                val returned = data?.data ?: data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+                if (resultCode == RESULT_OK && returned != null && noteId != 0L) {
+                    addPhoto(noteId, returned, null)
+                } else if (resultCode == RESULT_OK) {
+                    Toast.makeText(this, "Aplikasi kamera tidak mengirim foto. Coba lewat Galeri HP.", Toast.LENGTH_LONG).show()
+                }
             }
             return
         }
         if (resultCode != RESULT_OK) return
-        val uri = data?.data ?: return
+        val uri = data?.data ?: data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri ?: run {
+            if (requestCode == REQUEST_PICK_IMAGE) {
+                Toast.makeText(this, "Pemilih tidak mengirim foto. Coba lewat Galeri HP.", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         when (requestCode) {
             REQUEST_EXPORT_DOCUMENT -> exportBackupTo(uri)
             REQUEST_IMPORT_DOCUMENT -> importBackupFrom(uri)
@@ -516,6 +597,7 @@ class MainActivity : FragmentActivity() {
         private const val REQUEST_BACKUP_FOLDER = 1004
         private const val REQUEST_PICK_IMAGE = 1005
         private const val REQUEST_TAKE_PHOTO = 1006
+        private const val REQUEST_MEDIA_PERMISSION = 1007
         private const val STATE_PHOTO_NOTE = "pending_photo_note"
         private const val STATE_CAMERA_FILE = "pending_camera_file"
         const val FILE_AUTHORITY = "com.notara.app.fileprovider"
@@ -685,6 +767,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                         vm = notesVm,
                         onBack = { noteRoute = null },
                         onPickPhoto = { activity.launchPickImage(it) },
+                        onPickPhotoSystem = { activity.launchSystemPhotoPicker(it) },
                         onTakePhoto = { activity.launchCamera(it) },
                         onSharePhoto = { activity.shareAttachment(it) }
                     )
@@ -705,6 +788,21 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     }
 
     if (!locked) {
+        // v1.6.2: galeri HP di dalam Notara.
+        val galleryFor by vm.galleryRequest.collectAsStateWithLifecycle()
+        val galleryVersion by vm.galleryVersion.collectAsStateWithLifecycle()
+        if (galleryFor != 0L) {
+            androidx.compose.runtime.key(galleryVersion) {
+                DeviceGalleryDialog(
+                    partialAccess = DeviceGallery.hasPartialAccess(context),
+                    onDismiss = { vm.galleryRequest.value = 0L },
+                    onPicked = { uris -> activity.addPhotos(galleryFor, uris) },
+                    onRequestMore = { activity.requestMorePhotos() },
+                    onUseSystemPicker = { activity.launchSystemPhotoPicker(galleryFor) }
+                )
+            }
+        }
+
         // v1.6: import backup terenkripsi menunggu kata sandi.
         val pendingEncrypted by vm.pendingEncryptedImport.collectAsStateWithLifecycle()
         if (pendingEncrypted != null) {

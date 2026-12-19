@@ -188,8 +188,11 @@ debuggable).
 - **Akses notifikasi** (opsional, v1.5): hanya untuk catat otomatis
   transaksi e-wallet di tab Keuangan, diberikan manual oleh pengguna di
   pengaturan Android dan bisa dicabut kapan saja.
-- Aplikasi **tidak** meminta izin internet, lokasi, kontak, kamera, atau
-  penyimpanan. Export/import, folder backup otomatis, dan foto memakai pemilih
+- **Foto di HP** (v1.6.2, opsional): izin foto Android (READ_MEDIA_IMAGES,
+  atau READ_EXTERNAL_STORAGE di Android 12 ke bawah) untuk **Galeri HP** di dalam
+  Notara saat menambah foto ke catatan. Hanya membaca; foto asli tidak diubah.
+  Bila ditolak, Notara memakai pemilih foto sistem.
+- Aplikasi **tidak** meminta izin internet, lokasi, kontak, atau kamera. Export/import, folder backup otomatis, dan foto memakai pemilih
   file/folder sistem dan aplikasi kamera bawaan, jadi hanya file/folder yang
   kamu pilih yang diakses.
 
@@ -468,3 +471,15 @@ Yang tetap dipertahankan: package `com.notara.app`, `debug.keystore`,
 Unit test baru: jadwal transaksi rutin (tanggal 31, susulan, pengingat),
 enkripsi backup (kata sandi salah, file diubah), checklist & tag, anggaran &
 grafik bulanan, backup format 4, dan migrasi 3 → 4 dicocokkan dengan schema Room.
+
+## Catatan versi 1.6.1 dan 1.6.2
+
+- 1.6.1: pemilih foto sistem Android (lalu pemilih dokumen) menggantikan
+  pemilih galeri biasa; pesan galat foto menyebut sebabnya.
+- 1.6.2: di sebagian HP (mis. ColorOS) foto dari pemilih tetap tidak bisa
+  dibuka ("file foto tidak ditemukan"). Kini menu foto punya **Galeri HP**:
+  galeri di dalam Notara yang membaca foto langsung dari penyimpanan internal
+  HP dengan izin foto Android (bisa pilih sampai 10 foto sekaligus). Foto dari
+  mana pun langsung disalin ke penyimpanan internal Notara sebelum diolah,
+  dengan beberapa cara membuka file sebagai cadangan. Hasil kamera yang tidak
+  ditulis ke file tujuan juga diterima. Requestcode izin foto: 1007.

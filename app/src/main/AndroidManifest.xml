@@ -17,6 +17,14 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Getar saat notifikasi muncul. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- v1.6.2: membaca foto dari penyimpanan internal HP untuk galeri di dalam
+         Notara (lampiran catatan). Hanya dibaca saat kamu memilih foto; diminta
+         saat pertama membuka Galeri HP dan boleh ditolak. -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <!-- Biometrik opsional untuk kunci aplikasi. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 

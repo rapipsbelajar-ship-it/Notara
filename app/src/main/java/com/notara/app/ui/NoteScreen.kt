@@ -88,6 +88,7 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Image
 import com.notara.app.ui.ios.BarIconButton
 import com.notara.app.ui.ios.BarTextButton
 import com.notara.app.ui.ios.Hairline
@@ -119,7 +120,8 @@ fun NoteScreen(
     onBack: () -> Unit,
     onPickPhoto: (Long) -> Unit = {},
     onTakePhoto: (Long) -> Unit = {},
-    onSharePhoto: (NoteAttachment) -> Unit = {}
+    onSharePhoto: (NoteAttachment) -> Unit = {},
+    onPickPhotoSystem: (Long) -> Unit = {}
 ) {
     val allNotes by vm.allNotes.collectAsStateWithLifecycle()
     val session = rememberSaveable { Random.nextLong() }
@@ -141,7 +143,8 @@ fun NoteScreen(
         onBack = onBack,
         onPickPhoto = onPickPhoto,
         onTakePhoto = onTakePhoto,
-        onSharePhoto = onSharePhoto
+        onSharePhoto = onSharePhoto,
+        onPickPhotoSystem = onPickPhotoSystem
     )
 }
 
@@ -157,7 +160,8 @@ private fun NoteEditorContent(
     onBack: () -> Unit,
     onPickPhoto: (Long) -> Unit,
     onTakePhoto: (Long) -> Unit,
-    onSharePhoto: (NoteAttachment) -> Unit
+    onSharePhoto: (NoteAttachment) -> Unit,
+    onPickPhotoSystem: (Long) -> Unit
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -289,8 +293,9 @@ private fun NoteEditorContent(
                     expanded = photoMenu,
                     onDismiss = { photoMenu = false },
                     actions = listOf(
-                        MenuAction("Pilih dari galeri", Icons.Filled.PhotoLibrary) { withNoteId(onPickPhoto) },
-                        MenuAction("Ambil foto", Icons.Filled.PhotoCamera) { withNoteId(onTakePhoto) }
+                        MenuAction("Galeri HP", Icons.Filled.PhotoLibrary) { withNoteId(onPickPhoto) },
+                        MenuAction("Ambil foto", Icons.Filled.PhotoCamera) { withNoteId(onTakePhoto) },
+                        MenuAction("Pemilih foto sistem", Icons.Filled.Image) { withNoteId(onPickPhotoSystem) }
                     )
                 )
             }
