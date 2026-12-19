@@ -871,8 +871,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     BackHandler(enabled = !locked && noteRoute == null && searchOpen) { searchOpen = false }
 
     // v1.8: hasil scan struk diperiksa di tab Keuangan.
-    LaunchedEffect(receiptResult) {
-        if (receiptResult != null) {
+    LaunchedEffect(receiptResult, locked) {
+        if (receiptResult != null && !locked) {
             noteRoute = null
             searchOpen = false
             tab = 3
@@ -968,7 +968,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onOpenAppInfo = { activity.openAppInfo() },
                                 onSearch = { searchOpen = true },
                                 onScanReceipt = { activity.startReceiptScan(it) },
-                                receiptResult = receiptResult,
+                                // Lembar hasil scan baru muncul setelah kunci dibuka (lembar tampil di atas layar kunci).
+                                receiptResult = if (locked) null else receiptResult,
                                 onReceiptHandled = { vm.receiptResult.value = null },
                                 onExportReport = { month, format -> activity.launchExportReport(month, format) },
                                 openTxRequest = txOpen,
