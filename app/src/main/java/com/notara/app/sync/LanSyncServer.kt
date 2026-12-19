@@ -4,7 +4,6 @@ import android.content.Context
 import com.notara.app.CrashReporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -75,10 +74,24 @@ object LanSyncServer {
         }.firstOrNull()?.second
     }.getOrNull()
 
-    @Synchronized
+    /** Satu antrean latar untuk menyalakan/mematikan (operasi jaringan tidak boleh di thread utama). */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val control = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
     fun start(context: Context) {
-        if (_state.value.running) return
         val app = context.applicationContext
+        control.launch { startNow(app) }
+    }
+
+    fun stop(reason: String? = null) {
+        // Status langsung "mati" di layar; soket ditutup di latar.
+        if (_state.value.running) _state.value = State(stoppedReason = reason)
+        control.launch { stopNow(reason) }
+    }
+
+    @Synchronized
+    private fun startNow(app: Context) {
+        if (_state.value.running || socket != null) return
         val address = localAddress()
         if (address == null) {
             _state.value = State(error = "HP belum tersambung ke Wi-Fi. Sambungkan HP dan laptop ke Wi-Fi yang sama dulu.")
@@ -124,7 +137,7 @@ object LanSyncServer {
             while (isActive) {
                 delay(5_000)
                 if (System.currentTimeMillis() - lastActivity > IDLE_LIMIT_MS) {
-                    stop("Berhenti otomatis: 10 menit tanpa aktivitas")
+                    LanSyncServer.stop("Berhenti otomatis: 10 menit tanpa aktivitas")
                     break
                 }
             }
@@ -132,8 +145,8 @@ object LanSyncServer {
     }
 
     @Synchronized
-    fun stop(reason: String? = null) {
-        val wasRunning = _state.value.running
+    private fun stopNow(reason: String?) {
+        val wasRunning = socket != null
         runCatching { socket?.close() }
         socket = null
         auth?.revokeAll()
@@ -141,7 +154,7 @@ object LanSyncServer {
         api = null
         scope?.cancel()
         scope = null
-        _state.value = State(stoppedReason = if (wasRunning) reason else _state.value.stoppedReason)
+        if (wasRunning || _state.value.running) _state.value = State(stoppedReason = reason ?: _state.value.stoppedReason)
     }
 
     private fun touch() {

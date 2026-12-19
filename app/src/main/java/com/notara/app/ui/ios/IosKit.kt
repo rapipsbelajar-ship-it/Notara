@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -361,7 +362,7 @@ fun LargeTitleScreen(
                             .graphicsLayer { alpha = 1f - barAlpha * 0.9f }
                             .then(
                                 if (onTitleLongClick != null) Modifier.pointerInput(Unit) {
-                                    androidx.compose.foundation.gestures.detectTapGestures(onLongPress = { onTitleLongClick() })
+                                    detectTapGestures(onLongPress = { onTitleLongClick() })
                                 } else Modifier
                             )
                     )

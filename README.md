@@ -2,8 +2,9 @@
 
 Aplikasi Android native (Kotlin + Jetpack Compose) untuk catatan, pengingat,
 dan kalender pribadi. Semua data disimpan **lokal** di perangkat dalam
-database terenkripsi (Room + SQLCipher). Aplikasi tidak meminta izin internet
-dan tidak mengirim data ke mana pun.
+database terenkripsi (Room + SQLCipher). Notara tidak mengirim data ke server
+mana pun. Sejak 2.0 ada izin internet hanya untuk **Sinkron ke laptop** (server
+kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
 
 ## Fitur
 
@@ -133,6 +134,36 @@ dan tidak mengirim data ke mana pun.
   keluar, selisih, tombol catat; nominal bisa disembunyikan lewat "Sembunyikan").
   Bila PIN aktif, lembar catat muncul setelah kunci dibuka. Widget pengingat lama tetap ada.
 
+### Beranda Hari ini, ketik bebas, Diri, rahasia, suara, sinkron laptop (baru di 2.0)
+- **Hari ini** (tab pertama): agenda & pengingat hari ini (centang langsung),
+  kebiasaan, mood, sisa anggaran / saldo bulan ini, dan tagihan 14 hari ke depan
+  (transaksi rutin + utang). Pengaturan pindah ke tombol roda gigi di kanan atas.
+- **Ketik bebas:** tulis satu kalimat, mis. "kopi 25rb tadi pagi", "rapat besok jam 3",
+  "ingetin bayar kos tgl 5", "gaji 5jt", "arisan tiap bulan tgl 10 jam 7 malam".
+  Notara menebak jenisnya (pengeluaran, pemasukan, acara, pengingat, catatan),
+  nominal (rb/k/jt/Rp), tanggal (besok, lusa, kemarin, nama hari, tgl 5, 3 januari),
+  jam (jam 3 = 15.00, jam 7 malam, 15.30), pengulangan, dan kategori. Semua diproses
+  di HP tanpa internet, dan selalu tampil di lembar **Cek dulu** sebelum disimpan.
+- **Diri** (tab terakhir): jurnal harian dengan mood 5 wajah (bisa isi hari sebelumnya),
+  grafik mood 7 hari, rata-rata dan hari beruntun; **kebiasaan** dengan centang harian,
+  7 hari terakhir (bisa dicentang mundur), hari beruntun, rekor, arsip, dan pengingat
+  harian yang tidak berbunyi bila hari itu sudah dicentang.
+- **Catatan rahasia:** brankas dengan PIN 6 angka sendiri (berbeda dari PIN aplikasi).
+  Isinya dienkripsi lagi dengan kunci dari PIN itu, jadi tidak terbaca di backup,
+  pencarian, widget, maupun sinkron laptop. Buka lewat Pengaturan › Privasi, tekan lama
+  judul "Catatan", atau ikon gembok (pintasan bisa dinyalakan di menu brankas).
+  Tertutup otomatis saat ditinggal. **Lupa PIN rahasia = isi brankas tidak bisa dibuka.**
+- **Rekam suara:** tombol mikrofon di catatan. Rekaman (AAC) disimpan terenkripsi di
+  penyimpanan internal HP, bisa diputar/dijeda/dihapus, dan ikut backup bila total
+  rekaman tidak lebih dari 25 MB.
+- **Sinkron ke laptop:** Pengaturan › Sinkron ke laptop › nyalakan, buka alamat yang
+  tampil (mis. `http://192.168.1.5:8686`) di browser laptop yang satu Wi-Fi dengan HP,
+  lalu masukkan kode 6 angka. Dari laptop bisa membaca & mengubah catatan, menambah
+  pengingat, acara, transaksi, mengisi jurnal/mood, mencentang kebiasaan, dan ketik
+  bebas. Hanya alamat jaringan lokal yang dilayani, kode sekali pakai, dan sinkron
+  berhenti sendiri saat layar ditinggal, Notara ditutup/terkunci, atau 10 menit tanpa
+  aktivitas. Catatan rahasia, foto, dan rekaman tidak dikirim ke laptop.
+
 ### Tampilan
 - Desain ala iOS: judul besar yang mengecil jadi bar tembus pandang saat
   digulir, daftar berkelompok membulat, tab bar bawah tembus pandang,
@@ -224,10 +255,11 @@ debuggable).
   atau READ_EXTERNAL_STORAGE di Android 12 ke bawah) untuk **Galeri HP** di dalam
   Notara saat menambah foto ke catatan. Hanya membaca; foto asli tidak diubah.
   Bila ditolak, Notara memakai pemilih foto sistem.
-- Aplikasi **tidak** meminta izin internet, lokasi, kontak, atau kamera.
-  (v1.8: izin internet dan layanan statistik yang dibawa ML Kit dibuang dari
-  manifest dengan `tools:node="remove"`, dan langkah "Cek APK" di workflow
-  menggagalkan build bila izin INTERNET muncul lagi.) Export/import, folder backup otomatis, dan foto memakai pemilih
+- **Mikrofon** (v2.0, opsional): diminta saat pertama menekan tombol rekam di catatan.
+- **Internet** (v2.0): hanya untuk Sinkron ke laptop di jaringan lokal; tidak ada
+  koneksi keluar ke server. Layanan statistik yang dibawa ML Kit tetap dibuang dari
+  manifest, dan langkah "Cek APK" di workflow menggagalkan build bila muncul lagi.
+- Aplikasi **tidak** meminta izin lokasi, kontak, atau kamera. Export/import, folder backup otomatis, dan foto memakai pemilih
   file/folder sistem dan aplikasi kamera bawaan, jadi hanya file/folder yang
   kamu pilih yang diakses.
 
@@ -615,3 +647,12 @@ lalu tiga fitur baru.
   Backup lama tetap bisa diimport dan tidak menghapus data baru ini.
 - Logika murni baru: `data/GoalMath.kt` (diuji di `GoalMathTest`).
 - Widget: `widget/FinanceWidgets.kt` (`QuickAddWidget`, `FinanceSummaryWidget`).
+
+## Catatan versi 2.0
+- Tab baru **Hari ini** (pembuka) dan **Diri**; Pengaturan kini dibuka dari tombol roda gigi.
+- **Ketik bebas** dengan pratinjau "Cek dulu" (pembaca kalimat Indonesia di HP, diuji unit test).
+- Jurnal + mood + grafik mingguan, kebiasaan + hari beruntun + pengingat.
+- Catatan rahasia dengan PIN sendiri, rekaman suara terenkripsi, sinkron ke laptop lewat Wi-Fi.
+- Database versi 6 (migrasi 5 -> 6 hanya menambah tabel baru), backup format 6.
+  Data 1.9 tetap utuh saat install menimpa; backup lama tetap bisa diimport.
+- versionCode 13, versionName 2.0. Nama paket dan kunci tanda tangan tidak berubah.

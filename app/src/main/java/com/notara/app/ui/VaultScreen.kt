@@ -82,6 +82,16 @@ fun VaultScreen(vm: VaultViewModel, onClose: () -> Unit) {
 
     // Tutup brankas saat layar ini ditinggal.
     DisposableEffect(Unit) { onDispose { vm.close() } }
+    // Isi brankas tidak bisa di-screenshot/direkam (walau PIN aplikasi tidak aktif).
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val window = (context as? android.app.Activity)?.window
+        runCatching { window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+        onDispose {
+            val appPin = runCatching { com.notara.app.data.Preferences(context).hasPin }.getOrDefault(false)
+            if (!appPin) runCatching { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(c.groupedBackground)) {
         when {
