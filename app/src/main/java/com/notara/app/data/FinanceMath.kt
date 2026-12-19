@@ -127,7 +127,8 @@ object FinanceMath {
      */
     fun budgetStatus(txs: List<FinanceTx>, budgets: List<Budget>, monthStart: Long): List<BudgetStatus> {
         val totals = categoryTotals(txs, TxType.EXPENSE, monthStart, addMonths(monthStart, 1))
-            .associate { it.first.lowercase() to it.second }
+            .groupBy({ it.first.lowercase() }, { it.second })
+            .mapValues { (_, sums) -> sums.sum() }
         return budgets
             .map { BudgetStatus(it, totals[it.category.trim().lowercase()] ?: 0L) }
             .sortedWith(compareByDescending<BudgetStatus> { it.fraction }.thenBy { it.budget.category.lowercase() })
