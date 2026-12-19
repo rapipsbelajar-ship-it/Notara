@@ -17,10 +17,12 @@ import org.json.JSONObject
  * - 4 (Notara 1.6): + budgets (anggaran), recurring (transaksi rutin), dan
  *   attachments (foto catatan, isi foto base64). Bagian yang tidak ada di file
  *   lama tidak menghapus data sejenis yang sudah ada.
+ * - 5 (Notara 1.9): + savingsGoals & savingsDeposits (target tabungan), debts &
+ *   debtPayments (utang piutang). Backup lama tanpa bagian ini tidak menghapusnya.
  */
 object Backup {
 
-    const val FORMAT_VERSION = 4
+    const val FORMAT_VERSION = 5
 
     /** Ubah semua data menjadi teks JSON. */
     fun toJson(
@@ -32,7 +34,11 @@ object Backup {
         recurring: List<RecurringTx> = emptyList(),
         attachments: List<BackupAttachment> = emptyList(),
         /** False = foto sengaja tidak diikutkan; bagian "attachments" tidak ditulis. */
-        includeAttachments: Boolean = true
+        includeAttachments: Boolean = true,
+        goals: List<SavingsGoal> = emptyList(),
+        deposits: List<SavingsDeposit> = emptyList(),
+        debts: List<Debt> = emptyList(),
+        payments: List<DebtPayment> = emptyList()
     ): String {
         val root = JSONObject()
         root.put("app", "Notara")
@@ -154,23 +160,134 @@ object Backup {
         }
         root.put("recurring", recurringArray)
 
+        // v1.9: target tabungan & utang piutang.
+        root.put("savingsGoals", JSONArray().apply {
+            goals.forEach { g ->
+                put(
+                    JSONObject()
+                        .put("id", g.id)
+                        .put("name", g.name)
+                        .put("targetAmount", g.targetAmount)
+                        .put("deadline", g.deadline)
+                        .put("iconIndex", g.iconIndex)
+                        .put("remindRepeat", g.remindRepeat)
+                        .put("remindAt", g.remindAt)
+                        .put("remindAmount", g.remindAmount)
+                        .put("archived", g.archived)
+                        .put("createdAt", g.createdAt)
+                        .put("updatedAt", g.updatedAt)
+                )
+            }
+        })
+        root.put("savingsDeposits", JSONArray().apply {
+            deposits.forEach { d ->
+                put(
+                    JSONObject()
+                        .put("id", d.id)
+                        .put("goalId", d.goalId)
+                        .put("amount", d.amount)
+                        .put("note", d.note)
+                        .put("occurredAt", d.occurredAt)
+                        .put("createdAt", d.createdAt)
+                )
+            }
+        })
+        root.put("debts", JSONArray().apply {
+            debts.forEach { d ->
+                put(
+                    JSONObject()
+                        .put("id", d.id)
+                        .put("direction", d.direction)
+                        .put("person", d.person)
+                        .put("amount", d.amount)
+                        .put("note", d.note)
+                        .put("startedAt", d.startedAt)
+                        .put("dueAt", d.dueAt)
+                        .put("remindDaysBefore", d.remindDaysBefore)
+                        .put("settledAt", d.settledAt)
+                        .put("createdAt", d.createdAt)
+                        .put("updatedAt", d.updatedAt)
+                )
+            }
+        })
+        root.put("debtPayments", JSONArray().apply {
+            payments.forEach { p ->
+                put(
+                    JSONObject()
+                        .put("id", p.id)
+                        .put("debtId", p.debtId)
+                        .put("amount", p.amount)
+                        .put("note", p.note)
+                        .put("paidAt", p.paidAt)
+                        .put("createdAt", p.createdAt)
+                )
+            }
+        })
+
         val attachmentsArray = JSONArray()
         attachments.forEach { a ->
-            attachmentsArray.put(
-                JSONObject()
-                    .put("id", a.meta.id)
-                    .put("noteId", a.meta.noteId)
-                    .put("mimeType", a.meta.mimeType)
-                    .put("width", a.meta.width)
-                    .put("height", a.meta.height)
-                    .put("createdAt", a.meta.createdAt)
-                    .put("data", a.dataBase64)
-            )
+            attachmentsArray.put(attachmentMeta(a.meta).put("data", a.dataBase64))
         }
         if (includeAttachments) root.put("attachments", attachmentsArray)
         // Backup berisi foto bisa besar: tanpa indentasi agar hemat memori.
         return if (attachments.isEmpty()) root.toString(2) else root.toString()
     }
+
+    /**
+     * v1.9: tulis backup langsung ke [out]. Foto ditulis satu per satu ([photoData]
+     * mengembalikan base64 satu foto, atau null bila foto itu tidak terbaca), jadi
+     * backup dengan banyak foto tidak lagi membuat HP kehabisan memori.
+     * [photos] null = bagian foto tidak ditulis (sama seperti includeAttachments=false).
+     */
+    fun write(
+        out: java.io.Writer,
+        notes: List<Note>,
+        reminders: List<Reminder>,
+        events: List<Event>,
+        finance: List<FinanceTx>,
+        budgets: List<Budget>,
+        recurring: List<RecurringTx>,
+        goals: List<SavingsGoal>,
+        deposits: List<SavingsDeposit>,
+        debts: List<Debt>,
+        payments: List<DebtPayment>,
+        photos: List<NoteAttachment>?,
+        photoData: (NoteAttachment) -> String?
+    ) {
+        val head = toJson(
+            notes, reminders, events, finance, budgets, recurring,
+            includeAttachments = false,
+            goals = goals, deposits = deposits, debts = debts, payments = payments
+        ).trimEnd()
+        if (photos == null) {
+            out.write(head)
+            return
+        }
+        check(head.endsWith("}"))
+        out.write(head, 0, head.length - 1)
+        out.write(",\n\"attachments\":[")
+        var first = true
+        photos.forEach { a ->
+            val data = photoData(a) ?: return@forEach
+            val meta = attachmentMeta(a).toString()
+            if (!first) out.write(",")
+            first = false
+            // Isi foto (base64, tanpa karakter khusus) disisipkan langsung tanpa disalin ke JSONObject.
+            out.write(meta, 0, meta.length - 1)
+            out.write(",\"data\":\"")
+            out.write(data)
+            out.write("\"}")
+        }
+        out.write("]}")
+    }
+
+    private fun attachmentMeta(a: NoteAttachment): JSONObject = JSONObject()
+        .put("id", a.id)
+        .put("noteId", a.noteId)
+        .put("mimeType", a.mimeType)
+        .put("width", a.width)
+        .put("height", a.height)
+        .put("createdAt", a.createdAt)
 
     /** Foto catatan di dalam backup: data baris + isi foto (JPEG) dalam base64. */
     data class BackupAttachment(val meta: NoteAttachment, val dataBase64: String)
@@ -188,7 +305,14 @@ object Backup {
         val attachments: List<BackupAttachment> = emptyList(),
         val hasBudgets: Boolean = false,
         val hasRecurring: Boolean = false,
-        val hasAttachments: Boolean = false
+        val hasAttachments: Boolean = false,
+        // v1.9
+        val goals: List<SavingsGoal> = emptyList(),
+        val deposits: List<SavingsDeposit> = emptyList(),
+        val debts: List<Debt> = emptyList(),
+        val payments: List<DebtPayment> = emptyList(),
+        val hasGoals: Boolean = false,
+        val hasDebts: Boolean = false
     )
 
     /**
@@ -355,6 +479,88 @@ object Backup {
             }
         }
 
+        // v1.9: target tabungan & utang piutang. Kaitan pengingat dibuat ulang saat import.
+        val goalsArray = root.optJSONArray("savingsGoals")
+        val goals = mutableListOf<SavingsGoal>()
+        if (goalsArray != null) {
+            for (i in 0 until goalsArray.length()) {
+                val o = goalsArray.getJSONObject(i)
+                val target = o.optLong("targetAmount")
+                if (target <= 0L) continue
+                goals += SavingsGoal(
+                    id = o.optLong("id"),
+                    name = o.optString("name"),
+                    targetAmount = target,
+                    deadline = o.optLong("deadline"),
+                    iconIndex = o.optInt("iconIndex"),
+                    remindRepeat = RepeatType.fromName(o.optString("remindRepeat", RepeatType.MONTHLY.name)).name,
+                    remindAt = o.optLong("remindAt"),
+                    remindAmount = o.optLong("remindAmount"),
+                    archived = o.optBoolean("archived"),
+                    createdAt = o.optLong("createdAt", now),
+                    updatedAt = o.optLong("updatedAt", now)
+                )
+            }
+        }
+        val goalIds = goals.map { it.id }.toSet()
+        val deposits = mutableListOf<SavingsDeposit>()
+        root.optJSONArray("savingsDeposits")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val goalId = o.optLong("goalId")
+                val amount = o.optLong("amount")
+                if (goalId !in goalIds || amount == 0L) continue
+                deposits += SavingsDeposit(
+                    id = o.optLong("id"),
+                    goalId = goalId,
+                    amount = amount,
+                    note = o.optString("note"),
+                    occurredAt = o.optLong("occurredAt", now),
+                    createdAt = o.optLong("createdAt", now)
+                )
+            }
+        }
+        val debtsArray = root.optJSONArray("debts")
+        val debts = mutableListOf<Debt>()
+        if (debtsArray != null) {
+            for (i in 0 until debtsArray.length()) {
+                val o = debtsArray.getJSONObject(i)
+                val amount = o.optLong("amount")
+                if (amount <= 0L) continue
+                debts += Debt(
+                    id = o.optLong("id"),
+                    direction = DebtDirection.fromName(o.optString("direction")).name,
+                    person = o.optString("person"),
+                    amount = amount,
+                    note = o.optString("note"),
+                    startedAt = o.optLong("startedAt", now),
+                    dueAt = o.optLong("dueAt"),
+                    remindDaysBefore = o.optInt("remindDaysBefore", Debt.NO_REMINDER),
+                    settledAt = o.optLong("settledAt"),
+                    createdAt = o.optLong("createdAt", now),
+                    updatedAt = o.optLong("updatedAt", now)
+                )
+            }
+        }
+        val debtIds = debts.map { it.id }.toSet()
+        val payments = mutableListOf<DebtPayment>()
+        root.optJSONArray("debtPayments")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val debtId = o.optLong("debtId")
+                val amount = o.optLong("amount")
+                if (debtId !in debtIds || amount <= 0L) continue
+                payments += DebtPayment(
+                    id = o.optLong("id"),
+                    debtId = debtId,
+                    amount = amount,
+                    note = o.optString("note"),
+                    paidAt = o.optLong("paidAt", now),
+                    createdAt = o.optLong("createdAt", now)
+                )
+            }
+        }
+
         return Parsed(
             notes, reminders, events, finance,
             hasFinance = financeArray != null,
@@ -363,7 +569,13 @@ object Backup {
             attachments = attachments,
             hasBudgets = budgetsArray != null,
             hasRecurring = recurringArray != null,
-            hasAttachments = attachmentsArray != null
+            hasAttachments = attachmentsArray != null,
+            goals = goals,
+            deposits = deposits,
+            debts = debts,
+            payments = payments,
+            hasGoals = goalsArray != null,
+            hasDebts = debtsArray != null
         )
     }
 }

@@ -53,12 +53,14 @@ object Notifications {
     }
 
     /** Tampilkan notifikasi untuk pengingat yang berbunyi. */
-    fun showReminder(context: Context, reminder: Reminder) {
+    fun showReminder(context: Context, reminder: Reminder, openTab: Int = -1) {
         ensureChannel(context)
 
         // Ketuk notifikasi -> buka aplikasi.
+        // v1.9: pengingat setoran tabungan / jatuh tempo utang membuka tab Keuangan.
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (openTab >= 0) putExtra(com.notara.app.finance.FinanceNotifications.EXTRA_OPEN_TAB, openTab)
         }
         val openPendingIntent = PendingIntent.getActivity(
             context,

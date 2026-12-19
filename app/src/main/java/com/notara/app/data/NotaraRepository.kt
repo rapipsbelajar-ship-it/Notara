@@ -24,6 +24,8 @@ import android.util.Base64
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Satu pintu ke data Notara untuk semua ViewModel (v1.4).
@@ -60,6 +62,17 @@ class NotaraRepository private constructor(private val app: Context) {
     val budgets: Flow<List<Budget>> = dbFlow(emptyList()) { it.budgetDao().observeAll() }
     val recurring: Flow<List<RecurringTx>> = dbFlow(emptyList()) { it.recurringDao().observeAll() }
     val attachments: Flow<List<NoteAttachment>> = dbFlow(emptyList()) { it.attachmentDao().observeAll() }
+    // v1.9
+    val savingsGoals: Flow<List<SavingsGoal>> = dbFlow(emptyList()) { it.savingsDao().observeGoals() }
+    val savingsDeposits: Flow<List<SavingsDeposit>> = dbFlow(emptyList()) { it.savingsDao().observeDeposits() }
+    val debts: Flow<List<Debt>> = dbFlow(emptyList()) { it.debtDao().observeDebts() }
+    val debtPayments: Flow<List<DebtPayment>> = dbFlow(emptyList()) { it.debtDao().observePayments() }
+
+    /**
+     * v1.9: import, export, dan penambahan foto tidak boleh berjalan bersamaan
+     * (dulu import bisa membersihkan file foto yang baru saja ditulis proses lain).
+     */
+    private val dataMutex = Mutex()
 
     fun searchNotes(query: String): Flow<List<Note>> =
         if (query.isBlank()) notes else dbFlow(emptyList()) { it.noteDao().search(query.trim()) }
@@ -100,7 +113,7 @@ class NotaraRepository private constructor(private val app: Context) {
     }
 
     /** Ambil foto dari galeri/kamera, simpan terenkripsi, kaitkan ke catatan. */
-    suspend fun addAttachment(noteId: Long, uri: Uri): Long = withContext(Dispatchers.IO) {
+    suspend fun addAttachment(noteId: Long, uri: Uri): Long = withContext(Dispatchers.IO) { dataMutex.withLock {
         val saved = AttachmentStore.importFromUri(app, uri)
         try {
             val id = db().attachmentDao().insert(
@@ -118,10 +131,10 @@ class NotaraRepository private constructor(private val app: Context) {
             AttachmentStore.delete(app, saved.fileName)
             throw e
         }
-    }
+    } }
 
     /** v1.8: foto yang sudah disalin ke penyimpanan Notara (mis. dari menu Bagikan). */
-    suspend fun addAttachmentFromFile(noteId: Long, file: java.io.File): Long = withContext(Dispatchers.IO) {
+    suspend fun addAttachmentFromFile(noteId: Long, file: java.io.File): Long = withContext(Dispatchers.IO) { dataMutex.withLock {
         val saved = AttachmentStore.importFromFile(app, file)
         try {
             val id = db().attachmentDao().insert(
@@ -139,7 +152,7 @@ class NotaraRepository private constructor(private val app: Context) {
             AttachmentStore.delete(app, saved.fileName)
             throw e
         }
-    }
+    } }
 
     suspend fun deleteAttachment(attachment: NoteAttachment) = withContext(Dispatchers.IO) {
         db().attachmentDao().delete(attachment)
@@ -257,6 +270,7 @@ class NotaraRepository private constructor(private val app: Context) {
         }
         // v1.6: peringatan anggaran 80% / 100%.
         if (!tx.pending && tx.txType == TxType.EXPENSE) BudgetAlerts.check(app)
+        WidgetUpdater.updateAll(app)
         id
     }
 
@@ -316,6 +330,7 @@ class NotaraRepository private constructor(private val app: Context) {
 
     suspend fun deleteFinance(tx: FinanceTx) = withContext(Dispatchers.IO) {
         db().financeDao().delete(tx)
+        WidgetUpdater.updateAll(app)
     }
 
     /**
@@ -360,38 +375,68 @@ class NotaraRepository private constructor(private val app: Context) {
      * Semua data sebagai JSON backup. v1.6: termasuk anggaran, transaksi rutin,
      * dan foto catatan (base64). Bila total foto lebih dari [MAX_BACKUP_PHOTO_BYTES],
      * foto tidak diikutkan agar HP tidak kehabisan memori.
+     * v1.9: ditulis bertahap ke [out] (foto satu per satu), plus target tabungan &
+     * utang piutang. [out] tidak ditutup di sini.
      */
-    suspend fun exportJson(includePhotos: Boolean = true): String = withContext(Dispatchers.IO) {
-        val database = db()
-        val attachmentRows = database.attachmentDao().getAll()
-        val photosFit = includePhotos && attachmentRows.sumOf { it.sizeBytes } <= MAX_BACKUP_PHOTO_BYTES
-        val photos = if (photosFit) {
-            attachmentRows.mapNotNull { a ->
-                runCatching {
-                    Backup.BackupAttachment(a, Base64.encodeToString(AttachmentStore.readJpeg(app, a.fileName), Base64.NO_WRAP))
-                }.onFailure { CrashReporter.logError(app, "Foto ${a.id} tidak bisa dibaca untuk backup", it) }.getOrNull()
-            }
-        } else {
-            if (includePhotos && attachmentRows.isNotEmpty()) {
+    suspend fun exportTo(out: java.io.OutputStream, includePhotos: Boolean = true) = withContext(Dispatchers.IO) {
+        dataMutex.withLock {
+            val database = db()
+            val attachmentRows = database.attachmentDao().getAll()
+            val photosFit = includePhotos && attachmentRows.sumOf { it.sizeBytes } <= MAX_BACKUP_PHOTO_BYTES
+            if (includePhotos && !photosFit && attachmentRows.isNotEmpty()) {
                 CrashReporter.log(app, "Foto tidak ikut backup: total terlalu besar")
             }
-            emptyList()
+            val writer = java.io.BufferedWriter(java.io.OutputStreamWriter(out, Charsets.UTF_8), 64 * 1024)
+            Backup.write(
+                writer,
+                notes = database.noteDao().getAll(),
+                reminders = database.reminderDao().getAll(),
+                events = database.eventDao().getAll(),
+                finance = database.financeDao().getAll(),
+                budgets = database.budgetDao().getAll(),
+                recurring = database.recurringDao().getAll(),
+                goals = database.savingsDao().getGoals(),
+                deposits = database.savingsDao().getDeposits(),
+                debts = database.debtDao().getDebts(),
+                payments = database.debtDao().getPayments(),
+                photos = if (photosFit) attachmentRows else null
+            ) { a ->
+                runCatching { Base64.encodeToString(AttachmentStore.readJpeg(app, a.fileName), Base64.NO_WRAP) }
+                    .onFailure { CrashReporter.logError(app, "Foto ${a.id} tidak bisa dibaca untuk backup", it) }
+                    .getOrNull()
+            }
+            writer.flush()
         }
-        Backup.toJson(
-            database.noteDao().getAll(),
-            database.reminderDao().getAll(),
-            database.eventDao().getAll(),
-            database.financeDao().getAll(),
-            database.budgetDao().getAll(),
-            database.recurringDao().getAll(),
-            photos,
-            includeAttachments = photosFit
-        )
+    }
+
+    /** Backup sebagai teks (untuk backup kecil / pengujian). */
+    suspend fun exportJson(includePhotos: Boolean = true): String {
+        val bytes = java.io.ByteArrayOutputStream()
+        exportTo(bytes, includePhotos)
+        return bytes.toString("UTF-8")
     }
 
     /** Ganti SEMUA data dengan isi backup. Mengembalikan ringkasan. */
     suspend fun importJson(text: String): Backup.Parsed = withContext(Dispatchers.IO) {
+        // Parse dulu: file rusak ditolak sebelum ada data yang disentuh.
         val parsed = Backup.fromJson(text)
+        dataMutex.withLock {
+            try {
+                importLocked(parsed)
+            } finally {
+                // v1.9: apa pun yang terjadi (gagal di tengah, dibatalkan), alarm
+                // pengingat dipasang lagi sesuai isi database.
+                withContext(kotlinx.coroutines.NonCancellable) {
+                    runCatching { ReminderScheduler.rescheduleAll(app) }
+                    runCatching { RecurringScheduler.scheduleNext(app) }
+                    WidgetUpdater.updateAll(app)
+                }
+            }
+        }
+        parsed
+    }
+
+    private suspend fun importLocked(parsed: Backup.Parsed) {
         val database = db()
         database.reminderDao().getAll().forEach { ReminderScheduler.cancel(app, it.id) }
         // v1.6: tulis file foto dari backup dulu (di luar transaksi database).
@@ -433,13 +478,237 @@ class NotaraRepository private constructor(private val app: Context) {
             // Catatan diganti, jadi baris foto lama ikut terhapus (CASCADE); pasang foto dari backup.
             database.attachmentDao().deleteAll()
             (restoredPhotos + keptPhotos).forEach { database.attachmentDao().insert(it) }
+            // v1.9: target tabungan & utang piutang (backup lama tanpa bagian ini tidak menghapusnya).
+            val savings = database.savingsDao()
+            if (parsed.hasGoals) {
+                savings.deleteAllDeposits()
+                savings.deleteAllGoals()
+                parsed.goals.forEach { savings.insertGoal(it.copy(reminderId = null)) }
+                parsed.deposits.forEach { savings.insertDeposit(it) }
+            } else {
+                // Pengingatnya sudah terhapus bersama semua pengingat di atas.
+                savings.getGoals().forEach { savings.updateGoal(it.copy(reminderId = null)) }
+            }
+            val debtDao = database.debtDao()
+            if (parsed.hasDebts) {
+                debtDao.deleteAllPayments()
+                debtDao.deleteAllDebts()
+                parsed.debts.forEach { debtDao.insertDebt(it.copy(reminderId = null)) }
+                parsed.payments.forEach { debtDao.insertPayment(it) }
+            } else {
+                debtDao.getDebts().forEach { debtDao.updateDebt(it.copy(reminderId = null)) }
+            }
         }
         // File foto yang tidak lagi dipakai dibersihkan.
         AttachmentStore.cleanupOrphans(app, database.attachmentDao().getAll().map { it.fileName }.toSet())
-        ReminderScheduler.rescheduleAll(app)
-        RecurringScheduler.scheduleNext(app)
+        // v1.9: pengingat setoran & jatuh tempo dibuat ulang dari datanya.
+        runCatching { resyncFinanceReminders() }
+            .onFailure { CrashReporter.logError(app, "Pengingat tabungan/utang gagal dibuat ulang", it) }
+    }
+
+    // ---------------- Target tabungan (v1.9) ----------------
+
+    suspend fun saveGoal(goal: SavingsGoal): Long = withContext(Dispatchers.IO) {
+        val dao = db().savingsDao()
+        val now = System.currentTimeMillis()
+        val clean = goal.copy(name = goal.name.trim(), updatedAt = now)
+        val id = if (clean.id == 0L) dao.insertGoal(clean.copy(createdAt = now)) else {
+            // reminderId dikelola di sini; jangan tertimpa nilai lama dari layar.
+            val stored = dao.getGoal(clean.id)
+            dao.updateGoal(clean.copy(reminderId = stored?.reminderId)); clean.id
+        }
+        syncGoalReminder(id)
         WidgetUpdater.updateAll(app)
-        parsed
+        id
+    }
+
+    suspend fun deleteGoal(goal: SavingsGoal) = withContext(Dispatchers.IO) {
+        val database = db()
+        val stored = database.savingsDao().getGoal(goal.id) ?: return@withContext
+        removeLinkedReminder(stored.reminderId)
+        database.withTransaction {
+            database.savingsDao().deleteDepositsFor(stored.id)
+            database.savingsDao().deleteGoal(stored)
+        }
+    }
+
+    suspend fun addDeposit(deposit: SavingsDeposit) = withContext(Dispatchers.IO) {
+        val dao = db().savingsDao()
+        if (dao.getGoal(deposit.goalId) == null) return@withContext
+        dao.insertDeposit(deposit.copy(note = deposit.note.trim()))
+        syncGoalReminder(deposit.goalId)
+    }
+
+    suspend fun deleteDeposit(deposit: SavingsDeposit) = withContext(Dispatchers.IO) {
+        db().savingsDao().deleteDeposit(deposit)
+        syncGoalReminder(deposit.goalId)
+    }
+
+    /** Pengingat setoran: dibuat/diperbarui/dihapus sesuai target dan progresnya. */
+    private suspend fun syncGoalReminder(goalId: Long) {
+        val dao = db().savingsDao()
+        val goal = dao.getGoal(goalId) ?: return
+        val saved = dao.savedFor(goalId).coerceAtLeast(0L)
+        val reached = goal.targetAmount in 1..saved
+        val wanted = goal.hasReminder && !goal.archived && !reached
+        val progress = SavingsMath.progress(
+            goal, listOf(SavingsDeposit(goalId = goalId, amount = saved)), System.currentTimeMillis()
+        )
+        val description = buildString {
+            append("Terkumpul ").append(Money.format(saved)).append(" dari ").append(Money.format(goal.targetAmount))
+            append(" (").append((progress.fraction * 100).toInt()).append("%)")
+            progress.suggested?.let { append(" · saran setor ").append(Money.format(it)) }
+        }
+        val id = syncLinkedReminder(
+            currentId = goal.reminderId,
+            anchor = if (wanted) goal.remindAt else null,
+            repeat = goal.remindRepeatType,
+            title = "Setor tabungan: " + goal.name.ifBlank { "Target" },
+            description = description
+        )
+        if (id != goal.reminderId) dao.updateGoal(goal.copy(reminderId = id))
+    }
+
+    // ---------------- Utang piutang (v1.9) ----------------
+
+    suspend fun saveDebt(debt: Debt): Long = withContext(Dispatchers.IO) {
+        val dao = db().debtDao()
+        val now = System.currentTimeMillis()
+        val clean = debt.copy(person = debt.person.trim(), note = debt.note.trim(), updatedAt = now)
+        val id = if (clean.id == 0L) dao.insertDebt(clean.copy(createdAt = now)) else {
+            val stored = dao.getDebt(clean.id)
+            dao.updateDebt(clean.copy(reminderId = stored?.reminderId)); clean.id
+        }
+        settleIfPaid(id)
+        syncDebtReminder(id)
+        id
+    }
+
+    suspend fun deleteDebt(debt: Debt) = withContext(Dispatchers.IO) {
+        val database = db()
+        val stored = database.debtDao().getDebt(debt.id) ?: return@withContext
+        removeLinkedReminder(stored.reminderId)
+        database.withTransaction {
+            database.debtDao().deletePaymentsFor(stored.id)
+            database.debtDao().deleteDebt(stored)
+        }
+    }
+
+    suspend fun addDebtPayment(payment: DebtPayment) = withContext(Dispatchers.IO) {
+        val dao = db().debtDao()
+        if (dao.getDebt(payment.debtId) == null || payment.amount <= 0L) return@withContext
+        dao.insertPayment(payment.copy(note = payment.note.trim()))
+        settleIfPaid(payment.debtId)
+        syncDebtReminder(payment.debtId)
+    }
+
+    suspend fun deleteDebtPayment(payment: DebtPayment) = withContext(Dispatchers.IO) {
+        val dao = db().debtDao()
+        dao.deletePayment(payment)
+        // Pembayaran dihapus: utang yang tadinya lunas karena pembayaran ini dibuka lagi.
+        dao.getDebt(payment.debtId)?.let { d ->
+            if (d.isSettled && dao.paidFor(d.id) < d.amount) dao.updateDebt(d.copy(settledAt = 0L, updatedAt = System.currentTimeMillis()))
+        }
+        syncDebtReminder(payment.debtId)
+    }
+
+    /** Tandai lunas / belum lunas secara manual. */
+    suspend fun setDebtSettled(debt: Debt, settled: Boolean) = withContext(Dispatchers.IO) {
+        val dao = db().debtDao()
+        val stored = dao.getDebt(debt.id) ?: return@withContext
+        val now = System.currentTimeMillis()
+        dao.updateDebt(stored.copy(settledAt = if (settled) now else 0L, updatedAt = now))
+        syncDebtReminder(stored.id)
+    }
+
+    private suspend fun settleIfPaid(debtId: Long) {
+        val dao = db().debtDao()
+        val d = dao.getDebt(debtId) ?: return
+        if (!d.isSettled && d.amount > 0L && dao.paidFor(debtId) >= d.amount) {
+            val now = System.currentTimeMillis()
+            dao.updateDebt(d.copy(settledAt = now, updatedAt = now))
+        }
+    }
+
+    private suspend fun syncDebtReminder(debtId: Long) {
+        val dao = db().debtDao()
+        val debt = dao.getDebt(debtId) ?: return
+        val remaining = (debt.amount - dao.paidFor(debtId)).coerceAtLeast(0L)
+        val time = if (debt.isSettled) null else DebtMath.reminderTime(debt.dueAt, debt.remindDaysBefore)
+        val who = debt.person.ifBlank { "seseorang" }
+        val id = syncLinkedReminder(
+            currentId = debt.reminderId,
+            anchor = time,
+            repeat = RepeatType.NONE,
+            title = if (debt.directionType == DebtDirection.OWE) "Bayar utang ke $who" else "Tagih piutang dari $who",
+            description = "Sisa ${Money.format(remaining)} · jatuh tempo " +
+                SimpleDateFormat("d MMM yyyy", Locale("id", "ID")).format(Date(debt.dueAt))
+        )
+        if (id != debt.reminderId) dao.updateDebt(debt.copy(reminderId = id))
+    }
+
+    /** Pasang ulang pengingat semua target & utang (setelah import). */
+    private suspend fun resyncFinanceReminders() {
+        val database = db()
+        database.savingsDao().getGoals().forEach { syncGoalReminder(it.id) }
+        database.debtDao().getDebts().forEach { syncDebtReminder(it.id) }
+    }
+
+    private suspend fun removeLinkedReminder(reminderId: Long?) {
+        if (reminderId == null) return
+        val dao = db().reminderDao()
+        ReminderScheduler.cancel(app, reminderId)
+        dao.getById(reminderId)?.let { dao.delete(it) }
+        WidgetUpdater.updateAll(app)
+    }
+
+    /**
+     * Buat/perbarui/hapus satu baris [Reminder] milik target tabungan atau utang.
+     * [anchor] null = tidak perlu pengingat (baris lama dihapus). Mengembalikan id barisnya.
+     */
+    private suspend fun syncLinkedReminder(
+        currentId: Long?,
+        anchor: Long?,
+        repeat: RepeatType,
+        title: String,
+        description: String
+    ): Long? {
+        val dao = db().reminderDao()
+        val existing = currentId?.let { dao.getById(it) }
+        if (anchor == null || anchor <= 0L) {
+            if (existing != null) {
+                ReminderScheduler.cancel(app, existing.id)
+                dao.delete(existing)
+                WidgetUpdater.updateAll(app)
+            }
+            return null
+        }
+        val now = System.currentTimeMillis()
+        val draft = (existing ?: Reminder(title = "", triggerAt = anchor)).copy(
+            title = title,
+            description = description,
+            triggerAt = anchor,
+            repeat = repeat.name
+        )
+        // Pengingat berulang yang titik awalnya sudah lewat: tampilkan waktu berikutnya.
+        val next = ReminderScheduler.nextTriggerFrom(draft, now)
+        val reminder = draft.copy(triggerAt = next ?: anchor, enabled = next != null)
+        val id = if (existing == null) dao.insert(reminder) else {
+            dao.update(reminder); reminder.id
+        }
+        ReminderScheduler.schedule(app, reminder.copy(id = id))
+        WidgetUpdater.updateAll(app)
+        return id
+    }
+
+    /** v1.9: jenis pemilik pengingat (untuk label di tab Pengingat & tujuan notifikasi). */
+    suspend fun financeOwnerOf(reminderId: Long): String? = withContext(Dispatchers.IO) {
+        val database = db()
+        when {
+            database.savingsDao().getGoalByReminder(reminderId) != null -> "goal"
+            database.debtDao().getDebtByReminder(reminderId) != null -> "debt"
+            else -> null
+        }
     }
 
     private fun alertDescription(event: Event): String {

@@ -62,6 +62,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -146,6 +148,16 @@ fun CalendarScreen(
 
     var draft by remember { mutableStateOf<Event?>(null) }
     var pendingDelete by remember { mutableStateOf<Event?>(null) }
+
+    // v1.9: agenda 60 hari (mode Daftar) dihitung sekali per perubahan data,
+    // bukan di setiap frame saat judul besar mengecil.
+    val listFrom = CalendarMath.startOfDay(System.currentTimeMillis())
+    val listAgenda = remember(events, reminders, listFrom, mode) {
+        if (mode != 2) sortedMapOf<Long, List<AgendaItem>>() else
+            CalendarViewModel.agenda(events, reminders, listFrom, CalendarMath.addDays(listFrom, 60))
+                .groupBy { CalendarMath.startOfDay(maxOf(it.start, listFrom)) }
+                .toSortedMap()
+    }
 
     LaunchedEffect(createRequest) {
         if (createRequest > 0) {
@@ -342,10 +354,8 @@ fun CalendarScreen(
             }
 
             else -> {
-                val from = CalendarMath.startOfDay(System.currentTimeMillis())
-                val upcoming = CalendarViewModel.agenda(events, reminders, from, CalendarMath.addDays(from, 60))
-                    .groupBy { CalendarMath.startOfDay(maxOf(it.start, from)) }
-                    .toSortedMap()
+                val from = listFrom
+                val upcoming = listAgenda
                 if (upcoming.isEmpty()) {
                     item(key = "list-empty") {
                         EmptyState(
@@ -371,6 +381,7 @@ fun CalendarScreen(
     }
 
     draft?.let { e ->
+        androidx.compose.runtime.key(e.id, e.startAt.takeIf { e.id == 0L }) {
         EventEditorSheet(
             initial = e,
             onDismiss = { draft = null },
@@ -385,6 +396,7 @@ fun CalendarScreen(
                 pendingDelete = toDelete
             }
         )
+        }
     }
 
     pendingDelete?.let { e ->
@@ -561,8 +573,14 @@ private fun DayCell(
 
 /** Ketuk sekali = pilih, ketuk dua kali = buat acara di hari itu. */
 private fun Modifier.pointerTaps(onTap: () -> Unit, onDoubleTap: () -> Unit): Modifier =
-    pointerInput(onTap, onDoubleTap) {
-        detectTapGestures(onTap = { onTap() }, onDoubleTap = { onDoubleTap() })
+    composed {
+        // v1.9: callback terbaru dibaca lewat state, jadi detektor ketukan tidak
+        // dipasang ulang di semua sel setiap kali pilihan hari berubah.
+        val tap by rememberUpdatedState(onTap)
+        val doubleTap by rememberUpdatedState(onDoubleTap)
+        pointerInput(Unit) {
+            detectTapGestures(onTap = { tap() }, onDoubleTap = { doubleTap() })
+        }
     }
 
 // ------------------------------------------------------------ Agenda

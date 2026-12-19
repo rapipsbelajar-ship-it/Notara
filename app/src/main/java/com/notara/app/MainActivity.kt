@@ -134,6 +134,7 @@ import com.notara.app.data.CalendarMath
 import com.notara.app.data.Event
 import com.notara.app.data.FinanceTx
 import com.notara.app.data.Reminder
+import com.notara.app.data.TxType
 import com.notara.app.ui.ios.Hairline
 import com.notara.app.ui.ios.IosAlert
 import com.notara.app.ui.ios.bounceClick
@@ -226,10 +227,16 @@ class MainActivity : FragmentActivity() {
 
     /** v1.6: notifikasi keuangan/backup membuka tab tertentu. */
     private fun handleOpenTab(intent: Intent?) {
-        val tab = intent?.getIntExtra(FinanceNotifications.EXTRA_OPEN_TAB, -1) ?: -1
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val tab = intent.getIntExtra(FinanceNotifications.EXTRA_OPEN_TAB, -1)
         if (tab >= 0) {
             appViewModel.openTabRequest.value = tab
-            intent?.removeExtra(FinanceNotifications.EXTRA_OPEN_TAB)
+            intent.removeExtra(FinanceNotifications.EXTRA_OPEN_TAB)
+        }
+        // v1.9: tombol catat cepat di widget (dikerjakan setelah kunci dibuka).
+        intent.getStringExtra(EXTRA_QUICK_ADD)?.let { kind ->
+            appViewModel.quickAddRequest.value = kind
+            intent.removeExtra(EXTRA_QUICK_ADD)
         }
     }
 
@@ -723,50 +730,10 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun exportBackupTo(uri: Uri) {
-        // Data dibaca segar dari database saat hasil kembali, jadi tidak ada
-        // callback/snapshot yang nyangkut bila activity dibuat ulang (mis.
-        // rotasi) selagi pemilih file terbuka.
-        val repo = NotaraRepository.get(this)
-        lifecycleScope.launch {
-            val ok = runCatching {
-                val json = repo.exportJson()
-                withContext(Dispatchers.IO) {
-                    contentResolver.openOutputStream(uri)?.use { output ->
-                        output.write(json.toByteArray(Charsets.UTF_8))
-                    } ?: error("Tidak bisa membuka file tujuan")
-                }
-            }.onFailure { CrashReporter.logError(this@MainActivity, "Export backup gagal", it) }.isSuccess
-            Toast.makeText(
-                this@MainActivity,
-                if (ok) "Backup berhasil diexport" else "Export gagal",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-    }
+    // v1.9: export/import dijalankan di ViewModel (tidak terputus saat layar diputar).
+    private fun exportBackupTo(uri: Uri) = appViewModel.exportBackup(uri)
 
-    private fun importBackupFrom(uri: Uri) {
-        val repo = NotaraRepository.get(this)
-        lifecycleScope.launch {
-            val message = runCatching {
-                val bytes = withContext(Dispatchers.IO) {
-                    contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: error("File tidak bisa dibaca")
-                }
-                // v1.6: file backup terenkripsi (.ntbak) minta kata sandi dulu.
-                if (BackupCrypto.isEncryptedBackup(bytes)) {
-                    appViewModel.offerEncryptedImport(bytes)
-                    return@runCatching null
-                }
-                val parsed = repo.importJson(String(bytes, Charsets.UTF_8))
-                com.notara.app.ui.importSummary(parsed)
-            }.getOrElse {
-                CrashReporter.logError(this@MainActivity, "Import backup gagal", it)
-                "Import gagal: file backup tidak valid"
-            }
-            if (message != null) Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
-        }
-    }
+    private fun importBackupFrom(uri: Uri) = appViewModel.importBackup(uri)
 
     companion object {
         // Semua requestCode WAJIB < 0x10000 (batas FragmentActivity).
@@ -789,6 +756,8 @@ class MainActivity : FragmentActivity() {
         /** Penanda galeri Notara sedang dipakai untuk scan struk (bukan id catatan). */
         const val RECEIPT_GALLERY = -1L
         const val FILE_AUTHORITY = "com.notara.app.fileprovider"
+        /** v1.9: widget catat cepat ("EXPENSE", "INCOME", "SCAN"). */
+        const val EXTRA_QUICK_ADD = "quick_add"
     }
 }
 
@@ -822,6 +791,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     var reminderCreate by remember { mutableIntStateOf(0) }
     var eventCreate by remember { mutableIntStateOf(0) }
     var financeCreate by remember { mutableIntStateOf(0) }
+    var financeCreateType by remember { mutableStateOf(TxType.EXPENSE) }
     // Isi aplikasi baru disusun setelah kunci pertama kali dibuka.
     var everUnlocked by rememberSaveable { mutableStateOf(!locked) }
     var lastCrash by remember { mutableStateOf(vm.readLastCrash()) }
@@ -846,8 +816,12 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
         } else {
             everUnlocked = true
             // Tunda sebentar agar UI tampil dulu sebelum dialog izin muncul.
-            delay(1_000)
-            activity.requestNotificationPermissionIfNeeded()
+            // v1.9: diminta sekali per sesi aplikasi, bukan setiap kunci dibuka.
+            if (!vm.notificationAsked) {
+                vm.notificationAsked = true
+                delay(1_000)
+                activity.requestNotificationPermissionIfNeeded()
+            }
         }
     }
 
@@ -894,6 +868,22 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
         }
     }
 
+    // v1.9: catat cepat dari widget layar utama (setelah kunci dibuka).
+    val quickAdd by vm.quickAddRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(quickAdd, locked) {
+        val kind = quickAdd ?: return@LaunchedEffect
+        if (locked) return@LaunchedEffect
+        vm.quickAddRequest.value = null
+        noteRoute = null
+        searchOpen = false
+        tab = 3
+        when (kind) {
+            "SCAN" -> activity.startReceiptScan(ReceiptSource.CAMERA)
+            "INCOME" -> { financeCreateType = TxType.INCOME; financeCreate++ }
+            else -> { financeCreateType = TxType.EXPENSE; financeCreate++ }
+        }
+    }
+
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // v1.7: menu bawah melayang; daftar diberi ruang agar item terakhir tidak tertutup.
     val contentBottom = GlassBar.Occupied + navBottom
@@ -905,9 +895,13 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     val backdrop = rememberGraphicsLayer()
     var backdropOrigin by remember { mutableStateOf(Offset.Zero) }
 
+    // v1.9: saat terkunci, isi aplikasi tidak disusun sama sekali. Dulu lembar, dialog,
+    // dan penampil foto yang sedang terbuka tetap tampil di atas layar kunci (karena
+    // jendelanya terpisah). State layar disimpan di [rootHolder] dan kembali saat dibuka.
+    val rootHolder = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize().background(c.groupedBackground)) {
-        if (everUnlocked) {
-            Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics { } else Modifier)) {
+        if (everUnlocked && !locked) rootHolder.SaveableStateProvider("root") {
+            Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -947,7 +941,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 },
                                 onSearch = { searchOpen = true },
                                 openRequest = reminderOpen,
-                                onOpenHandled = { reminderOpen = null }
+                                onOpenHandled = { reminderOpen = null },
+                                onOpenFinance = { tab = 3 }
                             )
                             2 -> CalendarScreen(
                                 vm = calendarVm,
@@ -963,6 +958,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 vm = financeVm,
                                 bottomPadding = contentBottom,
                                 createRequest = financeCreate,
+                                createType = financeCreateType,
                                 onCreateHandled = { financeCreate = 0 },
                                 onOpenNotificationAccess = { activity.openNotificationAccessSettings() },
                                 onOpenAppInfo = { activity.openAppInfo() },
@@ -1004,7 +1000,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                             0 -> openNote(0L)
                             1 -> { tab = 1; reminderCreate++ }
                             2 -> { tab = 2; eventCreate++ }
-                            3 -> { tab = 3; financeCreate++ }
+                            3 -> { tab = 3; financeCreateType = TxType.EXPENSE; financeCreate++ }
                         }
                     }
                 )
@@ -1051,6 +1047,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                     enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
                     exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220))
                 ) {
+                    // v1.9: catatan lain = editor baru (dulu isi catatan sebelumnya bisa terbawa).
+                    androidx.compose.runtime.key(noteRoute ?: lastNoteRoute) {
                     NoteScreen(
                         noteId = noteRoute ?: lastNoteRoute,
                         vm = notesVm,
@@ -1060,6 +1058,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                         onTakePhoto = { activity.launchCamera(it) },
                         onSharePhoto = { activity.shareAttachment(it) }
                     )
+                    }
                 }
             }
         }

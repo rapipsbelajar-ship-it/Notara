@@ -61,7 +61,13 @@ class ReminderReceiver : BroadcastReceiver() {
                         val reminder = dao.getById(reminderId) ?: return@launch
                         if (!reminder.enabled) return@launch
 
-                        Notifications.showReminder(context, reminder)
+                        val financeOwner = runCatching {
+                            com.notara.app.data.NotaraRepository.get(context).financeOwnerOf(reminder.id)
+                        }.getOrNull()
+                        Notifications.showReminder(
+                            context, reminder,
+                            openTab = if (financeOwner != null) com.notara.app.finance.FinanceNotifications.TAB_FINANCE else -1
+                        )
 
                         // v1.4: peringatan acara kalender dihitung ulang dari
                         // acaranya, agar acara tanggal 31 tidak bergeser.

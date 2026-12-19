@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -86,7 +87,11 @@ fun AttachmentImage(
         attachment.fileName,
         maxSidePx
     ) {
-        if (value == null) {
+        // v1.9: state produceState tidak ikut diganti saat foto berganti, jadi isi
+        // selalu dimuat ulang untuk foto yang sekarang (dulu foto lama tetap tampil).
+        val cached = AttachmentStore.cached(attachment.fileName, maxSidePx)
+        value = cached
+        if (cached == null) {
             value = withContext(Dispatchers.IO) { AttachmentStore.loadBitmap(context, attachment.fileName, maxSidePx) }
         }
     }
@@ -116,6 +121,7 @@ fun AttachmentStrip(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         attachments.forEachIndexed { index, a ->
+            androidx.compose.runtime.key(a.id) {
             var menu by remember(a.id) { mutableStateOf(false) }
             Box {
                 AttachmentImage(
@@ -135,6 +141,7 @@ fun AttachmentStrip(
                     )
                 )
             }
+            }
         }
     }
 }
@@ -149,7 +156,10 @@ fun PhotoViewerDialog(
     onDelete: (NoteAttachment) -> Unit
 ) {
     if (attachments.isEmpty()) {
-        onDismiss(); return
+        // v1.9: tutup lewat efek, bukan langsung di tengah penyusunan layar.
+        val latest by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+        LaunchedEffect(Unit) { latest() }
+        return
     }
     var index by remember { mutableIntStateOf(startIndex.coerceIn(0, attachments.size - 1)) }
     val current = attachments[index.coerceIn(0, attachments.size - 1)]

@@ -81,6 +81,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.notara.app.data.Note
 import com.notara.app.data.NoteAttachment
 import com.notara.app.data.NoteText
@@ -148,6 +150,21 @@ fun NoteScreen(
     )
 }
 
+/**
+ * v1.9: teks editor disimpan di state layar hanya bila tidak terlalu panjang.
+ * Catatan sangat panjang (mis. teks tempelan ratusan ribu huruf) dulu membuat
+ * Android menolak menyimpan state saat aplikasi ke latar (crash). Isinya tetap
+ * aman karena catatan disimpan ke database saat aplikasi masuk latar.
+ */
+private val EditorTextSaver = androidx.compose.runtime.saveable.Saver<TextFieldValue, Any>(
+    save = { v -> if (v.text.length > 50_000) null else arrayListOf<Any>(v.text, v.selection.start, v.selection.end) },
+    restore = { saved ->
+        val l = saved as List<*>
+        val text = l[0] as String
+        TextFieldValue(text, TextRange((l[1] as Int).coerceIn(0, text.length), (l[2] as Int).coerceIn(0, text.length)))
+    }
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NoteEditorContent(
@@ -169,8 +186,8 @@ private fun NoteEditorContent(
     val focusManager = LocalFocusManager.current
 
     var editing by rememberSaveable { mutableStateOf(isNew) }
-    var title by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initial.title)) }
-    var body by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initial.content)) }
+    var title by rememberSaveable(stateSaver = EditorTextSaver) { mutableStateOf(TextFieldValue(initial.title)) }
+    var body by rememberSaveable(stateSaver = EditorTextSaver) { mutableStateOf(TextFieldValue(initial.content)) }
     var category by rememberSaveable { mutableStateOf(initial.category) }
     var folder by rememberSaveable { mutableStateOf(initial.folder) }
     var tags by rememberSaveable { mutableStateOf(initial.tags) }
@@ -185,11 +202,13 @@ private fun NoteEditorContent(
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var pendingPhotoDelete by remember { mutableStateOf<NoteAttachment?>(null) }
     val allAttachments by vm.attachments.collectAsStateWithLifecycle()
-    val photos = if (noteId == 0L) emptyList() else allAttachments.filter { it.noteId == noteId }
+    val photos = remember(allAttachments, noteId) { if (noteId == 0L) emptyList() else allAttachments.filter { it.noteId == noteId } }
     val tagSuggestions by vm.allTags.collectAsStateWithLifecycle()
 
     // Saat tidak menyunting, tampilan mengikuti data terbaru (mis. checklist diketuk).
-    LaunchedEffect(initial, editing) {
+    // v1.9: hanya bereaksi pada data baru, bukan saat "Selesai" diketuk; dulu isi
+    // sempat kembali ke versi lama selama simpan belum selesai.
+    LaunchedEffect(initial) {
         if (!editing && initial.id != 0L) {
             if (title.text != initial.title) title = TextFieldValue(initial.title)
             if (body.text != initial.content) body = TextFieldValue(initial.content)
@@ -227,6 +246,17 @@ private fun NoteEditorContent(
     val latestSave by rememberUpdatedState(::save)
     // Simpan juga bila halaman ditutup dengan cara lain (mis. ganti tab).
     DisposableEffect(Unit) { onDispose { latestSave() } }
+    // v1.9: simpan juga saat aplikasi masuk latar (tombol Home, ganti aplikasi),
+    // agar tulisan tidak hilang bila HP menutup Notara dari latar.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { latestSave() }
+    // v1.9: simpan otomatis 2 detik setelah berhenti mengetik. Catatan yang sedang
+    // kosong tidak disimpan di sini (supaya tidak terhapus di tengah menulis).
+    LaunchedEffect(title.text, body.text, editing) {
+        if (!editing) return@LaunchedEffect
+        kotlinx.coroutines.delay(2_000)
+        val d = draft()
+        if (d.title.isNotEmpty() || d.content.isNotEmpty()) latestSave()
+    }
 
     fun leave() {
         save()
@@ -255,7 +285,7 @@ private fun NoteEditorContent(
             haptics.tap()
         }
     }
-    val progress = NoteText.checklistProgress(body.text)
+    val progress = remember(body.text) { NoteText.checklistProgress(body.text) }
     BackHandler { leave() }
 
     val titleFocus = remember { FocusRequester() }
@@ -728,7 +758,10 @@ private fun toggleLinePrefix(value: TextFieldValue, prefix: String): TextFieldVa
     } else {
         val removed = existing?.length ?: 0
         val newText = text.substring(0, lineStart) + prefix + text.substring(lineStart + removed)
-        value.copy(text = newText, selection = TextRange(cursor - removed + prefix.length))
+        // v1.9: kursor di awal baris yang sudah berawalan lebih panjang dulu menghasilkan
+        // posisi negatif (crash). Kursor dijaga tetap di baris yang sama.
+        val pos = ((cursor - removed).coerceAtLeast(lineStart) + prefix.length).coerceIn(0, newText.length)
+        value.copy(text = newText, selection = TextRange(pos))
     }
 }
 

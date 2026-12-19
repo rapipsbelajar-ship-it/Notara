@@ -169,7 +169,7 @@ fun NotesScreen(
                 )
             }
 
-            val recent = notes.sortedByDescending { it.updatedAt }.take(8)
+            val recent = notes.sortedByDescending { it.updatedAt }.take(8)  // daftar kecil, murah
             if (recent.size >= 2) {
                 item(key = "continue-title") { BoldSectionHeader("Lanjutkan") }
                 item(key = "continue") {
@@ -291,6 +291,9 @@ private fun NoteRow(
 ) {
     val c = Ios.colors
     var menu by remember { mutableStateOf(false) }
+    // v1.9: pratinjau & progres checklist dihitung sekali per isi catatan.
+    val preview = remember(note.title, note.content) { notePreview(note) }
+    val progress = remember(note.content) { NoteText.checklistProgress(note.content) }
     Box(modifier) {
         SwipeRow(
             startActions = listOf(
@@ -342,7 +345,7 @@ private fun NoteRow(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            notePreview(note),
+                            preview,
                             fontSize = 15.sp,
                             color = c.secondaryLabel,
                             maxLines = 1,
@@ -350,7 +353,7 @@ private fun NoteRow(
                         )
                     }
                     // v1.6: progres checklist & jumlah foto ikut tampil.
-                    val (done, total) = NoteText.checklistProgress(note.content)
+                    val (done, total) = progress
                     val meta = listOfNotNull(
                         total.takeIf { it > 0 }?.let { "☑ $done/$it" },
                         photoCount.takeIf { it > 0 }?.let { "$it foto" },
@@ -403,7 +406,7 @@ private data class Summary(
 private fun SummaryGrid(
     notes: List<Note>,
     reminders: List<Reminder>,
-    appear: Float,
+    appear: () -> Float,
     onAll: () -> Unit,
     onPinned: () -> Unit,
     onReminders: () -> Unit,
@@ -432,8 +435,9 @@ private fun SummaryGrid(
             .padding(horizontal = 16.dp)
             .padding(top = 14.dp)
             .graphicsLayer {
-                alpha = appear
-                translationY = (1f - appear) * 24f
+                val a = appear()
+                alpha = a
+                translationY = (1f - a) * 24f
             },
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {

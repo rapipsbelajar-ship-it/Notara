@@ -46,15 +46,20 @@ object CrashReporter {
             val inCrashScreen = error.stackTrace.any {
                 it.className == CrashActivity::class.java.name
             }
-            if (!inCrashScreen) {
-                runCatching {
-                    val intent = Intent(appContext, CrashActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_CLEAR_TASK
-                        putExtra(EXTRA_TRACE, trace.take(12_000))
-                    }
-                    appContext.startActivity(intent)
+            val shown = !inCrashScreen && runCatching {
+                val intent = Intent(appContext, CrashActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    putExtra(EXTRA_TRACE, trace.take(12_000))
                 }
+                appContext.startActivity(intent)
+            }.isSuccess
+            if (shown) {
+                // v1.9: layar error berjalan di proses terpisah (":crash"), jadi proses
+                // utama dihentikan langsung. Dulu dialog crash sistem ikut menutup
+                // layar error sebelum sempat tampil.
+                android.os.Process.killProcess(android.os.Process.myPid())
+                kotlin.system.exitProcess(10)
             }
             // Serahkan ke handler bawaan agar proses tetap dihentikan sistem.
             if (previous != null) {
@@ -75,6 +80,7 @@ object CrashReporter {
     private const val LOG_MAX_BYTES = 32 * 1024
 
     /** Catat satu baris peristiwa ke log diagnostik. Tidak pernah melempar. */
+    @Synchronized
     fun log(context: Context, message: String) {
         runCatching {
             val file = File(context.applicationContext.filesDir, LOG_FILE)
@@ -95,11 +101,13 @@ object CrashReporter {
         log(context, "$message\n" + error.stackTraceToString().take(4_000))
     }
 
+    @Synchronized
     fun readLog(context: Context): String? = runCatching {
         val file = File(context.filesDir, LOG_FILE)
         if (file.exists()) file.readText().takeIf { it.isNotBlank() } else null
     }.getOrNull()
 
+    @Synchronized
     fun clearLog(context: Context) {
         runCatching { File(context.filesDir, LOG_FILE).delete() }
     }

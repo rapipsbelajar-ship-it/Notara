@@ -67,14 +67,15 @@ class ReminderWidgetSmall : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         // Query database di thread latar agar tidak memblokir UI sistem.
-        thread {
+        // v1.9: goAsync agar proses tidak dihentikan sebelum widget selesai diisi.
+        runInBackground {
             val count = runCatching { todaysItems(context).size }.getOrDefault(0)
             appWidgetIds.forEach { id ->
                 val views = RemoteViews(context.packageName, R.layout.widget_small).apply {
                     setTextViewText(R.id.widget_count, count.toString())
                     setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
                 }
-                appWidgetManager.updateAppWidget(id, views)
+                runCatching { appWidgetManager.updateAppWidget(id, views) }
             }
         }
     }
@@ -87,7 +88,7 @@ class ReminderWidgetLarge : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        thread {
+        runInBackground {
             val items = runCatching { todaysItems(context) }
                 .getOrDefault(emptyList())
             val timeFormat = SimpleDateFormat("HH:mm", Locale("id", "ID"))
@@ -104,18 +105,38 @@ class ReminderWidgetLarge : AppWidgetProvider() {
                     setTextViewText(R.id.widget_list, text)
                     setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
                 }
-                appWidgetManager.updateAppWidget(id, views)
+                runCatching { appWidgetManager.updateAppWidget(id, views) }
             }
         }
     }
 }
 
-/** Minta sistem menyegarkan kedua widget (dipanggil setelah data berubah). */
+/**
+ * v1.9: jalankan [block] di thread latar sambil menahan receiver tetap hidup
+ * (goAsync), agar sistem tidak menghentikan proses sebelum widget terisi.
+ */
+internal fun AppWidgetProvider.runInBackground(block: () -> Unit) {
+    val pending = runCatching { goAsync() }.getOrNull()
+    thread {
+        try {
+            block()
+        } catch (_: Throwable) {
+        } finally {
+            runCatching { pending?.finish() }
+        }
+    }
+}
+
+/** Minta sistem menyegarkan semua widget (dipanggil setelah data berubah). */
 object WidgetUpdater {
     fun updateAll(context: Context) {
         runCatching {
         val manager = AppWidgetManager.getInstance(context)
-        listOf(ReminderWidgetSmall::class.java, ReminderWidgetLarge::class.java)
+        listOf(
+            ReminderWidgetSmall::class.java, ReminderWidgetLarge::class.java,
+            // v1.9
+            QuickAddWidget::class.java, FinanceSummaryWidget::class.java
+        )
             .forEach { widgetClass ->
                 val ids = manager.getAppWidgetIds(ComponentName(context, widgetClass))
                 if (ids.isNotEmpty()) {

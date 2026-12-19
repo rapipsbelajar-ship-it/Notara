@@ -130,6 +130,10 @@ interface FinanceDao {
     @Query("SELECT * FROM finance_tx")
     suspend fun getAll(): List<FinanceTx>
 
+    /** v1.9: transaksi yang sudah dicek (untuk widget saldo). */
+    @Query("SELECT * FROM finance_tx WHERE pending = 0")
+    suspend fun getConfirmed(): List<FinanceTx>
+
     @Query("SELECT * FROM finance_tx WHERE id = :id")
     suspend fun getById(id: Long): FinanceTx?
 
@@ -221,4 +225,102 @@ interface AttachmentDao {
 
     @Query("DELETE FROM note_attachments")
     suspend fun deleteAll()
+}
+
+/** v1.9: target tabungan dan setorannya. */
+@Dao
+interface SavingsDao {
+    @Query("SELECT * FROM savings_goals ORDER BY archived ASC, createdAt ASC, id ASC")
+    fun observeGoals(): Flow<List<SavingsGoal>>
+
+    @Query("SELECT * FROM savings_deposits ORDER BY occurredAt DESC, id DESC")
+    fun observeDeposits(): Flow<List<SavingsDeposit>>
+
+    @Query("SELECT * FROM savings_goals")
+    suspend fun getGoals(): List<SavingsGoal>
+
+    @Query("SELECT * FROM savings_deposits")
+    suspend fun getDeposits(): List<SavingsDeposit>
+
+    @Query("SELECT * FROM savings_goals WHERE id = :id")
+    suspend fun getGoal(id: Long): SavingsGoal?
+
+    @Query("SELECT * FROM savings_goals WHERE reminderId = :reminderId LIMIT 1")
+    suspend fun getGoalByReminder(reminderId: Long): SavingsGoal?
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM savings_deposits WHERE goalId = :goalId")
+    suspend fun savedFor(goalId: Long): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGoal(goal: SavingsGoal): Long
+
+    @Update
+    suspend fun updateGoal(goal: SavingsGoal)
+
+    @Delete
+    suspend fun deleteGoal(goal: SavingsGoal)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDeposit(deposit: SavingsDeposit): Long
+
+    @Delete
+    suspend fun deleteDeposit(deposit: SavingsDeposit)
+
+    @Query("DELETE FROM savings_deposits WHERE goalId = :goalId")
+    suspend fun deleteDepositsFor(goalId: Long)
+
+    @Query("DELETE FROM savings_deposits")
+    suspend fun deleteAllDeposits()
+
+    @Query("DELETE FROM savings_goals")
+    suspend fun deleteAllGoals()
+}
+
+/** v1.9: utang piutang dan pembayarannya. */
+@Dao
+interface DebtDao {
+    @Query("SELECT * FROM debts ORDER BY settledAt > 0 ASC, CASE WHEN dueAt = 0 THEN 1 ELSE 0 END ASC, dueAt ASC, createdAt DESC")
+    fun observeDebts(): Flow<List<Debt>>
+
+    @Query("SELECT * FROM debt_payments ORDER BY paidAt DESC, id DESC")
+    fun observePayments(): Flow<List<DebtPayment>>
+
+    @Query("SELECT * FROM debts")
+    suspend fun getDebts(): List<Debt>
+
+    @Query("SELECT * FROM debt_payments")
+    suspend fun getPayments(): List<DebtPayment>
+
+    @Query("SELECT * FROM debts WHERE id = :id")
+    suspend fun getDebt(id: Long): Debt?
+
+    @Query("SELECT * FROM debts WHERE reminderId = :reminderId LIMIT 1")
+    suspend fun getDebtByReminder(reminderId: Long): Debt?
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM debt_payments WHERE debtId = :debtId")
+    suspend fun paidFor(debtId: Long): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDebt(debt: Debt): Long
+
+    @Update
+    suspend fun updateDebt(debt: Debt)
+
+    @Delete
+    suspend fun deleteDebt(debt: Debt)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPayment(payment: DebtPayment): Long
+
+    @Delete
+    suspend fun deletePayment(payment: DebtPayment)
+
+    @Query("DELETE FROM debt_payments WHERE debtId = :debtId")
+    suspend fun deletePaymentsFor(debtId: Long)
+
+    @Query("DELETE FROM debt_payments")
+    suspend fun deleteAllPayments()
+
+    @Query("DELETE FROM debts")
+    suspend fun deleteAllDebts()
 }

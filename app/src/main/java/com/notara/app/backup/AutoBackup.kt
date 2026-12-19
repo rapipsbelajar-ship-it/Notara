@@ -184,12 +184,15 @@ object AutoBackup {
                 val iterations = p.getInt(KEY_ITER, BackupCrypto.ITERATIONS)
                 val key = LocalKeys.backupKey(context) ?: error("Kata sandi backup perlu diatur ulang")
 
-                val json = NotaraRepository.get(context).exportJson(includePhotos = true)
-                val bytes = BackupCrypto.encrypt(json.toByteArray(Charsets.UTF_8), key, salt, iterations)
-
                 val name = FILE_PREFIX + SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date()) +
                     "." + BackupCrypto.FILE_EXTENSION
-                writeToTree(context, tree, name, bytes)
+                // v1.9: ditulis bertahap langsung ke file (dulu seluruh backup disusun
+                // di memori beberapa kali dan bisa membuat HP kehabisan memori).
+                writeToTree(context, tree, name) { out ->
+                    BackupCrypto.encryptingStream(out, key, salt, iterations).use { enc ->
+                        NotaraRepository.get(context).exportTo(enc, includePhotos = true)
+                    }
+                }
                 pruneOld(context, tree)
                 "Backup tersimpan: $name"
             }
@@ -218,13 +221,21 @@ object AutoBackup {
     private fun parentDoc(tree: Uri): Uri =
         DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
 
-    private fun writeToTree(context: Context, tree: Uri, name: String, bytes: ByteArray) {
+    private suspend fun writeToTree(
+        context: Context,
+        tree: Uri,
+        name: String,
+        write: suspend (java.io.OutputStream) -> Unit
+    ) {
         val resolver = context.contentResolver
         val doc = DocumentsContract.createDocument(resolver, parentDoc(tree), "application/octet-stream", name)
             ?: error("File backup tidak bisa dibuat di folder itu")
         try {
-            resolver.openOutputStream(doc, "w")?.use { it.write(bytes) } ?: error("File backup tidak bisa ditulis")
-        } catch (e: Exception) {
+            val out = resolver.openOutputStream(doc, "w") ?: error("File backup tidak bisa ditulis")
+            // Ditutup oleh write() (lewat aliran enkripsi); use() menjaga bila gagal di tengah.
+            out.use { write(it) }
+        } catch (e: Throwable) {
+            // File setengah jadi dihapus agar tidak dikira backup utuh.
             runCatching { DocumentsContract.deleteDocument(resolver, doc) }
             throw e
         }

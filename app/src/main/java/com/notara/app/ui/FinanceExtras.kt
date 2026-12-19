@@ -99,7 +99,7 @@ private fun levelColor(level: FinanceMath.BudgetLevel): Color = when (level) {
 
 /** Kartu kecil dengan latar sel, sudut membulat, inset 16dp. */
 @Composable
-private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
         modifier
             .padding(horizontal = 16.dp)
@@ -110,7 +110,7 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit)
 }
 
 @Composable
-private fun HeaderWithAction(title: String, action: String?, onAction: () -> Unit) {
+internal fun HeaderWithAction(title: String, action: String?, onAction: () -> Unit) {
     val c = Ios.colors
     SectionHeader(title) {
         if (action != null) {
@@ -128,7 +128,7 @@ private fun HeaderWithAction(title: String, action: String?, onAction: () -> Uni
 }
 
 @Composable
-private fun ProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
+internal fun ProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
     val c = Ios.colors
     Box(
         modifier
@@ -280,7 +280,7 @@ private fun AmountDialog(
                         if (field.text.isEmpty()) Text("0", fontSize = 20.sp, color = c.tertiaryLabel)
                         BasicTextField(
                             value = field,
-                            onValueChange = { field = formatAmountField(it.text) },
+                            onValueChange = { field = formatAmountField(it.text, field) },
                             singleLine = true,
                             textStyle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.label),
                             cursorBrush = SolidColor(c.accent),
@@ -868,7 +868,7 @@ internal fun RecurringEditorSheet(
                             if (amountField.text.isEmpty()) Text("0", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = c.tertiaryLabel)
                             BasicTextField(
                                 value = amountField,
-                                onValueChange = { amountField = formatAmountField(it.text) },
+                                onValueChange = { amountField = formatAmountField(it.text, amountField) },
                                 singleLine = true,
                                 textStyle = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = c.label),
                                 cursorBrush = SolidColor(c.accent),
@@ -961,15 +961,28 @@ internal fun RecurringEditorSheet(
                 }
 
                 if (!isNew && initial != null && initial.enabled) {
+                    // v1.9: "Catat" dan "Lewati" memakai data yang tersimpan, jadi
+                    // dinonaktifkan selama ada perubahan yang belum disimpan.
+                    val dirty = amount != initial.amount || type != initial.txType ||
+                        due != initial.nextDueAt || repeat != initial.repeatType ||
+                        name.trim() != initial.name.trim() ||
+                        category.trim() != (initial.category.ifBlank { "Tagihan" }).trim() ||
+                        wallet.trim() != (initial.wallet.ifBlank { "Bank" }).trim()
                     IosSection(
-                        footer = "Jatuh tempo berikutnya: ${Fmt.mediumDate(initial.nextDueAt)}." +
+                        footer = if (dirty) "Simpan perubahan dulu sebelum mencatat atau melewati jatuh tempo."
+                        else "Jatuh tempo berikutnya: ${Fmt.mediumDate(initial.nextDueAt)}." +
                             (if (initial.lastLoggedAt > 0) " Terakhir dicatat ${Fmt.relativeDay(initial.lastLoggedAt)}." else "")
                     ) {
-                        IosActionRow(if (recurringIsDue(initial, now)) "Catat sekarang" else "Catat sekarang (lebih awal)") {
-                            onLogNow(initial)
+                        IosActionRow(
+                            if (recurringIsDue(initial, now)) "Catat sekarang" else "Catat sekarang (lebih awal)",
+                            color = if (dirty) c.tertiaryLabel else c.accent
+                        ) {
+                            if (!dirty) onLogNow(initial)
                         }
                         SectionDivider()
-                        IosActionRow("Lewati jatuh tempo ini") { onSkip(initial) }
+                        IosActionRow("Lewati jatuh tempo ini", color = if (dirty) c.tertiaryLabel else c.accent) {
+                            if (!dirty) onSkip(initial)
+                        }
                     }
                 }
 

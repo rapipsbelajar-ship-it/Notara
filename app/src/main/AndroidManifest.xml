@@ -13,6 +13,10 @@
          diaktifkan manual oleh pengguna di Pengaturan bila ditolak sistem;
          aplikasi punya fallback alarm tidak-exact (lihat ReminderScheduler). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- v1.9: Android 13+ untuk aplikasi pengingat/kalender: alarm tepat waktu
+         tanpa harus diizinkan manual (Android 14 menolak SCHEDULE_EXACT_ALARM
+         secara bawaan untuk aplikasi yang baru dipasang). -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- Jadwal ulang pengingat setelah perangkat restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Getar saat notifikasi muncul. -->
@@ -49,6 +53,7 @@
     <application
         tools:targetApi="31"
         android:name=".NotaraApp"
+        android:largeHeap="true"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -86,9 +91,11 @@
         </activity>
 
         <!-- Layar laporan crash (stack trace yang bisa disalin pengguna). -->
+        <!-- v1.9: proses terpisah agar layar ini tetap tampil walau proses utama berhenti. -->
         <activity
             android:name=".CrashActivity"
             android:exported="false"
+            android:process=":crash"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
         <!-- Penerima alarm pengingat + aksi snooze dari notifikasi. -->
@@ -103,6 +110,11 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- v1.9: sebagian HP (mis. ColorOS/MIUI lama) mengirim "quick boot". -->
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                <!-- v1.9: izin alarm tepat waktu baru diberikan: pasang ulang semua alarm. -->
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 
@@ -173,6 +185,32 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_large_info" />
+        </receiver>
+        <!-- v1.9: widget catat cepat (Pengeluaran / Pemasukan / Scan struk). -->
+        <receiver
+            android:name=".widget.QuickAddWidget"
+            android:exported="false"
+            android:label="Notara: catat cepat">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_add_info" />
+        </receiver>
+
+        <!-- v1.9: widget ringkasan keuangan bulan ini (saldo, masuk, keluar). -->
+        <receiver
+            android:name=".widget.FinanceSummaryWidget"
+            android:exported="false"
+            android:label="Notara: keuangan bulan ini">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.notara.app.widget.TOGGLE_AMOUNTS" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_finance_info" />
         </receiver>
     </application>
 </manifest>

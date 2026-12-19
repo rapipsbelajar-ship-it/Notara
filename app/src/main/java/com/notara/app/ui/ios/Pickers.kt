@@ -39,6 +39,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -97,9 +98,13 @@ fun WheelPicker(
             if (state.isScrollInProgress) haptics.tick()
         }
     }
+    // v1.9: selalu pakai callback terbaru. Dulu callback pertama yang tersimpan,
+    // jadi mengubah menit setelah jam membuat jam kembali ke nilai awal.
+    val latestOnSelected by rememberUpdatedState(onSelected)
+    val latestItems by rememberUpdatedState(items)
     LaunchedEffect(state) {
         snapshotFlow { state.isScrollInProgress }.collect { scrolling ->
-            if (!scrolling) onSelected(centerIndex.coerceIn(0, items.lastIndex))
+            if (!scrolling && latestItems.isNotEmpty()) latestOnSelected(centerIndex.coerceIn(0, latestItems.lastIndex))
         }
     }
     // Ikuti perubahan dari luar.

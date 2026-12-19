@@ -37,11 +37,15 @@ object GlobalSearch {
     val EMPTY = Results(emptyList(), emptyList(), emptyList(), emptyList())
 
     /** Huruf kecil, tanpa aksen, spasi dirapikan. */
+    // v1.9: pola dibuat sekali, bukan setiap teks dinormalkan.
+    private val MARKS = Regex("\\p{Mn}+")
+    private val SPACES = Regex("\\s+")
+
     fun normalize(text: String): String =
         Normalizer.normalize(text, Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
+            .replace(MARKS, "")
             .lowercase()
-            .replace(Regex("\\s+"), " ")
+            .replace(SPACES, " ")
             .trim()
 
     fun terms(query: String): List<String> =

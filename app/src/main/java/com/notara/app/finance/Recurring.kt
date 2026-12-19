@@ -95,7 +95,10 @@ object RecurringProcessor {
                 dao.update(current.copy(remindedForDue = current.nextDueAt))
             }
         }
-        if (loggedAny) BudgetAlerts.check(context)
+        if (loggedAny) {
+            BudgetAlerts.check(context)
+            com.notara.app.widget.WidgetUpdater.updateAll(context)
+        }
     }
 
     /**
@@ -106,24 +109,32 @@ object RecurringProcessor {
         mutex.withLock {
             val db = AppDatabase.get(context)
             val now = System.currentTimeMillis()
-            val next = RecurringMath.nextAfter(item.anchorAt, item.repeatType, item.nextDueAt)
+            // v1.9: pakai data terbaru dari database. Ketuk "Catat" dua kali cepat (atau
+            // setelah dicatat otomatis) dulu bisa mencatat jatuh tempo yang sama dua kali.
+            val fresh = if (item.id == 0L) item else db.recurringDao().getById(item.id) ?: return
+            if (item.id != 0L && fresh.nextDueAt != item.nextDueAt) return
+            val next = RecurringMath.nextAfter(fresh.anchorAt, fresh.repeatType, fresh.nextDueAt)
             db.withTransaction {
-                db.financeDao().insert(item.toTransaction(occurredAt))
+                db.financeDao().insert(fresh.toTransaction(occurredAt))
                 db.recurringDao().update(
-                    item.copy(nextDueAt = next ?: item.nextDueAt, enabled = next != null, lastLoggedAt = now, updatedAt = now)
+                    fresh.copy(nextDueAt = next ?: fresh.nextDueAt, enabled = next != null, lastLoggedAt = now, updatedAt = now)
                 )
             }
         }
         BudgetAlerts.check(context)
+        com.notara.app.widget.WidgetUpdater.updateAll(context)
         RecurringScheduler.scheduleNext(context)
     }
 
     /** Lewati jatuh tempo ini tanpa mencatat. */
     suspend fun skip(context: Context, item: RecurringTx) {
         mutex.withLock {
-            val next = RecurringMath.nextAfter(item.anchorAt, item.repeatType, item.nextDueAt)
-            AppDatabase.get(context).recurringDao().update(
-                item.copy(nextDueAt = next ?: item.nextDueAt, enabled = next != null, updatedAt = System.currentTimeMillis())
+            val dao = AppDatabase.get(context).recurringDao()
+            val fresh = dao.getById(item.id) ?: return
+            if (fresh.nextDueAt != item.nextDueAt) return
+            val next = RecurringMath.nextAfter(fresh.anchorAt, fresh.repeatType, fresh.nextDueAt)
+            dao.update(
+                fresh.copy(nextDueAt = next ?: fresh.nextDueAt, enabled = next != null, updatedAt = System.currentTimeMillis())
             )
         }
         RecurringScheduler.scheduleNext(context)

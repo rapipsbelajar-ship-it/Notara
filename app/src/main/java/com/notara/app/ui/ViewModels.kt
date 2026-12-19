@@ -53,13 +53,18 @@ import kotlinx.coroutines.withContext
 
 private const val STOP_TIMEOUT = 5_000L
 
+/** v1.9: batas ukuran file backup yang dibaca saat import (mencegah HP kehabisan memori). */
+private const val MAX_IMPORT_BYTES = 200L * 1024 * 1024
+
 /** Jalankan aksi database; bila gagal, catat dan kirim pesan singkat ke UI. */
 private fun AndroidViewModel.launchSafe(
     repo: NotaraRepository,
     failMessage: String,
     block: suspend () -> Unit
 ) {
-    viewModelScope.launch {
+    // v1.9: simpan/hapus tidak ikut dibatalkan saat layar ditutup (mis. tombol Kembali
+    // dua kali cepat), agar perubahan terakhir tetap tersimpan.
+    viewModelScope.launch(NonCancellable) {
         runCatching { block() }.onFailure { error ->
             CrashReporter.logError(getApplication(), failMessage, error)
             repo.messages.tryEmit(failMessage)
@@ -192,8 +197,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------- Backup otomatis (v1.6)
 
-    private val _backup = MutableStateFlow(AutoBackup.state(app))
+    // v1.9: status backup (membuka kunci Keystore) dibaca di latar, bukan saat aplikasi dibuka.
+    private val _backup = MutableStateFlow(
+        AutoBackup.State(null, null, AutoBackup.Frequency.OFF, false, 0L, true, null)
+    )
     val backupState: StateFlow<AutoBackup.State> = _backup.asStateFlow()
+
+    init { refreshBackupState() }
 
     private val _backupBusy = MutableStateFlow(false)
     val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
@@ -205,13 +215,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setBackupFolder(uri: Uri) {
-        AutoBackup.setFolder(getApplication(), uri)
-        refreshBackupState()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { AutoBackup.setFolder(getApplication(), uri) }
+            refreshBackupState()
+        }
     }
 
     fun setBackupFrequency(frequency: AutoBackup.Frequency) {
-        AutoBackup.setFrequency(getApplication(), frequency)
-        refreshBackupState()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { AutoBackup.setFrequency(getApplication(), frequency) }
+            refreshBackupState()
+        }
     }
 
     /** Kata sandi baru (PBKDF2 berat, di thread latar). [onDone] menerima pesan. */
@@ -241,8 +255,65 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resetBackup() {
-        AutoBackup.reset(getApplication())
-        refreshBackupState()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { AutoBackup.reset(getApplication()) }
+            refreshBackupState()
+        }
+    }
+
+    /** v1.9: export backup JSON ke file pilihan pengguna, ditulis bertahap. */
+    fun exportBackup(uri: Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch(NonCancellable) {
+            val ok = runCatching {
+                withContext(Dispatchers.IO) {
+                    val resolver = app.contentResolver
+                    // "wt" mengosongkan file lama dulu; tanpa itu sebagian penyedia file
+                    // menyisakan ekor file lama dan backup jadi rusak.
+                    val out = runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
+                        ?: resolver.openOutputStream(uri)
+                        ?: error("Tidak bisa membuka file tujuan")
+                    out.use { repo.exportTo(it) }
+                }
+            }.onFailure { CrashReporter.logError(app, "Export backup gagal", it) }.isSuccess
+            repo.messages.tryEmit(if (ok) "Backup berhasil diexport" else "Export gagal")
+        }
+    }
+
+    /** v1.9: import backup dari file pilihan pengguna (JSON atau .ntbak terenkripsi). */
+    fun importBackup(uri: Uri) {
+        if (_importBusy.value) {
+            repo.messages.tryEmit("Import sebelumnya masih berjalan")
+            return
+        }
+        val app = getApplication<Application>()
+        _importBusy.value = true
+        viewModelScope.launch(NonCancellable) {
+            val message = runCatching {
+                val bytes = withContext(Dispatchers.IO) {
+                    val size = runCatching {
+                        app.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
+                            ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L } ?: -1L
+                    }.getOrDefault(-1L)
+                    if (size > MAX_IMPORT_BYTES) return@withContext null
+                    app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("File tidak bisa dibaca")
+                } ?: return@runCatching "File terlalu besar untuk backup Notara"
+                // v1.6: file backup terenkripsi (.ntbak) minta kata sandi dulu.
+                if (BackupCrypto.isEncryptedBackup(bytes)) {
+                    _pendingEncrypted.value = bytes
+                    return@runCatching null
+                }
+                val text = String(bytes, Charsets.UTF_8)
+                if (!text.trimStart().startsWith("{")) return@runCatching "File itu bukan backup Notara"
+                importSummary(repo.importJson(text))
+            }.getOrElse {
+                CrashReporter.logError(app, "Import backup gagal", it)
+                "Import gagal: file backup tidak valid"
+            }
+            _importBusy.value = false
+            if (message != null) repo.messages.tryEmit(message)
+        }
     }
 
     /** File backup terenkripsi yang menunggu kata sandi untuk diimport. */
@@ -267,6 +338,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun importEncrypted(password: String?, onResult: (message: String?, wrongPassword: Boolean) -> Unit) {
         val bytes = _pendingEncrypted.value ?: return
+        // v1.9: jangan jalan dua kali bersamaan (mis. layar diputar saat import berjalan).
+        if (_importBusy.value) return
         _importBusy.value = true
         viewModelScope.launch {
             val app = getApplication<Application>()
@@ -295,7 +368,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val message = runCatching {
-                val parsed = repo.importJson(text)
+                val parsed = withContext(NonCancellable) { repo.importJson(text) }
                 importSummary(parsed)
             }.getOrElse {
                 CrashReporter.logError(app, "Import backup terenkripsi gagal", it)
@@ -313,6 +386,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Tab yang diminta dibuka dari notifikasi (-1 = tidak ada). */
     val openTabRequest = MutableStateFlow(-1)
+
+    /** v1.9: izin notifikasi sudah diminta di sesi ini. */
+    var notificationAsked = false
+
+    /** v1.9: catat cepat dari widget ("EXPENSE", "INCOME", "SCAN"); null = tidak ada. */
+    val quickAddRequest = MutableStateFlow<String?>(null)
 
     // ------------------------------------------------------------ v1.8
 
@@ -441,7 +520,9 @@ fun importSummary(parsed: com.notara.app.data.Backup.Parsed): String =
         (if (parsed.hasFinance) ", ${parsed.finance.size} transaksi" else "") +
         (if (parsed.hasBudgets && parsed.budgets.isNotEmpty()) ", ${parsed.budgets.size} anggaran" else "") +
         (if (parsed.hasRecurring && parsed.recurring.isNotEmpty()) ", ${parsed.recurring.size} transaksi rutin" else "") +
-        (if (parsed.hasAttachments && parsed.attachments.isNotEmpty()) ", ${parsed.attachments.size} foto" else "")
+        (if (parsed.hasAttachments && parsed.attachments.isNotEmpty()) ", ${parsed.attachments.size} foto" else "") +
+        (if (parsed.hasGoals && parsed.goals.isNotEmpty()) ", ${parsed.goals.size} target tabungan" else "") +
+        (if (parsed.hasDebts && parsed.debts.isNotEmpty()) ", ${parsed.debts.size} utang piutang" else "")
 
 // ---------------------------------------------------------------- Catatan
 
@@ -582,6 +663,11 @@ class RemindersViewModel(app: Application) : AndroidViewModel(app) {
     val eventReminderIds: StateFlow<Set<Long>> = repo.events
         .map { events -> events.mapNotNull { it.reminderId }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptySet())
+
+    /** v1.9: id pengingat milik target tabungan / utang piutang (dikelola dari tab Keuangan). */
+    val financeReminderIds: StateFlow<Set<Long>> = combine(repo.savingsGoals, repo.debts) { goals, debts ->
+        (goals.mapNotNull { it.reminderId } + debts.mapNotNull { it.reminderId }).toSet()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptySet())
 
     fun save(reminder: Reminder) = launchSafe(repo, "Pengingat gagal disimpan") { repo.saveReminder(reminder) }
     fun delete(reminder: Reminder) = launchSafe(repo, "Pengingat gagal dihapus") { repo.deleteReminder(reminder) }
@@ -766,6 +852,43 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         repo.messages.tryEmit("${item.name.ifBlank { "Transaksi" }} dicatat")
     }
     fun skipRecurring(item: RecurringTx) = launchSafe(repo, "Gagal melewati jatuh tempo") { repo.skipRecurring(item) }
+
+    // ------------------------------------------------------------ v1.9
+
+    val goals: StateFlow<List<com.notara.app.data.SavingsGoal>> = repo.savingsGoals
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+    val deposits: StateFlow<List<com.notara.app.data.SavingsDeposit>> = repo.savingsDeposits
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+    val debts: StateFlow<List<com.notara.app.data.Debt>> = repo.debts
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+    val debtPayments: StateFlow<List<com.notara.app.data.DebtPayment>> = repo.debtPayments
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+
+    fun saveGoal(goal: com.notara.app.data.SavingsGoal) =
+        launchSafe(repo, "Target tabungan gagal disimpan") { repo.saveGoal(goal) }
+    fun deleteGoal(goal: com.notara.app.data.SavingsGoal) =
+        launchSafe(repo, "Target tabungan gagal dihapus") { repo.deleteGoal(goal) }
+    fun addDeposit(deposit: com.notara.app.data.SavingsDeposit, goalName: String) =
+        launchSafe(repo, "Setoran gagal disimpan") {
+            repo.addDeposit(deposit)
+            repo.messages.tryEmit(
+                (if (deposit.amount >= 0) "Setoran " else "Pengambilan ") +
+                    com.notara.app.data.Money.format(kotlin.math.abs(deposit.amount)) + " · " + goalName.ifBlank { "Target" }
+            )
+        }
+    fun deleteDeposit(deposit: com.notara.app.data.SavingsDeposit) =
+        launchSafe(repo, "Setoran gagal dihapus") { repo.deleteDeposit(deposit) }
+
+    fun saveDebt(debt: com.notara.app.data.Debt) =
+        launchSafe(repo, "Utang piutang gagal disimpan") { repo.saveDebt(debt) }
+    fun deleteDebt(debt: com.notara.app.data.Debt) =
+        launchSafe(repo, "Utang piutang gagal dihapus") { repo.deleteDebt(debt) }
+    fun addDebtPayment(payment: com.notara.app.data.DebtPayment) =
+        launchSafe(repo, "Pembayaran gagal disimpan") { repo.addDebtPayment(payment) }
+    fun deleteDebtPayment(payment: com.notara.app.data.DebtPayment) =
+        launchSafe(repo, "Pembayaran gagal dihapus") { repo.deleteDebtPayment(payment) }
+    fun setDebtSettled(debt: com.notara.app.data.Debt, settled: Boolean) =
+        launchSafe(repo, "Utang piutang gagal diperbarui") { repo.setDebtSettled(debt, settled) }
 
     init {
         // Proses jatuh tempo yang terlewat saat aplikasi dibuka.

@@ -81,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -371,7 +372,7 @@ fun LargeTitleScreen(
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(c.bar.copy(alpha = c.bar.alpha * barAlpha))
+                .drawBehind { drawRect(c.bar.copy(alpha = c.bar.alpha * barAlpha)) }
                 .statusBarsPadding()
         ) {
             Box(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp)) {
@@ -1111,12 +1112,16 @@ fun IosFilledButton(
     }
 }
 
-/** Animasi angka kecil: pegas 0->1 sekali saat pertama tampil. */
+/**
+ * Animasi angka kecil: pegas 0->1 sekali saat pertama tampil.
+ * v1.9: dikembalikan sebagai fungsi yang dibaca di graphicsLayer, agar layar
+ * tidak disusun ulang di setiap frame animasi.
+ */
 @Composable
-fun rememberAppear(): Float {
+fun rememberAppear(): () -> Float {
     val anim = remember { Animatable(0f) }
     LaunchedEffect(Unit) { anim.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow)) }
-    return anim.value
+    return remember(anim) { { anim.value } }
 }
 
 /** Lingkaran centang ala Pengingat/Catatan iOS dengan animasi pegas. */

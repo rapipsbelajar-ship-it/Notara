@@ -13,6 +13,8 @@ import com.notara.app.media.AttachmentStore
 class NotaraApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // v1.9: proses ":crash" hanya menampilkan layar error; tidak perlu persiapan lain.
+        if (isCrashProcess()) return
         // Pasang penangkap crash paling awal agar kegagalan startup pun
         // tercatat dan bisa dilaporkan pengguna.
         runCatching { CrashReporter.install(this) }
@@ -25,8 +27,17 @@ class NotaraApp : Application() {
         Handler(Looper.getMainLooper()).postDelayed({
             runCatching { RescheduleWorker.enqueue(this) }
             // v1.6: jadwal backup otomatis & bersihkan file foto sementara.
-            runCatching { AutoBackup.reschedule(this) }
-            Thread { runCatching { AttachmentStore.cleanupTemp(this) } }.start()
+            // v1.9: di thread latar (membaca kunci Keystore bisa lambat di HP murah).
+            Thread {
+                runCatching { AutoBackup.reschedule(this) }
+                runCatching { AttachmentStore.cleanupTemp(this) }
+            }.start()
         }, 3_000)
     }
+
+    private fun isCrashProcess(): Boolean = runCatching {
+        val name = if (android.os.Build.VERSION.SDK_INT >= 28) Application.getProcessName()
+        else java.io.File("/proc/self/cmdline").readText().trim { it <= ' ' || it == '\u0000' }
+        name.endsWith(":crash")
+    }.getOrDefault(false)
 }

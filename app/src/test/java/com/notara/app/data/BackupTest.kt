@@ -98,4 +98,64 @@ class BackupTest {
         val old = Backup.fromJson("""{"version":3,"notes":[],"reminders":[],"finance":[]}""")
         assertEquals(false, old.hasBudgets || old.hasRecurring || old.hasAttachments)
     }
+
+    @Test
+    fun goalsAndDebtsRoundTrip() {
+        val goals = listOf(
+            SavingsGoal(id = 2, name = "HP baru", targetAmount = 4_000_000, deadline = 99, iconIndex = 1, remindRepeat = "WEEKLY", remindAt = 77, remindAmount = 50_000, reminderId = 8, archived = false, createdAt = 1, updatedAt = 2)
+        )
+        val deposits = listOf(
+            SavingsDeposit(id = 3, goalId = 2, amount = 100_000, note = "gaji", occurredAt = 5, createdAt = 6),
+            SavingsDeposit(id = 4, goalId = 2, amount = -20_000, note = "", occurredAt = 7, createdAt = 8),
+            SavingsDeposit(id = 5, goalId = 99, amount = 1, occurredAt = 9, createdAt = 9)
+        )
+        val debts = listOf(
+            Debt(id = 6, direction = "LEND", person = "Budi", amount = 300_000, note = "bensin", startedAt = 10, dueAt = 20, remindDaysBefore = 1, reminderId = 4, settledAt = 0, createdAt = 11, updatedAt = 12)
+        )
+        val payments = listOf(DebtPayment(id = 7, debtId = 6, amount = 100_000, note = "cicil", paidAt = 15, createdAt = 16))
+        val parsed = Backup.fromJson(
+            Backup.toJson(emptyList(), emptyList(), goals = goals, deposits = deposits, debts = debts, payments = payments)
+        )
+        assertEquals(true, parsed.hasGoals)
+        assertEquals(true, parsed.hasDebts)
+        // Kaitan pengingat tidak ikut (dibuat ulang saat import); setoran target lain dibuang.
+        assertEquals(goals.map { it.copy(reminderId = null) }, parsed.goals)
+        assertEquals(deposits.take(2), parsed.deposits)
+        assertEquals(debts.map { it.copy(reminderId = null) }, parsed.debts)
+        assertEquals(payments, parsed.payments)
+    }
+
+    @Test
+    fun oldBackupHasNoGoalsSection() {
+        val parsed = Backup.fromJson("""{"app":"Notara","version":4,"notes":[],"reminders":[]}""")
+        assertEquals(false, parsed.hasGoals)
+        assertEquals(false, parsed.hasDebts)
+    }
+
+    @Test
+    fun streamingWriteMatchesParser() {
+        val notes = listOf(Note(id = 1, title = "Foto \"kutip\"", content = "isi\nbaris"))
+        val photos = listOf(
+            NoteAttachment(id = 10, noteId = 1, fileName = "a.enc", width = 4, height = 3, createdAt = 5),
+            NoteAttachment(id = 11, noteId = 1, fileName = "b.enc", width = 1, height = 1, createdAt = 6),
+            NoteAttachment(id = 12, noteId = 1, fileName = "rusak.enc")
+        )
+        val out = java.io.StringWriter()
+        Backup.write(
+            out, notes, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(),
+            emptyList(), emptyList(), emptyList(), emptyList(), photos
+        ) { a -> if (a.fileName == "rusak.enc") null else "QUJD" + a.id }
+        val parsed = Backup.fromJson(out.toString())
+        assertEquals(notes, parsed.notes)
+        assertEquals(true, parsed.hasAttachments)
+        assertEquals(listOf("QUJD10", "QUJD11"), parsed.attachments.map { it.dataBase64 })
+        assertEquals(listOf(4, 1), parsed.attachments.map { it.meta.width })
+
+        val noPhotos = java.io.StringWriter()
+        Backup.write(
+            noPhotos, notes, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(),
+            emptyList(), emptyList(), emptyList(), emptyList(), null
+        ) { null }
+        assertEquals(false, Backup.fromJson(noPhotos.toString()).hasAttachments)
+    }
 }

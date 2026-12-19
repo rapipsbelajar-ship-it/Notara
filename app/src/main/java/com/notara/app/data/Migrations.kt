@@ -136,5 +136,83 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    /**
+     * v4 (Notara 1.6–1.8) -> v5 (Notara 1.9): tambah target tabungan (+ setoran) dan
+     * utang piutang (+ pembayaran). Hanya CREATE TABLE; tabel lama tidak disentuh.
+     * SQL harus sama dengan schema Room 5.json (dicek MigrationSchemaTest di CI).
+     */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `savings_goals` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`name` TEXT NOT NULL, " +
+                    "`targetAmount` INTEGER NOT NULL, " +
+                    "`deadline` INTEGER NOT NULL, " +
+                    "`iconIndex` INTEGER NOT NULL, " +
+                    "`remindRepeat` TEXT NOT NULL, " +
+                    "`remindAt` INTEGER NOT NULL, " +
+                    "`remindAmount` INTEGER NOT NULL, " +
+                    "`reminderId` INTEGER, " +
+                    "`archived` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`reminderId`) REFERENCES `reminders`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_savings_goals_reminderId` ON `savings_goals` (`reminderId`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `savings_deposits` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`goalId` INTEGER NOT NULL, " +
+                    "`amount` INTEGER NOT NULL, " +
+                    "`note` TEXT NOT NULL, " +
+                    "`occurredAt` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`goalId`) REFERENCES `savings_goals`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_savings_deposits_goalId` ON `savings_deposits` (`goalId`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `debts` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`direction` TEXT NOT NULL, " +
+                    "`person` TEXT NOT NULL, " +
+                    "`amount` INTEGER NOT NULL, " +
+                    "`note` TEXT NOT NULL, " +
+                    "`startedAt` INTEGER NOT NULL, " +
+                    "`dueAt` INTEGER NOT NULL, " +
+                    "`remindDaysBefore` INTEGER NOT NULL, " +
+                    "`reminderId` INTEGER, " +
+                    "`settledAt` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`reminderId`) REFERENCES `reminders`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_debts_reminderId` ON `debts` (`reminderId`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `debt_payments` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`debtId` INTEGER NOT NULL, " +
+                    "`amount` INTEGER NOT NULL, " +
+                    "`note` TEXT NOT NULL, " +
+                    "`paidAt` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`debtId`) REFERENCES `debts`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_debt_payments_debtId` ON `debt_payments` (`debtId`)"
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

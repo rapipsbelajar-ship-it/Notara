@@ -89,6 +89,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.notara.app.data.SavingsMath
+import com.notara.app.data.DebtMath
+import com.notara.app.data.SavingsGoal
+import com.notara.app.data.SavingsDeposit
+import com.notara.app.data.Debt
+import com.notara.app.data.DebtPayment
+import com.notara.app.data.DebtDirection
 import com.notara.app.data.FinanceCatalog
 import com.notara.app.data.FinanceMath
 import com.notara.app.data.FinanceTx
@@ -208,6 +215,8 @@ fun FinanceScreen(
     bottomPadding: Dp,
     createRequest: Int,
     onCreateHandled: () -> Unit,
+    // v1.9: jenis transaksi baru dari widget catat cepat.
+    createType: TxType = TxType.EXPENSE,
     onOpenNotificationAccess: () -> Unit,
     onOpenAppInfo: () -> Unit,
     // v1.8
@@ -228,7 +237,32 @@ fun FinanceScreen(
     val access by vm.accessGranted.collectAsStateWithLifecycle()
     val budgets by vm.budgets.collectAsStateWithLifecycle()
     val recurring by vm.recurring.collectAsStateWithLifecycle()
+    // v1.9: target tabungan & utang piutang.
+    val goals by vm.goals.collectAsStateWithLifecycle()
+    val deposits by vm.deposits.collectAsStateWithLifecycle()
+    val debts by vm.debts.collectAsStateWithLifecycle()
+    val debtPayments by vm.debtPayments.collectAsStateWithLifecycle()
     val txs = txsOrNull.orEmpty()
+    val goalProgress = remember(goals, deposits) {
+        val now = System.currentTimeMillis()
+        goals.map { SavingsMath.progress(it, deposits, now) }
+    }
+    val debtStatus = remember(debts, debtPayments) {
+        val now = System.currentTimeMillis()
+        debts.map { DebtMath.status(it, debtPayments, now) }
+    }
+    // Lembar yang terbuka disimpan sebagai id agar bertahan saat layar dibuat ulang.
+    var goalDetailId by rememberSaveable { mutableStateOf(0L) }
+    var goalEditorId by rememberSaveable { mutableStateOf(-1L) } // -1 tutup, 0 baru
+    var goalDepositId by rememberSaveable { mutableStateOf(0L) }
+    var goalWithdrawId by rememberSaveable { mutableStateOf(0L) }
+    var showGoalList by rememberSaveable { mutableStateOf(false) }
+    var pendingGoalDelete by remember { mutableStateOf<SavingsGoal?>(null) }
+    var debtDetailId by rememberSaveable { mutableStateOf(0L) }
+    var debtEditorId by rememberSaveable { mutableStateOf(-1L) }
+    var debtPayId by rememberSaveable { mutableStateOf(0L) }
+    var showDebtList by rememberSaveable { mutableStateOf(false) }
+    var pendingDebtDelete by remember { mutableStateOf<Debt?>(null) }
 
     // Izin akses notifikasi diubah di luar aplikasi: cek lagi setiap kembali.
     // v1.7: e-wallet yang terakhir dibuka dari Notara (untuk kartu "Habis buka ...?").
@@ -246,8 +280,18 @@ fun FinanceScreen(
     }
 
     var filter by rememberSaveable { mutableStateOf(0) } // 0 semua, 1 keluar, 2 masuk
-    var editing by remember { mutableStateOf<FinanceTx?>(null) }
-    var creating by remember { mutableStateOf<TxType?>(null) }
+    // v1.9: lembar yang terbuka bertahan saat layar dibuat ulang (putar layar, ganti
+    // tema, atau Notara ditutup sistem selagi kamu membuka e-wallet). Yang disimpan
+    // id transaksinya, lalu dicari lagi dari data.
+    var editingId by rememberSaveable { mutableStateOf(0L) }
+    var editingFallback by remember { mutableStateOf<FinanceTx?>(null) }
+    val editing: FinanceTx? = if (editingId == 0L) null
+        else txsOrNull?.firstOrNull { it.id == editingId } ?: editingFallback?.takeIf { it.id == editingId }
+    fun setEditing(value: FinanceTx?) {
+        editingFallback = value
+        editingId = value?.id ?: 0L
+    }
+    var creating by rememberSaveable { mutableStateOf<TxType?>(null) }
     var pendingDelete by remember { mutableStateOf<FinanceTx?>(null) }
     var showAutoLog by rememberSaveable { mutableStateOf(false) }
     // v1.6
@@ -259,7 +303,7 @@ fun FinanceScreen(
 
     LaunchedEffect(createRequest) {
         if (createRequest > 0) {
-            creating = TxType.EXPENSE
+            creating = createType
             onCreateHandled()
         }
     }
@@ -270,7 +314,7 @@ fun FinanceScreen(
     var showReport by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(receiptResult) {
         if (receiptResult != null) {
-            creating = null; editing = null; createWallet = null
+            creating = null; setEditing(null); createWallet = null
             scanned = receiptResult
             onReceiptHandled()
         }
@@ -278,41 +322,51 @@ fun FinanceScreen(
     LaunchedEffect(openTxRequest) {
         if (openTxRequest != null) {
             creating = null; scanned = null
-            editing = openTxRequest
+            setEditing(openTxRequest)
             onOpenTxHandled()
         }
     }
 
+    // v1.9: hitungan dari semua transaksi hanya diulang bila datanya berubah,
+    // bukan setiap kali layar disusun ulang (mis. saat lembar dibuka/mengetik).
     val monthEnd = FinanceMath.addMonths(month, 1)
-    val confirmed = txs.filter { !it.pending }
-    val pending = txs.filter { it.pending }.sortedByDescending { it.occurredAt }
-    val summary = FinanceMath.summary(confirmed, month, monthEnd)
-    val balance = FinanceMath.balance(confirmed)
-    val inMonth = confirmed.filter { it.occurredAt in month until monthEnd }
-    val shownTx = inMonth.filter {
-        when (filter) {
-            1 -> it.txType == TxType.EXPENSE
-            2 -> it.txType == TxType.INCOME
-            else -> true
-        }
-    }.sortedByDescending { it.occurredAt }
-    val wallets = FinanceMath.walletBalances(confirmed).filter { it.second != 0L }
+    val confirmed = remember(txs) { txs.filter { !it.pending } }
+    val pending = remember(txs) { txs.filter { it.pending }.sortedByDescending { it.occurredAt } }
+    val summary = remember(confirmed, month) { FinanceMath.summary(confirmed, month, monthEnd) }
+    val balance = remember(confirmed) { FinanceMath.balance(confirmed) }
+    val shownTx = remember(confirmed, month, filter) {
+        confirmed.filter { it.occurredAt in month until monthEnd }.filter {
+            when (filter) {
+                1 -> it.txType == TxType.EXPENSE
+                2 -> it.txType == TxType.INCOME
+                else -> true
+            }
+        }.sortedByDescending { it.occurredAt }
+    }
+    val shownGroups = remember(shownTx) { shownTx.groupBy { Fmt.capitalized(Fmt.relativeDay(it.occurredAt)) } }
+    val wallets = remember(confirmed) { FinanceMath.walletBalances(confirmed).filter { it.second != 0L } }
     val categoryType = if (filter == 2) TxType.INCOME else TxType.EXPENSE
-    val categories = FinanceMath.categoryTotals(confirmed, categoryType, month, monthEnd)
+    val categories = remember(confirmed, categoryType, month) { FinanceMath.categoryTotals(confirmed, categoryType, month, monthEnd) }
     val isCurrentMonth = month == FinanceMath.monthStart(System.currentTimeMillis())
-    val budgetStatus = FinanceMath.budgetStatus(confirmed, budgets, month)
-    val monthlyTotals = FinanceMath.monthlyTotals(confirmed, month, 6)
+    val budgetStatus = remember(confirmed, budgets, month) { FinanceMath.budgetStatus(confirmed, budgets, month) }
+    val monthlyTotals = remember(confirmed, month) { FinanceMath.monthlyTotals(confirmed, month, 6) }
     fun openRecurring(item: RecurringTx?) {
         showRecurringList = false
         recurringEditor = item
         recurringEditorOpen = true
     }
 
-    val knownWallets = (FinanceCatalog.wallets + txs.flatMap { listOf(it.wallet, it.toWallet) })
-        .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-    fun knownCategories(type: TxType) = (FinanceCatalog.categoriesFor(type) +
-        txs.filter { it.txType == type }.map { it.category.trim() })
-        .filter { it.isNotEmpty() }.distinct()
+    val knownWallets = remember(txs) {
+        (FinanceCatalog.wallets + txs.flatMap { listOf(it.wallet, it.toWallet) })
+            .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    }
+    val knownCategoryMap = remember(txs) {
+        TxType.entries.associateWith { type ->
+            (FinanceCatalog.categoriesFor(type) + txs.filter { it.txType == type }.map { it.category.trim() })
+                .filter { it.isNotEmpty() }.distinct()
+        }
+    }
+    fun knownCategories(type: TxType) = knownCategoryMap[type].orEmpty()
 
     LargeTitleScreen(
         title = "Keuangan",
@@ -426,8 +480,9 @@ fun FinanceScreen(
                     tx = tx,
                     modifier = Modifier.animateItem().groupedCell(index, pending.size, dividerInset = 60.dp),
                     onConfirm = { haptics.success(); vm.confirm(tx) },
-                    onEdit = { editing = tx },
-                    onDelete = { vm.delete(tx) }
+                    onEdit = { setEditing(tx) },
+                    // v1.9: geser penuh tidak langsung membuang; minta konfirmasi dulu.
+                    onDelete = { pendingDelete = tx }
                 )
             }
             item(key = "pending-f") {
@@ -451,6 +506,27 @@ fun FinanceScreen(
                 onLog = { haptics.success(); vm.logRecurringNow(it) },
                 onAdd = { openRecurring(null) },
                 onShowAll = { showRecurringList = true }
+            )
+        }
+
+        // v1.9
+        item(key = "savings") {
+            SavingsSection(
+                items = goalProgress,
+                onOpen = { goalDetailId = it.id },
+                onDeposit = { haptics.tap(); goalDepositId = it.id },
+                onAdd = { goalEditorId = 0L },
+                onShowAll = { showGoalList = true }
+            )
+        }
+
+        item(key = "debts") {
+            DebtSection(
+                items = debtStatus,
+                onOpen = { debtDetailId = it.id },
+                onPay = { haptics.tap(); debtPayId = it.id },
+                onAdd = { debtEditorId = 0L },
+                onShowAll = { showDebtList = true }
             )
         }
 
@@ -524,7 +600,7 @@ fun FinanceScreen(
             }
         }
 
-        shownTx.groupBy { Fmt.capitalized(Fmt.relativeDay(it.occurredAt)) }.forEach { (day, items) ->
+        shownGroups.forEach { (day, items) ->
             item(key = "d-$day") {
                 SectionHeader(day, Modifier.animateItem()) {
                     val net = FinanceMath.dayNet(items)
@@ -537,7 +613,7 @@ fun FinanceScreen(
                 TxRow(
                     tx = tx,
                     modifier = Modifier.animateItem().groupedCell(index, items.size, dividerInset = 59.dp),
-                    onOpen = { editing = tx },
+                    onOpen = { setEditing(tx) },
                     onDelete = { pendingDelete = tx },
                     onMakeRecurring = {
                         openRecurring(
@@ -586,16 +662,16 @@ fun FinanceScreen(
             categoriesFor = { knownCategories(it) },
             prefill = scan?.let { receiptDraft(it) },
             scan = scan,
-            onDismiss = { creating = null; editing = null; createWallet = null; scanned = null },
+            onDismiss = { creating = null; setEditing(null); createWallet = null; scanned = null },
             onSave = { tx ->
                 vm.save(tx)
                 haptics.success()
                 // Tampilkan bulan transaksi yang baru disimpan.
                 vm.showMonthOf(tx.occurredAt)
-                creating = null; editing = null; createWallet = null; scanned = null
+                creating = null; setEditing(null); createWallet = null; scanned = null
             },
             onDelete = { tx ->
-                creating = null; editing = null; createWallet = null; scanned = null
+                creating = null; setEditing(null); createWallet = null; scanned = null
                 pendingDelete = tx
             }
         )
@@ -686,6 +762,155 @@ fun FinanceScreen(
                 vm.skipRecurring(item)
                 recurringEditorOpen = false; recurringEditor = null
             }
+        )
+    }
+
+    // ---------------------------------------------------- v1.9 tabungan & utang
+
+    if (showGoalList) {
+        GoalListSheet(
+            items = goalProgress,
+            onOpen = { showGoalList = false; goalDetailId = it.id },
+            onAdd = { showGoalList = false; goalEditorId = 0L },
+            onDismiss = { showGoalList = false }
+        )
+    }
+    goalProgress.firstOrNull { it.goal.id == goalDetailId }?.let { p ->
+        GoalDetailSheet(
+            progress = p,
+            deposits = deposits,
+            onDeposit = { goalDepositId = p.goal.id },
+            onWithdraw = { goalWithdrawId = p.goal.id },
+            onEdit = { goalDetailId = 0L; goalEditorId = p.goal.id },
+            onDeleteDeposit = { vm.deleteDeposit(it) },
+            onDismiss = { goalDetailId = 0L }
+        )
+    }
+    if (goalEditorId >= 0L) {
+        val initial = goals.firstOrNull { it.id == goalEditorId }
+        if (goalEditorId == 0L || initial != null) {
+            androidx.compose.runtime.key(goalEditorId) {
+                GoalEditorSheet(
+                    initial = initial,
+                    onDismiss = { goalEditorId = -1L },
+                    onSave = { g ->
+                        vm.saveGoal(g)
+                        haptics.success()
+                        goalEditorId = -1L
+                    },
+                    onDelete = { g ->
+                        goalEditorId = -1L
+                        pendingGoalDelete = g
+                    }
+                )
+            }
+        } else {
+            LaunchedEffect(Unit) { goalEditorId = -1L }
+        }
+    }
+    goalProgress.firstOrNull { it.goal.id == goalDepositId }?.let { p ->
+        MoneyEntryDialog(
+            title = "Setor ke ${p.goal.name.ifBlank { "target" }}",
+            message = "Terkumpul ${Money.format(p.saved)} dari ${Money.format(p.goal.targetAmount)}",
+            confirmText = "Setor",
+            initialAmount = p.suggested,
+            onDismiss = { goalDepositId = 0L },
+            onDone = { amount, note ->
+                vm.addDeposit(SavingsDeposit(goalId = p.goal.id, amount = amount, note = note), p.goal.name)
+                haptics.success()
+                goalDepositId = 0L
+            }
+        )
+    }
+    goalProgress.firstOrNull { it.goal.id == goalWithdrawId }?.let { p ->
+        MoneyEntryDialog(
+            title = "Ambil dari ${p.goal.name.ifBlank { "target" }}",
+            message = "Terkumpul ${Money.format(p.saved)}",
+            confirmText = "Ambil",
+            maxAmount = p.saved,
+            onDismiss = { goalWithdrawId = 0L },
+            onDone = { amount, note ->
+                vm.addDeposit(SavingsDeposit(goalId = p.goal.id, amount = -amount, note = note), p.goal.name)
+                goalWithdrawId = 0L
+            }
+        )
+    }
+    pendingGoalDelete?.let { g ->
+        IosAlert(
+            title = "Hapus target?",
+            message = "${g.name.ifBlank { "Target" }} beserta riwayat setorannya dihapus. Pilih Arsipkan di Edit bila ingin menyimpannya.",
+            confirmText = "Hapus",
+            destructive = true,
+            onConfirm = { vm.deleteGoal(g); goalDetailId = 0L },
+            onDismiss = { pendingGoalDelete = null }
+        )
+    }
+
+    if (showDebtList) {
+        DebtListSheet(
+            items = debtStatus,
+            onOpen = { showDebtList = false; debtDetailId = it.id },
+            onAdd = { showDebtList = false; debtEditorId = 0L },
+            onDismiss = { showDebtList = false }
+        )
+    }
+    debtStatus.firstOrNull { it.debt.id == debtDetailId }?.let { st ->
+        DebtDetailSheet(
+            status = st,
+            payments = debtPayments,
+            onPay = { debtPayId = st.debt.id },
+            onSettle = { settled -> vm.setDebtSettled(st.debt, settled); haptics.success() },
+            onEdit = { debtDetailId = 0L; debtEditorId = st.debt.id },
+            onDeletePayment = { vm.deleteDebtPayment(it) },
+            onDismiss = { debtDetailId = 0L }
+        )
+    }
+    if (debtEditorId >= 0L) {
+        val initial = debts.firstOrNull { it.id == debtEditorId }
+        if (debtEditorId == 0L || initial != null) {
+            androidx.compose.runtime.key(debtEditorId) {
+                DebtEditorSheet(
+                    initial = initial,
+                    onDismiss = { debtEditorId = -1L },
+                    onSave = { d ->
+                        vm.saveDebt(d)
+                        haptics.success()
+                        debtEditorId = -1L
+                    },
+                    onDelete = { d ->
+                        debtEditorId = -1L
+                        pendingDebtDelete = d
+                    }
+                )
+            }
+        } else {
+            LaunchedEffect(Unit) { debtEditorId = -1L }
+        }
+    }
+    debtStatus.firstOrNull { it.debt.id == debtPayId }?.let { st ->
+        val owe = st.debt.directionType == DebtDirection.OWE
+        MoneyEntryDialog(
+            title = if (owe) "Bayar ke ${st.debt.person.ifBlank { "pemberi pinjaman" }}" else "Terima dari ${st.debt.person.ifBlank { "peminjam" }}",
+            message = "Sisa ${Money.format(st.remaining)}",
+            confirmText = "Simpan",
+            initialAmount = st.remaining,
+            maxAmount = st.remaining,
+            onDismiss = { debtPayId = 0L },
+            onDone = { amount, note ->
+                vm.addDebtPayment(DebtPayment(debtId = st.debt.id, amount = amount, note = note))
+                haptics.success()
+                debtPayId = 0L
+            }
+        )
+    }
+    pendingDebtDelete?.let { d ->
+        IosAlert(
+            title = "Hapus catatan ini?",
+            message = "${if (d.directionType == DebtDirection.OWE) "Utang ke" else "Piutang dari"} ${d.person.ifBlank { "seseorang" }} ${Money.format(d.amount)} beserta riwayat pembayarannya dihapus.",
+            confirmText = "Hapus",
+            destructive = true,
+            onConfirm = { vm.deleteDebt(d); debtDetailId = 0L },
+            onDismiss = { pendingDebtDelete = null }
         )
     }
 
@@ -930,9 +1155,27 @@ private fun PendingRow(
 
 /** Isi kolom nominal sebagai "25.000" (titik ribuan otomatis, kursor di akhir). */
 internal fun formatAmountField(raw: String): TextFieldValue {
-    val value = Money.parseInput(raw)
+    val value = Money.parseInput(stripDecimals(raw))
     val text = if (value == null || value == 0L) "" else Money.group(value)
     return TextFieldValue(text, TextRange(text.length))
+}
+
+/**
+ * v1.9: dipakai saat mengetik. Angka ke-14 tidak lagi mengosongkan kolom (isi lama
+ * dipertahankan), dan "25.000,00" yang ditempel dibaca 25.000, bukan 2.500.000.
+ */
+internal fun formatAmountField(raw: String, old: TextFieldValue): TextFieldValue {
+    val cleaned = stripDecimals(raw)
+    if (Money.parseInput(cleaned) == null && cleaned.any { it.isDigit() }) return old
+    return formatAmountField(cleaned)
+}
+
+/** Buang bagian sen di akhir ("Rp25.000,00" / "25.000,5"). */
+internal fun stripDecimals(raw: String): String {
+    val comma = raw.lastIndexOf(',')
+    if (comma < 0) return raw
+    val tail = raw.substring(comma + 1).trim()
+    return if (tail.length in 0..2 && tail.all { it.isDigit() }) raw.substring(0, comma) else raw
 }
 
 internal const val NEW_ITEM = "\u0000baru"
@@ -958,7 +1201,7 @@ private fun TxEditorSheet(
     var amountField by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(formatAmountField(seed?.amount?.takeIf { it > 0 }?.toString() ?: ""))
     }
-    var category by rememberSaveable { mutableStateOf(seed?.category?.ifBlank { null } ?: FinanceCatalog.defaultCategory(initialType)) }
+    var category by rememberSaveable { mutableStateOf(seed?.category?.ifBlank { null } ?: FinanceCatalog.defaultCategory(seed?.txType ?: initialType)) }
     var wallet by rememberSaveable { mutableStateOf(seed?.wallet?.ifBlank { null } ?: initialWallet ?: "Tunai") }
     var toWallet by rememberSaveable { mutableStateOf(seed?.toWallet?.ifBlank { null } ?: "GoPay") }
     var note by rememberSaveable { mutableStateOf(seed?.note ?: "") }
@@ -1036,7 +1279,7 @@ private fun TxEditorSheet(
                             }
                             BasicTextField(
                                 value = amountField,
-                                onValueChange = { amountField = formatAmountField(it.text) },
+                                onValueChange = { amountField = formatAmountField(it.text, amountField) },
                                 singleLine = true,
                                 textStyle = TextStyle(
                                     fontSize = 28.sp,

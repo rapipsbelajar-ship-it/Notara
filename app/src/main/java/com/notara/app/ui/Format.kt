@@ -10,8 +10,20 @@ import java.util.Locale
 object Fmt {
     val locale: Locale = Locale("id", "ID")
 
-    private fun fmt(pattern: String, millis: Long): String =
-        SimpleDateFormat(pattern, locale).format(Date(millis))
+    /**
+     * v1.9: format tanggal dipakai ulang per thread (dulu dibuat baru setiap baris
+     * daftar disusun). Zona waktu disetel ulang tiap kali agar ikut bila HP pindah zona.
+     */
+    private val cache = object : ThreadLocal<HashMap<String, SimpleDateFormat>>() {
+        override fun initialValue() = HashMap<String, SimpleDateFormat>()
+    }
+
+    private fun fmt(pattern: String, millis: Long): String {
+        val map = cache.get()!!
+        val f = map.getOrPut(pattern) { SimpleDateFormat(pattern, locale) }
+        f.timeZone = java.util.TimeZone.getDefault()
+        return f.format(Date(millis))
+    }
 
     fun time(millis: Long): String = fmt("HH.mm", millis)
     fun dayMonth(millis: Long): String = fmt("d MMM", millis)

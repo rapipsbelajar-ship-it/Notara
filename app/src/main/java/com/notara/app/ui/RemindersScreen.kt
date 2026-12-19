@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.Notifications
@@ -103,13 +104,18 @@ fun RemindersScreen(
     // v1.8: pencarian global
     onSearch: () -> Unit = {},
     openRequest: Reminder? = null,
-    onOpenHandled: () -> Unit = {}
+    onOpenHandled: () -> Unit = {},
+    // v1.9: pengingat setoran tabungan / jatuh tempo utang dibuka di tab Keuangan.
+    onOpenFinance: () -> Unit = {}
 ) {
     val c = Ios.colors
     val haptics = rememberHaptics()
     val remindersOrNull by vm.reminders.collectAsStateWithLifecycle()
     val notes by vm.notes.collectAsStateWithLifecycle()
     val eventIds by vm.eventReminderIds.collectAsStateWithLifecycle()
+    val financeIds by vm.financeReminderIds.collectAsStateWithLifecycle()
+    // v1.9: cari catatan terkait lewat peta, bukan pencarian ulang per baris.
+    val notesById = remember(notes) { notes.associateBy { it.id } }
     val reminders = remindersOrNull.orEmpty()
 
     var list by rememberSaveable { mutableStateOf(SmartList.ALL) }
@@ -202,18 +208,24 @@ fun RemindersScreen(
         shown.forEach { (header, items) ->
             item(key = "h-$header") { SectionHeader(header, Modifier.animateItem()) }
             itemsIndexed(items, key = { _, r -> "r${r.id}" }) { index, reminder ->
-                val linkedNote = reminder.noteId?.let { id -> notes.firstOrNull { it.id == id } }
+                val linkedNote = reminder.noteId?.let { id -> notesById[id] }
                 val isEvent = reminder.id in eventIds
+                val isFinance = reminder.id in financeIds
                 ReminderRow(
                     reminder = reminder,
                     isEvent = isEvent,
+                    isFinance = isFinance,
                     linkedNote = linkedNote,
                     modifier = Modifier.animateItem().groupedCell(index, items.size, dividerInset = 56.dp),
                     onToggleDone = {
                         if (reminder.enabled) vm.complete(reminder) else vm.setEnabled(reminder, true)
                     },
                     onOpen = {
-                        if (isEvent) onOpenCalendarAt(reminder.triggerAt) else editing = reminder
+                        when {
+                            isEvent -> onOpenCalendarAt(reminder.triggerAt)
+                            isFinance -> onOpenFinance()
+                            else -> editing = reminder
+                        }
                     },
                     onPostpone = { minutes ->
                         haptics.tap()
@@ -241,6 +253,8 @@ fun RemindersScreen(
     }
 
     if (creating || editing != null) {
+        // v1.9: lembar baru untuk pengingat lain (isian lama tidak terbawa).
+        androidx.compose.runtime.key(editing?.id ?: -1L) {
         ReminderEditorSheet(
             initial = editing,
             notes = notes,
@@ -255,6 +269,7 @@ fun RemindersScreen(
                 pendingDelete = r
             }
         )
+        }
     }
 
     pendingDelete?.let { r ->
@@ -306,6 +321,7 @@ private fun ReminderRow(
     reminder: Reminder,
     isEvent: Boolean,
     linkedNote: Note?,
+    isFinance: Boolean = false,
     modifier: Modifier,
     onToggleDone: () -> Unit,
     onOpen: () -> Unit,
@@ -370,17 +386,25 @@ private fun ReminderRow(
                             Text(" " + reminder.repeatType.label, fontSize = 14.sp, color = c.secondaryLabel)
                         }
                     }
-                    if (isEvent || linkedNote != null) {
+                    if (isEvent || isFinance || linkedNote != null) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
                             Icon(
-                                if (isEvent) Icons.Filled.Event else Icons.Filled.NoteAlt,
+                                when {
+                                    isEvent -> Icons.Filled.Event
+                                    isFinance -> Icons.Filled.AccountBalanceWallet
+                                    else -> Icons.Filled.NoteAlt
+                                },
                                 null,
                                 tint = c.accent,
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                if (isEvent) "Acara kalender" else linkedNote!!.title.ifBlank { "Catatan" },
+                                when {
+                                    isEvent -> "Acara kalender"
+                                    isFinance -> "Keuangan"
+                                    else -> linkedNote?.title?.ifBlank { "Catatan" } ?: "Catatan"
+                                },
                                 fontSize = 13.sp,
                                 color = c.accent,
                                 maxLines = 1,
@@ -395,7 +419,15 @@ private fun ReminderRow(
             expanded = menu,
             onDismiss = { menu = false },
             actions = listOf(
-                MenuAction(if (isEvent) "Buka di kalender" else "Edit", if (isEvent) Icons.Filled.Event else Icons.Filled.Edit, onClick = onOpen),
+                MenuAction(
+                    when {
+                        isEvent -> "Buka di kalender"
+                        isFinance -> "Buka di Keuangan"
+                        else -> "Edit"
+                    },
+                    if (isEvent) Icons.Filled.Event else Icons.Filled.Edit,
+                    onClick = onOpen
+                ),
                 MenuAction(if (reminder.enabled) "Tandai selesai" else "Aktifkan lagi", Icons.Filled.CheckCircle, onClick = onToggleDone),
                 MenuAction("Tunda 10 menit", Icons.Filled.Snooze) { onPostpone(10) },
                 MenuAction("Tunda 1 jam", Icons.Filled.Alarm) { onPostpone(60) },

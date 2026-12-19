@@ -70,6 +70,27 @@ object BackupCrypto {
         return header + body
     }
 
+    /**
+     * v1.9: versi aliran dari [encrypt] (hasilnya sama persis): header ditulis ke [out],
+     * lalu yang ditulis ke aliran hasil dikompres GZIP dan dienkripsi. Menutup aliran
+     * hasil menuntaskan enkripsi (tag GCM) dan ikut menutup [out].
+     */
+    fun encryptingStream(
+        out: java.io.OutputStream,
+        key: ByteArray,
+        salt: ByteArray,
+        iterations: Int = ITERATIONS
+    ): java.io.OutputStream {
+        val iv = ByteArray(IV_BYTES).also { SecureRandom().nextBytes(it) }
+        val header = ByteBuffer.allocate(MAGIC.size + 4 + 1 + salt.size + IV_BYTES)
+            .put(MAGIC).putInt(iterations).put(salt.size.toByte()).put(salt).put(iv).array()
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, iv))
+        cipher.updateAAD(header)
+        out.write(header)
+        return GZIPOutputStream(javax.crypto.CipherOutputStream(out, cipher), 64 * 1024)
+    }
+
     /** Buka file dengan kunci yang sudah diturunkan (kata sandi & salt yang sama). */
     fun decryptWithKey(bytes: ByteArray, key: ByteArray): ByteArray {
         val h = readHeader(bytes)
