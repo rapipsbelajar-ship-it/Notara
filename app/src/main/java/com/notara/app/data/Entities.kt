@@ -74,7 +74,9 @@ data class Reminder(
     val repeat: String = RepeatType.NONE.name,
     val noteId: Long? = null,
     val enabled: Boolean = true,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** v2.1: suara notifikasi sendiri (URI nada HP / file). Null = suara pengingat bawaan. */
+    val soundUri: String? = null
 ) {
     val repeatType: RepeatType get() = RepeatType.fromName(repeat)
 }

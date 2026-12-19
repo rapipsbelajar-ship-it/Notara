@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Notara</string>
+    <!-- v2.1: layanan Aksesibilitas (fokus & pemblokir). -->
+    <string name="guard_service_label">Notara: fokus &amp; pemblokir</string>
+    <string name="guard_service_description">Dipakai Notara untuk dua hal yang kamu nyalakan sendiri: menutup aplikasi yang kamu kunci selama timer fokus belajar, dan menutup situs atau pencarian dewasa di browser, Google, dan YouTube saat pemblokir menyala. Yang dibaca hanya nama aplikasi yang dibuka, isi kolom alamat browser, dan teks yang diketik di kolom cari. Semuanya dicek di HP ini, tidak disimpan, dan tidak dikirim ke mana pun.</string>
 </resources>

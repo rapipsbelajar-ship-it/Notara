@@ -3,4 +3,6 @@
 <paths>
     <cache-path name="shared" path="shared/" />
     <cache-path name="camera" path="camera/" />
+    <!-- v2.1: file suara notifikasi pilihan pengguna (dibaca sistem saat notifikasi berbunyi). -->
+    <files-path name="sounds" path="sounds/" />
 </paths>

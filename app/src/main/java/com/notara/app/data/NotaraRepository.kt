@@ -73,6 +73,13 @@ class NotaraRepository private constructor(private val app: Context) {
     val habitChecks: Flow<List<HabitCheck>> = dbFlow(emptyList()) { it.habitDao().observeChecks() }
     val secretNotes: Flow<List<SecretNote>> = dbFlow(emptyList()) { it.secretDao().observeAll() }
     val voiceNotes: Flow<List<VoiceNote>> = dbFlow(emptyList()) { it.voiceDao().observeAll() }
+    // v2.1
+    val subjects: Flow<List<Subject>> = dbFlow(emptyList()) { it.studyDao().observeSubjects() }
+    val classSlots: Flow<List<ClassSlot>> = dbFlow(emptyList()) { it.studyDao().observeSlots() }
+    val schoolTasks: Flow<List<SchoolTask>> = dbFlow(emptyList()) { it.studyDao().observeTasks() }
+    val focusSessions: Flow<List<FocusSession>> = dbFlow(emptyList()) { it.focusDao().observeAll() }
+    val cleanEvents: Flow<List<CleanEvent>> = dbFlow(emptyList()) { it.cleanDao().observeEvents() }
+    fun selfText(key: String): Flow<SelfText?> = dbFlow(null) { it.cleanDao().observeText(key) }
 
     /**
      * v1.9: import, export, dan penambahan foto tidak boleh berjalan bersamaan
@@ -420,7 +427,15 @@ class NotaraRepository private constructor(private val app: Context) {
                     habits = database.habitDao().getHabits(),
                     habitChecks = database.habitDao().getChecks(),
                     secretNotes = database.secretDao().getAll(),
-                    vault = SecretVault.meta(app)
+                    vault = SecretVault.meta(app),
+                    v21 = Backup21.Data(
+                        subjects = database.studyDao().getSubjects(),
+                        slots = database.studyDao().getSlots(),
+                        tasks = database.studyDao().getTasks(),
+                        sessions = database.focusDao().getAll(),
+                        cleanEvents = database.cleanDao().getEvents(),
+                        texts = database.cleanDao().getTexts()
+                    )
                 ),
                 voices = if (voicesFit) voiceRows else null,
                 voiceData = { v ->
@@ -556,11 +571,37 @@ class NotaraRepository private constructor(private val app: Context) {
                 database.secretDao().deleteAll()
                 extras.secretNotes.forEach { database.secretDao().insert(it) }
             }
+            // v2.1: pelajaran, tugas, fokus, hari bersih (bagian yang tidak ada tidak menghapus data).
+            val v21 = extras.v21
+            val study = database.studyDao()
+            if (v21.hasStudy) {
+                study.deleteAllTasks()
+                study.deleteAllSlots()
+                study.deleteAllSubjects()
+                v21.subjects.forEach { study.insertSubject(it) }
+                v21.slots.forEach { study.insertSlot(it) }
+                v21.tasks.forEach { study.insertTask(it.copy(reminderId = null)) }
+            } else {
+                // Pengingat tugas sudah terhapus bersama semua pengingat di atas.
+                study.getTasks().forEach { study.updateTask(it.copy(reminderId = null)) }
+            }
+            if (v21.hasFocus) {
+                database.focusDao().deleteAll()
+                v21.sessions.forEach { database.focusDao().insert(it) }
+            }
+            if (v21.hasClean) {
+                database.cleanDao().deleteAllEvents()
+                database.cleanDao().deleteAllTexts()
+                v21.cleanEvents.forEach { database.cleanDao().insertEvent(it) }
+                v21.texts.forEach { database.cleanDao().upsertText(it) }
+            }
         }
         parsed.extras.vault?.takeIf { parsed.extras.hasSecret }?.let { SecretVault.restore(app, it) }
         com.notara.app.media.VoiceStore.cleanupOrphans(app, database.voiceDao().getAll().map { it.fileName }.toSet())
         runCatching { database.habitDao().getHabits().forEach { syncHabitReminder(it.id) } }
             .onFailure { CrashReporter.logError(app, "Pengingat kebiasaan gagal dibuat ulang", it) }
+        runCatching { database.studyDao().getTasks().forEach { syncTaskReminder(it.id) } }
+            .onFailure { CrashReporter.logError(app, "Pengingat tugas gagal dibuat ulang", it) }
         // File foto yang tidak lagi dipakai dibersihkan.
         AttachmentStore.cleanupOrphans(app, database.attachmentDao().getAll().map { it.fileName }.toSet())
         // v1.9: pengingat setoran & jatuh tempo dibuat ulang dari datanya.
@@ -889,6 +930,108 @@ class NotaraRepository private constructor(private val app: Context) {
         db().voiceDao().delete(voice)
         com.notara.app.media.VoiceStore.delete(app, voice.fileName)
         touchNote(voice.noteId)
+    }
+
+    // ---------------- Pelajaran, tugas, fokus (v2.1) ----------------
+
+    suspend fun saveSubject(subject: Subject): Long = withContext(Dispatchers.IO) {
+        val dao = db().studyDao()
+        val now = System.currentTimeMillis()
+        if (subject.id == 0L) {
+            dao.insertSubject(subject.copy(sortOrder = dao.maxSubjectOrder() + 1, createdAt = now, updatedAt = now))
+        } else {
+            dao.updateSubject(subject.copy(updatedAt = now)); subject.id
+        }
+    }
+
+    /** Hapus mata pelajaran: jam pelajarannya ikut terhapus, tugasnya tetap (tanpa mapel). */
+    suspend fun deleteSubject(subject: Subject) = withContext(Dispatchers.IO) { db().studyDao().deleteSubject(subject) }
+
+    suspend fun saveSlot(slot: ClassSlot): Long = withContext(Dispatchers.IO) {
+        val dao = db().studyDao()
+        if (slot.id == 0L) dao.insertSlot(slot) else {
+            dao.updateSlot(slot); slot.id
+        }
+    }
+
+    suspend fun deleteSlot(slot: ClassSlot) = withContext(Dispatchers.IO) { db().studyDao().deleteSlot(slot) }
+
+    suspend fun saveTask(task: SchoolTask): Long = withContext(Dispatchers.IO) {
+        val dao = db().studyDao()
+        val now = System.currentTimeMillis()
+        val id = if (task.id == 0L) {
+            dao.insertTask(task.copy(createdAt = now, updatedAt = now))
+        } else {
+            val current = dao.getTask(task.id)
+            dao.updateTask(task.copy(reminderId = current?.reminderId ?: task.reminderId, updatedAt = now))
+            task.id
+        }
+        syncTaskReminder(id)
+        id
+    }
+
+    suspend fun setTaskDone(taskId: Long, done: Boolean) = withContext(Dispatchers.IO) {
+        val dao = db().studyDao()
+        val current = dao.getTask(taskId) ?: return@withContext
+        val now = System.currentTimeMillis()
+        dao.updateTask(current.copy(done = done, doneAt = if (done) now else 0, updatedAt = now))
+        syncTaskReminder(taskId)
+    }
+
+    suspend fun deleteTask(task: SchoolTask) = withContext(Dispatchers.IO) {
+        val dao = db().studyDao()
+        val current = dao.getTask(task.id) ?: return@withContext
+        dao.deleteTask(current)
+        removeLinkedReminder(current.reminderId)
+    }
+
+    /** True bila [reminderId] adalah pengingat tugas (notifikasinya membuka Belajar). */
+    suspend fun isTaskReminder(reminderId: Long): Boolean = withContext(Dispatchers.IO) {
+        db().studyDao().getTaskByReminder(reminderId) != null
+    }
+
+    private suspend fun syncTaskReminder(taskId: Long) {
+        val dao = db().studyDao()
+        val task = dao.getTask(taskId) ?: return
+        val subject = task.subjectId?.let { id -> dao.getSubjects().firstOrNull { it.id == id } }
+        val due = if (task.hasDue) SimpleDateFormat("EEE d MMM, HH.mm", Locale("id", "ID")).format(Date(task.dueAt)) else ""
+        val id = syncLinkedReminder(
+            task.reminderId,
+            StudyMath.reminderTime(task),
+            RepeatType.NONE,
+            "Tugas: " + task.title,
+            listOfNotNull(subject?.name, due.ifEmpty { null }?.let { "tenggat $it" }).joinToString(" · ")
+        )
+        if (id != task.reminderId) dao.updateTask(task.copy(reminderId = id))
+    }
+
+    /** Mulai sesi fokus baru; mengembalikan id-nya. */
+    suspend fun startFocusSession(subjectId: Long?, minutes: Int, startedAt: Long): Long = withContext(Dispatchers.IO) {
+        db().focusDao().insert(FocusSession(subjectId = subjectId, startedAt = startedAt, plannedMinutes = minutes))
+    }
+
+    /** Tutup sesi fokus [id] (sekali saja; panggilan kedua diabaikan). */
+    suspend fun finishFocusSession(id: Long, endedAt: Long, completed: Boolean, endedBy: String) = withContext(Dispatchers.IO) {
+        val dao = db().focusDao()
+        val session = dao.get(id) ?: return@withContext
+        if (session.endedAt > 0) return@withContext
+        val minutes = (((endedAt - session.startedAt) / 60_000L).toInt()).coerceIn(0, session.plannedMinutes)
+        dao.update(session.copy(endedAt = endedAt, actualMinutes = minutes, completed = completed, endedBy = endedBy))
+    }
+
+    suspend fun deleteFocusSession(session: FocusSession) = withContext(Dispatchers.IO) { db().focusDao().delete(session) }
+
+    // ---------------- Hari bersih (v2.1) ----------------
+
+    suspend fun addCleanEvent(kind: String, note: String = "", at: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        db().cleanDao().insertEvent(CleanEvent(at = at, kind = kind, note = note))
+        Unit
+    }
+
+    suspend fun deleteCleanEvent(event: CleanEvent) = withContext(Dispatchers.IO) { db().cleanDao().deleteEvent(event) }
+
+    suspend fun saveSelfText(key: String, text: String) = withContext(Dispatchers.IO) {
+        db().cleanDao().upsertText(SelfText(key = key, text = text.trimEnd()))
     }
 
     private fun alertDescription(event: Event): String {

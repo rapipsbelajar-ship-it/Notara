@@ -285,5 +285,87 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+    /**
+     * v2.1: versi 6 -> 7. Tabel baru (mata pelajaran, jadwal, tugas, sesi fokus,
+     * hari bersih, teks Diri) + kolom suara pengingat. Data lama tidak disentuh.
+     */
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `reminders` ADD COLUMN `soundUri` TEXT")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `subjects` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`name` TEXT NOT NULL, " +
+                    "`colorIndex` INTEGER NOT NULL, " +
+                    "`teacher` TEXT NOT NULL, " +
+                    "`sortOrder` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `class_slots` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`subjectId` INTEGER NOT NULL, " +
+                    "`dayOfWeek` INTEGER NOT NULL, " +
+                    "`startMinute` INTEGER NOT NULL, " +
+                    "`endMinute` INTEGER NOT NULL, " +
+                    "`room` TEXT NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_class_slots_subjectId` ON `class_slots` (`subjectId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_class_slots_dayOfWeek` ON `class_slots` (`dayOfWeek`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `school_tasks` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`subjectId` INTEGER, " +
+                    "`title` TEXT NOT NULL, " +
+                    "`notes` TEXT NOT NULL, " +
+                    "`dueAt` INTEGER NOT NULL, " +
+                    "`remindBefore` INTEGER NOT NULL, " +
+                    "`reminderId` INTEGER, " +
+                    "`done` INTEGER NOT NULL, " +
+                    "`doneAt` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`reminderId`) REFERENCES `reminders`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_school_tasks_subjectId` ON `school_tasks` (`subjectId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_school_tasks_reminderId` ON `school_tasks` (`reminderId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_school_tasks_dueAt` ON `school_tasks` (`dueAt`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `focus_sessions` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`subjectId` INTEGER, " +
+                    "`startedAt` INTEGER NOT NULL, " +
+                    "`plannedMinutes` INTEGER NOT NULL, " +
+                    "`endedAt` INTEGER NOT NULL, " +
+                    "`actualMinutes` INTEGER NOT NULL, " +
+                    "`completed` INTEGER NOT NULL, " +
+                    "`endedBy` TEXT NOT NULL)"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_focus_sessions_startedAt` ON `focus_sessions` (`startedAt`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `clean_events` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`at` INTEGER NOT NULL, " +
+                    "`kind` TEXT NOT NULL, " +
+                    "`note` TEXT NOT NULL)"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_clean_events_at` ON `clean_events` (`at`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `self_texts` (" +
+                    "`key` TEXT NOT NULL, " +
+                    "`text` TEXT NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`key`))"
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 }

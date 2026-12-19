@@ -68,12 +68,17 @@ class ReminderReceiver : BroadcastReceiver() {
                         val habitDone = runCatching {
                             com.notara.app.data.NotaraRepository.get(context).habitDoneToday(reminder.id)
                         }.getOrNull()
+                        // v2.1: pengingat tugas membuka layar Belajar.
+                        val isTask = runCatching {
+                            com.notara.app.data.NotaraRepository.get(context).isTaskReminder(reminder.id)
+                        }.getOrDefault(false)
                         if (habitDone != true) {
                             Notifications.showReminder(
                                 context, reminder,
                                 openTab = when {
                                     financeOwner != null -> com.notara.app.finance.FinanceNotifications.TAB_FINANCE
                                     habitDone == false -> com.notara.app.finance.FinanceNotifications.TAB_SELF
+                                    isTask -> com.notara.app.MainActivity.SCREEN_STUDY
                                     else -> -1
                                 }
                             )
@@ -133,6 +138,8 @@ class BootReceiver : BroadcastReceiver() {
                 // v1.6: alarm transaksi rutin juga hilang saat reboot/update.
                 runCatching { com.notara.app.finance.RecurringProcessor.process(context) }
                 runCatching { com.notara.app.backup.AutoBackup.reschedule(context) }
+                // v2.1: alarm timer fokus juga hilang saat reboot/update.
+                runCatching { com.notara.app.guard.FocusController.restore(context) }
                 WidgetUpdater.updateAll(context)
             } catch (_: Exception) {
                 // Sama seperti di atas: abaikan kegagalan latar dengan aman.

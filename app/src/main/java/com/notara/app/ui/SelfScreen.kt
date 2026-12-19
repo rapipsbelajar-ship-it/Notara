@@ -130,7 +130,8 @@ fun habitColor(index: Int): Color {
 fun SelfScreen(
     vm: SelfViewModel,
     bottomPadding: Dp,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenStudy: () -> Unit = {}
 ) {
     val section by vm.section.collectAsStateWithLifecycle()
     var todayKey by remember { mutableIntStateOf(CalendarMath.dayKey(System.currentTimeMillis())) }
@@ -139,19 +140,23 @@ fun SelfScreen(
     LargeTitleScreen(
         title = "Diri",
         modifier = Modifier.imePadding(),
-        subtitle = if (section == 0) "Jurnal & mood" else "Kebiasaan harian",
+        subtitle = when (section) { 0 -> "Jurnal & mood"; 1 -> "Kebiasaan harian"; else -> "Hari bersih & pemblokir" },
         bottomPadding = bottomPadding,
         trailing = { BarIconButton(Icons.Filled.Settings, "Pengaturan") { onOpenSettings() } }
     ) {
         item(key = "segment") {
             IosSegmented(
-                options = listOf("Jurnal", "Kebiasaan"),
+                options = listOf("Jurnal", "Kebiasaan", "Jaga diri"),
                 selected = section,
                 onSelect = { vm.section.value = it },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
         }
-        if (section == 0) journalItems(vm, todayKey) else habitItems(vm, todayKey)
+        when (section) {
+            0 -> journalItems(vm, todayKey)
+            1 -> habitItems(vm, todayKey)
+            else -> item(key = "guard") { SelfGuardSection(onOpenStudy = onOpenStudy) }
+        }
     }
 }
 

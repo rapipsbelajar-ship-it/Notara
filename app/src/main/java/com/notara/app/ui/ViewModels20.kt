@@ -70,10 +70,21 @@ class TodayViewModel(app: Application) : AndroidViewModel(app) {
     val debts: StateFlow<List<Debt>> = state(repo.debts, emptyList())
     val debtPayments: StateFlow<List<DebtPayment>> = state(repo.debtPayments, emptyList())
 
-    /** Id pengingat yang milik kebiasaan/target/utang (tidak diulang di daftar pengingat). */
+    // v2.1: pelajaran & tugas.
+    val subjects: StateFlow<List<com.notara.app.data.Subject>> = state(repo.subjects, emptyList())
+    val classSlots: StateFlow<List<com.notara.app.data.ClassSlot>> = state(repo.classSlots, emptyList())
+    val schoolTasks: StateFlow<List<com.notara.app.data.SchoolTask>> = state(repo.schoolTasks, emptyList())
+    val guardVersion: StateFlow<Int> = com.notara.app.guard.GuardPrefs.changes(app)
+
+    fun completeTask(task: com.notara.app.data.SchoolTask) = launchSafe20(repo, "Tugas gagal diperbarui") {
+        repo.setTaskDone(task.id, !task.done)
+    }
+
+    /** Id pengingat yang milik kebiasaan/target/utang/tugas (tidak diulang di daftar pengingat). */
     val ownedReminderIds: StateFlow<Set<Long>> = state(
-        combine(repo.habits, repo.savingsGoals, repo.debts) { h, g, d ->
-            (h.mapNotNull { it.reminderId } + g.mapNotNull { it.reminderId } + d.mapNotNull { it.reminderId }).toSet()
+        combine(repo.habits, repo.savingsGoals, repo.debts, repo.schoolTasks) { h, g, d, t ->
+            (h.mapNotNull { it.reminderId } + g.mapNotNull { it.reminderId } + d.mapNotNull { it.reminderId } +
+                t.mapNotNull { it.reminderId }).toSet()
         },
         emptySet()
     )

@@ -69,7 +69,12 @@ object Notifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        // v2.1: suara sendiri (per pengingat, atau suara pengingat bawaan Notara).
+        val soundUri = reminder.soundUri ?: runCatching { com.notara.app.guard.GuardPrefs.reminderSound(context) }.getOrNull()
+        val channel = runCatching {
+            com.notara.app.sound.SoundStore.channelId(context, com.notara.app.sound.SoundStore.KIND_REMINDER, soundUri)
+        }.getOrDefault(CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(reminder.title.ifBlank { "Pengingat" })
             .setContentText(reminder.description.ifBlank { "Sudah waktunya!" })
@@ -81,9 +86,15 @@ object Notifications {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             // Suara + getar untuk Android < 8.0 yang belum punya channel;
             // di Android 8.0+ pengaturan channel yang berlaku.
-            .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+            .setDefaults(
+                if (soundUri == null) NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE
+                else NotificationCompat.DEFAULT_VIBRATE
+            )
             .setAutoCancel(true)
             .setContentIntent(openPendingIntent)
+        if (soundUri != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            runCatching { builder.setSound(android.net.Uri.parse(soundUri)) }
+        }
 
         // Tombol snooze 5 / 10 / 30 menit.
         listOf(5, 10, 30).forEach { minutes ->

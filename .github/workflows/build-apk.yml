@@ -28,6 +28,28 @@ jobs:
       - name: Cek Android SDK
         run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms"
 
+      # v2.1: daftar domain dewasa tambahan untuk pemblokir (jalan di HP, ikut di APK).
+      # Opsional: bila gagal diunduh, aplikasi tetap memakai daftar bawaan di kode.
+      - name: Ambil daftar blokir tambahan
+        run: |
+          mkdir -p app/src/main/assets/blocklist
+          ok=0
+          for url in \
+            https://raw.githubusercontent.com/StevenBlack/hosts/master/extensions/porn/sinfonietta/hosts \
+            https://raw.githubusercontent.com/Sinfonietta/hostfiles/master/pornography-hosts; do
+            if curl -fsSL --max-time 60 "$url" -o /tmp/extra.txt; then ok=1; break; fi
+          done
+          if [ "$ok" = 1 ]; then
+            awk '$1=="0.0.0.0" || $1=="127.0.0.1" {print tolower($2)}' /tmp/extra.txt | grep '\.' | grep -v '^0\.0\.0\.0$' | sort -u > /tmp/extra-domains.txt
+            echo "Daftar tambahan: $(wc -l < /tmp/extra-domains.txt) domain"
+            for d in google.com youtube.com reddit.com wikipedia.org x.com instagram.com; do
+              grep -qx "$d" /tmp/extra-domains.txt && echo "Catatan: $d ada di daftar (tetap dibuka, dilindungi SafeDomains)" || true
+            done
+            gzip -9 -c /tmp/extra-domains.txt > app/src/main/assets/blocklist/extra.txt.gz
+          else
+            echo "Daftar tambahan tidak bisa diunduh; memakai daftar bawaan saja"
+          fi
+
       # Unit test (PBKDF2, kalender, backup, keuangan, pembaca notifikasi e-wallet)
       # ikut jalan: bila ada yang gagal, APK tidak dipublikasikan.
       - name: Build release APK + unit test
@@ -54,6 +76,7 @@ jobs:
 
       # v1.8: cek APK akhir: paket, versi, izin, tidak debuggable, tanda tangan.
       # v2.0: INTERNET boleh (sinkron laptop lokal), tapi layanan statistik ML Kit tetap harus tidak ada.
+      # v2.1: CAMERA boleh (hitung push up di HP).
       - name: Cek APK
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)

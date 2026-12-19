@@ -21,10 +21,12 @@ import org.json.JSONObject
  *   debtPayments (utang piutang). Backup lama tanpa bagian ini tidak menghapusnya.
  * - 6 (Notara 2.0): + journal, habits, habitChecks, secretNotes (tetap terenkripsi
  *   PIN rahasia) + secretVault, dan voiceNotes (rekaman suara, base64). Lihat [Backup20].
+ * - 7 (Notara 2.1): + subjects, classSlots, schoolTasks, focusSessions, cleanEvents, selfTexts
+ *   (lihat [Backup21]) dan soundUri di pengingat.
  */
 object Backup {
 
-    const val FORMAT_VERSION = 6
+    const val FORMAT_VERSION = 7
 
     /** Ubah semua data menjadi teks JSON. */
     fun toJson(
@@ -77,6 +79,7 @@ object Backup {
                     .put("noteId", r.noteId ?: JSONObject.NULL)
                     .put("enabled", r.enabled)
                     .put("createdAt", r.createdAt)
+                    .apply { r.soundUri?.let { put("soundUri", it) } }
             )
         }
         root.put("reminders", remindersArray)
@@ -387,7 +390,8 @@ object Backup {
                 // Buang kaitan bila catatannya tidak ada di backup.
                 noteId = noteId?.takeIf { it in noteIds },
                 enabled = o.optBoolean("enabled", true),
-                createdAt = o.optLong("createdAt", now)
+                createdAt = o.optLong("createdAt", now),
+                soundUri = if (o.isNull("soundUri")) null else o.optString("soundUri").ifEmpty { null }
             )
         }
         val reminderIds = reminders.map { it.id }.toSet()

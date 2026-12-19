@@ -23,6 +23,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
  * v1.6: versi 4 (anggaran, transaksi rutin, lampiran foto) dengan migrasi 3 -> 4.
  * v1.9: versi 5 (target tabungan, utang piutang) dengan migrasi 4 -> 5.
  * v2.0: versi 6 (jurnal, kebiasaan, catatan rahasia, rekaman suara) dengan migrasi 5 -> 6.
+ * v2.1: versi 7 (pelajaran, jadwal, tugas, sesi fokus, hari bersih, suara pengingat) dengan migrasi 6 -> 7.
  */
 @Database(
     entities = [
@@ -31,9 +32,11 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         // v1.9
         SavingsGoal::class, SavingsDeposit::class, Debt::class, DebtPayment::class,
         // v2.0
-        JournalEntry::class, Habit::class, HabitCheck::class, SecretNote::class, VoiceNote::class
+        JournalEntry::class, Habit::class, HabitCheck::class, SecretNote::class, VoiceNote::class,
+        // v2.1
+        Subject::class, ClassSlot::class, SchoolTask::class, FocusSession::class, CleanEvent::class, SelfText::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -50,6 +53,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun habitDao(): HabitDao
     abstract fun secretDao(): SecretDao
     abstract fun voiceDao(): VoiceDao
+    abstract fun studyDao(): StudyDao
+    abstract fun focusDao(): FocusDao
+    abstract fun cleanDao(): CleanDao
 
     companion object {
         @Volatile

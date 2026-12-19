@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Snooze
@@ -459,6 +460,10 @@ private fun ReminderEditorSheet(
     var repeat by rememberSaveable { mutableStateOf(initial?.repeatType ?: RepeatType.NONE) }
     var noteId by rememberSaveable { mutableStateOf(initial?.noteId) }
     var enabled by rememberSaveable { mutableStateOf(initial?.enabled ?: true) }
+    // v2.1: suara sendiri untuk pengingat ini (null = suara pengingat bawaan).
+    var soundUri by rememberSaveable { mutableStateOf(initial?.soundUri) }
+    var pickSound by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val past = repeat == RepeatType.NONE && triggerAt < System.currentTimeMillis()
@@ -490,7 +495,8 @@ private fun ReminderEditorSheet(
                                 triggerAt = triggerAt,
                                 repeat = repeat.name,
                                 noteId = noteId,
-                                enabled = enabled
+                                enabled = enabled,
+                                soundUri = soundUri
                             )
                         )
                     }
@@ -531,6 +537,15 @@ private fun ReminderEditorSheet(
                         iconColor = c.red,
                         trailing = { IosSwitch(enabled, { enabled = it }) }
                     )
+                    SectionDivider(56.dp)
+                    IosRow(
+                        title = "Suara",
+                        value = if (soundUri == null) "Bawaan" else com.notara.app.sound.SoundStore.label(context, soundUri),
+                        icon = Icons.Filled.MusicNote,
+                        iconColor = c.pink,
+                        chevron = true,
+                        onClick = { pickSound = true }
+                    )
                 }
                 if (initial != null) {
                     IosSection {
@@ -539,5 +554,15 @@ private fun ReminderEditorSheet(
                 }
             }
         }
+    }
+    if (pickSound) {
+        SoundPickerSheet(
+            title = "Suara pengingat ini",
+            target = "reminder_edit",
+            current = soundUri,
+            kindLabel = "suara pengingat ini",
+            onDismiss = { pickSound = false },
+            onPick = { soundUri = it; pickSound = false }
+        )
     }
 }

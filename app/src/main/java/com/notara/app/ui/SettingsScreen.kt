@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Laptop
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import com.notara.app.ui.ios.bounceClick
@@ -208,6 +209,50 @@ fun SettingsScreen(
                     iconColor = c.teal,
                     chevron = true,
                     onClick = onOpenSync
+                )
+            }
+        }
+
+        // v2.1: suara notifikasi sendiri.
+        item(key = "sound21") {
+            val guardVersion by com.notara.app.guard.GuardPrefs.changes(context).collectAsStateWithLifecycle()
+            val reminderSound = remember(guardVersion) { com.notara.app.guard.GuardPrefs.reminderSound(context) }
+            val timerSound = remember(guardVersion) { com.notara.app.guard.GuardPrefs.timerSound(context) }
+            var soundTarget by remember { mutableStateOf<String?>(null) }
+            IosSection(
+                header = "Suara",
+                footer = "Tiap pengingat juga bisa punya suara sendiri di halaman detailnya."
+            ) {
+                IosRow(
+                    title = "Suara pengingat",
+                    value = com.notara.app.sound.SoundStore.label(context, reminderSound),
+                    icon = Icons.Filled.Notifications,
+                    iconColor = c.red,
+                    chevron = true,
+                    onClick = { soundTarget = "reminder_default" }
+                )
+                SectionDivider(56.dp)
+                IosRow(
+                    title = "Suara timer fokus",
+                    value = com.notara.app.sound.SoundStore.label(context, timerSound),
+                    icon = Icons.Filled.Timer,
+                    iconColor = c.accent,
+                    chevron = true,
+                    onClick = { soundTarget = "timer" }
+                )
+            }
+            soundTarget?.let { target ->
+                SoundPickerSheet(
+                    title = if (target == "timer") "Suara timer" else "Suara pengingat",
+                    target = target,
+                    current = if (target == "timer") timerSound else reminderSound,
+                    kindLabel = if (target == "timer") "suara timer" else "suara pengingat",
+                    onDismiss = { soundTarget = null },
+                    onPick = { uri ->
+                        if (target == "timer") com.notara.app.guard.GuardPrefs.setTimerSound(context, uri)
+                        else com.notara.app.guard.GuardPrefs.setReminderSound(context, uri)
+                        soundTarget = null
+                    }
                 )
             }
         }

@@ -39,6 +39,12 @@
     <!-- v2.0: "Sinkron ke laptop" membuka server kecil di jaringan lokal (Wi-Fi rumah),
          hanya saat layar Sinkron dibuka dan dinyalakan. Tidak ada koneksi keluar. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- v2.1: hitung push up lewat kamera depan (diminta saat pertama dipakai). Gambar
+         hanya dibaca pembaca pose di HP, tidak disimpan atau dikirim. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.proximity" android:required="false" />
 
     <!-- v1.8: pembaca teks struk (ML Kit, model ikut terpasang) membawa layanan
          pengiriman statistik pemakaian. Layanan itu (dan izin status jaringannya)
@@ -55,6 +61,17 @@
         <package android:name="id.dana" />
         <package android:name="com.shopee.id" />
         <package android:name="com.telkom.mwallet" />
+        <!-- v2.1: daftar aplikasi terpasang untuk dipilih dikunci saat fokus / diblokir,
+             dan daftar browser yang kolom alamatnya dicek pemblokir. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application
@@ -104,6 +121,35 @@
             android:exported="false"
             android:process=":crash"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
+        <!-- v2.1: layar penjaga (halaman diblokir, lagi fokus, buka kunci dengan push up/PIN).
+             Tugas terpisah & tidak tampil di daftar aplikasi terbaru. -->
+        <activity
+            android:name=".guard.GuardActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.notara.app.guard"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- v2.1: layanan Aksesibilitas "Notara: fokus & pemblokir". Hanya aktif bila
+             pengguna menyalakannya sendiri di Pengaturan HP › Aksesibilitas. -->
+        <service
+            android:name=".guard.GuardService"
+            android:exported="true"
+            android:label="@string/guard_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/guard_accessibility" />
+        </service>
+
+        <!-- v2.1: alarm timer fokus & timer jalan kaki selesai. -->
+        <receiver
+            android:name=".guard.FocusReceiver"
+            android:exported="false" />
 
         <!-- Penerima alarm pengingat + aksi snooze dari notifikasi. -->
         <receiver

@@ -22,7 +22,9 @@ object Backup20 {
         val vault: VaultMeta? = null,
         val hasJournal: Boolean = false,
         val hasHabits: Boolean = false,
-        val hasSecret: Boolean = false
+        val hasSecret: Boolean = false,
+        /** v2.1: pelajaran, tugas, fokus, hari bersih. */
+        val v21: Backup21.Data = Backup21.Data()
     )
 
     /** Rekaman suara di backup: data baris + isi audio (base64). */
@@ -70,6 +72,7 @@ object Backup20 {
         extras.vault?.let { v ->
             root.put("secretVault", JSONObject().put("salt", v.saltHex).put("verifier", v.verifier).put("iterations", v.iterations))
         }
+        Backup21.put(root, extras.v21)
     }
 
     fun voiceMeta(v: VoiceNote): JSONObject = JSONObject()
@@ -159,7 +162,8 @@ object Backup20 {
             hasJournal = journalArray != null,
             hasHabits = habitsArray != null,
             // Catatan rahasia tanpa data brankas tidak bisa dibuka, jadi tidak dipulihkan.
-            hasSecret = secretArray != null && vault != null
+            hasSecret = secretArray != null && vault != null,
+            v21 = Backup21.parse(root)
         )
     }
 

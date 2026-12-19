@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.WbSunny
@@ -112,7 +114,8 @@ fun TodayScreen(
     onOpenReminder: (Reminder) -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenFinance: () -> Unit,
-    onOpenSelf: (Int) -> Unit
+    onOpenSelf: (Int) -> Unit,
+    onOpenStudy: (Int) -> Unit = {}
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -246,6 +249,9 @@ fun TodayScreen(
                 }
             }
         }
+
+        // ---------------- Belajar (v2.1)
+        item(key = "study") { TodayStudyCard(vm, now, onOpenStudy) }
 
         // ---------------- Kebiasaan
         item(key = "habits") {
@@ -681,3 +687,64 @@ fun QuickPreviewSheet(
 @Composable
 private fun Modifier.horizontalScrollSafe(): Modifier =
     this.then(Modifier.horizontalScroll(rememberScrollState()))
+
+/** v2.1: kartu Belajar di Hari ini: timer fokus, jam pelajaran hari ini, tugas terdekat. */
+@Composable
+private fun TodayStudyCard(vm: TodayViewModel, now: Long, onOpenStudy: (Int) -> Unit) {
+    val c = Ios.colors
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val subjects by vm.subjects.collectAsStateWithLifecycle()
+    val slots by vm.classSlots.collectAsStateWithLifecycle()
+    val tasks by vm.schoolTasks.collectAsStateWithLifecycle()
+    val version by vm.guardVersion.collectAsStateWithLifecycle()
+    val focusEnd = remember(version, now) { com.notara.app.guard.GuardPrefs.focusEndAt(context) }
+    val today = com.notara.app.data.StudyMath.dayOfWeek(now)
+    val todaySlots = remember(slots, today) { com.notara.app.data.StudyMath.slotsOn(slots, today) }
+    val states = remember(todaySlots, now) {
+        com.notara.app.data.StudyMath.todayStates(todaySlots, com.notara.app.data.StudyMath.minuteOfDay(now)).toMap()
+    }
+    val dueTasks = remember(tasks, now) { com.notara.app.data.StudyMath.forToday(tasks, now) }
+    IosSection(header = "Belajar") {
+        IosRow(
+            title = if (focusEnd > now) "Lagi fokus" else "Timer fokus",
+            subtitle = if (focusEnd > now) "Selesai pukul ${Fmt.time(focusEnd)}" else "Kunci aplikasi pengganggu selama belajar",
+            icon = Icons.Filled.Timer,
+            iconColor = c.accent,
+            chevron = true,
+            onClick = { onOpenStudy(0) }
+        )
+        if (todaySlots.isNotEmpty()) {
+            todaySlots.take(8).forEach { s ->
+                SectionDivider(16.dp)
+                SlotLine(s, subjects.firstOrNull { it.id == s.subjectId }, states[s]) { onOpenStudy(1) }
+            }
+        }
+        dueTasks.forEach { t ->
+            SectionDivider(52.dp)
+            TaskLine(t, subjects.firstOrNull { it.id == t.subjectId }, now, onToggle = {
+                haptics.success(); vm.completeTask(t)
+            }) { onOpenStudy(2) }
+        }
+        if (subjects.isEmpty() && tasks.isEmpty()) {
+            SectionDivider(56.dp)
+            IosRow(
+                title = "Jadwal & tugas",
+                subtitle = "Isi jadwal pelajaran dan PR-mu",
+                icon = Icons.Filled.School,
+                iconColor = c.indigo,
+                chevron = true,
+                onClick = { onOpenStudy(1) }
+            )
+        } else if (dueTasks.isEmpty() && todaySlots.isEmpty()) {
+            SectionDivider(56.dp)
+            IosRow(
+                title = "Tidak ada pelajaran & tugas mendesak",
+                icon = Icons.Filled.School,
+                iconColor = c.indigo,
+                chevron = true,
+                onClick = { onOpenStudy(2) }
+            )
+        }
+    }
+}

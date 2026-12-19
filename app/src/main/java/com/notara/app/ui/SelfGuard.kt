@@ -1,0 +1,545 @@
+package com.notara.app.ui
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.notara.app.data.BlockMatcher
+import com.notara.app.data.CalendarMath
+import com.notara.app.data.CleanMath
+import com.notara.app.guard.BlockList
+import com.notara.app.guard.FocusController
+import com.notara.app.guard.GuardActivity
+import com.notara.app.guard.GuardPrefs
+import com.notara.app.ui.ios.IosActionRow
+import com.notara.app.ui.ios.IosAlert
+import com.notara.app.ui.ios.IosFilledButton
+import com.notara.app.ui.ios.IosRow
+import com.notara.app.ui.ios.IosSection
+import com.notara.app.ui.ios.IosSegmented
+import com.notara.app.ui.ios.IosSwitch
+import com.notara.app.ui.ios.InSheet
+import com.notara.app.ui.ios.MonthDatePicker
+import com.notara.app.ui.ios.SectionDivider
+import com.notara.app.ui.ios.SectionFooter
+import com.notara.app.ui.ios.SheetHeader
+import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.ios.rememberHaptics
+import kotlinx.coroutines.delay
+
+/**
+ * v2.1: Diri › Jaga diri: hitungan hari bersih, tombol "lagi kepengen",
+ * alasan berhenti, dan pemblokir konten dewasa (jalan di HP).
+ */
+@Composable
+fun SelfGuardSection(onOpenStudy: () -> Unit) {
+    val vm: GuardViewModel = viewModel()
+    val c = Ios.colors
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val events by vm.cleanEvents.collectAsStateWithLifecycle()
+    val reasonsRow by vm.reasons.collectAsStateWithLifecycle()
+    val version by vm.guardVersion.collectAsStateWithLifecycle()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { now = System.currentTimeMillis() }
+    val status = remember(events, now) { CleanMath.status(events, now) }
+    var urgeOpen by remember { mutableStateOf(false) }
+    var confirmReset by remember { mutableStateOf(false) }
+    var pickStart by remember { mutableStateOf(false) }
+
+    // ---------------- Hari bersih
+    IosSection {
+        Column(Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!status.started) {
+                Text("Hari bersih", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.label)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Hitung berapa hari kamu bertahan. Rekor terpanjangmu ikut tersimpan.",
+                    fontSize = 15.sp, color = c.secondaryLabel, textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(16.dp))
+                IosFilledButton("Mulai hari ini", Modifier.fillMaxWidth()) { haptics.success(); vm.start() }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Sudah bersih sejak beberapa hari lalu?",
+                    fontSize = 15.sp, color = c.accent,
+                    modifier = Modifier.clip(CircleShape).bounceClick { pickStart = true }.padding(10.dp)
+                )
+            } else {
+                Text("${status.days}", fontSize = 76.sp, fontWeight = FontWeight.Bold, color = c.green)
+                Text("hari bersih", fontSize = 17.sp, color = c.secondaryLabel)
+                Spacer(Modifier.height(14.dp))
+                status.nextMilestone?.let { next ->
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(c.fill)) {
+                        Box(Modifier.fillMaxWidth(CleanMath.progress(status)).height(8.dp).clip(CircleShape).background(c.green))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text("Target berikutnya $next hari (${next - status.days} lagi)", fontSize = 13.sp, color = c.secondaryLabel)
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    MiniStat("${status.best}", "rekor hari")
+                    MiniStat("${status.urgesThisRun}", "kali menahan")
+                    MiniStat(Fmt.dayMonth(status.since), "mulai")
+                }
+            }
+        }
+    }
+    if (status.started || events.isNotEmpty()) {
+        IosFilledButton(
+            "Lagi kepengen",
+            color = c.orange,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp).fillMaxWidth()
+        ) { haptics.tap(); urgeOpen = true }
+        SectionFooter(
+            if (status.urgesToday > 0) "Hari ini kamu sudah menahan ${status.urgesToday} kali. Itu kemenangan." else
+                "Tekan saat rasa itu datang. Biasanya reda dalam 10-15 menit kalau dialihkan."
+        )
+    }
+
+    // ---------------- Alasan
+    ReasonsEditor(reasonsRow?.text.orEmpty(), onSave = { vm.saveReasons(it) })
+
+    // ---------------- Pemblokir
+    BlockerSection(vm, version)
+
+    if (status.started) {
+        IosSection(footer = "Rekor dan hitungan sebelumnya tetap tersimpan.") {
+            IosActionRow("Mulai lagi dari 0", color = c.red, centered = true) { confirmReset = true }
+        }
+    }
+
+    if (urgeOpen) {
+        UrgeSheet(
+            reasons = reasonsRow?.text.orEmpty(),
+            onDismiss = { urgeOpen = false },
+            onChoose = { note ->
+                vm.urge(note)
+                when (note) {
+                    "pushup" -> context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_PUSHUP, target = 20))
+                    "napas" -> context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_BREATH))
+                    "jalan" -> {
+                        FocusController.startWalk(context, 10)
+                        Toast.makeText(context, "Taruh HP, jalan dulu 10 menit. Nanti Notara kabari.", Toast.LENGTH_LONG).show()
+                    }
+                    "fokus" -> onOpenStudy()
+                }
+                if (note != "alasan") urgeOpen = false
+            }
+        )
+    }
+    if (confirmReset) {
+        IosAlert(
+            title = "Mulai lagi dari 0?",
+            message = "Tidak apa-apa, yang penting kamu mulai lagi. Rekor ${status.best} hari tetap tersimpan.",
+            confirmText = "Mulai lagi",
+            destructive = true,
+            onConfirm = { vm.reset() },
+            onDismiss = { confirmReset = false }
+        )
+    }
+    if (pickStart) {
+        StartDateSheet(onDismiss = { pickStart = false }, onPick = { day -> vm.startAt(day); pickStart = false })
+    }
+}
+
+@Composable
+private fun MiniStat(value: String, label: String) {
+    val c = Ios.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+        Text(label, fontSize = 12.sp, color = c.secondaryLabel)
+    }
+}
+
+@Composable
+private fun ReasonsEditor(saved: String, onSave: (String) -> Unit) {
+    val c = Ios.colors
+    androidx.compose.runtime.key(saved.isEmpty()) {
+        var text by rememberSaveable { mutableStateOf(saved) }
+        var dirty by remember { mutableStateOf(false) }
+        LaunchedEffect(saved) { if (!dirty && saved != text) text = saved }
+        val latest by rememberUpdatedState(text)
+        LaunchedEffect(text) {
+            if (!dirty) return@LaunchedEffect
+            delay(1_000)
+            onSave(latest); dirty = false
+        }
+        DisposableEffect(Unit) { onDispose { if (dirty) onSave(latest) } }
+        IosSection(header = "Alasanku berhenti", footer = "Baca lagi saat lagi kepengen. Tersimpan terenkripsi di HP ini.") {
+            Box(Modifier.fillMaxWidth().heightIn(min = 110.dp).padding(16.dp)) {
+                if (text.isEmpty()) Text("Mis. biar fokus sekolah, biar lebih percaya diri, buat orang yang aku sayang…", fontSize = 17.sp, color = c.tertiaryLabel)
+                BasicTextField(
+                    value = text,
+                    onValueChange = { text = it.take(5_000); dirty = true },
+                    textStyle = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, color = c.label),
+                    cursorBrush = SolidColor(c.accent),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UrgeSheet(reasons: String, onDismiss: () -> Unit, onChoose: (String) -> Unit) {
+    val c = Ios.colors
+    var showReasons by remember { mutableStateOf(false) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = if (c.dark) c.cell else c.groupedBackground
+    ) {
+        InSheet {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+                SheetHeader(title = "Lagi kepengen", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
+                Text(
+                    "Wajar kok. Rasa ini datang lalu pergi. Pilih satu cara buat mengalihkannya:",
+                    fontSize = 16.sp, color = c.label, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+                )
+                IosSection {
+                    IosRow("Push up 20 kali", subtitle = "Dihitung kamera atau sensor", icon = Icons.Filled.FitnessCenter, iconColor = c.orange, chevron = true) { onChoose("pushup") }
+                    SectionDivider(56.dp)
+                    IosRow("Tarik napas 1 menit", icon = Icons.Filled.Spa, iconColor = c.teal, chevron = true) { onChoose("napas") }
+                    SectionDivider(56.dp)
+                    IosRow("Jalan kaki 10 menit", subtitle = "Notara kabari saat selesai", icon = Icons.AutoMirrored.Filled.DirectionsWalk, iconColor = c.green, chevron = true) { onChoose("jalan") }
+                    SectionDivider(56.dp)
+                    IosRow("Mulai fokus belajar", icon = Icons.Filled.Timer, iconColor = c.accent, chevron = true) { onChoose("fokus") }
+                    SectionDivider(56.dp)
+                    IosRow("Baca alasanku", icon = Icons.AutoMirrored.Filled.MenuBook, iconColor = c.blue) {
+                        if (!showReasons) onChoose("alasan")
+                        showReasons = true
+                    }
+                }
+                if (showReasons) {
+                    IosSection(header = "Alasanku") {
+                        Text(
+                            reasons.ifBlank { "Belum ada. Tulis alasanmu di bagian Jaga diri, biar bisa dibaca di saat seperti ini." },
+                            fontSize = 17.sp, lineHeight = 24.sp, color = if (reasons.isBlank()) c.secondaryLabel else c.label,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StartDateSheet(onDismiss: () -> Unit, onPick: (Long) -> Unit) {
+    val c = Ios.colors
+    var day by remember { mutableLongStateOf(CalendarMath.startOfDay(System.currentTimeMillis())) }
+    val today = CalendarMath.startOfDay(System.currentTimeMillis())
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = if (c.dark) c.cell else c.groupedBackground
+    ) {
+        InSheet {
+            Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
+                SheetHeader(title = "Bersih sejak", confirmText = "Mulai", onCancel = onDismiss, onConfirm = {
+                    // Siang hari itu, supaya tidak bergeser bila jam HP berubah.
+                    onPick(day.coerceAtMost(today) + 12 * 60 * 60_000L)
+                })
+                IosSection(footer = "Pilih hari pertama kamu bersih. Tanggal setelah hari ini diabaikan.") {
+                    MonthDatePicker(selectedDay = day, onSelect = { day = it.coerceAtMost(today) })
+                }
+            }
+        }
+    }
+}
+
+// ================================================================== Pemblokir
+
+@Composable
+private fun BlockerSection(vm: GuardViewModel, version: Int) {
+    val c = Ios.colors
+    val context = LocalContext.current
+    val serviceOn = rememberGuardServiceEnabled()
+    val on = remember(version) { GuardPrefs.blockerOn(context) }
+    val blockedCount = remember(version) { GuardPrefs.blockedCount(context) }
+    val sites = remember(version) { GuardPrefs.extraSites(context) }
+    val words = remember(version) { GuardPrefs.extraWords(context) }
+    val blockedApps = remember(version) { GuardPrefs.blockedApps(context) }
+    val focusActive = remember(version) { GuardPrefs.focusActive(context) }
+    val listSize = remember(version) { BlockList.size(context) }
+    val appsList by vm.apps.collectAsStateWithLifecycle()
+    var editList by remember { mutableIntStateOf(0) } // 1 situs, 2 kata
+    var pickApps by remember { mutableStateOf(false) }
+    var pinFlow by remember { mutableStateOf(false) }
+    val locked = on || focusActive
+
+    IosSection(
+        header = "Pemblokir konten dewasa",
+        footer = if (on) "Mematikan pemblokir butuh push up atau PIN kontrol. Izin Aksesibilitas tetap bisa kamu matikan dari Pengaturan HP, jadi ini alat bantu disiplin, bukan kunci mutlak."
+        else "Menutup situs dewasa dan pencarian sejenis di browser (Chrome, Firefox, Samsung Internet, dll.) serta kolom cari Google dan YouTube. Semua dicek di HP, tanpa server."
+    ) {
+        IosRow(
+            "Pemblokir", subtitle = if (on) "Menyala · $blockedCount kali memblokir" else "Mati",
+            icon = Icons.Filled.Shield, iconColor = c.indigo,
+            trailing = {
+                IosSwitch(on, { want ->
+                    if (want) {
+                        GuardPrefs.setBlockerOn(context, true)
+                        if (!serviceOn) Toast.makeText(context, "Nyalakan juga izin Aksesibilitas Notara di bawah", Toast.LENGTH_LONG).show()
+                    } else {
+                        context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_UNLOCK, GuardActivity.ACTION_BLOCKER_OFF))
+                    }
+                })
+            }
+        )
+        if (on && !serviceOn) {
+            SectionDivider(56.dp)
+            GuardServiceRow("Pemblokir belum bisa bekerja tanpa izin ini")
+        }
+        SectionDivider(56.dp)
+        IosRow("Situs tambahan", value = if (sites.isEmpty()) "$listSize bawaan" else "${sites.size} + bawaan", icon = Icons.Filled.Language, iconColor = c.blue, chevron = true) { editList = 1 }
+        SectionDivider(56.dp)
+        IosRow("Kata pencarian tambahan", value = "${words.size}", icon = Icons.Filled.TextFields, iconColor = c.teal, chevron = true) { editList = 2 }
+        SectionDivider(56.dp)
+        IosRow("Aplikasi yang selalu dikunci", value = "${blockedApps.size}", icon = Icons.Filled.Apps, iconColor = c.orange, chevron = true) {
+            vm.loadApps(); pickApps = true
+        }
+    }
+    if (!on && !serviceOn) {
+        SectionFooter("Bila tombol izin Aksesibilitas abu-abu: buka Info aplikasi Notara › titik tiga di pojok › Izinkan setelan terbatas, lalu coba lagi.")
+    }
+
+    // ---------------- Cara membuka
+    val method = remember(version) { GuardPrefs.unlockMethod(context) }
+    val target = remember(version) { GuardPrefs.pushupTarget(context) }
+    val hasPin = remember(version) { GuardPrefs.hasControlPin(context) }
+    IosSection(
+        header = "Cara membuka kunci",
+        footer = if (locked) "Terkunci selama pemblokir menyala atau fokus berjalan. Matikan dulu untuk mengubah."
+        else "Dipakai untuk mematikan pemblokir dan mengakhiri fokus ketat lebih cepat. PIN bisa dipegang orang tua atau teman."
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            IosSegmented(
+                options = listOf("Push up", "PIN", "Salah satu"),
+                selected = when (method) { GuardPrefs.UNLOCK_PIN -> 1; GuardPrefs.UNLOCK_EITHER -> 2; else -> 0 },
+                onSelect = { i ->
+                    if (locked) return@IosSegmented
+                    val m = listOf(GuardPrefs.UNLOCK_PUSHUP, GuardPrefs.UNLOCK_PIN, GuardPrefs.UNLOCK_EITHER)[i]
+                    if (m != GuardPrefs.UNLOCK_PUSHUP && !hasPin) pinFlow = true
+                    GuardPrefs.setUnlockMethod(context, m)
+                }
+            )
+        }
+        SectionDivider()
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.FitnessCenter, null, tint = c.orange, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(12.dp))
+            Text("Jumlah push up", fontSize = 17.sp, color = c.label, modifier = Modifier.weight(1f))
+            StepButton(Icons.Filled.Remove, enabled = !locked && target > 5) { GuardPrefs.setPushupTarget(context, target - 5) }
+            Text("$target", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label, modifier = Modifier.width(44.dp), textAlign = TextAlign.Center)
+            StepButton(Icons.Filled.Add, enabled = !locked) { GuardPrefs.setPushupTarget(context, target + 5) }
+        }
+        SectionDivider(56.dp)
+        IosRow(if (hasPin) "Ganti PIN kontrol" else "Atur PIN kontrol", icon = Icons.Filled.Key, iconColor = c.gray, chevron = true, enabled = !locked) {
+            pinFlow = true
+        }
+        SectionDivider(56.dp)
+        IosRow("Coba hitung push up", subtitle = "Latihan 5 kali, tidak membuka apa pun", icon = Icons.Filled.FitnessCenter, iconColor = c.green, chevron = true) {
+            context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_PUSHUP, target = 5))
+        }
+    }
+    SectionFooter("Lapisan tambahan opsional: Pengaturan HP › Koneksi/Jaringan › DNS pribadi, isi family.cloudflare-dns.com. Itu layanan Cloudflare (bukan Notara) yang ikut menyaring situs dewasa di semua aplikasi.")
+
+    if (editList != 0) {
+        WordListSheet(
+            title = if (editList == 1) "Situs tambahan" else "Kata tambahan",
+            placeholder = if (editList == 1) "contoh.com" else "kata atau frasa",
+            items = if (editList == 1) sites else words,
+            canRemove = !on,
+            normalize = { raw ->
+                if (editList == 1) BlockMatcher.normalizeHost(raw)?.takeIf { it.contains('.') }
+                else raw.trim().lowercase().takeIf { it.length >= 2 }
+            },
+            onDismiss = { editList = 0 },
+            onChange = { set -> if (editList == 1) GuardPrefs.setExtraSites(context, set) else GuardPrefs.setExtraWords(context, set) }
+        )
+    }
+    if (pickApps) {
+        AppPickerSheet(
+            title = "Selalu dikunci",
+            apps = appsList,
+            initial = blockedApps,
+            onLoad = { vm.loadApps() },
+            onDismiss = { pickApps = false },
+            onDone = { picked ->
+                // Saat pemblokir menyala, daftar hanya bisa ditambah.
+                GuardPrefs.setBlockedApps(context, if (on) blockedApps + picked else picked)
+                if (on && !picked.containsAll(blockedApps)) Toast.makeText(context, "Matikan pemblokir dulu untuk mengurangi daftar", Toast.LENGTH_LONG).show()
+                pickApps = false
+            },
+            footer = "ditutup selama pemblokir menyala"
+        )
+    }
+    if (pinFlow) {
+        ControlPinDialog(hasPin = hasPin, onDismiss = { pinFlow = false }, onSet = { pin ->
+            vm.setControlPin(pin) {
+                Toast.makeText(context, "PIN kontrol disimpan", Toast.LENGTH_SHORT).show()
+            }
+            pinFlow = false
+        })
+    }
+}
+
+@Composable
+private fun StepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    val c = Ios.colors
+    Box(
+        Modifier.size(34.dp).clip(CircleShape).background(c.fill).bounceClick(enabled = enabled, pressedScale = 0.85f, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, null, tint = if (enabled) c.accent else c.tertiaryLabel, modifier = Modifier.size(20.dp)) }
+}
+
+/** Buat/ganti PIN kontrol (ganti butuh PIN lama). */
+@Composable
+private fun ControlPinDialog(hasPin: Boolean, onDismiss: () -> Unit, onSet: (String) -> Unit) {
+    val c = Ios.colors
+    var verified by remember { mutableStateOf(!hasPin) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(c.groupedBackground).padding(vertical = 40.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (!verified) {
+                    ControlPinEntry("PIN kontrol lama", onResult = { ok -> if (ok) verified = true })
+                } else {
+                    ControlPinCreate(onDone = onSet)
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Batal", fontSize = 17.sp, color = c.accent,
+                    modifier = Modifier.clip(CircleShape).bounceClick(onClick = onDismiss).padding(horizontal = 16.dp, vertical = 10.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WordListSheet(
+    title: String,
+    placeholder: String,
+    items: Set<String>,
+    canRemove: Boolean,
+    normalize: (String) -> String?,
+    onDismiss: () -> Unit,
+    onChange: (Set<String>) -> Unit
+) {
+    val c = Ios.colors
+    var list by remember { mutableStateOf(items.sorted()) }
+    var input by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = if (c.dark) c.cell else c.groupedBackground
+    ) {
+        InSheet {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {
+                SheetHeader(title = title, cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
+                IosSection(footer = if (canRemove) "Ketuk × untuk menghapus." else "Saat pemblokir menyala, daftar hanya bisa ditambah.") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CellTextField(input, { input = it.take(80) }, placeholder, modifier = Modifier.weight(1f))
+                        Text(
+                            "Tambah", fontSize = 17.sp, color = c.accent, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(end = 12.dp).clip(CircleShape).bounceClick {
+                                val value = normalize(input)
+                                if (value == null) {
+                                    Toast.makeText(context, "Isinya belum benar", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    list = (list + value).distinct().sorted()
+                                    onChange(list.toSet())
+                                    input = ""
+                                }
+                            }.padding(8.dp)
+                        )
+                    }
+                    list.forEach { item ->
+                        SectionDivider()
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(item, fontSize = 17.sp, color = c.label, modifier = Modifier.weight(1f))
+                            if (canRemove) {
+                                Text(
+                                    "×", fontSize = 22.sp, color = c.red,
+                                    modifier = Modifier.clip(CircleShape).bounceClick {
+                                        list = list - item
+                                        onChange(list.toSet())
+                                    }.padding(horizontal = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

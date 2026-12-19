@@ -130,6 +130,8 @@ import com.notara.app.ui.TodayScreen
 import com.notara.app.ui.TodayViewModel
 import com.notara.app.ui.SelfScreen
 import com.notara.app.ui.SelfViewModel
+import com.notara.app.ui.StudyScreen
+import com.notara.app.ui.StudyViewModel
 import com.notara.app.ui.VaultScreen
 import com.notara.app.ui.VaultViewModel
 import com.notara.app.ui.SyncScreen
@@ -702,6 +704,31 @@ class MainActivity : FragmentActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        // v2.1: pemilih suara.
+        if (requestCode == REQUEST_RINGTONE) {
+            if (resultCode == RESULT_OK) {
+                @Suppress("DEPRECATION")
+                val picked = data?.getParcelableExtra<Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                // "Bawaan" dari pemilih = suara notifikasi HP.
+                val isDefault = picked == null || android.media.RingtoneManager.isDefault(picked)
+                deliverSound(if (isDefault) null else picked.toString())
+            } else pendingSoundTarget = null
+            return
+        }
+        if (requestCode == REQUEST_AUDIO_FILE) {
+            val source = data?.data
+            if (resultCode == RESULT_OK && source != null) {
+                val app = applicationContext
+                lifecycleScope.launch {
+                    val copied = withContext(Dispatchers.IO) { com.notara.app.sound.SoundStore.importFile(app, source) }
+                    if (copied == null) {
+                        pendingSoundTarget = null
+                        Toast.makeText(this@MainActivity, "File itu tidak bisa dipakai (maks 15 MB).", Toast.LENGTH_LONG).show()
+                    } else deliverSound(copied)
+                }
+            } else pendingSoundTarget = null
+            return
+        }
         // v1.8: scan struk & laporan bulanan.
         if (requestCode == REQUEST_RECEIPT_CAMERA) {
             val file = pendingReceiptFile?.let { java.io.File(it) }
@@ -781,6 +808,49 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    // ------------------------------------------------------------------ v2.1
+    // Pemilih suara: nada HP (pemilih sistem) atau file lagu sendiri. Hasilnya
+    // dikirim lewat SoundPickBus ke layar yang meminta ([pendingSoundTarget]).
+
+    private var pendingSoundTarget: String? = null
+
+    fun launchRingtonePicker(target: String, current: String?) {
+        pendingSoundTarget = target
+        val intent = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_NOTIFICATION or android.media.RingtoneManager.TYPE_ALARM or android.media.RingtoneManager.TYPE_RINGTONE)
+            putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Pilih suara")
+            putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            current?.takeIf { !it.startsWith("content://$FILE_AUTHORITY") }?.let {
+                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(it))
+            }
+        }
+        val ok = runCatching {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_RINGTONE)
+        }.isSuccess
+        if (!ok) Toast.makeText(this, "Pemilih nada tidak tersedia di HP ini. Coba pilih file lagu.", Toast.LENGTH_LONG).show()
+    }
+
+    fun launchAudioFilePicker(target: String) {
+        pendingSoundTarget = target
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+        }
+        val ok = runCatching {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_AUDIO_FILE)
+        }.isSuccess
+        if (!ok) Toast.makeText(this, "Pemilih file tidak tersedia", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun deliverSound(uri: String?) {
+        val target = pendingSoundTarget ?: return
+        pendingSoundTarget = null
+        com.notara.app.sound.SoundPickBus.result.value = com.notara.app.sound.SoundPick(target, uri)
+    }
+
     // v1.9: export/import dijalankan di ViewModel (tidak terputus saat layar diputar).
     private fun exportBackupTo(uri: Uri) = appViewModel.exportBackup(uri)
 
@@ -800,6 +870,9 @@ class MainActivity : FragmentActivity() {
         private const val REQUEST_EXPORT_REPORT = 1010
         // v2.0
         private const val REQUEST_RECORD_AUDIO = 1011
+        // v2.1: pemilih suara notifikasi.
+        private const val REQUEST_RINGTONE = 1013
+        private const val REQUEST_AUDIO_FILE = 1014
         private const val STATE_PHOTO_NOTE = "pending_photo_note"
         private const val STATE_CAMERA_FILE = "pending_camera_file"
         private const val STATE_RECEIPT_FILE = "pending_receipt_file"
@@ -815,6 +888,9 @@ class MainActivity : FragmentActivity() {
         const val SCREEN_SETTINGS = 4
         const val SCREEN_TODAY = 5
         const val SCREEN_SELF = 6
+        // v2.1: layar Belajar (timer fokus, jadwal, tugas) dan Diri › Jaga diri.
+        const val SCREEN_STUDY = 7
+        const val SCREEN_GUARD = 8
 
         /** Penanda galeri Notara sedang dipakai untuk scan struk (bukan id catatan). */
         const val RECEIPT_GALLERY = -1L
@@ -857,6 +933,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     val financeVm: FinanceViewModel = viewModel()
     val todayVm: TodayViewModel = viewModel()
     val selfVm: SelfViewModel = viewModel()
+    val studyVm: StudyViewModel = viewModel()
     val vaultVm: VaultViewModel = viewModel()
     val pendingFinance by financeVm.pendingCount.collectAsStateWithLifecycle()
     val vaultShortcut by vaultVm.shortcut.collectAsStateWithLifecycle()
@@ -866,6 +943,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var vaultOpen by rememberSaveable { mutableStateOf(false) }
     var syncOpen by rememberSaveable { mutableStateOf(false) }
+    // v2.1: layar Belajar menutupi tab (seperti Pengaturan).
+    var studyOpen by rememberSaveable { mutableStateOf(false) }
     // Layar Pengaturan lama (versi tab) disimpan di state 4: arahkan ke Pengaturan baru.
     if (tab == MainActivity.SCREEN_SETTINGS) {
         tab = MainActivity.SCREEN_TODAY
@@ -920,7 +999,18 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             syncOpen = false
             if (openTab == MainActivity.SCREEN_SETTINGS) {
                 settingsOpen = true
+            } else if (openTab == MainActivity.SCREEN_STUDY) {
+                settingsOpen = false
+                searchOpen = false
+                studyOpen = true
+            } else if (openTab == MainActivity.SCREEN_GUARD) {
+                settingsOpen = false
+                studyOpen = false
+                searchOpen = false
+                selfVm.section.value = 2
+                tab = MainActivity.SCREEN_SELF
             } else {
+                studyOpen = false
                 settingsOpen = false
                 tab = if (openTab in TabScreens) openTab else MainActivity.SCREEN_TODAY
             }
@@ -1078,7 +1168,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                             MainActivity.SCREEN_SELF -> SelfScreen(
                                 vm = selfVm,
                                 bottomPadding = contentBottom,
-                                onOpenSettings = { settingsOpen = true }
+                                onOpenSettings = { settingsOpen = true },
+                                onOpenStudy = { studyVm.section.value = 0; studyOpen = true }
                             )
                             else -> TodayScreen(
                                 vm = todayVm,
@@ -1099,6 +1190,10 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onOpenSelf = { section ->
                                     selfVm.section.value = section
                                     tab = MainActivity.SCREEN_SELF
+                                },
+                                onOpenStudy = { section ->
+                                    studyVm.section.value = section
+                                    studyOpen = true
                                 }
                             )
                         }
@@ -1145,6 +1240,16 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                             onOpenVault = { vaultOpen = true },
                             onOpenSync = { syncOpen = true }
                         )
+                    }
+                }
+                // v2.1: Belajar (timer fokus, jadwal, tugas).
+                AnimatedVisibility(
+                    visible = studyOpen,
+                    enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
+                    exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220))
+                ) {
+                    holder.SaveableStateProvider("study") {
+                        StudyScreen(vm = studyVm, bottomPadding = navBottom, onClose = { studyOpen = false })
                     }
                 }
                 AnimatedVisibility(

@@ -109,12 +109,36 @@ class MigrationSchemaTest {
     }
 
     @Test
+    fun migration6to7MatchesRoomSchema() {
+        val database = currentSchema() ?: return
+        val all = capture(Migrations.MIGRATION_6_7).map(::norm)
+        val alter = all.filter { it.startsWith("ALTER TABLE") }
+        assertEquals(listOf("ALTER TABLE `reminders` ADD COLUMN `soundUri` TEXT"), alter)
+        val actual = all - alter.toSet()
+        val expected = expectedSql(
+            database,
+            listOf("subjects", "class_slots", "school_tasks", "focus_sessions", "clean_events", "self_texts")
+        )
+        assertEquals(expected.size, actual.size)
+        assertEquals(expected, actual.toSet())
+        // Kolom baru di tabel pengingat: TEXT, boleh kosong, tanpa nilai bawaan.
+        val entities = database.getJSONArray("entities")
+        val reminders = (0 until entities.length()).map { entities.getJSONObject(it) }
+            .first { it.getString("tableName") == "reminders" }
+        val fields = reminders.getJSONArray("fields")
+        val sound = (0 until fields.length()).map { fields.getJSONObject(it) }.first { it.getString("columnName") == "soundUri" }
+        assertEquals("TEXT", sound.getString("affinity"))
+        assertEquals(false, sound.getBoolean("notNull"))
+        assertTrue(!sound.has("defaultValue"))
+    }
+
+    @Test
     fun migrationsChainToCurrentVersion() {
         val versions = Migrations.ALL.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6), versions)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7), versions)
     }
 
     private companion object {
-        const val CURRENT_VERSION = 6
+        const val CURRENT_VERSION = 7
     }
 }
