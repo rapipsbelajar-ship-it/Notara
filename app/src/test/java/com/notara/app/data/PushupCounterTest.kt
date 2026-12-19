@@ -125,12 +125,12 @@ class PushupCounterTest {
 
     @Test
     fun bentTopCountsOnLooseOnly() {
-        // HP di depan: siku tampak tidak pernah lurus (atas 135°), bawah 105°.
+        // HP di depan: siku tampak tidak pernah lurus (atas 135°), bawah 100°.
         fun run(s: PoseRepCounter.Sensitivity): Int {
             val c = PoseRepCounter(s)
             var t = 0L
             repeat(4) {
-                listOf(135.0, 132.0, 120.0, 110.0, 105.0, 108.0, 120.0, 133.0, 135.0, 135.0).forEach { a ->
+                listOf(135.0, 132.0, 120.0, 108.0, 100.0, 102.0, 118.0, 133.0, 135.0, 135.0).forEach { a ->
                     val drop = (135.0 - a) * 1.5
                     c.feed(PoseFrame(a, 300.0, 400.0 + drop, 100.0, null, 330.0, 380.0 + drop), t); t += 100
                 }

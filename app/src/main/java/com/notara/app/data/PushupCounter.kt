@@ -139,7 +139,8 @@ class PoseRepCounter(var sensitivity: Sensitivity = Sensitivity.NORMAL) {
                 // Lengan (hampir) lurus lagi. Turun sedikit lalu naik = kurang dalam.
                 if (dipMin < 900 && dipMin > downLine && top - dipMin >= s.minDrop * 0.55) reject(Rejection.SHALLOW)
                 dipMin = 999.0
-                rememberTop(frame, angle)
+                // Posisi bahu "atas" hanya diambil bila sudut mentah juga lurus (penghalus tertinggal 1 frame).
+                rememberTop(frame, angle, updatePosition = raw != null && raw >= top - 12)
                 return false
             }
             if (angle <= downLine) startDown(timeMs, frame)
@@ -177,7 +178,7 @@ class PoseRepCounter(var sensitivity: Sensitivity = Sensitivity.NORMAL) {
             timeMs - downSince < MIN_DOWN_MS || timeMs - lastRep < MIN_REP_MS -> { reject(Rejection.TOO_FAST); false }
             else -> bodyMoved()
         }
-        if (angle != null) rememberTop(frame, angle)
+        if (angle != null) rememberTop(frame, angle, updatePosition = raw != null && raw >= topAngle - 12)
         if (ok) {
             lastRep = timeMs
             count++
@@ -226,12 +227,14 @@ class PoseRepCounter(var sensitivity: Sensitivity = Sensitivity.NORMAL) {
     private fun currentSpan(f: PoseFrame): Double? =
         if (f.shoulderSpan != null && !topSpan.isNaN() && topSpan > 0) f.shoulderSpan / topSpan else null
 
-    private fun rememberTop(f: PoseFrame, angle: Double) {
+    private fun rememberTop(f: PoseFrame, angle: Double, updatePosition: Boolean = true) {
         // Sudut atas = siku terlurus yang pernah terlihat, turun pelan bila posisi HP berubah.
         topAngle = when {
             topAngle.isNaN() || angle > topAngle -> angle
             else -> topAngle + (angle - topAngle) * 0.05
         }
+        // Posisi pertama selalu disimpan agar ada patokan.
+        if (!updatePosition && !topY.isNaN()) return
         if (f.shoulderX != null && f.shoulderY != null) {
             topX = f.shoulderX
             topY = f.shoulderY
