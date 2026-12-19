@@ -93,6 +93,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.notara.app.data.NotaraRepository
+import com.notara.app.data.BackupCrypto
+import com.notara.app.data.NoteAttachment
+import com.notara.app.finance.FinanceNotifications
+import com.notara.app.media.AttachmentStore
+import com.notara.app.ui.EncryptedImportDialog
 import com.notara.app.data.Preferences
 import com.notara.app.ui.AppViewModel
 import com.notara.app.ui.CalendarScreen
@@ -139,6 +144,11 @@ class MainActivity : FragmentActivity() {
         // Pasang FLAG_SECURE sebelum frame pertama agar layar kunci pun tidak
         // sempat terekam di daftar aplikasi terbaru.
         applySecureFlag(runCatching { Preferences(this).hasPin }.getOrDefault(false))
+        savedInstanceState?.let {
+            pendingPhotoNoteId = it.getLong(STATE_PHOTO_NOTE, 0L)
+            pendingCameraFile = it.getString(STATE_CAMERA_FILE)
+        }
+        handleOpenTab(intent)
 
         setContent {
             val vm = appViewModel
@@ -170,6 +180,115 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         appViewModel.onAppForeground()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleOpenTab(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putLong(STATE_PHOTO_NOTE, pendingPhotoNoteId)
+        pendingCameraFile?.let { outState.putString(STATE_CAMERA_FILE, it) }
+    }
+
+    /** v1.6: notifikasi keuangan/backup membuka tab tertentu. */
+    private fun handleOpenTab(intent: Intent?) {
+        val tab = intent?.getIntExtra(FinanceNotifications.EXTRA_OPEN_TAB, -1) ?: -1
+        if (tab >= 0) {
+            appViewModel.openTabRequest.value = tab
+            intent?.removeExtra(FinanceNotifications.EXTRA_OPEN_TAB)
+        }
+    }
+
+    // ------------------------------------------------------------------ v1.6
+    // Pemilih folder backup, foto galeri, dan kamera: tetap mekanisme klasik
+    // startActivityForResult dengan requestCode kecil (lihat catatan di bawah).
+
+    /** Catatan yang sedang menunggu foto (bertahan bila activity dibuat ulang). */
+    private var pendingPhotoNoteId: Long = 0L
+    private var pendingCameraFile: String? = null
+
+    /** Pilih folder tujuan backup otomatis. */
+    fun launchPickBackupFolder() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+        }
+        val ok = runCatching {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_BACKUP_FOLDER)
+        }.isSuccess
+        if (!ok) Toast.makeText(this, "Pemilih folder tidak tersedia di HP ini", Toast.LENGTH_LONG).show()
+    }
+
+    /** Pilih foto dari galeri untuk catatan [noteId]. */
+    fun launchPickImage(noteId: Long) {
+        if (noteId == 0L) return
+        pendingPhotoNoteId = noteId
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        val ok = runCatching {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent.createChooser(intent, "Pilih foto"), REQUEST_PICK_IMAGE)
+        }.isSuccess
+        if (!ok) Toast.makeText(this, "Galeri tidak tersedia", Toast.LENGTH_SHORT).show()
+    }
+
+    /** Ambil foto dengan kamera untuk catatan [noteId] (lewat aplikasi kamera HP). */
+    fun launchCamera(noteId: Long) {
+        if (noteId == 0L) return
+        val ok = runCatching {
+            val dir = java.io.File(cacheDir, "camera").apply { mkdirs() }
+            val file = java.io.File(dir, "IMG_${System.currentTimeMillis()}.jpg")
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, FILE_AUTHORITY, file)
+            val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            pendingPhotoNoteId = noteId
+            pendingCameraFile = file.absolutePath
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_TAKE_PHOTO)
+        }.isSuccess
+        if (!ok) Toast.makeText(this, "Aplikasi kamera tidak tersedia", Toast.LENGTH_SHORT).show()
+    }
+
+    /** Bagikan foto lampiran (salinan sementara, dihapus otomatis setelah 1 jam). */
+    fun shareAttachment(attachment: NoteAttachment) {
+        lifecycleScope.launch {
+            val ok = runCatching {
+                val file = withContext(Dispatchers.IO) { AttachmentStore.exportForShare(this@MainActivity, attachment.fileName) }
+                val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, FILE_AUTHORITY, file)
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "image/jpeg"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(send, "Bagikan foto"))
+            }.onFailure { CrashReporter.logError(this@MainActivity, "Bagikan foto gagal", it) }.isSuccess
+            if (!ok) Toast.makeText(this@MainActivity, "Foto gagal dibagikan", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun addPhoto(noteId: Long, uri: Uri, tempFile: String?) {
+        val repo = NotaraRepository.get(this)
+        lifecycleScope.launch {
+            val ok = runCatching { repo.addAttachment(noteId, uri) }
+                .onFailure { CrashReporter.logError(this@MainActivity, "Tambah foto gagal", it) }
+                .isSuccess
+            tempFile?.let { withContext(Dispatchers.IO) { runCatching { java.io.File(it).delete() } } }
+            Toast.makeText(
+                this@MainActivity,
+                if (ok) "Foto ditambahkan" else "Foto gagal ditambahkan",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     override fun onStop() {
@@ -281,11 +400,41 @@ class MainActivity : FragmentActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_TAKE_PHOTO) {
+            val path = pendingCameraFile
+            val noteId = pendingPhotoNoteId
+            pendingCameraFile = null
+            val file = path?.let { java.io.File(it) }
+            if (resultCode == RESULT_OK && file != null && file.exists() && file.length() > 0 && noteId != 0L) {
+                addPhoto(noteId, Uri.fromFile(file), file.absolutePath)
+            } else {
+                file?.delete()
+            }
+            return
+        }
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         when (requestCode) {
             REQUEST_EXPORT_DOCUMENT -> exportBackupTo(uri)
             REQUEST_IMPORT_DOCUMENT -> importBackupFrom(uri)
+            REQUEST_BACKUP_FOLDER -> {
+                val ok = runCatching {
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                }.onFailure { CrashReporter.logError(this, "Izin folder backup ditolak", it) }.isSuccess
+                if (ok) {
+                    appViewModel.setBackupFolder(uri)
+                    Toast.makeText(this, "Folder backup dipilih", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "Folder itu tidak bisa dipakai. Coba folder lain.", Toast.LENGTH_LONG).show()
+                }
+            }
+            REQUEST_PICK_IMAGE -> {
+                val noteId = pendingPhotoNoteId
+                if (noteId != 0L) addPhoto(noteId, uri, null)
+            }
         }
     }
 
@@ -315,20 +464,22 @@ class MainActivity : FragmentActivity() {
         val repo = NotaraRepository.get(this)
         lifecycleScope.launch {
             val message = runCatching {
-                val text = withContext(Dispatchers.IO) {
-                    contentResolver.openInputStream(uri)
-                        ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                val bytes = withContext(Dispatchers.IO) {
+                    contentResolver.openInputStream(uri)?.use { it.readBytes() }
                         ?: error("File tidak bisa dibaca")
                 }
-                val parsed = repo.importJson(text)
-                "Import berhasil: ${parsed.notes.size} catatan, ${parsed.reminders.size} pengingat, " +
-                    "${parsed.events.size} acara" +
-                    (if (parsed.hasFinance) ", ${parsed.finance.size} transaksi" else "")
+                // v1.6: file backup terenkripsi (.ntbak) minta kata sandi dulu.
+                if (BackupCrypto.isEncryptedBackup(bytes)) {
+                    appViewModel.offerEncryptedImport(bytes)
+                    return@runCatching null
+                }
+                val parsed = repo.importJson(String(bytes, Charsets.UTF_8))
+                com.notara.app.ui.importSummary(parsed)
             }.getOrElse {
                 CrashReporter.logError(this@MainActivity, "Import backup gagal", it)
                 "Import gagal: file backup tidak valid"
             }
-            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+            if (message != null) Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -337,6 +488,12 @@ class MainActivity : FragmentActivity() {
         private const val REQUEST_NOTIFICATION_PERMISSION = 1001
         private const val REQUEST_EXPORT_DOCUMENT = 1002
         private const val REQUEST_IMPORT_DOCUMENT = 1003
+        private const val REQUEST_BACKUP_FOLDER = 1004
+        private const val REQUEST_PICK_IMAGE = 1005
+        private const val REQUEST_TAKE_PHOTO = 1006
+        private const val STATE_PHOTO_NOTE = "pending_photo_note"
+        private const val STATE_CAMERA_FILE = "pending_camera_file"
+        const val FILE_AUTHORITY = "com.notara.app.fileprovider"
     }
 }
 
@@ -393,6 +550,16 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             // Tunda sebentar agar UI tampil dulu sebelum dialog izin muncul.
             delay(1_000)
             activity.requestNotificationPermissionIfNeeded()
+        }
+    }
+
+    // v1.6: notifikasi keuangan/backup meminta tab tertentu.
+    val openTab by vm.openTabRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(openTab) {
+        if (openTab >= 0) {
+            noteRoute = null
+            tab = openTab.coerceIn(0, Tabs.size - 1)
+            vm.openTabRequest.value = -1
         }
     }
 
@@ -455,7 +622,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 vm = vm,
                                 bottomPadding = contentBottom,
                                 onExport = { activity.launchExportDocument() },
-                                onImport = { activity.launchImportDocument() }
+                                onImport = { activity.launchImportDocument() },
+                                onPickBackupFolder = { activity.launchPickBackupFolder() }
                             )
                         }
                     }
@@ -490,7 +658,10 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                     NoteScreen(
                         noteId = noteRoute ?: lastNoteRoute,
                         vm = notesVm,
-                        onBack = { noteRoute = null }
+                        onBack = { noteRoute = null },
+                        onPickPhoto = { activity.launchPickImage(it) },
+                        onTakePhoto = { activity.launchCamera(it) },
+                        onSharePhoto = { activity.shareAttachment(it) }
                     )
                 }
             }
@@ -509,6 +680,12 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     }
 
     if (!locked) {
+        // v1.6: import backup terenkripsi menunggu kata sandi.
+        val pendingEncrypted by vm.pendingEncryptedImport.collectAsStateWithLifecycle()
+        if (pendingEncrypted != null) {
+            EncryptedImportDialog(vm = vm)
+        }
+
         dbError?.let { message ->
             IosAlert(
                 title = "Database bermasalah",

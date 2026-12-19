@@ -8,6 +8,14 @@ import com.notara.app.data.CalendarMath
 import com.notara.app.data.Event
 import com.notara.app.data.FinanceMath
 import com.notara.app.data.FinanceTx
+import com.notara.app.data.Budget
+import com.notara.app.data.RecurringTx
+import com.notara.app.data.NoteAttachment
+import com.notara.app.data.NoteText
+import com.notara.app.finance.RecurringProcessor
+import com.notara.app.backup.AutoBackup
+import com.notara.app.data.BackupCrypto
+import android.net.Uri
 import com.notara.app.finance.NotificationAccess
 import com.notara.app.data.Note
 import com.notara.app.data.NotaraRepository
@@ -167,11 +175,140 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _locked.value = false
     }
 
+    // ------------------------------------------------- Backup otomatis (v1.6)
+
+    private val _backup = MutableStateFlow(AutoBackup.state(app))
+    val backupState: StateFlow<AutoBackup.State> = _backup.asStateFlow()
+
+    private val _backupBusy = MutableStateFlow(false)
+    val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
+
+    fun refreshBackupState() {
+        viewModelScope.launch {
+            _backup.value = withContext(Dispatchers.IO) { AutoBackup.state(getApplication()) }
+        }
+    }
+
+    fun setBackupFolder(uri: Uri) {
+        AutoBackup.setFolder(getApplication(), uri)
+        refreshBackupState()
+    }
+
+    fun setBackupFrequency(frequency: AutoBackup.Frequency) {
+        AutoBackup.setFrequency(getApplication(), frequency)
+        refreshBackupState()
+    }
+
+    /** Kata sandi baru (PBKDF2 berat, di thread latar). [onDone] menerima pesan. */
+    fun setBackupPassword(password: String, onDone: (String) -> Unit) {
+        _backupBusy.value = true
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.Default) {
+                runCatching { AutoBackup.setPassword(getApplication(), password) }
+                    .onFailure { CrashReporter.logError(getApplication(), "Gagal mengatur kata sandi backup", it) }
+                    .getOrDefault(false)
+            }
+            _backupBusy.value = false
+            refreshBackupState()
+            onDone(if (ok) "Kata sandi backup disimpan" else "Kata sandi gagal disimpan")
+        }
+    }
+
+    fun runBackupNow(onDone: (String) -> Unit) {
+        if (_backupBusy.value) return
+        _backupBusy.value = true
+        viewModelScope.launch {
+            val result = AutoBackup.runOnce(getApplication())
+            _backupBusy.value = false
+            refreshBackupState()
+            onDone(result.fold({ it }, { it.message ?: "Backup gagal" }))
+        }
+    }
+
+    fun resetBackup() {
+        AutoBackup.reset(getApplication())
+        refreshBackupState()
+    }
+
+    /** File backup terenkripsi yang menunggu kata sandi untuk diimport. */
+    private val _pendingEncrypted = MutableStateFlow<ByteArray?>(null)
+    val pendingEncryptedImport: StateFlow<ByteArray?> = _pendingEncrypted.asStateFlow()
+
+    private val _importBusy = MutableStateFlow(false)
+    val importBusy: StateFlow<Boolean> = _importBusy.asStateFlow()
+
+    fun offerEncryptedImport(bytes: ByteArray) {
+        _pendingEncrypted.value = bytes
+    }
+
+    fun cancelEncryptedImport() {
+        _pendingEncrypted.value = null
+    }
+
+    /**
+     * Coba buka backup terenkripsi. [password] null = pakai kunci tersimpan
+     * (backup dari HP ini dengan kata sandi yang sama). [onResult] menerima
+     * pesan, atau null bila kata sandi diperlukan/salah.
+     */
+    fun importEncrypted(password: String?, onResult: (message: String?, wrongPassword: Boolean) -> Unit) {
+        val bytes = _pendingEncrypted.value ?: return
+        _importBusy.value = true
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val outcome = withContext(Dispatchers.Default) {
+                runCatching {
+                    val plain = if (password == null) {
+                        val key = AutoBackup.savedKeyFor(app, bytes) ?: return@runCatching null
+                        BackupCrypto.decryptWithKey(bytes, key)
+                    } else {
+                        BackupCrypto.decrypt(bytes, password)
+                    }
+                    String(plain, Charsets.UTF_8)
+                }
+            }
+            val text = outcome.getOrNull()
+            val error = outcome.exceptionOrNull()
+            if (text == null) {
+                _importBusy.value = false
+                if (error != null && error !is BackupCrypto.WrongPasswordException) {
+                    CrashReporter.logError(app, "Backup terenkripsi tidak bisa dibuka", error)
+                    _pendingEncrypted.value = null
+                    onResult("File backup rusak atau bukan backup Notara", false)
+                } else {
+                    onResult(null, error is BackupCrypto.WrongPasswordException)
+                }
+                return@launch
+            }
+            val message = runCatching {
+                val parsed = repo.importJson(text)
+                importSummary(parsed)
+            }.getOrElse {
+                CrashReporter.logError(app, "Import backup terenkripsi gagal", it)
+                "Import gagal: isi backup tidak valid"
+            }
+            _importBusy.value = false
+            _pendingEncrypted.value = null
+            onResult(message, false)
+        }
+    }
+
+    /** Tab yang diminta dibuka dari notifikasi (-1 = tidak ada). */
+    val openTabRequest = MutableStateFlow(-1)
+
     fun readDiagnosticLog(): String? = CrashReporter.readLog(getApplication())
     fun clearDiagnosticLog() = CrashReporter.clearLog(getApplication())
     fun readLastCrash(): String? = CrashReporter.readLastCrash(getApplication())
     fun clearLastCrash() = CrashReporter.clearLastCrash(getApplication())
 }
+
+/** Ringkasan hasil import untuk Toast. */
+fun importSummary(parsed: com.notara.app.data.Backup.Parsed): String =
+    "Import berhasil: ${parsed.notes.size} catatan, ${parsed.reminders.size} pengingat, " +
+        "${parsed.events.size} acara" +
+        (if (parsed.hasFinance) ", ${parsed.finance.size} transaksi" else "") +
+        (if (parsed.hasBudgets && parsed.budgets.isNotEmpty()) ", ${parsed.budgets.size} anggaran" else "") +
+        (if (parsed.hasRecurring && parsed.recurring.isNotEmpty()) ", ${parsed.recurring.size} transaksi rutin" else "") +
+        (if (parsed.hasAttachments && parsed.attachments.isNotEmpty()) ", ${parsed.attachments.size} foto" else "")
 
 // ---------------------------------------------------------------- Catatan
 
@@ -227,7 +364,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         launchSafe(repo, "Catatan gagal disimpan") {
             editorLock.withLock {
                 val id = if (note.id != 0L) note.id else editorIds[session] ?: 0L
-                if (note.title.isBlank() && note.content.isBlank()) {
+                if (note.title.isBlank() && note.content.isBlank() && repo.attachmentCount(id) == 0) {
                     if (id != 0L) repo.deleteNote(note.copy(id = id))
                     editorIds.remove(session)
                     onSaved(0L)
@@ -238,6 +375,38 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+
+    // ------------------------------------------------------------ v1.6
+
+    /** Semua lampiran foto (untuk jumlah foto di daftar & halaman catatan). */
+    val attachments: StateFlow<List<NoteAttachment>> = repo.attachments
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+
+    /** Semua tag yang pernah dipakai (saran di editor tag). */
+    val allTags: StateFlow<List<String>> = repo.notes.map { notes ->
+        notes.flatMap { it.tagList }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+
+    /**
+     * Pastikan catatan dari editor punya id (dipakai sebelum menambah foto ke
+     * catatan baru yang mungkin masih kosong). [onReady] dipanggil dengan id-nya.
+     */
+    fun ensureSaved(session: Long, note: Note, onReady: (Long) -> Unit) =
+        launchSafe(repo, "Catatan gagal disimpan") {
+            editorLock.withLock {
+                val existing = if (note.id != 0L) note.id else editorIds[session] ?: 0L
+                val id = if (existing != 0L) {
+                    repo.saveNote(note.copy(id = existing, updatedAt = System.currentTimeMillis()))
+                } else {
+                    repo.insertNoteEvenIfEmpty(note.copy(updatedAt = System.currentTimeMillis()))
+                }
+                editorIds[session] = id
+                onReady(id)
+            }
+        }
+
+    fun deleteAttachment(attachment: NoteAttachment) =
+        launchSafe(repo, "Foto gagal dihapus") { repo.deleteAttachment(attachment) }
 
     fun togglePin(note: Note) = launchSafe(repo, "Gagal menyematkan") {
         repo.saveNote(note.copy(pinned = !note.pinned))
@@ -444,5 +613,31 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
     /** Simpan transaksi otomatis apa adanya (tandai sudah dicek). */
     fun confirm(tx: FinanceTx) = launchSafe(repo, "Transaksi gagal disimpan") {
         repo.saveFinance(tx.copy(pending = false))
+    }
+
+    // ------------------------------------------------------------ v1.6
+
+    val budgets: StateFlow<List<Budget>> = repo.budgets
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+
+    val recurring: StateFlow<List<RecurringTx>> = repo.recurring
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+
+    fun saveBudget(budget: Budget) = launchSafe(repo, "Anggaran gagal disimpan") { repo.saveBudget(budget) }
+    fun deleteBudget(budget: Budget) = launchSafe(repo, "Anggaran gagal dihapus") { repo.deleteBudget(budget) }
+
+    fun saveRecurring(item: RecurringTx) = launchSafe(repo, "Transaksi rutin gagal disimpan") { repo.saveRecurring(item) }
+    fun deleteRecurring(item: RecurringTx) = launchSafe(repo, "Transaksi rutin gagal dihapus") { repo.deleteRecurring(item) }
+    fun logRecurringNow(item: RecurringTx) = launchSafe(repo, "Transaksi gagal dicatat") {
+        repo.logRecurringNow(item)
+        repo.messages.tryEmit("${item.name.ifBlank { "Transaksi" }} dicatat")
+    }
+    fun skipRecurring(item: RecurringTx) = launchSafe(repo, "Gagal melewati jatuh tempo") { repo.skipRecurring(item) }
+
+    init {
+        // Proses jatuh tempo yang terlewat saat aplikasi dibuka.
+        launchSafe(repo, "Transaksi rutin gagal diproses") {
+            withContext(Dispatchers.IO) { RecurringProcessor.process(getApplication()) }
+        }
     }
 }

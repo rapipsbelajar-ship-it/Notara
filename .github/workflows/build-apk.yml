@@ -1,11 +1,12 @@
 # Build APK release Notara otomatis di GitHub.
 # Jalan setiap push ke branch main, atau manual lewat tab Actions > Build APK > Run workflow.
 # Hasil: APK di bagian Releases (tag "latest") dan sebagai artifact di halaman run.
+# Push ke branch dev-* hanya build + tes (tidak menerbitkan Release).
 name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, "dev-*"]
   workflow_dispatch:
 
 permissions:
@@ -35,6 +36,10 @@ jobs:
           ./gradlew --no-daemon assembleRelease testReleaseUnitTest
 
       # Schema Room hasil build (untuk mengecek SQL migrasi database).
+      - name: Tampilkan schema Room
+        if: always()
+        run: for f in app/schemas/*/*.json; do echo "== $f"; cat "$f"; done || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -53,6 +58,7 @@ jobs:
           path: out/Notara.apk
 
       - name: Publish to Releases (tag latest)
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest

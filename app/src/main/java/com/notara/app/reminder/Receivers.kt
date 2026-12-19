@@ -114,6 +114,9 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 ReminderScheduler.rescheduleAll(context)
+                // v1.6: alarm transaksi rutin juga hilang saat reboot/update.
+                runCatching { com.notara.app.finance.RecurringProcessor.process(context) }
+                runCatching { com.notara.app.backup.AutoBackup.reschedule(context) }
                 WidgetUpdater.updateAll(context)
             } catch (_: Exception) {
                 // Sama seperti di atas: abaikan kegagalan latar dengan aman.

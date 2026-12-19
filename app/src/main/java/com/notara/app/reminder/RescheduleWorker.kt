@@ -21,6 +21,8 @@ class RescheduleWorker(
 
     override suspend fun doWork(): Result {
         ReminderScheduler.rescheduleAll(applicationContext)
+        // v1.6: jaring pengaman transaksi rutin (bila alarmnya pernah dibersihkan sistem).
+        runCatching { com.notara.app.finance.RecurringProcessor.process(applicationContext) }
         WidgetUpdater.updateAll(applicationContext)
         return Result.success()
     }

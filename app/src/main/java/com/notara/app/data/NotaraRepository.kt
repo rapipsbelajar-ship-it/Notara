@@ -15,6 +15,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import androidx.room.withTransaction
+import com.notara.app.finance.BudgetAlerts
+import com.notara.app.finance.RecurringProcessor
+import com.notara.app.finance.RecurringScheduler
+import com.notara.app.media.AttachmentStore
+import android.net.Uri
+import android.util.Base64
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -51,6 +57,9 @@ class NotaraRepository private constructor(private val app: Context) {
     val reminders: Flow<List<Reminder>> = dbFlow(emptyList()) { it.reminderDao().observeAll() }
     val events: Flow<List<Event>> = dbFlow(emptyList()) { it.eventDao().observeAll() }
     val finance: Flow<List<FinanceTx>> = dbFlow(emptyList()) { it.financeDao().observeAll() }
+    val budgets: Flow<List<Budget>> = dbFlow(emptyList()) { it.budgetDao().observeAll() }
+    val recurring: Flow<List<RecurringTx>> = dbFlow(emptyList()) { it.recurringDao().observeAll() }
+    val attachments: Flow<List<NoteAttachment>> = dbFlow(emptyList()) { it.attachmentDao().observeAll() }
 
     fun searchNotes(query: String): Flow<List<Note>> =
         if (query.isBlank()) notes else dbFlow(emptyList()) { it.noteDao().search(query.trim()) }
@@ -71,8 +80,55 @@ class NotaraRepository private constructor(private val app: Context) {
     }
 
     suspend fun deleteNote(note: Note) = withContext(Dispatchers.IO) {
-        db().noteDao().delete(note)
+        val database = db()
+        // v1.6: hapus juga file foto lampirannya.
+        val files = database.attachmentDao().getForNote(note.id)
+        database.noteDao().delete(note)
+        files.forEach { AttachmentStore.delete(app, it.fileName) }
         WidgetUpdater.updateAll(app)
+    }
+
+    /** Catatan baru disimpan walau masih kosong (mis. sebelum menambah foto). */
+    suspend fun insertNoteEvenIfEmpty(note: Note): Long = withContext(Dispatchers.IO) {
+        db().noteDao().insert(note.copy(id = 0))
+    }
+
+    // ---------------- Lampiran foto (v1.6) ----------------
+
+    suspend fun attachmentCount(noteId: Long): Int = withContext(Dispatchers.IO) {
+        if (noteId == 0L) 0 else db().attachmentDao().countForNote(noteId)
+    }
+
+    /** Ambil foto dari galeri/kamera, simpan terenkripsi, kaitkan ke catatan. */
+    suspend fun addAttachment(noteId: Long, uri: Uri): Long = withContext(Dispatchers.IO) {
+        val saved = AttachmentStore.importFromUri(app, uri)
+        try {
+            val id = db().attachmentDao().insert(
+                NoteAttachment(
+                    noteId = noteId,
+                    fileName = saved.fileName,
+                    width = saved.width,
+                    height = saved.height,
+                    sizeBytes = saved.sizeBytes
+                )
+            )
+            touchNote(noteId)
+            id
+        } catch (e: Exception) {
+            AttachmentStore.delete(app, saved.fileName)
+            throw e
+        }
+    }
+
+    suspend fun deleteAttachment(attachment: NoteAttachment) = withContext(Dispatchers.IO) {
+        db().attachmentDao().delete(attachment)
+        AttachmentStore.delete(app, attachment.fileName)
+        touchNote(attachment.noteId)
+    }
+
+    private suspend fun touchNote(noteId: Long) {
+        val dao = db().noteDao()
+        dao.getById(noteId)?.let { dao.update(it.copy(updatedAt = System.currentTimeMillis())) }
     }
 
     // ---------------- Pengingat ----------------
@@ -175,9 +231,62 @@ class NotaraRepository private constructor(private val app: Context) {
     suspend fun saveFinance(tx: FinanceTx): Long = withContext(Dispatchers.IO) {
         val dao = db().financeDao()
         val now = System.currentTimeMillis()
-        if (tx.id == 0L) dao.insert(tx.copy(createdAt = now, updatedAt = now)) else {
+        val id = if (tx.id == 0L) dao.insert(tx.copy(createdAt = now, updatedAt = now)) else {
             dao.update(tx.copy(updatedAt = now)); tx.id
         }
+        // v1.6: peringatan anggaran 80% / 100%.
+        if (!tx.pending && tx.txType == TxType.EXPENSE) BudgetAlerts.check(app)
+        id
+    }
+
+    // ---------------- Anggaran (v1.6) ----------------
+
+    suspend fun saveBudget(budget: Budget) = withContext(Dispatchers.IO) {
+        val dao = db().budgetDao()
+        val now = System.currentTimeMillis()
+        val clean = budget.copy(category = budget.category.trim(), updatedAt = now)
+        // Kategori yang sama (beda huruf besar/kecil) menimpa anggaran lama.
+        dao.getAll().filter { it.id != clean.id && it.category.equals(clean.category, ignoreCase = true) }
+            .forEach { dao.delete(it) }
+        dao.upsert(clean)
+        BudgetAlerts.check(app)
+    }
+
+    suspend fun deleteBudget(budget: Budget) = withContext(Dispatchers.IO) {
+        db().budgetDao().delete(budget)
+    }
+
+    // ---------------- Transaksi rutin (v1.6) ----------------
+
+    suspend fun saveRecurring(item: RecurringTx): Long = withContext(Dispatchers.IO) {
+        val dao = db().recurringDao()
+        val now = System.currentTimeMillis()
+        val old = if (item.id == 0L) null else dao.getById(item.id)
+        // Jadwal diubah: pengingat untuk jadwal baru boleh dikirim lagi.
+        val reset = old == null || old.nextDueAt != item.nextDueAt || old.anchorAt != item.anchorAt
+        val clean = item.copy(
+            updatedAt = now,
+            remindedForDue = if (reset) 0L else item.remindedForDue,
+            dueNotifiedFor = if (reset) 0L else item.dueNotifiedFor
+        )
+        val id = if (clean.id == 0L) dao.insert(clean.copy(createdAt = now)) else {
+            dao.update(clean); clean.id
+        }
+        RecurringProcessor.process(app)
+        id
+    }
+
+    suspend fun deleteRecurring(item: RecurringTx) = withContext(Dispatchers.IO) {
+        db().recurringDao().delete(item)
+        RecurringScheduler.scheduleNext(app)
+    }
+
+    suspend fun logRecurringNow(item: RecurringTx) = withContext(Dispatchers.IO) {
+        RecurringProcessor.logNow(app, item)
+    }
+
+    suspend fun skipRecurring(item: RecurringTx) = withContext(Dispatchers.IO) {
+        RecurringProcessor.skip(app, item)
     }
 
     suspend fun deleteFinance(tx: FinanceTx) = withContext(Dispatchers.IO) {
@@ -222,13 +331,36 @@ class NotaraRepository private constructor(private val app: Context) {
 
     // ---------------- Backup ----------------
 
-    suspend fun exportJson(): String = withContext(Dispatchers.IO) {
+    /**
+     * Semua data sebagai JSON backup. v1.6: termasuk anggaran, transaksi rutin,
+     * dan foto catatan (base64). Bila total foto lebih dari [MAX_BACKUP_PHOTO_BYTES],
+     * foto tidak diikutkan agar HP tidak kehabisan memori.
+     */
+    suspend fun exportJson(includePhotos: Boolean = true): String = withContext(Dispatchers.IO) {
         val database = db()
+        val attachmentRows = database.attachmentDao().getAll()
+        val photosFit = includePhotos && attachmentRows.sumOf { it.sizeBytes } <= MAX_BACKUP_PHOTO_BYTES
+        val photos = if (photosFit) {
+            attachmentRows.mapNotNull { a ->
+                runCatching {
+                    Backup.BackupAttachment(a, Base64.encodeToString(AttachmentStore.readJpeg(app, a.fileName), Base64.NO_WRAP))
+                }.onFailure { CrashReporter.logError(app, "Foto ${a.id} tidak bisa dibaca untuk backup", it) }.getOrNull()
+            }
+        } else {
+            if (includePhotos && attachmentRows.isNotEmpty()) {
+                CrashReporter.log(app, "Foto tidak ikut backup: total terlalu besar")
+            }
+            emptyList()
+        }
         Backup.toJson(
             database.noteDao().getAll(),
             database.reminderDao().getAll(),
             database.eventDao().getAll(),
-            database.financeDao().getAll()
+            database.financeDao().getAll(),
+            database.budgetDao().getAll(),
+            database.recurringDao().getAll(),
+            photos,
+            includeAttachments = photosFit
         )
     }
 
@@ -237,6 +369,20 @@ class NotaraRepository private constructor(private val app: Context) {
         val parsed = Backup.fromJson(text)
         val database = db()
         database.reminderDao().getAll().forEach { ReminderScheduler.cancel(app, it.id) }
+        // v1.6: tulis file foto dari backup dulu (di luar transaksi database).
+        val restoredPhotos = if (parsed.hasAttachments) {
+            parsed.attachments.mapNotNull { a ->
+                runCatching {
+                    val bytes = Base64.decode(a.dataBase64, Base64.NO_WRAP)
+                    val saved = AttachmentStore.saveJpeg(app, bytes, a.meta.width, a.meta.height)
+                    a.meta.copy(fileName = saved.fileName, width = saved.width, height = saved.height, sizeBytes = saved.sizeBytes)
+                }.onFailure { CrashReporter.logError(app, "Foto backup ${a.meta.id} gagal dipulihkan", it) }.getOrNull()
+            }
+        } else emptyList()
+        // Backup tanpa bagian foto: foto yang sudah ada dipertahankan untuk catatan yang masih ada.
+        val newNoteIds = parsed.notes.map { it.id }.toSet()
+        val keptPhotos = if (parsed.hasAttachments) emptyList() else
+            database.attachmentDao().getAll().filter { it.noteId in newNoteIds }
         database.withTransaction {
             // Urutan hapus mengikuti kaitan: acara -> pengingat -> catatan.
             database.eventDao().deleteAll()
@@ -250,8 +396,23 @@ class NotaraRepository private constructor(private val app: Context) {
                 database.financeDao().deleteAll()
                 parsed.finance.forEach { database.financeDao().insert(it) }
             }
+            // v1.6: bagian yang tidak ada di backup lama tidak menghapus data sejenis.
+            if (parsed.hasBudgets) {
+                database.budgetDao().deleteAll()
+                parsed.budgets.forEach { database.budgetDao().upsert(it) }
+            }
+            if (parsed.hasRecurring) {
+                database.recurringDao().deleteAll()
+                parsed.recurring.forEach { database.recurringDao().insert(it) }
+            }
+            // Catatan diganti, jadi baris foto lama ikut terhapus (CASCADE); pasang foto dari backup.
+            database.attachmentDao().deleteAll()
+            (restoredPhotos + keptPhotos).forEach { database.attachmentDao().insert(it) }
         }
+        // File foto yang tidak lagi dipakai dibersihkan.
+        AttachmentStore.cleanupOrphans(app, database.attachmentDao().getAll().map { it.fileName }.toSet())
         ReminderScheduler.rescheduleAll(app)
+        RecurringScheduler.scheduleNext(app)
         WidgetUpdater.updateAll(app)
         parsed
     }
@@ -268,6 +429,7 @@ class NotaraRepository private constructor(private val app: Context) {
 
     companion object {
         private const val DEDUP_WINDOW_MS = 10 * 60_000L
+        private const val MAX_BACKUP_PHOTO_BYTES = 25L * 1024 * 1024
 
         @Volatile
         private var instance: NotaraRepository? = null

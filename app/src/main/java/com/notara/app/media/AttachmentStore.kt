@@ -1,0 +1,194 @@
+package com.notara.app.media
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.notara.app.data.LocalKeys
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.SecureRandom
+import java.util.UUID
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * v1.6: penyimpanan foto catatan.
+ *
+ * Foto diperkecil (sisi terpanjang maks [MAX_SIDE] px, JPEG kualitas 85),
+ * diputar sesuai EXIF, lalu disimpan TERENKRIPSI (AES-256-GCM, kunci acak
+ * yang dibungkus Android Keystore) di penyimpanan internal aplikasi:
+ * files/attachments/<acak>.enc. Galeri dan aplikasi lain tidak bisa melihatnya.
+ */
+object AttachmentStore {
+
+    const val MAX_SIDE = 1600
+    private const val QUALITY = 85
+    private const val DIR = "attachments"
+    private const val IV_BYTES = 12
+
+    data class Saved(val fileName: String, val width: Int, val height: Int, val sizeBytes: Long)
+
+    private fun dir(context: Context): File =
+        File(context.applicationContext.filesDir, DIR).apply { mkdirs() }
+
+    fun file(context: Context, fileName: String): File = File(dir(context), fileName)
+
+    /** Ambil foto dari [uri] (galeri/kamera), perkecil, putar, enkripsi, simpan. Berat: thread latar. */
+    fun importFromUri(context: Context, uri: Uri): Saved {
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            ?: error("Foto tidak bisa dibuka")
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "File bukan gambar" }
+
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
+        val decoded = resolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: error("Foto tidak bisa dibaca")
+
+        val orientation = runCatching {
+            resolver.openInputStream(uri)?.use {
+                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            }
+        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+
+        val scaled = scaleDown(decoded, MAX_SIDE)
+        val rotated = rotate(scaled, orientation)
+        val jpeg = ByteArrayOutputStream().use { out ->
+            check(rotated.compress(Bitmap.CompressFormat.JPEG, QUALITY, out)) { "Gagal mengompres foto" }
+            out.toByteArray()
+        }
+        val result = saveJpeg(context, jpeg, rotated.width, rotated.height)
+        if (rotated !== decoded) rotated.recycle()
+        if (scaled !== decoded && scaled !== rotated) scaled.recycle()
+        decoded.recycle()
+        return result
+    }
+
+    /** Simpan isi JPEG yang sudah jadi (dipakai saat import backup). */
+    fun saveJpeg(context: Context, jpeg: ByteArray, width: Int = 0, height: Int = 0): Saved {
+        var w = width
+        var h = height
+        if (w <= 0 || h <= 0) {
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, o)
+            w = o.outWidth.coerceAtLeast(0)
+            h = o.outHeight.coerceAtLeast(0)
+        }
+        val name = UUID.randomUUID().toString() + ".enc"
+        val target = file(context, name)
+        val tmp = File(target.parentFile, "$name.tmp")
+        tmp.writeBytes(encrypt(context, jpeg))
+        check(tmp.renameTo(target)) { "Gagal menyimpan foto" }
+        return Saved(name, w, h, jpeg.size.toLong())
+    }
+
+    /** Isi JPEG asli (terdekripsi) sebuah lampiran. Berat: thread latar. */
+    fun readJpeg(context: Context, fileName: String): ByteArray = decrypt(context, file(context, fileName).readBytes())
+
+    fun delete(context: Context, fileName: String) {
+        if (fileName.isBlank()) return
+        runCatching { file(context, fileName).delete() }
+        cache.snapshot().keys.filter { it.startsWith("$fileName@") }.forEach { cache.remove(it) }
+    }
+
+    /** Hapus file foto yang tidak lagi tercatat di database. */
+    fun cleanupOrphans(context: Context, referenced: Set<String>) {
+        dir(context).listFiles()?.forEach { f ->
+            if (f.name !in referenced) runCatching { f.delete() }
+        }
+    }
+
+    // ------------------------------------------------------------ tampilan
+
+    /** Cache gambar terdekripsi di memori (maks ~1/8 memori aplikasi). */
+    private val cache = object : LruCache<String, ImageBitmap>(
+        (Runtime.getRuntime().maxMemory() / 8).coerceAtMost(64L * 1024 * 1024).toInt()
+    ) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int = (value.width * value.height * 4).coerceAtLeast(1)
+    }
+
+    fun cached(fileName: String, maxSide: Int): ImageBitmap? = cache.get("$fileName@$maxSide")
+
+    /** Gambar untuk ditampilkan, diperkecil ke sekitar [maxSide] px. Berat: thread latar. */
+    fun loadBitmap(context: Context, fileName: String, maxSide: Int): ImageBitmap? {
+        val key = "$fileName@$maxSide"
+        cache.get(key)?.let { return it }
+        return runCatching {
+            val jpeg = readJpeg(context, fileName)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, bounds)
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+            val bmp = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                ?: return null
+            bmp.asImageBitmap().also { cache.put(key, it) }
+        }.getOrNull()
+    }
+
+    /** Salin foto terdekripsi ke cache/shared untuk dibagikan lewat FileProvider. */
+    fun exportForShare(context: Context, fileName: String): File {
+        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+        val out = File(dir, "Notara-foto-${System.currentTimeMillis()}.jpg")
+        out.writeBytes(readJpeg(context, fileName))
+        return out
+    }
+
+    /** Bersihkan file sementara (bagikan/kamera) yang lebih tua dari 1 jam. */
+    fun cleanupTemp(context: Context) {
+        val limit = System.currentTimeMillis() - 60 * 60_000L
+        listOf("shared", "camera").forEach { name ->
+            File(context.cacheDir, name).listFiles()?.forEach { if (it.lastModified() < limit) runCatching { it.delete() } }
+        }
+    }
+
+    // ------------------------------------------------------------ kripto
+
+    private fun encrypt(context: Context, plain: ByteArray): ByteArray {
+        val iv = ByteArray(IV_BYTES).also { SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(LocalKeys.attachmentKey(context), "AES"), GCMParameterSpec(128, iv))
+        return iv + cipher.doFinal(plain)
+    }
+
+    private fun decrypt(context: Context, data: ByteArray): ByteArray {
+        require(data.size > IV_BYTES) { "File foto rusak" }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            SecretKeySpec(LocalKeys.attachmentKey(context), "AES"),
+            GCMParameterSpec(128, data, 0, IV_BYTES)
+        )
+        return cipher.doFinal(data, IV_BYTES, data.size - IV_BYTES)
+    }
+
+    private fun scaleDown(src: Bitmap, maxSide: Int): Bitmap {
+        val longest = maxOf(src.width, src.height)
+        if (longest <= maxSide) return src
+        val ratio = maxSide.toFloat() / longest
+        return Bitmap.createScaledBitmap(src, (src.width * ratio).toInt().coerceAtLeast(1), (src.height * ratio).toInt().coerceAtLeast(1), true)
+    }
+
+    private fun rotate(src: Bitmap, orientation: Int): Bitmap {
+        val m = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.preScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.preScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.preScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.preScale(-1f, 1f) }
+            else -> return src
+        }
+        return Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+    }
+}

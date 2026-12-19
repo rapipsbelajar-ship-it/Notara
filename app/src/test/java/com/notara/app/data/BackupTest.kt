@@ -67,4 +67,35 @@ class BackupTest {
         assertEquals(false, parsed.hasFinance)
         assertEquals(0, parsed.finance.size)
     }
+
+    @Test
+    fun version4RoundTripWithBudgetsRecurringAndPhotos() {
+        val notes = listOf(Note(id = 7, title = "Struk", content = "", createdAt = 1, updatedAt = 2))
+        val budgets = listOf(Budget(id = 1, category = "Makan & minum", monthlyLimit = 1_500_000, createdAt = 3, updatedAt = 4))
+        val recurring = listOf(
+            RecurringTx(id = 2, name = "Kos", amount = 1_200_000, category = "Rumah", wallet = "Bank", repeat = RepeatType.MONTHLY.name,
+                anchorAt = 1_000, nextDueAt = 2_000, remindDaysBefore = 3, remindedForDue = 2_000, dueNotifiedFor = 0,
+                autoLog = true, enabled = true, lastLoggedAt = 5, createdAt = 6, updatedAt = 7)
+        )
+        val photos = listOf(
+            Backup.BackupAttachment(NoteAttachment(id = 3, noteId = 7, fileName = "x.enc", width = 10, height = 20, createdAt = 8), "QUJD"),
+            Backup.BackupAttachment(NoteAttachment(id = 4, noteId = 99, fileName = "y.enc", createdAt = 9), "REVG")
+        )
+        val parsed = Backup.fromJson(Backup.toJson(notes, emptyList(), emptyList(), emptyList(), budgets, recurring, photos))
+        assertEquals(budgets, parsed.budgets)
+        assertEquals(recurring, parsed.recurring)
+        assertEquals(1, parsed.attachments.size) // foto tanpa catatannya dibuang
+        assertEquals("QUJD", parsed.attachments.single().dataBase64)
+        assertEquals(7L, parsed.attachments.single().meta.noteId)
+        assertEquals(20, parsed.attachments.single().meta.height)
+        assertEquals(true, parsed.hasBudgets && parsed.hasRecurring && parsed.hasAttachments)
+    }
+
+    @Test
+    fun skippedPhotosLeaveNoAttachmentSection() {
+        val parsed = Backup.fromJson(Backup.toJson(emptyList(), emptyList(), includeAttachments = false))
+        assertEquals(false, parsed.hasAttachments)
+        val old = Backup.fromJson("""{"version":3,"notes":[],"reminders":[],"finance":[]}""")
+        assertEquals(false, old.hasBudgets || old.hasRecurring || old.hasAttachments)
+    }
 }

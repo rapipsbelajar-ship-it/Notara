@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Note
+import com.notara.app.data.NoteText
 import com.notara.app.data.Reminder
 import com.notara.app.ui.ios.BarIconButton
 import com.notara.app.ui.ios.BoldSectionHeader
@@ -103,6 +104,8 @@ fun NotesScreen(
     val visible by vm.visibleNotes.collectAsStateWithLifecycle()
     val reminders by vm.reminders.collectAsStateWithLifecycle()
     val filterOptions by vm.filterOptions.collectAsStateWithLifecycle()
+    val attachments by vm.attachments.collectAsStateWithLifecycle()
+    val photoCounts = remember(attachments) { attachments.groupingBy { it.noteId }.eachCount() }
 
     var pendingDelete by remember { mutableStateOf<Note?>(null) }
     val appear = rememberAppear()
@@ -211,6 +214,7 @@ fun NotesScreen(
                             modifier = Modifier
                                 .animateItem()
                                 .groupedCell(index, groupNotes.size),
+                            photoCount = photoCounts[note.id] ?: 0,
                             onOpen = { onOpenNote(note.id) },
                             onTogglePin = { vm.togglePin(note) },
                             onShare = { shareNote(context, note) },
@@ -274,6 +278,7 @@ fun notePreview(note: Note): String =
 private fun NoteRow(
     note: Note,
     modifier: Modifier,
+    photoCount: Int,
     onOpen: () -> Unit,
     onTogglePin: () -> Unit,
     onShare: () -> Unit,
@@ -339,7 +344,11 @@ private fun NoteRow(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    // v1.6: progres checklist & jumlah foto ikut tampil.
+                    val (done, total) = NoteText.checklistProgress(note.content)
                     val meta = listOfNotNull(
+                        total.takeIf { it > 0 }?.let { "☑ $done/$it" },
+                        photoCount.takeIf { it > 0 }?.let { "$it foto" },
                         note.folder.takeIf { it.isNotBlank() },
                         note.category.takeIf { it.isNotBlank() }
                     ) + note.tagList.map { "#$it" }

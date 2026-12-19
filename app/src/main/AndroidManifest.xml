@@ -77,6 +77,23 @@
             </intent-filter>
         </service>
 
+        <!-- v1.6: alarm transaksi rutin (pengingat tagihan & catat otomatis). -->
+        <receiver
+            android:name=".finance.RecurringReceiver"
+            android:exported="false" />
+
+        <!-- v1.6: berbagi foto catatan & menerima hasil kamera lewat file
+             sementara di cache (dihapus otomatis). Tidak mengekspos database. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.notara.app.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- Widget 1x1: jumlah pengingat hari ini. -->
         <receiver
             android:name=".widget.ReminderWidgetSmall"

@@ -11,8 +11,8 @@ import java.io.File
 import java.lang.reflect.Proxy
 
 /**
- * v1.5: memastikan SQL migrasi 2 -> 3 sama dengan tabel yang diharapkan Room
- * (schema 3.json yang dibuat KSP saat build). Kalau beda, Room menolak
+ * v1.5/1.6: memastikan SQL migrasi 2 -> 3 dan 3 -> 4 sama dengan tabel yang
+ * diharapkan Room (schema terbaru yang dibuat KSP saat build). Kalau beda, Room menolak
  * membuka database setelah update dan aplikasi gagal memuat data.
  */
 class MigrationSchemaTest {
@@ -44,33 +44,56 @@ class MigrationSchemaTest {
         return sql
     }
 
+    /** Schema versi database saat ini (dibuat KSP saat build). */
+    private fun currentSchema(): JSONObject? {
+        val file = schemaFile(CURRENT_VERSION)
+        // Di GitHub Actions (CI=true) schema wajib ada; di mesin lain dilewati bila belum di-build.
+        if (System.getenv("CI") == "true") assertTrue("schema $CURRENT_VERSION.json tidak ditemukan", file != null)
+        assumeTrue(file != null)
+        val database = JSONObject(file!!.readText()).getJSONObject("database")
+        assertEquals(CURRENT_VERSION, database.getInt("version"))
+        return database
+    }
+
+    private fun expectedSql(database: JSONObject, tables: List<String>): Set<String> {
+        val entities = database.getJSONArray("entities")
+        val all = (0 until entities.length()).map { entities.getJSONObject(it) }
+        return tables.flatMap { table ->
+            val entity = all.first { it.getString("tableName") == table }
+            buildList {
+                add(entity.getString("createSql"))
+                val indices = entity.optJSONArray("indices")
+                if (indices != null) for (i in 0 until indices.length()) add(indices.getJSONObject(i).getString("createSql"))
+            }.map { norm(it.replace("\${TABLE_NAME}", table)) }
+        }.toSet()
+    }
+
     @Test
     fun migration2to3MatchesRoomSchema() {
-        val file = schemaFile(3)
-        // Di GitHub Actions (CI=true) schema wajib ada; di mesin lain dilewati bila belum di-build.
-        if (System.getenv("CI") == "true") assertTrue("schema 3.json tidak ditemukan", file != null)
-        assumeTrue(file != null)
-
-        val database = JSONObject(file!!.readText()).getJSONObject("database")
-        assertEquals(3, database.getInt("version"))
-        val entities = database.getJSONArray("entities")
-        val finance = (0 until entities.length()).map { entities.getJSONObject(it) }
-            .first { it.getString("tableName") == "finance_tx" }
-
-        val expected = buildList {
-            add(finance.getString("createSql"))
-            val indices = finance.optJSONArray("indices")
-            if (indices != null) for (i in 0 until indices.length()) add(indices.getJSONObject(i).getString("createSql"))
-        }.map { norm(it.replace("\${TABLE_NAME}", "finance_tx")) }
-
+        // Tabel finance_tx tidak berubah sejak versi 3, jadi dicek terhadap schema terbaru.
+        val database = currentSchema() ?: return
         val actual = capture(Migrations.MIGRATION_2_3).map(::norm)
+        val expected = expectedSql(database, listOf("finance_tx"))
         assertEquals(expected.size, actual.size)
-        assertEquals(expected.toSet(), actual.toSet())
+        assertEquals(expected, actual.toSet())
+    }
+
+    @Test
+    fun migration3to4MatchesRoomSchema() {
+        val database = currentSchema() ?: return
+        val actual = capture(Migrations.MIGRATION_3_4).map(::norm)
+        val expected = expectedSql(database, listOf("budgets", "recurring_tx", "note_attachments"))
+        assertEquals(expected.size, actual.size)
+        assertEquals(expected, actual.toSet())
     }
 
     @Test
     fun migrationsChainToCurrentVersion() {
         val versions = Migrations.ALL.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3), versions)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4), versions)
+    }
+
+    private companion object {
+        const val CURRENT_VERSION = 4
     }
 }

@@ -90,6 +90,52 @@ object FinanceMath {
             TxType.TRANSFER -> 0L
         }
     }
+
+    // ------------------------------------------------------------ v1.6
+
+    data class MonthTotal(val monthStart: Long, val income: Long, val expense: Long)
+
+    /** Pemasukan & pengeluaran [count] bulan terakhir, berakhir di bulan [lastMonthStart] (urut lama -> baru). */
+    fun monthlyTotals(txs: List<FinanceTx>, lastMonthStart: Long, count: Int): List<MonthTotal> =
+        (count - 1 downTo 0).map { back ->
+            val start = addMonths(lastMonthStart, -back)
+            val s = summary(txs, start, addMonths(start, 1))
+            MonthTotal(start, s.income, s.expense)
+        }
+
+    /** Tingkat anggaran: aman, hampir habis (>= 80%), habis/lewat (>= 100%). */
+    enum class BudgetLevel { OK, WARNING, OVER }
+
+    const val WARNING_FRACTION = 0.8
+
+    data class BudgetStatus(val budget: Budget, val spent: Long) {
+        val limit: Long get() = budget.monthlyLimit
+        val remaining: Long get() = limit - spent
+        val fraction: Float get() = if (limit <= 0L) 0f else (spent.toDouble() / limit).toFloat()
+        val level: BudgetLevel
+            get() = when {
+                limit <= 0L -> BudgetLevel.OK
+                spent >= limit -> BudgetLevel.OVER
+                spent >= limit * WARNING_FRACTION -> BudgetLevel.WARNING
+                else -> BudgetLevel.OK
+            }
+    }
+
+    /**
+     * Status setiap anggaran pada bulan [monthStart]. Kategori dicocokkan tanpa
+     * peduli huruf besar/kecil. Urutan: paling mendekati/lewat batas dulu.
+     */
+    fun budgetStatus(txs: List<FinanceTx>, budgets: List<Budget>, monthStart: Long): List<BudgetStatus> {
+        val totals = categoryTotals(txs, TxType.EXPENSE, monthStart, addMonths(monthStart, 1))
+            .associate { it.first.lowercase() to it.second }
+        return budgets
+            .map { BudgetStatus(it, totals[it.category.trim().lowercase()] ?: 0L) }
+            .sortedWith(compareByDescending<BudgetStatus> { it.fraction }.thenBy { it.budget.category.lowercase() })
+    }
+
+    /** Total semua anggaran dan total terpakai (untuk ringkasan). */
+    fun budgetTotals(status: List<BudgetStatus>): Pair<Long, Long> =
+        status.sumOf { it.limit } to status.sumOf { it.spent.coerceAtMost(Long.MAX_VALUE / 4) }
 }
 
 /** Format rupiah ala Indonesia: Rp25.000, -Rp1.500.000. */

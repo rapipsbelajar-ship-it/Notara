@@ -23,6 +23,16 @@ dan tidak mengirim data ke mana pun.
 - Geser baris ke kanan untuk menyematkan, ke kiri untuk hapus/bagikan; tekan
   lama untuk menu cepat.
 
+- **Foto di catatan (baru di 1.6):** tambah dari galeri atau kamera (ikon foto
+  di bar atas). Foto diperkecil (maks 1600 px), disimpan **terenkripsi** di
+  penyimpanan internal Notara (tidak muncul di galeri), tampil sebagai baris
+  gambar kecil; ketuk untuk layar penuh (cubit untuk zoom, ketuk dua kali untuk
+  reset), tekan lama untuk bagikan/hapus.
+- **Checklist (1.6):** progres "3 dari 5 selesai" di catatan dan daftar, menu
+  ⋯ → Hapus semua centang / Pindah yang selesai ke bawah.
+- **Tag (1.6):** editor tag berbentuk chip di lembar Info dengan saran dari tag
+  yang pernah dipakai.
+
 ### Pengingat
 - Judul, keterangan, tanggal, jam (kalender dan roda jam di tempat),
   pengulangan (sekali, harian, mingguan, bulanan, tahunan), dan kaitan ke
@@ -77,6 +87,20 @@ dan tidak mengirim data ke mana pun.
     notifikasi** di lembar Catat otomatis untuk mengecek apakah sebuah
     teks notifikasi bisa dibaca.
 
+### Anggaran, grafik, dan transaksi rutin (baru di 1.6)
+- **Anggaran per kategori:** atur batas pengeluaran per bulan (Keuangan →
+  Anggaran → Atur). Progres warna hijau/oranye/merah, sisa atau kelebihannya,
+  dan **notifikasi** saat sebuah kategori mencapai 80% dan 100%.
+- **Grafik 6 bulan:** batang pemasukan & pengeluaran per bulan (ketuk batang
+  untuk pindah bulan) dan diagram donat pengeluaran per kategori.
+- **Transaksi rutin:** tagihan, langganan, atau gaji dengan jadwal harian,
+  mingguan, bulanan, atau tahunan (tanggal 31 tetap kembali ke tanggal 31).
+  Pengingat jam 09.00 pada hari H atau 1/2/3/7 hari sebelumnya. Mode
+  **Catat otomatis** langsung mencatat saat jatuh tempo; tanpa itu, kamu
+  diingatkan lalu ketuk **Catat** setelah dibayar (atau **Lewati**). Jatuh tempo
+  yang terlewat saat HP mati dicatat begitu Notara/alarm jalan lagi.
+  Tekan lama transaksi → **Jadikan transaksi rutin** untuk membuatnya cepat.
+
 ### Tampilan
 - Desain ala iOS: judul besar yang mengecil jadi bar tembus pandang saat
   digulir, daftar berkelompok membulat, tab bar bawah tembus pandang,
@@ -102,6 +126,13 @@ dan tidak mengirim data ke mana pun.
 - Backup otomatis Android (cloud & transfer perangkat) dimatikan.
 - Export dan import backup `.json` lewat pemilih file sistem
   (Pengaturan → Data). Import **mengganti** semua data saat ini.
+- **Backup otomatis terenkripsi (1.6):** Pengaturan → Backup otomatis. Pilih
+  folder (di HP, kartu SD, atau penyimpanan lain yang muncul di pemilih folder),
+  atur kata sandi backup, dan jadwal harian/mingguan. File `.ntbak` berisi semua
+  data termasuk foto, dikompres lalu dienkripsi AES-256-GCM dengan kunci dari
+  kata sandi (PBKDF2-HMAC-SHA256, 150.000 putaran), jadi bisa dipulihkan di HP
+  lain. 10 file terbaru disimpan. Pulihkan lewat Import backup → pilih file
+  `.ntbak` → masukkan kata sandi. **Kata sandi yang lupa tidak bisa dipulihkan.**
 - Pengaturan → Tentang menampilkan status enkripsi, log diagnostik, dan
   laporan crash terakhir.
 
@@ -157,9 +188,10 @@ debuggable).
 - **Akses notifikasi** (opsional, v1.5): hanya untuk catat otomatis
   transaksi e-wallet di tab Keuangan, diberikan manual oleh pengguna di
   pengaturan Android dan bisa dicabut kapan saja.
-- Aplikasi **tidak** meminta izin internet, lokasi, kontak, atau penyimpanan.
-  Export/import memakai pemilih file sistem, jadi hanya file yang kamu pilih
-  yang diakses.
+- Aplikasi **tidak** meminta izin internet, lokasi, kontak, kamera, atau
+  penyimpanan. Export/import, folder backup otomatis, dan foto memakai pemilih
+  file/folder sistem dan aplikasi kamera bawaan, jadi hanya file/folder yang
+  kamu pilih yang diakses.
 
 ## Struktur folder
 
@@ -182,7 +214,9 @@ Notara/
         │   │   ├── NotaraApp.kt      # inisialisasi channel & WorkManager
         │   │   ├── CrashReporter.kt  # layar/laporan crash + log diagnostik
         │   │   ├── data/             # Entity, DAO, migrasi, enkripsi, repository, PIN, backup, kalender, keuangan
-        │   │   ├── finance/          # pembaca notifikasi e-wallet (catat otomatis)
+        │   │   ├── finance/          # catat otomatis e-wallet, transaksi rutin, peringatan anggaran
+        │   │   ├── backup/           # backup otomatis terenkripsi (WorkManager + folder SAF)
+        │   │   ├── media/            # penyimpanan foto catatan terenkripsi
         │   │   ├── reminder/         # AlarmManager, notifikasi+snooze, receiver, worker
         │   │   ├── widget/           # widget 1x1 & 4x2
         │   │   └── ui/               # ViewModel, tema, layar Catatan/Pengingat/Kalender/Keuangan/Pengaturan/kunci
@@ -406,3 +440,31 @@ laporan crash, dan semua fitur lama.
 Unit test baru: pembaca notifikasi e-wallet (format nominal, promo, OTP,
 gagal, transfer masuk/keluar, top up, refund, kategori), hitungan keuangan
 (ringkasan, saldo per dompet, kategori, bulan), dan round-trip backup v3.
+
+## Catatan versi 1.6
+
+Install APK 1.6 **menimpa** 1.5 (jangan uninstall). Database naik ke versi 4
+lewat migrasi eksplisit 3 → 4 yang hanya menambah tabel `budgets`,
+`recurring_tx`, dan `note_attachments`; tabel lama tidak disentuh.
+
+- Backup otomatis terenkripsi ke folder pilihan (lihat Data & keamanan).
+  Export/import JSON manual tetap ada; import kini juga menerima file `.ntbak`.
+- Anggaran per kategori + notifikasi 80%/100%, grafik 6 bulan, diagram donat
+  kategori, dan transaksi rutin dengan pengingat/catat otomatis.
+- Catatan: foto terenkripsi (galeri/kamera), progres & aksi checklist, editor
+  tag chip.
+- Channel notifikasi baru **Keuangan & backup**; ketuk notifikasinya untuk
+  membuka tab terkait.
+- Backup JSON naik ke format 4 (anggaran, transaksi rutin, foto base64). Bila
+  total foto lebih dari 25 MB, foto tidak diikutkan dan import file itu tidak
+  menghapus foto yang ada. Backup versi 1–3 tetap bisa diimport.
+- Workflow: push ke branch `dev-*` hanya build + tes; Release hanya dari `main`.
+
+Yang tetap dipertahankan: package `com.notara.app`, `debug.keystore`,
+`MainActivity` sebagai `FragmentActivity` tanpa launcher activity-result
+(pemilih folder backup, galeri, dan kamera memakai requestCode 1004–1006 +
+`onActivityResult`), layar laporan crash, dan semua fitur lama.
+
+Unit test baru: jadwal transaksi rutin (tanggal 31, susulan, pengingat),
+enkripsi backup (kata sandi salah, file diubah), checklist & tag, anggaran &
+grafik bulanan, backup format 4, dan migrasi 3 → 4 dicocokkan dengan schema Room.

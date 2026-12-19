@@ -54,10 +54,13 @@ data class FinanceTx(
 ) {
     val txType: TxType get() = TxType.fromName(type)
     val isAuto: Boolean get() = source == SOURCE_AUTO
+    val isRecurring: Boolean get() = source == SOURCE_RECURRING
 
     companion object {
         const val SOURCE_MANUAL = "MANUAL"
         const val SOURCE_AUTO = "AUTO"
+        /** v1.6: dicatat dari transaksi rutin. */
+        const val SOURCE_RECURRING = "RECURRING"
     }
 }
 

@@ -14,17 +14,25 @@ import org.json.JSONObject
  *   diimport; backup versi 2 di aplikasi lama cukup mengabaikan "events".
  * - 3 (Notara 1.5): + finance (catatan keuangan). Backup lama tanpa
  *   "finance" tidak menghapus catatan keuangan yang sudah ada saat diimport.
+ * - 4 (Notara 1.6): + budgets (anggaran), recurring (transaksi rutin), dan
+ *   attachments (foto catatan, isi foto base64). Bagian yang tidak ada di file
+ *   lama tidak menghapus data sejenis yang sudah ada.
  */
 object Backup {
 
-    const val FORMAT_VERSION = 3
+    const val FORMAT_VERSION = 4
 
     /** Ubah semua data menjadi teks JSON. */
     fun toJson(
         notes: List<Note>,
         reminders: List<Reminder>,
         events: List<Event> = emptyList(),
-        finance: List<FinanceTx> = emptyList()
+        finance: List<FinanceTx> = emptyList(),
+        budgets: List<Budget> = emptyList(),
+        recurring: List<RecurringTx> = emptyList(),
+        attachments: List<BackupAttachment> = emptyList(),
+        /** False = foto sengaja tidak diikutkan; bagian "attachments" tidak ditulis. */
+        includeAttachments: Boolean = true
     ): String {
         val root = JSONObject()
         root.put("app", "Notara")
@@ -106,8 +114,66 @@ object Backup {
             )
         }
         root.put("finance", financeArray)
-        return root.toString(2)
+
+        val budgetsArray = JSONArray()
+        budgets.forEach { b ->
+            budgetsArray.put(
+                JSONObject()
+                    .put("id", b.id)
+                    .put("category", b.category)
+                    .put("monthlyLimit", b.monthlyLimit)
+                    .put("createdAt", b.createdAt)
+                    .put("updatedAt", b.updatedAt)
+            )
+        }
+        root.put("budgets", budgetsArray)
+
+        val recurringArray = JSONArray()
+        recurring.forEach { r ->
+            recurringArray.put(
+                JSONObject()
+                    .put("id", r.id)
+                    .put("name", r.name)
+                    .put("type", r.type)
+                    .put("amount", r.amount)
+                    .put("category", r.category)
+                    .put("wallet", r.wallet)
+                    .put("toWallet", r.toWallet)
+                    .put("repeat", r.repeat)
+                    .put("anchorAt", r.anchorAt)
+                    .put("nextDueAt", r.nextDueAt)
+                    .put("remindDaysBefore", r.remindDaysBefore)
+                    .put("remindedForDue", r.remindedForDue)
+                    .put("dueNotifiedFor", r.dueNotifiedFor)
+                    .put("autoLog", r.autoLog)
+                    .put("enabled", r.enabled)
+                    .put("lastLoggedAt", r.lastLoggedAt)
+                    .put("createdAt", r.createdAt)
+                    .put("updatedAt", r.updatedAt)
+            )
+        }
+        root.put("recurring", recurringArray)
+
+        val attachmentsArray = JSONArray()
+        attachments.forEach { a ->
+            attachmentsArray.put(
+                JSONObject()
+                    .put("id", a.meta.id)
+                    .put("noteId", a.meta.noteId)
+                    .put("mimeType", a.meta.mimeType)
+                    .put("width", a.meta.width)
+                    .put("height", a.meta.height)
+                    .put("createdAt", a.meta.createdAt)
+                    .put("data", a.dataBase64)
+            )
+        }
+        if (includeAttachments) root.put("attachments", attachmentsArray)
+        // Backup berisi foto bisa besar: tanpa indentasi agar hemat memori.
+        return if (attachments.isEmpty()) root.toString(2) else root.toString()
     }
+
+    /** Foto catatan di dalam backup: data baris + isi foto (JPEG) dalam base64. */
+    data class BackupAttachment(val meta: NoteAttachment, val dataBase64: String)
 
     /** Hasil parse backup. */
     data class Parsed(
@@ -116,7 +182,13 @@ object Backup {
         val events: List<Event> = emptyList(),
         val finance: List<FinanceTx> = emptyList(),
         /** False bila backup dari versi lama (tanpa bagian "finance"). */
-        val hasFinance: Boolean = false
+        val hasFinance: Boolean = false,
+        val budgets: List<Budget> = emptyList(),
+        val recurring: List<RecurringTx> = emptyList(),
+        val attachments: List<BackupAttachment> = emptyList(),
+        val hasBudgets: Boolean = false,
+        val hasRecurring: Boolean = false,
+        val hasAttachments: Boolean = false
     )
 
     /**
@@ -209,6 +281,89 @@ object Backup {
                 )
             }
         }
-        return Parsed(notes, reminders, events, finance, hasFinance = financeArray != null)
+        val budgetsArray = root.optJSONArray("budgets")
+        val budgets = mutableListOf<Budget>()
+        if (budgetsArray != null) {
+            val seen = mutableSetOf<String>()
+            for (i in 0 until budgetsArray.length()) {
+                val o = budgetsArray.getJSONObject(i)
+                val category = o.optString("category").trim()
+                val limit = o.optLong("monthlyLimit")
+                if (category.isEmpty() || limit <= 0L || !seen.add(category.lowercase())) continue
+                budgets += Budget(
+                    id = o.optLong("id"),
+                    category = category,
+                    monthlyLimit = limit,
+                    createdAt = o.optLong("createdAt", now),
+                    updatedAt = o.optLong("updatedAt", now)
+                )
+            }
+        }
+
+        val recurringArray = root.optJSONArray("recurring")
+        val recurring = mutableListOf<RecurringTx>()
+        if (recurringArray != null) {
+            for (i in 0 until recurringArray.length()) {
+                val o = recurringArray.getJSONObject(i)
+                val amount = o.optLong("amount")
+                val anchor = o.optLong("anchorAt")
+                if (amount <= 0L || anchor <= 0L) continue
+                recurring += RecurringTx(
+                    id = o.optLong("id"),
+                    name = o.optString("name"),
+                    type = TxType.fromName(o.optString("type")).name,
+                    amount = amount,
+                    category = o.optString("category"),
+                    wallet = o.optString("wallet"),
+                    toWallet = o.optString("toWallet"),
+                    repeat = RepeatType.fromName(o.optString("repeat", RepeatType.MONTHLY.name)).name,
+                    anchorAt = anchor,
+                    nextDueAt = o.optLong("nextDueAt", anchor),
+                    remindDaysBefore = o.optInt("remindDaysBefore", RecurringTx.NO_REMINDER),
+                    remindedForDue = o.optLong("remindedForDue"),
+                    dueNotifiedFor = o.optLong("dueNotifiedFor"),
+                    autoLog = o.optBoolean("autoLog"),
+                    enabled = o.optBoolean("enabled", true),
+                    lastLoggedAt = o.optLong("lastLoggedAt"),
+                    createdAt = o.optLong("createdAt", now),
+                    updatedAt = o.optLong("updatedAt", now)
+                )
+            }
+        }
+
+        val attachmentsArray = root.optJSONArray("attachments")
+        val attachments = mutableListOf<BackupAttachment>()
+        if (attachmentsArray != null) {
+            for (i in 0 until attachmentsArray.length()) {
+                val o = attachmentsArray.getJSONObject(i)
+                val noteId = o.optLong("noteId")
+                val data = o.optString("data")
+                // Buang foto yang catatannya tidak ada di backup atau isinya kosong.
+                if (noteId !in noteIds || data.isEmpty()) continue
+                attachments += BackupAttachment(
+                    NoteAttachment(
+                        id = o.optLong("id"),
+                        noteId = noteId,
+                        fileName = "",
+                        mimeType = o.optString("mimeType", "image/jpeg"),
+                        width = o.optInt("width"),
+                        height = o.optInt("height"),
+                        createdAt = o.optLong("createdAt", now)
+                    ),
+                    data
+                )
+            }
+        }
+
+        return Parsed(
+            notes, reminders, events, finance,
+            hasFinance = financeArray != null,
+            budgets = budgets,
+            recurring = recurring,
+            attachments = attachments,
+            hasBudgets = budgetsArray != null,
+            hasRecurring = recurringArray != null,
+            hasAttachments = attachmentsArray != null
+        )
     }
 }

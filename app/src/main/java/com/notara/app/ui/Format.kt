@@ -19,6 +19,7 @@ object Fmt {
     fun mediumDate(millis: Long): String = fmt("EEE, d MMM yyyy", millis)
     fun monthYear(millis: Long): String = fmt("MMMM yyyy", millis)
     fun monthName(millis: Long): String = fmt("MMMM", millis)
+    fun monthShort(millis: Long): String = fmt("MMM", millis)
     fun weekdayShort(millis: Long): String = fmt("EEE", millis)
     fun weekdayLong(millis: Long): String = fmt("EEEE", millis)
 

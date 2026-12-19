@@ -92,6 +92,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.FinanceCatalog
 import com.notara.app.data.FinanceMath
 import com.notara.app.data.FinanceTx
+import com.notara.app.data.RecurringMath
+import com.notara.app.data.RecurringTx
+import com.notara.app.data.RepeatType
+import androidx.compose.material.icons.filled.EventRepeat
 import com.notara.app.data.Money
 import com.notara.app.data.TxType
 import com.notara.app.data.WalletNotificationParser
@@ -129,7 +133,7 @@ import com.notara.app.ui.ios.rowClick
 
 /** Ikon & warna per kategori/dompet (kategori buatan sendiri memakai ikon umum). */
 @Composable
-private fun categoryStyle(category: String, type: TxType): Pair<ImageVector, Color> {
+internal fun categoryStyle(category: String, type: TxType): Pair<ImageVector, Color> {
     val c = Ios.colors
     if (type == TxType.TRANSFER) return Icons.Filled.SwapHoriz to c.teal
     return when (category) {
@@ -155,7 +159,7 @@ private fun categoryStyle(category: String, type: TxType): Pair<ImageVector, Col
 }
 
 @Composable
-private fun walletIcon(wallet: String): Pair<ImageVector, Color> {
+internal fun walletIcon(wallet: String): Pair<ImageVector, Color> {
     val c = Ios.colors
     return when (wallet) {
         "Tunai" -> Icons.Filled.Payments to c.green
@@ -170,7 +174,7 @@ private fun walletIcon(wallet: String): Pair<ImageVector, Color> {
 }
 
 @Composable
-private fun amountColor(type: TxType): Color = when (type) {
+internal fun amountColor(type: TxType): Color = when (type) {
     TxType.INCOME -> Ios.colors.green
     TxType.EXPENSE -> Ios.colors.label
     TxType.TRANSFER -> Ios.colors.secondaryLabel
@@ -211,6 +215,8 @@ fun FinanceScreen(
     val autoLog by vm.autoLogEnabled.collectAsStateWithLifecycle()
     val sources by vm.autoLogSources.collectAsStateWithLifecycle()
     val access by vm.accessGranted.collectAsStateWithLifecycle()
+    val budgets by vm.budgets.collectAsStateWithLifecycle()
+    val recurring by vm.recurring.collectAsStateWithLifecycle()
     val txs = txsOrNull.orEmpty()
 
     // Izin akses notifikasi diubah di luar aplikasi: cek lagi setiap kembali.
@@ -221,6 +227,12 @@ fun FinanceScreen(
     var creating by remember { mutableStateOf<TxType?>(null) }
     var pendingDelete by remember { mutableStateOf<FinanceTx?>(null) }
     var showAutoLog by rememberSaveable { mutableStateOf(false) }
+    // v1.6
+    var showBudgets by rememberSaveable { mutableStateOf(false) }
+    var showRecurringList by rememberSaveable { mutableStateOf(false) }
+    var recurringEditor by remember { mutableStateOf<RecurringTx?>(null) }
+    var recurringEditorOpen by remember { mutableStateOf(false) }
+    var pendingRecurringDelete by remember { mutableStateOf<RecurringTx?>(null) }
 
     LaunchedEffect(createRequest) {
         if (createRequest > 0) {
@@ -246,6 +258,13 @@ fun FinanceScreen(
     val categoryType = if (filter == 2) TxType.INCOME else TxType.EXPENSE
     val categories = FinanceMath.categoryTotals(confirmed, categoryType, month, monthEnd)
     val isCurrentMonth = month == FinanceMath.monthStart(System.currentTimeMillis())
+    val budgetStatus = FinanceMath.budgetStatus(confirmed, budgets, month)
+    val monthlyTotals = FinanceMath.monthlyTotals(confirmed, month, 6)
+    fun openRecurring(item: RecurringTx?) {
+        showRecurringList = false
+        recurringEditor = item
+        recurringEditorOpen = true
+    }
 
     val knownWallets = (FinanceCatalog.wallets + txs.flatMap { listOf(it.wallet, it.toWallet) })
         .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -335,6 +354,26 @@ fun FinanceScreen(
             }
         }
 
+        item(key = "budgets") {
+            BudgetSection(budgetStatus, isCurrentMonth, onManage = { showBudgets = true })
+        }
+
+        item(key = "recurring") {
+            RecurringSection(
+                items = recurring,
+                onOpen = { openRecurring(it) },
+                onLog = { haptics.success(); vm.logRecurringNow(it) },
+                onAdd = { openRecurring(null) },
+                onShowAll = { showRecurringList = true }
+            )
+        }
+
+        if (monthlyTotals.any { it.income > 0 || it.expense > 0 }) {
+            item(key = "chart") {
+                MonthlyChartCard(monthlyTotals, month, onSelect = { haptics.tick(); vm.showMonthOf(it) })
+            }
+        }
+
         item(key = "filter") {
             IosSegmented(
                 options = listOf("Semua", "Pengeluaran", "Pemasukan"),
@@ -348,6 +387,7 @@ fun FinanceScreen(
             item(key = "cat-h") {
                 SectionHeader(if (categoryType == TxType.INCOME) "Pemasukan per kategori" else "Pengeluaran per kategori")
             }
+            item(key = "cat-donut") { CategoryDonutCard(categories, categoryType) }
             val total = categories.sumOf { it.second }.coerceAtLeast(1L)
             itemsIndexed(categories, key = { _, p -> "c-${p.first}" }) { index, (name, sum) ->
                 CategoryRow(
@@ -412,7 +452,22 @@ fun FinanceScreen(
                     tx = tx,
                     modifier = Modifier.animateItem().groupedCell(index, items.size, dividerInset = 59.dp),
                     onOpen = { editing = tx },
-                    onDelete = { pendingDelete = tx }
+                    onDelete = { pendingDelete = tx },
+                    onMakeRecurring = {
+                        openRecurring(
+                            RecurringTx(
+                                name = tx.note.ifBlank { tx.category },
+                                type = tx.type,
+                                amount = tx.amount,
+                                category = tx.category,
+                                wallet = tx.wallet,
+                                toWallet = tx.toWallet,
+                                anchorAt = 0L,
+                                nextDueAt = RecurringMath.occurrence(tx.occurredAt, RepeatType.MONTHLY, 1)
+                                    .let { if (it < System.currentTimeMillis()) RecurringMath.nextAfter(tx.occurredAt, RepeatType.MONTHLY, System.currentTimeMillis()) ?: it else it }
+                            )
+                        )
+                    }
                 )
             }
         }
@@ -468,6 +523,65 @@ fun FinanceScreen(
             onOpenAccess = onOpenNotificationAccess,
             onOpenAppInfo = onOpenAppInfo,
             onDismiss = { showAutoLog = false }
+        )
+    }
+
+    if (showBudgets) {
+        BudgetSheet(
+            budgets = budgets,
+            statuses = FinanceMath.budgetStatus(confirmed, budgets, FinanceMath.monthStart(System.currentTimeMillis())),
+            categories = knownCategories(TxType.EXPENSE),
+            onSave = { vm.saveBudget(it); haptics.success() },
+            onDelete = { vm.deleteBudget(it) },
+            onDismiss = { showBudgets = false }
+        )
+    }
+
+    if (showRecurringList) {
+        RecurringListSheet(
+            items = recurring,
+            onOpen = { openRecurring(it) },
+            onLog = { haptics.success(); vm.logRecurringNow(it) },
+            onAdd = { openRecurring(null) },
+            onDismiss = { showRecurringList = false }
+        )
+    }
+
+    if (recurringEditorOpen) {
+        RecurringEditorSheet(
+            initial = recurringEditor,
+            wallets = knownWallets,
+            categoriesFor = { knownCategories(it) },
+            onDismiss = { recurringEditorOpen = false; recurringEditor = null },
+            onSave = { item ->
+                vm.saveRecurring(item)
+                haptics.success()
+                recurringEditorOpen = false; recurringEditor = null
+            },
+            onDelete = { item ->
+                recurringEditorOpen = false; recurringEditor = null
+                pendingRecurringDelete = item
+            },
+            onLogNow = { item ->
+                vm.logRecurringNow(item)
+                haptics.success()
+                recurringEditorOpen = false; recurringEditor = null
+            },
+            onSkip = { item ->
+                vm.skipRecurring(item)
+                recurringEditorOpen = false; recurringEditor = null
+            }
+        )
+    }
+
+    pendingRecurringDelete?.let { item ->
+        IosAlert(
+            title = "Hapus transaksi rutin?",
+            message = "${item.name.ifBlank { "Transaksi rutin" }} tidak lagi dicatat atau diingatkan. Transaksi yang sudah tercatat tetap ada.",
+            confirmText = "Hapus",
+            destructive = true,
+            onConfirm = { vm.deleteRecurring(item) },
+            onDismiss = { pendingRecurringDelete = null }
         )
     }
 
@@ -594,7 +708,13 @@ private fun CategoryRow(name: String, type: TxType, amount: Long, fraction: Floa
 }
 
 @Composable
-private fun TxRow(tx: FinanceTx, modifier: Modifier, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun TxRow(
+    tx: FinanceTx,
+    modifier: Modifier,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+    onMakeRecurring: () -> Unit
+) {
     val c = Ios.colors
     var menu by remember { mutableStateOf(false) }
     val (icon, color) = categoryStyle(tx.category, tx.txType)
@@ -620,6 +740,8 @@ private fun TxRow(tx: FinanceTx, modifier: Modifier, onOpen: () -> Unit, onDelet
                     Text(signedLabel(tx), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = amountColor(tx.txType))
                     if (tx.isAuto) {
                         Text("otomatis", fontSize = 11.sp, color = c.tertiaryLabel)
+                    } else if (tx.isRecurring) {
+                        Text("rutin", fontSize = 11.sp, color = c.tertiaryLabel)
                     }
                 }
             }
@@ -629,6 +751,7 @@ private fun TxRow(tx: FinanceTx, modifier: Modifier, onOpen: () -> Unit, onDelet
             onDismiss = { menu = false },
             actions = listOf(
                 MenuAction("Edit", Icons.Filled.Edit, onClick = onOpen),
+                MenuAction("Jadikan transaksi rutin", Icons.Filled.EventRepeat, onClick = onMakeRecurring),
                 MenuAction("Hapus", Icons.Filled.Delete, destructive = true, onClick = onDelete)
             )
         )
@@ -691,13 +814,13 @@ private fun PendingRow(
 }
 
 /** Isi kolom nominal sebagai "25.000" (titik ribuan otomatis, kursor di akhir). */
-private fun formatAmountField(raw: String): TextFieldValue {
+internal fun formatAmountField(raw: String): TextFieldValue {
     val value = Money.parseInput(raw)
     val text = if (value == null || value == 0L) "" else Money.group(value)
     return TextFieldValue(text, TextRange(text.length))
 }
 
-private const val NEW_ITEM = "\u0000baru"
+internal const val NEW_ITEM = "\u0000baru"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -910,7 +1033,7 @@ private fun TxEditorSheet(
 }
 
 @Composable
-private fun TextPromptDialog(
+internal fun TextPromptDialog(
     title: String,
     placeholder: String,
     onDismiss: () -> Unit,

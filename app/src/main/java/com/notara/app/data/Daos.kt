@@ -149,3 +149,76 @@ interface FinanceDao {
     @Query("DELETE FROM finance_tx")
     suspend fun deleteAll()
 }
+
+/** v1.6: anggaran per kategori. */
+@Dao
+interface BudgetDao {
+    @Query("SELECT * FROM budgets ORDER BY category COLLATE NOCASE ASC")
+    fun observeAll(): Flow<List<Budget>>
+
+    @Query("SELECT * FROM budgets")
+    suspend fun getAll(): List<Budget>
+
+    /** REPLACE: kategori yang sama (indeks unik) menimpa anggaran lamanya. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(budget: Budget): Long
+
+    @Delete
+    suspend fun delete(budget: Budget)
+
+    @Query("DELETE FROM budgets")
+    suspend fun deleteAll()
+}
+
+/** v1.6: transaksi rutin. */
+@Dao
+interface RecurringDao {
+    @Query("SELECT * FROM recurring_tx ORDER BY enabled DESC, nextDueAt ASC")
+    fun observeAll(): Flow<List<RecurringTx>>
+
+    @Query("SELECT * FROM recurring_tx")
+    suspend fun getAll(): List<RecurringTx>
+
+    @Query("SELECT * FROM recurring_tx WHERE enabled = 1")
+    suspend fun getEnabled(): List<RecurringTx>
+
+    @Query("SELECT * FROM recurring_tx WHERE id = :id")
+    suspend fun getById(id: Long): RecurringTx?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(item: RecurringTx): Long
+
+    @Update
+    suspend fun update(item: RecurringTx)
+
+    @Delete
+    suspend fun delete(item: RecurringTx)
+
+    @Query("DELETE FROM recurring_tx")
+    suspend fun deleteAll()
+}
+
+/** v1.6: lampiran foto catatan (isi foto ada di file terenkripsi, bukan di database). */
+@Dao
+interface AttachmentDao {
+    @Query("SELECT * FROM note_attachments ORDER BY createdAt ASC, id ASC")
+    fun observeAll(): Flow<List<NoteAttachment>>
+
+    @Query("SELECT * FROM note_attachments")
+    suspend fun getAll(): List<NoteAttachment>
+
+    @Query("SELECT * FROM note_attachments WHERE noteId = :noteId ORDER BY createdAt ASC, id ASC")
+    suspend fun getForNote(noteId: Long): List<NoteAttachment>
+
+    @Query("SELECT COUNT(*) FROM note_attachments WHERE noteId = :noteId")
+    suspend fun countForNote(noteId: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(item: NoteAttachment): Long
+
+    @Delete
+    suspend fun delete(item: NoteAttachment)
+
+    @Query("DELETE FROM note_attachments")
+    suspend fun deleteAll()
+}

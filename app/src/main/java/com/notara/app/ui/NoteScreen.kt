@@ -82,6 +82,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Note
+import com.notara.app.data.NoteAttachment
+import com.notara.app.data.NoteText
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
 import com.notara.app.ui.ios.BarIconButton
 import com.notara.app.ui.ios.BarTextButton
 import com.notara.app.ui.ios.Hairline
@@ -110,7 +116,10 @@ import kotlin.random.Random
 fun NoteScreen(
     noteId: Long,
     vm: NotesViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onPickPhoto: (Long) -> Unit = {},
+    onTakePhoto: (Long) -> Unit = {},
+    onSharePhoto: (NoteAttachment) -> Unit = {}
 ) {
     val allNotes by vm.allNotes.collectAsStateWithLifecycle()
     val session = rememberSaveable { Random.nextLong() }
@@ -125,10 +134,14 @@ fun NoteScreen(
     NoteEditorContent(
         initial = stored ?: Note(title = "", content = ""),
         isNew = currentId == 0L,
+        noteId = currentId,
         vm = vm,
         session = session,
         onIdAssigned = { if (it != 0L) currentId = it },
-        onBack = onBack
+        onBack = onBack,
+        onPickPhoto = onPickPhoto,
+        onTakePhoto = onTakePhoto,
+        onSharePhoto = onSharePhoto
     )
 }
 
@@ -137,10 +150,14 @@ fun NoteScreen(
 private fun NoteEditorContent(
     initial: Note,
     isNew: Boolean,
+    noteId: Long,
     vm: NotesViewModel,
     session: Long,
     onIdAssigned: (Long) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onPickPhoto: (Long) -> Unit,
+    onTakePhoto: (Long) -> Unit,
+    onSharePhoto: (NoteAttachment) -> Unit
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -159,6 +176,13 @@ private fun NoteEditorContent(
     var menu by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // v1.6: foto & tag
+    var photoMenu by remember { mutableStateOf(false) }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    var pendingPhotoDelete by remember { mutableStateOf<NoteAttachment?>(null) }
+    val allAttachments by vm.attachments.collectAsStateWithLifecycle()
+    val photos = if (noteId == 0L) emptyList() else allAttachments.filter { it.noteId == noteId }
+    val tagSuggestions by vm.allTags.collectAsStateWithLifecycle()
 
     // Saat tidak menyunting, tampilan mengikuti data terbaru (mis. checklist diketuk).
     LaunchedEffect(initial, editing) {
@@ -204,6 +228,30 @@ private fun NoteEditorContent(
         save()
         onBack()
     }
+
+    /** Pastikan catatan sudah tersimpan (punya id) lalu jalankan [action]. */
+    fun withNoteId(action: (Long) -> Unit) {
+        if (noteId != 0L) {
+            save()
+            action(noteId)
+        } else {
+            vm.ensureSaved(session, draft()) { id ->
+                onIdAssigned(id)
+                action(id)
+            }
+        }
+    }
+
+    /** Ubah isi checklist (mode baca) lalu simpan. */
+    fun rewriteBody(transform: (String) -> String) {
+        val next = transform(body.text)
+        if (next != body.text) {
+            body = TextFieldValue(next)
+            if (!editing) save()
+            haptics.tap()
+        }
+    }
+    val progress = NoteText.checklistProgress(body.text)
     BackHandler { leave() }
 
     val titleFocus = remember { FocusRequester() }
@@ -235,6 +283,17 @@ private fun NoteEditorContent(
                 Text("Catatan", color = c.accent, fontSize = 17.sp)
             }
             Spacer(Modifier.weight(1f))
+            Box {
+                BarIconButton(Icons.Filled.AddPhotoAlternate, "Tambah foto") { photoMenu = true }
+                IosContextMenu(
+                    expanded = photoMenu,
+                    onDismiss = { photoMenu = false },
+                    actions = listOf(
+                        MenuAction("Pilih dari galeri", Icons.Filled.PhotoLibrary) { withNoteId(onPickPhoto) },
+                        MenuAction("Ambil foto", Icons.Filled.PhotoCamera) { withNoteId(onTakePhoto) }
+                    )
+                )
+            }
             BarIconButton(Icons.Filled.Share, "Bagikan") { shareNote(context, draft()) }
             Box {
                 BarIconButton(Icons.Filled.MoreHoriz, "Lainnya") { menu = true }
@@ -251,6 +310,14 @@ private fun NoteEditorContent(
                             haptics.tap()
                             if (!editing) save()
                         },
+                    ) + (if (progress.second > 0) listOf(
+                        MenuAction("Hapus semua centang", Icons.Filled.CheckCircleOutline) {
+                            rewriteBody { NoteText.uncheckAll(it) }
+                        },
+                        MenuAction("Pindah yang selesai ke bawah", Icons.Filled.Checklist) {
+                            rewriteBody { NoteText.moveCheckedToBottom(it) }
+                        }
+                    ) else emptyList()) + listOf(
                         MenuAction("Hapus", Icons.Filled.Delete, destructive = true) { confirmDelete = true }
                     )
                 )
@@ -295,6 +362,15 @@ private fun NoteEditorContent(
                                 modifier = Modifier.fillMaxWidth().focusRequester(titleFocus)
                             )
                         }
+                        if (photos.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            AttachmentStrip(
+                                photos,
+                                onOpen = { viewerIndex = it },
+                                onShare = onSharePhoto,
+                                onDelete = { pendingPhotoDelete = it }
+                            )
+                        }
                         Spacer(Modifier.height(10.dp))
                         Box {
                             if (body.text.isEmpty()) {
@@ -337,10 +413,23 @@ private fun NoteEditorContent(
                             fontWeight = FontWeight.Bold,
                             color = if (title.text.isBlank()) c.tertiaryLabel else c.label
                         )
+                        if (progress.second > 0) {
+                            ChecklistProgress(progress.first, progress.second, Modifier.padding(top = 6.dp))
+                        }
+                        if (photos.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            AttachmentStrip(
+                                photos,
+                                onOpen = { viewerIndex = it },
+                                onShare = onSharePhoto,
+                                onDelete = { pendingPhotoDelete = it },
+                                thumb = 110.dp
+                            )
+                        }
                         Spacer(Modifier.height(10.dp))
-                        if (body.text.isBlank()) {
+                        if (body.text.isBlank() && photos.isEmpty()) {
                             Text("Ketuk untuk menulis.", fontSize = 17.sp, color = c.tertiaryLabel)
-                        } else {
+                        } else if (body.text.isNotBlank()) {
                             MarkdownText(
                                 markdown = body.text,
                                 onToggleChecklist = { line, checked ->
@@ -399,12 +488,20 @@ private fun NoteEditorContent(
                             if (!editing) save()
                         }
                     )
-                    IosSection(header = "Pengelompokan", footer = "Tag dipisah koma, mis. belanja, urgent.") {
+                    IosSection(header = "Pengelompokan") {
                         SheetTextRow("Kategori", category, "mis. Pribadi") { category = it }
                         SectionDivider()
                         SheetTextRow("Folder", folder, "mis. Kerja") { folder = it }
-                        SectionDivider()
-                        SheetTextRow("Tag", tags, "pisahkan dengan koma") { tags = it }
+                    }
+                    IosSection(
+                        header = "Tag",
+                        footer = "Ketik lalu tekan Enter atau koma. Ketuk tag untuk menghapus. Tag bisa dipakai sebagai filter di daftar catatan."
+                    ) {
+                        TagEditor(
+                            tags = NoteText.parseTags(tags),
+                            suggestions = tagSuggestions,
+                            onChange = { tags = NoteText.joinTags(it) }
+                        )
                     }
                     IosSection {
                         IosRow(
@@ -420,10 +517,39 @@ private fun NoteEditorContent(
                         IosRow("Diubah", value = Fmt.mediumDate(initial.updatedAt) + " " + Fmt.time(initial.updatedAt))
                         SectionDivider()
                         IosRow("Jumlah kata", value = wordCount(body.text).toString())
+                        if (photos.isNotEmpty()) {
+                            SectionDivider()
+                            IosRow("Foto", value = photos.size.toString())
+                        }
+                        if (progress.second > 0) {
+                            SectionDivider()
+                            IosRow("Checklist", value = "${progress.first} dari ${progress.second} selesai")
+                        }
                     }
                 }
             }
         }
+    }
+
+    viewerIndex?.let { start ->
+        PhotoViewerDialog(
+            attachments = photos,
+            startIndex = start,
+            onDismiss = { viewerIndex = null },
+            onShare = onSharePhoto,
+            onDelete = { vm.deleteAttachment(it) }
+        )
+    }
+
+    pendingPhotoDelete?.let { a ->
+        IosAlert(
+            title = "Hapus foto ini?",
+            message = "Foto dihapus permanen dari catatan.",
+            confirmText = "Hapus",
+            destructive = true,
+            onConfirm = { vm.deleteAttachment(a) },
+            onDismiss = { pendingPhotoDelete = null }
+        )
     }
 
     if (confirmDelete) {
@@ -443,6 +569,45 @@ private fun NoteEditorContent(
             },
             onDismiss = { confirmDelete = false }
         )
+    }
+}
+
+/** Progres checklist: "3 dari 5 selesai" + batang kecil. */
+@Composable
+private fun ChecklistProgress(done: Int, total: Int, modifier: Modifier = Modifier) {
+    val c = Ios.colors
+    val fraction = if (total == 0) 0f else done.toFloat() / total
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            Icons.Filled.CheckCircleOutline,
+            null,
+            tint = if (done == total) c.green else c.secondaryLabel,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            if (done == total) "Semua selesai ($total)" else "$done dari $total selesai",
+            fontSize = 14.sp,
+            color = if (done == total) c.green else c.secondaryLabel
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier
+                .width(80.dp)
+                .height(5.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(c.fill)
+        ) {
+            if (fraction > 0f) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(fraction.coerceIn(0.05f, 1f))
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (done == total) c.green else c.accent)
+                )
+            }
+        }
     }
 }
 

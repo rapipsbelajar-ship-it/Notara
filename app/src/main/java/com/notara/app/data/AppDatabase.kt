@@ -19,10 +19,15 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
  *
  * v1.5: versi 3 (tabel catatan keuangan `finance_tx`) dengan migrasi 2 -> 3,
  * jadi data 1.4 tetap utuh saat aplikasi diinstall menimpa.
+ *
+ * v1.6: versi 4 (anggaran, transaksi rutin, lampiran foto) dengan migrasi 3 -> 4.
  */
 @Database(
-    entities = [Note::class, Reminder::class, Event::class, FinanceTx::class],
-    version = 3,
+    entities = [
+        Note::class, Reminder::class, Event::class, FinanceTx::class,
+        Budget::class, RecurringTx::class, NoteAttachment::class
+    ],
+    version = 4,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -30,6 +35,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun eventDao(): EventDao
     abstract fun financeDao(): FinanceDao
+    abstract fun budgetDao(): BudgetDao
+    abstract fun recurringDao(): RecurringDao
+    abstract fun attachmentDao(): AttachmentDao
 
     companion object {
         @Volatile

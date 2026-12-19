@@ -101,7 +101,8 @@ fun SettingsScreen(
     vm: AppViewModel,
     bottomPadding: Dp,
     onExport: () -> Unit,
-    onImport: () -> Unit
+    onImport: () -> Unit,
+    onPickBackupFolder: () -> Unit = {}
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -156,7 +157,7 @@ fun SettingsScreen(
                     Column(Modifier.weight(1f)) {
                         Text("Notara", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = c.label)
                         Text(
-                            "Catatan, pengingat, dan kalender pribadi. Semua tersimpan di perangkat ini.",
+                            "Catatan, pengingat, kalender, dan keuangan pribadi. Semua tersimpan di perangkat ini.",
                             fontSize = 14.sp,
                             color = c.secondaryLabel
                         )
@@ -295,7 +296,7 @@ fun SettingsScreen(
         item(key = "data") {
             IosSection(
                 header = "Data",
-                footer = "File backup berupa JSON biasa (tidak terenkripsi), simpan di tempat aman. Import mengganti semua catatan, pengingat, acara, dan transaksi keuangan saat ini (backup dari versi lama tanpa data keuangan tidak menghapus transaksi). Backup otomatis Android dimatikan agar data tidak keluar dari perangkat tanpa sepengetahuanmu."
+                footer = "Export menghasilkan file JSON biasa (tidak terenkripsi, termasuk foto catatan), simpan di tempat aman. Import menerima file JSON maupun file backup otomatis terenkripsi (.ntbak) dan mengganti semua data saat ini; bagian yang tidak ada di backup versi lama (mis. keuangan atau anggaran) tidak dihapus. Backup otomatis Android dimatikan agar data tidak keluar dari perangkat tanpa sepengetahuanmu."
             ) {
                 IosRow(
                     title = "Export backup",
@@ -314,12 +315,16 @@ fun SettingsScreen(
                 )
                 SectionDivider(56.dp)
                 IosRow(
-                    title = "Backup otomatis sistem",
+                    title = "Backup Android (cloud)",
                     icon = Icons.Filled.CloudOff,
                     iconColor = c.gray,
                     value = "Mati"
                 )
             }
+        }
+
+        item(key = "autobackup") {
+            AutoBackupSection(vm = vm, onPickFolder = onPickBackupFolder)
         }
 
         item(key = "about") {
@@ -391,7 +396,7 @@ fun SettingsScreen(
     if (confirmImport) {
         IosAlert(
             title = "Import backup?",
-            message = "Semua catatan, pengingat, acara, dan transaksi keuangan saat ini akan diganti isi file backup. Export dulu bila ingin menyimpan data sekarang.",
+            message = "Semua catatan, foto, pengingat, acara, dan data keuangan saat ini akan diganti isi file backup. Export dulu bila ingin menyimpan data sekarang.",
             confirmText = "Pilih File",
             destructive = true,
             onConfirm = onImport,
