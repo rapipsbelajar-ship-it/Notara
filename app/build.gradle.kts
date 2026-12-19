@@ -69,6 +69,12 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // v2.1: library native (SQLCipher, pembaca teks struk, pembaca pose push up)
+        // disimpan terkompresi di APK, supaya file APK yang diunduh jauh lebih kecil.
+        // Saat dipasang, Android mengekstraknya seperti biasa.
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
     testOptions {
         unitTests.isReturnDefaultValues = true

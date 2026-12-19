@@ -83,6 +83,8 @@ jobs:
           "$BT/aapt2" dump badging out/Notara.apk | grep -E "^package|^uses-permission|application-debuggable|^native-code|^sdkVersion|^targetSdkVersion" || true
           "$BT/apksigner" verify --print-certs out/Notara.apk | grep -iE "SHA-256|DN" || true
           ls -l out/Notara.apk
+          echo "== Isi APK terbesar (terkompresi / asli / nama)"
+          unzip -lv out/Notara.apk | awk 'NR>3 && $1 ~ /^[0-9]+$/ {print $3, $1, $8}' | sort -nr | head -20 || true
           if "$BT/aapt2" dump xmltree --file AndroidManifest.xml out/Notara.apk | grep -q "datatransport"; then
             echo "GAGAL: layanan statistik ML Kit (datatransport) ada di APK"; exit 1
           fi
