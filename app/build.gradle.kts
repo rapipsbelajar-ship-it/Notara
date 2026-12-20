@@ -16,8 +16,9 @@ android {
         applicationId = "com.notara.app"   // JANGAN diganti (update menimpa butuh nama sama)
         minSdk = 24          // minimal SDK 24 (Android 7.0)
         targetSdk = 34       // target SDK 34 (Android 14)
-        versionCode = 16
-        versionName = "2.2.1"
+        versionCode = 17
+        versionName = "2.3"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // v1.8: hanya arsitektur HP Android (ARM). Library native SQLCipher dan
         // pembaca teks struk untuk emulator x86 tidak ikut, agar APK tidak membengkak.
         ndk {
@@ -25,7 +26,18 @@ android {
         }
     }
 
+    // Build pribadi memakai identitas lama untuk update di tempat.
+    // Distribusi terpisah harus memakai kunci eksternal yang lengkap.
+    val storePath = providers.environmentVariable("NOTARA_KEYSTORE").orNull
     signingConfigs {
+        if (!storePath.isNullOrBlank()) {
+            create("externalRelease") {
+                storeFile = file(storePath)
+                storePassword = providers.environmentVariable("NOTARA_STORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("NOTARA_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("NOTARA_KEY_PASSWORD").get()
+            }
+        }
         // Kunci debug tetap milik proyek (debug.keystore di root proyek),
         // agar APK update berikutnya bisa diinstall menimpa tanpa hapus data.
         // JANGAN ganti keystore ini kalau tidak mau data pengguna hilang.
@@ -46,7 +58,7 @@ android {
             isDebuggable = false
             // Tetap ditandatangani debug.keystore yang SAMA dengan v1.0–v1.3,
             // supaya bisa install menimpa build lama tanpa hapus data.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (storePath.isNullOrBlank()) "debug" else "externalRelease")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -91,6 +103,9 @@ dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.03")
     implementation(composeBom)
     androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.3")

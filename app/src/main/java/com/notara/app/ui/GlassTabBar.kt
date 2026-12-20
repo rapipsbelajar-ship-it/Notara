@@ -143,6 +143,13 @@ fun GlassTabBar(
     var pressIndex by remember { mutableIntStateOf(-1) }
     var barOrigin by remember { mutableStateOf(Offset.Zero) }
 
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val blurEffect = remember(density, backdrop != null) {
+        if (backdrop == null) null else with(density) {
+            val radius = 20.dp.toPx()
+            BlurEffect(radius, radius, TileMode.Clamp)
+        }
+    }
     val blurLayer = rememberGraphicsLayer()
     val rowLayer = rememberGraphicsLayer()
 
@@ -176,8 +183,7 @@ fun GlassTabBar(
                     clipPath(body) {
                         if (backdrop != null) {
                             val origin = backdropOrigin()
-                            val blurPx = 26.dp.toPx()
-                            blurLayer.renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
+                            blurLayer.renderEffect = blurEffect
                             blurLayer.record {
                                 translate(origin.x - barOrigin.x, origin.y - barOrigin.y) {
                                     drawLayer(backdrop)

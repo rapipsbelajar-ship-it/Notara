@@ -54,7 +54,7 @@ import kotlinx.coroutines.withContext
 private const val STOP_TIMEOUT = 5_000L
 
 /** v1.9: batas ukuran file backup yang dibaca saat import (mencegah HP kehabisan memori). */
-private const val MAX_IMPORT_BYTES = 200L * 1024 * 1024
+private const val MAX_IMPORT_BYTES = com.notara.app.data.RestoreChecks.MAX_BYTES
 
 /** Jalankan aksi database; bila gagal, catat dan kirim pesan singkat ke UI. */
 private fun AndroidViewModel.launchSafe(
@@ -276,7 +276,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     out.use { repo.exportTo(it) }
                 }
             }.onFailure { CrashReporter.logError(app, "Export backup gagal", it) }.isSuccess
-            repo.messages.tryEmit(if (ok) "Backup berhasil diexport" else "Export gagal")
+            repo.messages.tryEmit(if (ok) "Backup berhasil diexport" else "Ekspor gagal. Periksa ruang penyimpanan dan lampiran.")
         }
     }
 
@@ -296,7 +296,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L } ?: -1L
                     }.getOrDefault(-1L)
                     if (size > MAX_IMPORT_BYTES) return@withContext null
-                    app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    app.contentResolver.openInputStream(uri)?.use { com.notara.app.data.RestoreChecks.read(it) }
                         ?: error("File tidak bisa dibaca")
                 } ?: return@runCatching "File terlalu besar untuk backup Notara"
                 // v1.6: file backup terenkripsi (.ntbak) minta kata sandi dulu.
@@ -304,12 +304,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _pendingEncrypted.value = bytes
                     return@runCatching null
                 }
-                val text = String(bytes, Charsets.UTF_8)
-                if (!text.trimStart().startsWith("{")) return@runCatching "File itu bukan backup Notara"
+                val text = withContext(Dispatchers.Default) { String(bytes, Charsets.UTF_8) }
                 importSummary(repo.importJson(text))
             }.getOrElse {
                 CrashReporter.logError(app, "Import backup gagal", it)
-                "Import gagal: file backup tidak valid"
+                "Pemulihan gagal. Periksa isi backup dan ruang penyimpanan."
             }
             _importBusy.value = false
             if (message != null) repo.messages.tryEmit(message)
@@ -372,7 +371,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 importSummary(parsed)
             }.getOrElse {
                 CrashReporter.logError(app, "Import backup terenkripsi gagal", it)
-                "Import gagal: isi backup tidak valid"
+                "Pemulihan gagal. Periksa isi backup dan ruang penyimpanan."
             }
             _importBusy.value = false
             _pendingEncrypted.value = null

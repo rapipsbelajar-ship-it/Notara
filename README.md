@@ -1,10 +1,29 @@
 # Notara
 
-Aplikasi Android native (Kotlin + Jetpack Compose) untuk catatan, pengingat,
-dan kalender pribadi. Semua data disimpan **lokal** di perangkat dalam
-database terenkripsi (Room + SQLCipher). Notara tidak mengirim data ke server
-mana pun. Sejak 2.0 ada izin internet hanya untuk **Sinkron ke laptop** (server
-kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
+Aplikasi produktivitas Android untuk catatan, agenda, belajar, kebiasaan dan keuangan.
+Data utama tersimpan lokal (Room + SQLCipher). Mode kurs online opsional mengambil
+tarif publik. Sinkron laptop hanya aktif bila dimulai dari layar sinkron.
+
+## 2.3 • Stabilitas dan privasi
+
+- Beranda menampilkan progres kebiasaan, pintasan fokus dan daftar pengingat yang bisa diperluas.
+  Pilihan menyembunyikan nominal berlaku juga untuk ringkasan dan tagihan di beranda.
+- Blur menu dinonaktifkan pada perangkat low-RAM atau saat penghemat baterai aktif.
+- Jika kunci tidak bisa dibuka atau migrasi gagal, Notara berhenti membuka database.
+  Buka kunci perangkat, periksa ruang kosong, lalu buka ulang aplikasi. Jangan hapus data.
+- Buat backup terenkripsi dan periksa salinannya sebelum memperbarui. Format tetap 7.
+  Pemulihan memeriksa struktur, ID dan kaitan media sebelum penggantian tabel.
+  Ekspor lengkap dibatalkan bila lampiran tidak terbaca atau melebihi 50 MiB gabungan.
+- Laptop memakai HTTPS lokal dengan sertifikat mandiri. Cocokkan seluruh sidik jari SHA-256
+  sertifikat browser dengan HP sebelum memasukkan kode. Jika tidak bisa diverifikasi, hentikan sesi.
+- Paket pribadi tetap com.notara.app, versionCode 17, skema Room 7. Kunci lama adalah kunci
+  pengembangan yang sudah dibagikan di arsip. Jangan pakai untuk distribusi publik.
+  Untuk build terpisah dengan kunci eksternal, isi NOTARA_KEYSTORE (path absolut di luar repo),
+  NOTARA_STORE_PASSWORD, NOTARA_KEY_ALIAS, NOTARA_KEY_PASSWORD di lingkungan build.
+  Mengganti kunci sendiri tidak kompatibel dengan pembaruan langsung pada instalasi lama.
+- Jalankan `./gradlew testReleaseUnitTest` untuk unit test dan `./gradlew connectedDebugAndroidTest`
+  untuk tes interaksi pada perangkat uji ARM yang terpisah. Jangan pasang debug di atas data pribadi.
+  Push ke dev-* tidak menerbitkan rilis.
 
 ## Fitur
 
@@ -154,11 +173,11 @@ kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
   judul "Catatan", atau ikon gembok (pintasan bisa dinyalakan di menu brankas).
   Tertutup otomatis saat ditinggal. **Lupa PIN rahasia = isi brankas tidak bisa dibuka.**
 - **Rekam suara:** tombol mikrofon di catatan. Rekaman (AAC) disimpan terenkripsi di
-  penyimpanan internal HP, bisa diputar/dijeda/dihapus, dan ikut backup bila total
-  rekaman tidak lebih dari 25 MB.
+  penyimpanan internal HP, bisa diputar/dijeda/dihapus, dan ikut backup bersama foto
+  hingga 50 MiB gabungan.
 - **Sinkron ke laptop:** Pengaturan › Sinkron ke laptop › nyalakan, buka alamat yang
-  tampil (mis. `http://192.168.1.5:8686`) di browser laptop yang satu Wi-Fi dengan HP,
-  lalu masukkan kode 6 angka. Dari laptop bisa membaca & mengubah catatan, menambah
+  tampil (mis. `https://192.168.1.5:8686`) di browser laptop yang satu Wi-Fi dengan HP,
+  cocokkan sidik jari sertifikat lalu masukkan kode 6 angka. Dari laptop bisa membaca & mengubah catatan, menambah
   pengingat, acara, transaksi, mengisi jurnal/mood, mencentang kebiasaan, dan ketik
   bebas. Hanya alamat jaringan lokal yang dilayani, kode sekali pakai, dan sinkron
   berhenti sendiri saat layar ditinggal, Notara ditutup/terkunci, atau 10 menit tanpa

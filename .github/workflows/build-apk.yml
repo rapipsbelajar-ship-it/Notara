@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
@@ -70,6 +72,14 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleRelease testReleaseUnitTest
 
+      - name: Simpan hasil unit test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Notara-tests
+          path: app/build/test-results/testReleaseUnitTest/*.xml
+          if-no-files-found: error
+
       # Schema Room hasil build (untuk mengecek SQL migrasi database).
       - name: Tampilkan schema Room
         if: always()
@@ -94,7 +104,8 @@ jobs:
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/aapt2" dump badging out/Notara.apk | grep -E "^package|^uses-permission|application-debuggable|^native-code|^sdkVersion|^targetSdkVersion" || true
-          "$BT/apksigner" verify --print-certs out/Notara.apk | grep -iE "SHA-256|DN" || true
+          "$BT/apksigner" verify --print-certs out/Notara.apk > /tmp/signature.txt
+          grep -iE "SHA-256|DN" /tmp/signature.txt
           ls -l out/Notara.apk
           echo "== Isi APK terbesar (terkompresi / asli / nama)"
           unzip -lv out/Notara.apk | awk 'NR>3 && $1 ~ /^[0-9]+$/ {print $3, $1, $8}' | sort -nr | head -20 || true

@@ -120,5 +120,5 @@ object BackupCrypto {
     }
 
     private fun gunzip(data: ByteArray): ByteArray =
-        GZIPInputStream(ByteArrayInputStream(data)).use { it.readBytes() }
+        GZIPInputStream(ByteArrayInputStream(data)).use { RestoreChecks.read(it) }
 }

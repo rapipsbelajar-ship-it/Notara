@@ -52,7 +52,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.notara.app.finance.FinanceUiPrefs
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
@@ -64,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -126,6 +131,8 @@ fun TodayScreen(
     val habits by vm.habits.collectAsStateWithLifecycle()
     val checks by vm.habitChecks.collectAsStateWithLifecycle()
     val journal by vm.journal.collectAsStateWithLifecycle()
+    val uiVersion by FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
+    val hidden = remember(uiVersion) { FinanceUiPrefs.hideAmounts(context) }
     val finance by vm.finance.collectAsStateWithLifecycle()
     val budgets by vm.budgets.collectAsStateWithLifecycle()
     val recurring by vm.recurring.collectAsStateWithLifecycle()
@@ -140,14 +147,18 @@ fun TodayScreen(
         now = System.currentTimeMillis()
         vm.refreshDay()
     }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            now = System.currentTimeMillis()
-            vm.refreshDay()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(60_000L - System.currentTimeMillis() % 60_000L)
+                now = System.currentTimeMillis()
+                vm.refreshDay()
+            }
         }
     }
 
+    var showOlder by rememberSaveable(todayKey) { mutableStateOf(false) }
     var input by rememberSaveable { mutableStateOf("") }
     var preview by remember { mutableStateOf<QuickParser.Result?>(null) }
     val focusManager = LocalFocusManager.current
@@ -198,21 +209,14 @@ fun TodayScreen(
         }
 
         item(key = "greeting") {
-            val pending = agenda.count { it.reminder != null } + overdue.size
-            val habitLeft = activeHabits.count { it.id !in doneToday }
-            val line = buildList {
-                add(if (agenda.none { it.event != null }) "Tidak ada acara" else "${agenda.count { it.event != null }} acara")
-                if (pending > 0) add("$pending pengingat")
-                if (activeHabits.isNotEmpty()) add(if (habitLeft == 0) "kebiasaan beres" else "$habitLeft kebiasaan lagi")
-            }.joinToString(" · ")
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.WbSunny, null, tint = c.orange, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("${Fmt.greeting()} · $line", fontSize = 14.sp, color = c.secondaryLabel, maxLines = 2)
-            }
+            DayOverview(
+                events = agenda.count { it.event != null },
+                pending = agenda.count { it.reminder != null } + overdue.size,
+                completed = activeHabits.count { it.id in doneToday },
+                total = activeHabits.size,
+                onFocus = { onOpenStudy(0) },
+                onHabits = { onOpenSelf(1) }
+            )
         }
 
         // ---------------- Agenda & pengingat
@@ -227,10 +231,17 @@ fun TodayScreen(
                         onClick = onOpenCalendar
                     )
                 }
-                overdue.take(5).forEachIndexed { i, r ->
+                (if (showOlder) overdue else overdue.take(5)).forEachIndexed { i, r ->
                     if (i > 0) SectionDivider(52.dp)
                     ReminderLine(r, label = "Terlambat · " + Fmt.reminderTime(r.triggerAt), late = true,
                         onDone = { vm.completeReminder(r); haptics.success() }, onOpen = { onOpenReminder(r) })
+                }
+                if (overdue.size > 5) {
+                    SectionDivider(52.dp)
+                    IosRow(
+                        title = if (showOlder) "Ringkas daftar" else "Lihat ${overdue.size - 5} pengingat lainnya",
+                        onClick = { showOlder = !showOlder }
+                    )
                 }
                 agenda.forEachIndexed { i, item ->
                     if (i > 0 || overdue.isNotEmpty()) SectionDivider(52.dp)
@@ -269,7 +280,9 @@ fun TodayScreen(
                     activeHabits.forEachIndexed { i, h ->
                         if (i > 0) SectionDivider(52.dp)
                         val done = h.id in doneToday
-                        val streak = HabitMath.streak(checkDays[h.id].orEmpty(), todayKey)
+                        val streak = remember(checkDays[h.id], todayKey) {
+                            HabitMath.streak(checkDays[h.id].orEmpty(), todayKey)
+                        }
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -338,7 +351,10 @@ fun TodayScreen(
                 Column(
                     Modifier.fillMaxWidth().bounceClick(pressedScale = 0.98f) { onOpenFinance() }.padding(16.dp)
                 ) {
-                    if (budgetTotals != null) {
+                    if (hidden) {
+                        Text("Nominal disembunyikan", fontWeight = FontWeight.SemiBold, color = c.label, fontSize = 17.sp)
+                        Text("Buka Keuangan untuk mengubah visibilitas", color = c.secondaryLabel, fontSize = 14.sp)
+                    } else if (budgetTotals != null) {
                         val (limit, spent) = budgetTotals
                         val left = limit - spent
                         Text(if (left >= 0) "Sisa anggaran" else "Lewat anggaran", fontSize = 13.sp, color = c.secondaryLabel)
@@ -370,7 +386,7 @@ fun TodayScreen(
                         )
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text("Hari ini keluar ${Money.format(todaySpent)}", fontSize = 13.sp, color = c.secondaryLabel)
+                    if (!hidden) Text("Hari ini keluar ${Money.format(todaySpent)}", fontSize = 13.sp, color = c.secondaryLabel)
                 }
             }
         }
@@ -393,7 +409,7 @@ fun TodayScreen(
                         subtitle = b.whenLabel,
                         icon = if (b.isDebt) Icons.Filled.AccountBalanceWallet else Icons.Filled.Repeat,
                         iconColor = if (b.daysLeft < 0) c.red else if (b.daysLeft <= 2) c.orange else c.blue,
-                        value = Money.format(b.amount),
+                        value = if (hidden) AmountMask else Money.format(b.amount),
                         onClick = onOpenFinance
                     )
                 }
@@ -431,7 +447,7 @@ private fun QuickInputBar(value: String, onChange: (String) -> Unit, onSubmit: (
     ) {
         Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
             if (value.isEmpty()) {
-                Text("Ketik bebas: kopi 25rb, rapat besok jam 3…", fontSize = 16.sp, color = c.tertiaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Coba “belajar besok jam 7”", fontSize = 16.sp, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             BasicTextField(
                 value = value,
@@ -441,12 +457,12 @@ private fun QuickInputBar(value: String, onChange: (String) -> Unit, onSubmit: (
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onSubmit() }),
                 maxLines = 3,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Tambah cepat" }
             )
         }
         Box(
             Modifier
-                .size(38.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(if (value.isBlank()) c.fill else c.accent)
                 .bounceClick(enabled = value.isNotBlank(), pressedScale = 0.85f) { onSubmit() },
@@ -699,6 +715,7 @@ private fun TodayStudyCard(vm: TodayViewModel, now: Long, onOpenStudy: (Int) -> 
     val tasks by vm.schoolTasks.collectAsStateWithLifecycle()
     val version by vm.guardVersion.collectAsStateWithLifecycle()
     val focusEnd = remember(version, now) { com.notara.app.guard.GuardPrefs.focusEndAt(context) }
+    val subjectById = remember(subjects) { subjects.associateBy { it.id } }
     val today = com.notara.app.data.StudyMath.dayOfWeek(now)
     val todaySlots = remember(slots, today) { com.notara.app.data.StudyMath.slotsOn(slots, today) }
     val states = remember(todaySlots, now) {
@@ -717,12 +734,12 @@ private fun TodayStudyCard(vm: TodayViewModel, now: Long, onOpenStudy: (Int) -> 
         if (todaySlots.isNotEmpty()) {
             todaySlots.take(8).forEach { s ->
                 SectionDivider(16.dp)
-                SlotLine(s, subjects.firstOrNull { it.id == s.subjectId }, states[s]) { onOpenStudy(1) }
+                SlotLine(s, subjectById[s.subjectId], states[s]) { onOpenStudy(1) }
             }
         }
         dueTasks.forEach { t ->
             SectionDivider(52.dp)
-            TaskLine(t, subjects.firstOrNull { it.id == t.subjectId }, now, onToggle = {
+            TaskLine(t, t.subjectId?.let { subjectById[it] }, now, onToggle = {
                 haptics.success(); vm.completeTask(t)
             }) { onOpenStudy(2) }
         }
@@ -745,6 +762,49 @@ private fun TodayStudyCard(vm: TodayViewModel, now: Long, onOpenStudy: (Int) -> 
                 chevron = true,
                 onClick = { onOpenStudy(2) }
             )
+        }
+    }
+}
+
+@Composable
+internal fun DayOverview(
+    events: Int, pending: Int, completed: Int, total: Int,
+    onFocus: () -> Unit, onHabits: () -> Unit
+) {
+    val colors = remember { Brush.linearGradient(listOf(Color(0xFF143956), Color(0xFF075754))) }
+    val mint = Color(0xFF9BF5D6)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(22.dp)).background(colors).padding(18.dp)
+    ) {
+        Text(Fmt.greeting(), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            if (events + pending == 0) "Agenda hari ini masih kosong"
+            else "$events acara · $pending pengingat",
+            fontSize = 15.sp, color = Color(0xFFE2F5F6)
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(mint)
+                .bounceClick { onFocus() }.heightIn(min = 48.dp).padding(8.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Timer, null, tint = Color(0xFF0C393B), modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Sesi fokus", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color(0xFF0C393B))
+            }
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).bounceClick { onHabits() }
+                .heightIn(min = 48.dp).padding(4.dp), verticalArrangement = Arrangement.Center) {
+                Text(if (total == 0) "Atur kebiasaan" else "Kebiasaan  $completed/$total",
+                    fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                if (total > 0) {
+                    Spacer(Modifier.height(7.dp))
+                    LinearProgressIndicator(progress = { completed.toFloat() / total },
+                        color = mint, trackColor = Color.White.copy(alpha = 0.22f),
+                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape))
+                }
+            }
         }
     }
 }

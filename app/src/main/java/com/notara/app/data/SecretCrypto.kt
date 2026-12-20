@@ -66,7 +66,7 @@ object SecretCrypto {
     }
 
     fun fromHex(text: String): ByteArray {
-        require(text.length % 2 == 0) { "Data rahasia rusak" }
+        require(text.length % 2 == 0 && text.all { Character.digit(it, 16) >= 0 }) { "Data rahasia rusak" }
         return ByteArray(text.length / 2) { i ->
             ((Character.digit(text[i * 2], 16) shl 4) or Character.digit(text[i * 2 + 1], 16)).toByte()
         }

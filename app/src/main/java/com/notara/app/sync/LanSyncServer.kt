@@ -14,7 +14,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -40,6 +39,7 @@ object LanSyncServer {
         val running: Boolean = false,
         val url: String? = null,
         val code: String = "",
+        val fingerprint: String = "",
         val paired: Int = 0,
         val error: String? = null,
         val lastActivity: Long = 0L,
@@ -51,7 +51,7 @@ object LanSyncServer {
 
     private var scope: CoroutineScope? = null
     private var socket: ServerSocket? = null
-    private var auth: SyncAuth? = null
+    @Volatile private var auth: SyncAuth? = null
     private var api: SyncApi? = null
     @Volatile private var lastActivity = 0L
     private var hostHeader: String = ""
@@ -61,7 +61,9 @@ object LanSyncServer {
         val candidates = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
             .filter { runCatching { it.isUp && !it.isLoopback && !it.isVirtual }.getOrDefault(false) }
             .flatMap { nif -> nif.inetAddresses.toList().filterIsInstance<Inet4Address>().map { nif.name.lowercase() to it } }
-            .filter { (_, a) -> a.isSiteLocalAddress }
+            .filter { (name, a) ->
+                a.isSiteLocalAddress && listOf("wlan", "swlan", "ap", "eth", "wifi", "softap").any { name.startsWith(it) }
+            }
         // Utamakan Wi-Fi (wlan) / hotspot (ap, swlan), bukan data seluler (rmnet).
         candidates.sortedBy { (name, _) ->
             when {
@@ -97,10 +99,15 @@ object LanSyncServer {
             _state.value = State(error = "HP belum tersambung ke Wi-Fi. Sambungkan HP dan laptop ke Wi-Fi yang sama dulu.")
             return
         }
+        val tls = runCatching { SyncTls.load() }.getOrElse {
+            CrashReporter.logError(app, "Sertifikat sinkron gagal", it)
+            _state.value = State(error = "HTTPS belum bisa dimulai. Buka kunci HP dan coba lagi.")
+            return
+        }
         val server = runCatching {
             var bound: ServerSocket? = null
             for (port in PORT until PORT + 10) {
-                val s = ServerSocket()
+                val s = tls.socket()
                 s.reuseAddress = true
                 val ok = runCatching { s.bind(InetSocketAddress(address, port), 16) }.isSuccess
                 if (ok) { bound = s; break } else runCatching { s.close() }
@@ -121,8 +128,9 @@ object LanSyncServer {
         scope = newScope
         _state.value = State(
             running = true,
-            url = "http://$hostHeader",
+            url = "https://$hostHeader",
             code = newAuth.code,
+            fingerprint = tls.fingerprint,
             lastActivity = lastActivity
         )
         CrashReporter.log(app, "Sinkron laptop menyala di port ${server.localPort}")
@@ -130,7 +138,14 @@ object LanSyncServer {
         newScope.launch {
             while (isActive) {
                 val client = runCatching { server.accept() }.getOrNull() ?: break
-                newScope.launch { gate.withPermit { handle(app, client) } }
+                if (!gate.tryAcquire()) {
+                    runCatching { client.close() }
+                    continue
+                }
+                newScope.launch { handle(app, client, newAuth) }.invokeOnCompletion {
+                    runCatching { client.close() }
+                    gate.release()
+                }
             }
         }
         newScope.launch {
@@ -166,14 +181,15 @@ object LanSyncServer {
     private fun isLocal(address: InetAddress?): Boolean =
         address != null && (address.isSiteLocalAddress || address.isLinkLocalAddress || address.isLoopbackAddress)
 
-    private fun handle(context: Context, client: Socket) {
+    private fun handle(context: Context, client: Socket, session: SyncAuth) {
         client.use { s ->
             runCatching {
                 s.soTimeout = 15_000
                 if (!isLocal(s.inetAddress)) return
                 val response = try {
                     val request = HttpLite.read(s.getInputStream())
-                    route(request)
+                    if (session !== auth || !_state.value.running) return
+                    route(request, session)
                 } catch (e: HttpLite.BadRequest) {
                     HttpLite.Response.text(e.status, e.message ?: "Permintaan salah")
                 }
@@ -186,17 +202,15 @@ object LanSyncServer {
         }
     }
 
-    private fun route(request: HttpLite.Request): HttpLite.Response {
-        val a = auth ?: return HttpLite.Response.text(503, "Sinkron berhenti")
+    private fun route(request: HttpLite.Request, a: SyncAuth): HttpLite.Response {
         val handler = api ?: return HttpLite.Response.text(503, "Sinkron berhenti")
         // Cegah situs lain di browser laptop (DNS rebinding / CSRF) memakai server ini.
         val host = request.header("host")
         if (host != hostHeader) return HttpLite.Response.text(403, "Host tidak dikenal")
         val origin = request.header("origin")
-        if (origin != null && origin != "http://$hostHeader") return HttpLite.Response.text(403, "Asal tidak dikenal")
+        if (origin != null && origin != "https://$hostHeader") return HttpLite.Response.text(403, "Asal tidak dikenal")
 
         if (request.method == "GET" && (request.path == "/" || request.path == "/index.html")) {
-            touch()
             return handler.page()
         }
         if (request.path == "/favicon.ico") return HttpLite.Response(204, "text/plain", ByteArray(0))
@@ -207,7 +221,10 @@ object LanSyncServer {
         if (request.path == "/api/pair" && request.method == "POST") {
             val code = runCatching { org.json.JSONObject(request.bodyText).optString("code") }.getOrDefault("")
             val result = a.pair(code)
-            touch()
+            if (a === auth) {
+                if (result is SyncAuth.PairResult.Ok) touch()
+                else _state.value = _state.value.copy(code = a.code)
+            }
             return when (result) {
                 is SyncAuth.PairResult.Ok -> HttpLite.Response.json(200, org.json.JSONObject().put("token", result.token).toString())
                 is SyncAuth.PairResult.Wrong -> HttpLite.Response.json(401, "{\"error\":\"Kode salah\"}")
@@ -216,6 +233,7 @@ object LanSyncServer {
         }
         val token = request.header("authorization")?.removePrefix("Bearer ")?.trim()
         if (!a.isValid(token)) return HttpLite.Response.json(401, "{\"error\":\"Belum dipasangkan\"}")
+        if (a !== auth || !_state.value.running) return HttpLite.Response.text(503, "Sesi ditutup")
         touch()
         return runBlocking { handler.handle(request) }
     }

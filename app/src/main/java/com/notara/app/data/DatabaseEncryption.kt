@@ -27,9 +27,8 @@ import javax.crypto.spec.GCMParameterSpec
  *    schema, dan jumlah baris SETIAP tabel harus sama persis dengan aslinya.
  * 3. Baru setelah lolos, file sementara di-rename jadi `notara-secure.db`
  *    dan file polos dihapus.
- * Bila langkah mana pun gagal: file sementara dibuang, database lama tetap
- * dipakai apa adanya (tidak ada data yang hilang), kegagalan dicatat ke log
- * diagnostik, dan migrasi dicoba lagi saat aplikasi dibuka berikutnya.
+ * Bila langkah mana pun gagal: file sementara dibuang, database lama dipertahankan.
+ * Hentikan pembukaan agar tidak ada penulisan tanpa enkripsi.
  */
 object DatabaseEncryption {
 
@@ -44,8 +43,8 @@ object DatabaseEncryption {
     private const val KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "notara_db_kek"
 
-    /** Database yang harus dibuka Room: nama file + passphrase (null = polos). */
-    class Target(val fileName: String, val passphrase: ByteArray?)
+    /** Database yang harus dibuka Room: selalu terenkripsi. */
+    class Target(val fileName: String, val passphrase: ByteArray)
 
     @Volatile
     private var nativeLoaded = false
@@ -54,37 +53,40 @@ object DatabaseEncryption {
         val secureFile = app.getDatabasePath(SECURE_NAME)
         val plainFile = app.getDatabasePath(PLAIN_NAME)
 
-        val passphrase: String? = try {
+        val passphrase: String = try {
             loadNative()
             getOrCreatePassphrase(app, allowCreate = !secureFile.exists())
         } catch (e: Throwable) {
-            if (secureFile.exists()) {
-                // Database terenkripsi sudah ada tapi kuncinya tidak bisa dibuka.
-                // JANGAN diam-diam pindah ke database polos: data akan terlihat
-                // hilang dan bisa tertimpa. Biarkan muncul di layar laporan error.
-                throw IllegalStateException(
-                    "Kunci database Notara tidak bisa dibuka dari Android Keystore. " +
-                        "Data terenkripsi masih ada di perangkat tapi tidak bisa dibaca. " +
-                        "Pulihkan dari backup JSON bila ada.",
-                    e
-                )
-            }
-            CrashReporter.logError(app, "Enkripsi database tidak tersedia, memakai database polos", e)
-            null
+            throw IllegalStateException(
+                "Penyimpanan aman belum bisa dibuka. Buka kunci HP lalu coba lagi. " +
+                    "Jangan hapus data atau copot Notara.", e
+            )
         }
-        if (passphrase == null) return Target(PLAIN_NAME, null)
 
         if (secureFile.exists()) {
             // File aman hanya ada setelah salinannya lolos verifikasi, jadi
             // sisa file polos (mis. proses terhenti sebelum sempat menghapus)
             // aman dibersihkan sekarang.
-            if (plainFile.exists()) deletePlain(app)
+            if (plainFile.exists()) {
+                // Setelah proses sempat putus, pastikan database tujuan masih dapat dibuka.
+                val verified = SQLiteDatabase.openDatabase(
+                    secureFile.path, passphrase, null, SQLiteDatabase.OPEN_READONLY, null, null
+                )
+                try {
+                    val valid = verified.rawQuery("PRAGMA integrity_check", arrayOf<String>())
+                        .use { it.moveToFirst() && it.getString(0).equals("ok", ignoreCase = true) }
+                    check(valid && verified.version > 0) { "Verifikasi database terenkripsi gagal" }
+                } finally {
+                    verified.close()
+                }
+                deletePlain(app)
+            }
             return Target(SECURE_NAME, passphrase.toByteArray(Charsets.US_ASCII))
         }
 
         if (plainFile.exists()) {
             val migrated = migrate(app, plainFile, secureFile, passphrase)
-            if (!migrated) return Target(PLAIN_NAME, null)
+            check(migrated) { "Migrasi belum berhasil. Periksa ruang kosong lalu buka kembali Notara." }
             deletePlain(app)
         }
         return Target(SECURE_NAME, passphrase.toByteArray(Charsets.US_ASCII))
@@ -150,7 +152,7 @@ object DatabaseEncryption {
             CrashReporter.log(app, "Migrasi enkripsi berhasil: $sourceCounts")
             true
         } catch (e: Throwable) {
-            CrashReporter.logError(app, "Migrasi enkripsi gagal; database lama tetap dipakai", e)
+            CrashReporter.logError(app, "Migrasi enkripsi gagal; database lama dipertahankan", e)
             deleteWithSidecars(tmp)
             false
         }

@@ -73,7 +73,7 @@ fun AutoBackupSection(vm: AppViewModel, onPickFolder: () -> Unit) {
 
     val ready = state.treeUri != null && state.hasPassword
     val footer = buildString {
-        append("Backup berisi semua data termasuk foto, dikunci dengan kata sandi backup, dan disimpan di folder pilihanmu (HP, kartu SD, atau penyimpanan lain yang muncul di pemilih folder). ")
+        append("Backup dilindungi kata sandi. Jika total foto dan rekaman melebihi 50 MiB, backup dibatalkan dan salinan sebelumnya tetap disimpan. Pilih folder tujuan (HP, kartu SD, atau penyimpanan lain yang muncul di pemilih folder). ")
         append("${AutoBackup.KEEP_FILES} file terbaru disimpan. Untuk memulihkan, pakai Import backup lalu masukkan kata sandinya. ")
         append("Kata sandi yang lupa tidak bisa dipulihkan.")
         if (state.lastAt > 0L) {

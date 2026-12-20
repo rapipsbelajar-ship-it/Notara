@@ -80,16 +80,11 @@ abstract class AppDatabase : RoomDatabase() {
             val target = DatabaseEncryption.prepare(app)
             val builder = Room.databaseBuilder(app, AppDatabase::class.java, target.fileName)
                 .addMigrations(*Migrations.ALL)
-            if (target.passphrase != null) {
-                builder.openHelperFactory(SupportOpenHelperFactory(target.passphrase))
+            builder.openHelperFactory(SupportOpenHelperFactory(target.passphrase))
+            return builder.build().also {
+                isEncrypted = true
+                CrashReporter.log(app, "Database terenkripsi disiapkan")
             }
-            isEncrypted = target.passphrase != null
-            CrashReporter.log(
-                app,
-                "Database dibuka: ${target.fileName} (" +
-                    (if (isEncrypted) "terenkripsi" else "TIDAK terenkripsi") + ")"
-            )
-            return builder.build()
         }
     }
 }

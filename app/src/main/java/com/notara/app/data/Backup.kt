@@ -356,8 +356,9 @@ object Backup {
      * ID dipertahankan agar kaitan pengingat -> catatan dan acara -> pengingat
      * tetap nyambung.
      */
-    fun fromJson(text: String): Parsed {
-        val root = JSONObject(text)
+    fun fromJson(text: String): Parsed = parseRoot(JSONObject(text))
+
+    internal fun parseRoot(root: JSONObject): Parsed {
         val now = System.currentTimeMillis()
         val notes = mutableListOf<Note>()
         val notesArray = root.optJSONArray("notes") ?: JSONArray()

@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,6 +66,7 @@ fun SyncScreen(onClose: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val state by LanSyncServer.state.collectAsStateWithLifecycle()
     val view = LocalView.current
+    var verified by remember(state.url, state.fingerprint) { mutableStateOf(false) }
     BackHandler { onClose() }
 
     // Layar tetap menyala selama sinkron jalan; berhenti saat layar ditinggal.
@@ -134,7 +136,21 @@ fun SyncScreen(onClose: () -> Unit) {
                     }
                 }
                 SectionFooter("Laptop harus tersambung ke Wi-Fi yang sama dengan HP.")
-                IosSection(header = "2. Masukkan kode ini") {
+                IosSection(header = "2. Periksa sertifikat laptop") {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text("Cocokkan sidik jari SHA-256 sertifikat di browser dengan angka di bawah. Jika berbeda atau tidak bisa diperiksa, matikan sinkron.", color = c.label, fontSize = 15.sp)
+                        Spacer(Modifier.height(12.dp))
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(state.fingerprint.split(":").chunked(8).joinToString("\n") { it.joinToString(":") },
+                                fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = c.label)
+                        }
+                    }
+                    SectionDivider()
+                    IosRow(title = "Sidik jari cocok", trailing = { IosSwitch(verified, { verified = it }) })
+                }
+                SectionFooter("Sertifikat dibuat di HP sehingga browser bisa menampilkan peringatan. Jangan pasang sertifikat ini sebagai otoritas tepercaya.")
+                if (verified) {
+                IosSection(header = "3. Masukkan kode ini") {
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 18.dp),
                         horizontalArrangement = Arrangement.Center
@@ -155,6 +171,7 @@ fun SyncScreen(onClose: () -> Unit) {
                     }
                 }
                 SectionFooter("Kode berganti setelah dipakai. Salah 5 kali = kode baru.")
+                }
                 IosSection {
                     IosRow(
                         title = if (state.paired == 0) "Belum ada laptop tersambung" else "${state.paired} laptop tersambung",
@@ -162,7 +179,7 @@ fun SyncScreen(onClose: () -> Unit) {
                         iconColor = if (state.paired > 0) c.green else c.gray
                     )
                     SectionDivider(56.dp)
-                    val idleLeft = (LanSyncServer.IDLE_LIMIT_MS - (now - state.lastActivity)).coerceAtLeast(0L) / 60_000L + 1
+                    val idleLeft = ((LanSyncServer.IDLE_LIMIT_MS - (now - state.lastActivity) + 59_999L) / 60_000L).coerceIn(0L, 10L)
                     IosRow(
                         title = "Berhenti sendiri ±$idleLeft menit lagi bila tidak dipakai",
                         icon = Icons.Filled.Shield,
