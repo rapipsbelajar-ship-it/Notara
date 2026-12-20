@@ -348,7 +348,8 @@ object Backup {
         // v2.0
         val extras: Backup20.Extras = Backup20.Extras(),
         /** Null = backup tanpa bagian rekaman suara (rekaman yang ada dipertahankan). */
-        val voices: List<Backup20.BackupVoice>? = null
+        val voices: List<Backup20.BackupVoice>? = null,
+        val hasEvents: Boolean = true
     )
 
     /**
@@ -615,7 +616,8 @@ object Backup {
             hasGoals = goalsArray != null,
             hasDebts = debtsArray != null,
             extras = Backup20.parse(root, notes.map { it.id }.toSet()),
-            voices = Backup20.parseVoices(root, notes.map { it.id }.toSet())
+            voices = Backup20.parseVoices(root, notes.map { it.id }.toSet()),
+            hasEvents = root.has("events")
         )
     }
 }

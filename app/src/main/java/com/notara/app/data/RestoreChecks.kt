@@ -20,6 +20,22 @@ internal object RestoreChecks {
         return out.toByteArray()
     }
 
+    // Versi 1 belum memuat kalender. Sisipkan ulang pengingat kalender dengan
+    // ID baru dari Room supaya tidak menimpa pengingat dari file impor.
+    suspend fun calendarRows(
+        parsed: Backup.Parsed,
+        existing: List<Event>,
+        alarms: Map<Long, Reminder>,
+        insertAlarm: suspend (Reminder) -> Long
+    ): List<Event> {
+        if (parsed.hasEvents) return parsed.events
+        return existing.map { event ->
+            val alarm = event.reminderId?.let { alarms[it] }
+            val id = alarm?.let { insertAlarm(it.copy(id = 0L, noteId = null)) }
+            event.copy(reminderId = id)
+        }
+    }
+
     // Import mengganti seluruh isi tabel. Jangan anggap JSON asing atau bagian
     // yang hilang sebagai perintah untuk mengosongkannya.
     fun parse(text: String): Backup.Parsed {

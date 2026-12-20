@@ -49,13 +49,16 @@ internal class RestoreTransaction(private val app: Context, private val database
         val keptPhotos = if (parsed.hasAttachments) emptyList() else
             database.attachmentDao().getAll().filter { it.noteId in newNoteIds }
         database.withTransaction {
+            val calendar = if (parsed.hasEvents) emptyList() else database.eventDao().getAll()
+            val alarms = if (parsed.hasEvents) emptyMap() else database.reminderDao().getAll().associateBy { it.id }
             // Urutan hapus mengikuti kaitan: acara -> pengingat -> catatan.
             database.eventDao().deleteAll()
             database.reminderDao().deleteAll()
             database.noteDao().deleteAll()
             parsed.notes.forEach { database.noteDao().insert(it) }
             parsed.reminders.forEach { database.reminderDao().insert(it) }
-            parsed.events.forEach { database.eventDao().insert(it) }
+            RestoreChecks.calendarRows(parsed, calendar, alarms) { database.reminderDao().insert(it) }
+                .forEach { database.eventDao().insert(it) }
             // Backup lama (tanpa bagian keuangan) tidak menghapus catatan keuangan.
             if (parsed.hasFinance) {
                 database.financeDao().deleteAll()

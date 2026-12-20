@@ -17,6 +17,22 @@ class RestoreChecksTest {
         val old = """{"app":"Notara","version":1,"notes":[],"reminders":[]}"""
         assertFalse(RestoreChecks.parse(old).hasFinance)
     }
+    @Test fun oldBackupPreservesCalendarWhenAlarmIdsCollide() = kotlinx.coroutines.runBlocking {
+        val old = RestoreChecks.parse("""{"app":"Notara","version":1,"notes":[],"reminders":[{"id":7,"title":"PR","triggerAt":3}]}""")
+        val event = Event(id = 2, title = "Ujian", startAt = 123, reminderId = 7)
+        val alarm = Reminder(id = 7, title = "Ujian", triggerAt = 120)
+        val kept = RestoreChecks.calendarRows(old, listOf(event), mapOf(7L to alarm)) {
+            assertEquals(alarm.copy(id = 0L), it)
+            8L
+        }
+        assertEquals(listOf(event.copy(reminderId = 8)), kept)
+        assertEquals("PR", old.reminders.single().title)
+    }
+    @Test fun explicitEmptyCalendarClearsEvents() = kotlinx.coroutines.runBlocking {
+        val current = RestoreChecks.parse(backup().toString())
+        val event = Event(id = 2, title = "Ujian", startAt = 123)
+        assertTrue(RestoreChecks.calendarRows(current, listOf(event), emptyMap()) { error("unexpected") }.isEmpty())
+    }
     @Test fun unrelatedJsonCannotWipeNotes() {
         reject("{}")
         reject(backup().put("app", "other").toString())
