@@ -451,6 +451,52 @@ fun FinanceScreen(
             )
         }
 
+        // v2.3: yang perlu tindakan (transaksi otomatis, kembali dari e-wallet) di atas.
+        if (pending.isNotEmpty()) {
+            item(key = "pending-h") {
+                SectionHeader("Perlu dicek · ${pending.size}", Modifier.animateItem())
+            }
+            itemsIndexed(pending, key = { _, t -> "p${t.id}" }) { index, tx ->
+                PendingRow(
+                    tx = tx,
+                    modifier = Modifier.animateItem().groupedCell(index, pending.size, dividerInset = 60.dp),
+                    onConfirm = { haptics.success(); vm.confirm(tx) },
+                    onEdit = { setEditing(tx) },
+                    // v1.9: geser penuh tidak langsung membuang; minta konfirmasi dulu.
+                    onDelete = { pendingDelete = tx }
+                )
+            }
+            item(key = "pending-f") {
+                Text(
+                    "Dicatat dari notifikasi e-wallet. Ketuk untuk memeriksa, centang untuk menyimpan, geser kiri untuk membuang.",
+                    fontSize = 13.sp,
+                    color = c.secondaryLabel,
+                    modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
+                )
+            }
+        }
+
+        // v1.7: baru kembali dari e-wallet dan belum ada transaksi baru tercatat otomatis.
+        val returnedFrom = walletLaunchName
+        val autoArrived = txs.any { it.isAuto && it.createdAt >= walletLaunchAt }
+        if (showWalletReturn && returnedFrom.isNotEmpty() && !autoArrived) {
+            item(key = "wallet-return") {
+                WalletReturnCard(
+                    wallet = returnedFrom,
+                    onLog = {
+                        showWalletReturn = false
+                        walletLaunchName = ""
+                        createWallet = returnedFrom
+                        creating = TxType.EXPENSE
+                    },
+                    onDismiss = {
+                        showWalletReturn = false
+                        walletLaunchName = ""
+                    }
+                )
+            }
+        }
+
         if (walletCardList.isNotEmpty()) {
             item(key = "wallet-stack-h") { SectionHeader("Dompet · ketuk kartu untuk aktivitasnya") }
             item(key = "wallet-stack") {
@@ -477,81 +523,6 @@ fun FinanceScreen(
                 onScan = { showReceiptSource = true },
                 onReport = { showReport = true }
             )
-        }
-
-        // v1.7: baru kembali dari e-wallet dan belum ada transaksi baru tercatat otomatis.
-        val returnedFrom = walletLaunchName
-        val autoArrived = txs.any { it.isAuto && it.createdAt >= walletLaunchAt }
-        if (showWalletReturn && returnedFrom.isNotEmpty() && !autoArrived) {
-            item(key = "wallet-return") {
-                WalletReturnCard(
-                    wallet = returnedFrom,
-                    onLog = {
-                        showWalletReturn = false
-                        walletLaunchName = ""
-                        createWallet = returnedFrom
-                        creating = TxType.EXPENSE
-                    },
-                    onDismiss = {
-                        showWalletReturn = false
-                        walletLaunchName = ""
-                    }
-                )
-            }
-        }
-
-        item(key = "wallet-apps") {
-            WalletLaunchSection(
-                onOpened = { name ->
-                    walletLaunchName = name
-                    walletLaunchAt = System.currentTimeMillis()
-                    showWalletReturn = false
-                },
-                onLog = { name ->
-                    createWallet = name
-                    creating = TxType.EXPENSE
-                }
-            )
-        }
-
-        if (!autoLog || !access) {
-            item(key = "autolog-card") {
-                IosSection {
-                    IosRow(
-                        title = if (autoLog) "Akses notifikasi belum aktif" else "Catat otomatis dari e-wallet",
-                        subtitle = if (autoLog) "Ketuk untuk mengizinkan Notara membaca notifikasi e-wallet"
-                        else "GoPay, OVO, DANA, ShopeePay, LinkAja. Dicek dulu sebelum masuk hitungan.",
-                        icon = Icons.Filled.NotificationsActive,
-                        iconColor = if (autoLog) c.orange else c.accent,
-                        chevron = true,
-                        onClick = { showAutoLog = true }
-                    )
-                }
-            }
-        }
-
-        if (pending.isNotEmpty()) {
-            item(key = "pending-h") {
-                SectionHeader("Perlu dicek · ${pending.size}", Modifier.animateItem())
-            }
-            itemsIndexed(pending, key = { _, t -> "p${t.id}" }) { index, tx ->
-                PendingRow(
-                    tx = tx,
-                    modifier = Modifier.animateItem().groupedCell(index, pending.size, dividerInset = 60.dp),
-                    onConfirm = { haptics.success(); vm.confirm(tx) },
-                    onEdit = { setEditing(tx) },
-                    // v1.9: geser penuh tidak langsung membuang; minta konfirmasi dulu.
-                    onDelete = { pendingDelete = tx }
-                )
-            }
-            item(key = "pending-f") {
-                Text(
-                    "Dicatat dari notifikasi e-wallet. Ketuk untuk memeriksa, centang untuk menyimpan, geser kiri untuk membuang.",
-                    fontSize = 13.sp,
-                    color = c.secondaryLabel,
-                    modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
-                )
-            }
         }
 
         item(key = "budgets") {
@@ -679,6 +650,38 @@ fun FinanceScreen(
                 Text("Transaksi Baru", color = c.accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+
+        // v2.3: pintasan e-wallet & catat otomatis pindah ke bawah (jarang dipakai).
+        item(key = "wallet-apps") {
+            WalletLaunchSection(
+                onOpened = { name ->
+                    walletLaunchName = name
+                    walletLaunchAt = System.currentTimeMillis()
+                    showWalletReturn = false
+                },
+                onLog = { name ->
+                    createWallet = name
+                    creating = TxType.EXPENSE
+                }
+            )
+        }
+
+        if (!autoLog || !access) {
+            item(key = "autolog-card") {
+                IosSection {
+                    IosRow(
+                        title = if (autoLog) "Akses notifikasi belum aktif" else "Catat otomatis dari e-wallet",
+                        subtitle = if (autoLog) "Ketuk untuk mengizinkan Notara membaca notifikasi e-wallet"
+                        else "GoPay, OVO, DANA, ShopeePay, LinkAja. Dicek dulu sebelum masuk hitungan.",
+                        icon = Icons.Filled.NotificationsActive,
+                        iconColor = if (autoLog) c.orange else c.accent,
+                        chevron = true,
+                        onClick = { showAutoLog = true }
+                    )
+                }
+            }
+        }
+
     }
 
     }

@@ -724,3 +724,24 @@ lalu tiga fitur baru.
   masuk Log diagnostik.
 - versionCode 16, versionName 2.2.1. Tanpa perubahan database, backup, atau izin.
 
+
+## Catatan versi 2.3
+
+- Fitur tambahan jadi saklar di Pengaturan › Fitur tambahan, semuanya mati dari awal:
+  Belajar & fokus, Push up pakai kamera, Kurs & emas online, Sinkron ke laptop.
+  Mematikan fitur hanya menyembunyikannya; data tetap tersimpan dan ikut backup.
+  - Belajar & fokus mati: kartu Belajar di Hari ini, layar Belajar, dan suara timer hilang.
+    Tidak bisa dimatikan selama sesi fokus berjalan. Notifikasi tugas sekolah membuka Jadwal.
+    Saat pertama dibuka di 2.3, fitur ini otomatis menyala bila ada sesi fokus yang sedang jalan.
+  - Push up kamera mati: push up (pemblokir, "lagi kepengen") dihitung sensor jarak saja.
+    HP tanpa sensor jarak tetap memakai kamera, supaya kunci selalu bisa dibuka.
+  - Kurs & emas online sama dengan "Mode online" 2.2; nilai lamamu dipertahankan.
+  - Sinkron laptop mati: server di HP dihentikan dan menunya hilang.
+- Menu bawah tinggal 4 tab (Hari ini, Catatan, Jadwal, Keuangan) + tombol + tengah.
+  Jadwal berisi Pengingat dan Kalender (ganti lewat judul besar). Diri (jurnal, kebiasaan,
+  jaga diri) dibuka dari ikon profil di Hari ini.
+- Pengaturan diurutkan ulang: Keamanan & privasi, Tampilan, Notifikasi & suara, Keuangan,
+  Fitur tambahan, Data. Judul seksi di semua layar memakai huruf biasa.
+- Catatan lebih lega: kotak ringkasan di atas daftar dibuang (isinya sudah ada di chip).
+- Gambar layar otomatis di CI (Robolectric + Roborazzi, src/testDebug) untuk memeriksa tampilan.
+- versionCode 17, versionName 2.3. Tanpa perubahan database, backup, atau izin.
