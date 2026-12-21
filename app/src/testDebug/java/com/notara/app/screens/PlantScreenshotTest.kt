@@ -60,15 +60,33 @@ class PlantScreenshotTest {
                     Text(name, fontSize = 11.sp)
                     Row {
                         listOf(1 to 0.08f, 3 to 0.2f, 4 to 0.35f, 5 to 0.6f, 6 to 0.95f).forEach { (stage, growth) ->
-                            PlantCanvas(sp, growth, stage, 0, Modifier.size(76.dp), animated = false)
+                            PlantCanvas(sp, growth, stage, 0, Modifier.size(62.dp), animated = false)
                         }
-                        PlantCanvas(sp, 0.5f, 4, 3, Modifier.size(76.dp), animated = false)
+                        PlantCanvas(sp, 0.5f, 4, 3, Modifier.size(62.dp), animated = false)
                     }
                 }
             }
         }
         settle()
         runCatching { main.get().window.decorView.captureRoboImage("build/screens/20-tanaman.png") }.onFailure { println("GAGAL tanaman: $it") }
+
+        // Kartu "Tanamanku" dengan riwayat: sempat kambuh, lalu bersih lagi, satu tanaman di kebun.
+        val now = System.currentTimeMillis()
+        val day = 86_400_000L
+        val events = listOf(
+            com.notara.app.data.CleanEvent(1, now - 100 * day, com.notara.app.data.CleanEvent.START),
+            com.notara.app.data.CleanEvent(2, now - 30 * day, com.notara.app.data.CleanEvent.RESET),
+            com.notara.app.data.CleanEvent(3, now - 2 * 3_600_000L, com.notara.app.data.CleanEvent.URGE)
+        )
+        main.get().setContent {
+            com.notara.app.ui.NotaraTheme(themeMode = com.notara.app.data.ThemeMode.DARK, accentIndex = 0) {
+                Column(Modifier.fillMaxSize().background(com.notara.app.ui.Ios.colors.groupedBackground)) {
+                    com.notara.app.ui.PlantCard(PlantMath.garden(events, now))
+                }
+            }
+        }
+        settle()
+        runCatching { main.get().window.decorView.captureRoboImage("build/screens/23-tanamanku.png") }.onFailure { println("GAGAL tanamanku: $it") }
 
         val alarm = Robolectric.buildActivity(
             AlarmActivity::class.java,
