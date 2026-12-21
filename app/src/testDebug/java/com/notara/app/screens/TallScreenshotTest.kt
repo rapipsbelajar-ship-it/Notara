@@ -1,0 +1,17 @@
+package com.notara.app.screens
+
+import com.notara.app.MainActivity
+import org.robolectric.annotation.Config
+
+/** v2.3: layar panjang (seluruh isi terlihat) untuk mengecek urutan & jarak. */
+@Config(sdk = [34], qualifiers = "w393dp-h2400dp-mdpi")
+class TallScreenshotTest : ScreenshotTest() {
+    override val shots = listOf(
+        "01-hari-ini" to MainActivity.SCREEN_TODAY,
+        "02-catatan" to MainActivity.SCREEN_NOTES,
+        "05-keuangan" to MainActivity.SCREEN_FINANCE,
+        "07-pengaturan" to MainActivity.SCREEN_SETTINGS
+    )
+    override val prefix = "panjang-"
+    override val lightToo = false
+}

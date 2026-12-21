@@ -165,18 +165,8 @@ fun NotesScreen(
         }
 
         if (browsing && allNotes != null) {
-            item(key = "summary") {
-                SummaryGrid(
-                    notes = notes,
-                    reminders = reminders,
-                    appear = appear,
-                    onAll = { vm.filter.value = null },
-                    onPinned = { vm.filter.value = FILTER_PINNED },
-                    onReminders = onOpenReminders,
-                    onCalendar = onOpenCalendar
-                )
-            }
-
+            // v2.3: kotak ringkasan (Semua/Disematkan/Hari ini/Berikutnya) dibuang: isinya
+            // sudah ada di chip di atas dan di Hari ini/Jadwal. Catatan jadi lebih lega.
             val recent = notes.sortedByDescending { it.updatedAt }.take(8)  // daftar kecil, murah
             if (recent.size >= 2) {
                 item(key = "continue-title") { BoldSectionHeader("Lanjutkan") }

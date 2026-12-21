@@ -32,7 +32,7 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.WbSunny
@@ -184,7 +184,7 @@ fun TodayScreen(
         trailing = {
             BarIconButton(Icons.Filled.Search, "Cari semua") { onSearch() }
             // v2.3: Diri (jurnal, kebiasaan, jaga diri) tidak lagi di menu bawah.
-            BarIconButton(Icons.Filled.SelfImprovement, "Diri") { onOpenSelf(-1) }
+            BarIconButton(Icons.Filled.AccountCircle, "Diri: jurnal, kebiasaan, jaga diri") { onOpenSelf(-1) }
             BarIconButton(Icons.Filled.Settings, "Pengaturan") { onOpenSettings() }
         }
     ) {

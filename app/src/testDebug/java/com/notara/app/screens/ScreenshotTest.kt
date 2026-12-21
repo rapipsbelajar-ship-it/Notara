@@ -40,9 +40,22 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h852dp-xhdpi")
-class ScreenshotTest {
+open class ScreenshotTest {
 
-    private val app get() = RuntimeEnvironment.getApplication()
+    protected val app get() = RuntimeEnvironment.getApplication()
+
+    /** Layar yang digambar (kelas turunan bisa memilih sendiri). */
+    protected open val shots: List<Pair<String, Int>> = listOf(
+        "01-hari-ini" to MainActivity.SCREEN_TODAY,
+        "02-catatan" to MainActivity.SCREEN_NOTES,
+        "03-pengingat" to MainActivity.SCREEN_REMINDERS,
+        "04-kalender" to MainActivity.SCREEN_CALENDAR,
+        "05-keuangan" to MainActivity.SCREEN_FINANCE,
+        "06-diri" to MainActivity.SCREEN_SELF,
+        "07-pengaturan" to MainActivity.SCREEN_SETTINGS
+    )
+    protected open val prefix = ""
+    protected open val lightToo = true
 
     @Before
     fun setUp() {
@@ -69,16 +82,10 @@ class ScreenshotTest {
             runCatching { activity.window.decorView.captureRoboImage("build/screens/$name.png") }
                 .onFailure { println("GAGAL gambar $name: $it") }
         }
-        for (dark in listOf(true, false)) {
+        for (dark in if (lightToo) listOf(true, false) else listOf(true)) {
             appVm.setThemeMode(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
-            val p = if (dark) "" else "terang-"
-            shot("${p}01-hari-ini", MainActivity.SCREEN_TODAY)
-            shot("${p}02-catatan", MainActivity.SCREEN_NOTES)
-            shot("${p}03-pengingat", MainActivity.SCREEN_REMINDERS)
-            shot("${p}04-kalender", MainActivity.SCREEN_CALENDAR)
-            shot("${p}05-keuangan", MainActivity.SCREEN_FINANCE)
-            shot("${p}06-diri", MainActivity.SCREEN_SELF)
-            shot("${p}07-pengaturan", MainActivity.SCREEN_SETTINGS)
+            val p = prefix + if (dark) "" else "terang-"
+            shots.forEach { (name, tab) -> shot(p + name, tab) }
         }
         runCatching { controller.pause().stop().destroy() }
     }

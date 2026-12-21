@@ -481,19 +481,26 @@ private fun TitleTabsRow(tabs: TitleTabs, modifier: Modifier = Modifier) {
 
 // ---------------------------------------------------- Daftar berkelompok
 
-/** Judul seksi (huruf kecil abu, di atas kelompok). */
+/**
+ * Judul seksi di atas kelompok. v2.3: huruf biasa (bukan kapital semua), 15sp
+ * setengah tebal: lebih tenang dibaca dan sama di semua layar.
+ */
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     Row(
         modifier
             .fillMaxWidth()
-            .padding(start = 32.dp, end = 24.dp, top = 22.dp, bottom = 7.dp),
+            .padding(start = 32.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Bottom
     ) {
         Text(
-            text.uppercase(),
-            fontSize = 13.sp,
+            text,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.SemiBold,
             color = Ios.colors.secondaryLabel,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         trailing?.invoke()
