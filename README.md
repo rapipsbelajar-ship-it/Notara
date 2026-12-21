@@ -745,3 +745,32 @@ lalu tiga fitur baru.
 - Catatan lebih lega: kotak ringkasan di atas daftar dibuang (isinya sudah ada di chip).
 - Gambar layar otomatis di CI (Robolectric + Roborazzi, src/testDebug) untuk memeriksa tampilan.
 - versionCode 17, versionName 2.3. Tanpa perubahan database, backup, atau izin.
+
+## Catatan versi 2.4
+
+- Pengingat lebih andal:
+  - "Pengingat super andal" (bawaan nyala, Pengaturan › Notifikasi & suara): pengingat dijadwalkan
+    seperti alarm jam (setAlarmClock), jenis alarm yang paling tahan Doze/penghemat baterai.
+  - Alarm dipasang ulang setiap aplikasi dibuka (selain setelah restart/update dan tiap 6 jam).
+  - Pengingat yang terlewat (HP mati, alarm dibuang sistem) muncul sebagai notifikasi "Terlewat"
+    lalu dimajukan ke jadwal berikutnya; dulu hilang diam-diam.
+  - Kegagalan saat berbunyi tidak lagi ditelan: notifikasi tetap muncul dari judul cadangan,
+    suara sendiri yang rusak diganti suara bawaan, dan semuanya tercatat di log.
+  - Pengaturan › Cek pengingat: izin notifikasi, alarm tepat, optimasi baterai, layar penuh,
+    saran khusus merek HP, tombol Tes pengingat / Tes alarm (1 menit), dan riwayat bunyi.
+- Mode alarm per pengingat ("Bunyi seperti alarm" di detail pengingat): layar penuh di atas
+  layar kunci, nada alarm diulang sampai Matikan/Tunda (berhenti sendiri setelah 10 menit).
+  Izin baru: USE_FULL_SCREEN_INTENT. Database versi 8 (kolom `alarm`, migrasi 7 -> 8), backup format 8.
+- Tanaman di Jaga diri: tumbuh tiap hari bersih, disiram tiap "Lagi kepengen" yang ditahan,
+  layu (tidak mati) saat kambuh lalu pulih, mekar penuh di 60 poin lalu masuk kebun.
+  Dihitung dari catatan hari bersih yang sudah ada (tanpa tabel baru). Gambar buatan sendiri.
+- Pemblokir lebih ketat: pelesetan (b0kep, p.o.r.n, pooorn), kueri di alamat, kolom cari di
+  aplikasi apa pun, isi layar browser/halaman web di aplikasi lain/aplikasi sosial (bisa
+  dimatikan saat pemblokir mati), aplikasi dewasa dari nama paket/namanya, daftar domain besar
+  (gabungan beberapa daftar publik, disimpan sebagai hash 64-bit), alasan blokir di layar
+  blokir, riwayat blokir, "Cek situs atau kata", dan saran DNS pribadi CleanBrowsing.
+- Sinkron laptop terenkripsi ujung ke ujung: X25519 + HKDF-SHA256 + ChaCha20-Poly1305, dibuat
+  sendiri di HP (SyncCrypto.java) dan di halaman laptop (assets/sync, karena crypto.subtle
+  tidak tersedia di http alamat lokal). Kode 6 angka tidak dikirim; laptop mengirim bukti HMAC.
+  Halaman laptop lama (2.3) perlu dimuat ulang.
+- versionCode 18, versionName 2.4.
