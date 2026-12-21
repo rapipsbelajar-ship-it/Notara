@@ -80,6 +80,15 @@ private val Looks = listOf(
 
 private val Wilted = Color(0xFFB59B5A)
 
+/**
+ * v2.4: animasi tanpa akhir (goyang tanaman, denyut alarm). Dimatikan oleh tes gambar layar
+ * (Robolectric menunggu tampilan diam, dan animasi tanpa akhir membuatnya menunggu selamanya).
+ */
+object Motion {
+    @Volatile
+    var infinite: Boolean = true
+}
+
 @Composable
 fun PlantCanvas(
     species: Int,
@@ -91,7 +100,7 @@ fun PlantCanvas(
     waterSignal: Int = 0
 ) {
     val look = Looks[species % Looks.size]
-    val sway = if (animated) {
+    val sway = if (animated && Motion.infinite) {
         val t = rememberInfiniteTransition(label = "plantSway")
         t.animateFloat(-1.6f, 1.6f, infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "sway").value
     } else 0f
@@ -172,8 +181,8 @@ private fun DrawScope.leafShape(at: Offset, length: Float, angleDeg: Float, colo
                 cubicTo(at.x + length * 0.2f, at.y - length * 0.55f, at.x + length * 0.95f, at.y - length * 0.45f, at.x + length, at.y)
                 cubicTo(at.x + length * 0.95f, at.y + length * 0.45f, at.x + length * 0.2f, at.y + length * 0.55f, at.x, at.y)
             } else {
-                quadraticBezierTo(at.x + length * 0.5f, at.y - length * 0.32f, at.x + length, at.y)
-                quadraticBezierTo(at.x + length * 0.5f, at.y + length * 0.32f, at.x, at.y)
+                quadraticTo(at.x + length * 0.5f, at.y - length * 0.32f, at.x + length, at.y)
+                quadraticTo(at.x + length * 0.5f, at.y + length * 0.32f, at.x, at.y)
             }
             close()
         }

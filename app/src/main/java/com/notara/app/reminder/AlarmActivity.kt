@@ -150,16 +150,18 @@ private fun AlarmScreen(title: String, description: String, onDismiss: () -> Uni
     BackHandler { /* tombol kembali tidak mematikan alarm; pakai Matikan atau Tunda */ }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
-        while (true) {
+        while (com.notara.app.ui.Motion.infinite) {
             delay(1_000)
             now = System.currentTimeMillis()
         }
     }
-    val pulse = rememberInfiniteTransition(label = "alarmPulse")
-    val scale by pulse.animateFloat(
-        initialValue = 0.92f, targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "alarmScale"
-    )
+    val scale = if (com.notara.app.ui.Motion.infinite) {
+        val pulse = rememberInfiniteTransition(label = "alarmPulse")
+        pulse.animateFloat(
+            initialValue = 0.92f, targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "alarmScale"
+        ).value
+    } else 1f
     Box(
         Modifier
             .fillMaxSize()

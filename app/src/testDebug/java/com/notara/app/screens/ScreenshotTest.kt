@@ -63,6 +63,7 @@ open class ScreenshotTest {
         AppDatabase.useForTests(db)
         runBlocking { seed(db) }
         Preferences(app).glassBlur = false
+        com.notara.app.ui.Motion.infinite = false
     }
 
     /**

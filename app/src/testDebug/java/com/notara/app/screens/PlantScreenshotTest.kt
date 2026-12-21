@@ -51,6 +51,7 @@ class PlantScreenshotTest {
         val app = RuntimeEnvironment.getApplication()
         AppDatabase.useForTests(Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java).allowMainThreadQueries().build())
         Preferences(app).glassBlur = false
+        com.notara.app.ui.Motion.infinite = false
         val main = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
         settle(40)
         main.get().setContent {
