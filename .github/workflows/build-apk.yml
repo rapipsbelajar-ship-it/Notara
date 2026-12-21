@@ -140,6 +140,7 @@ jobs:
       - name: Gambar layar UI (info)
         if: github.ref != 'refs/heads/main'
         continue-on-error: true
+        timeout-minutes: 20
         run: |
           ./gradlew --no-daemon testDebugUnitTest --tests 'com.notara.app.screens.*' || echo "Sebagian gambar layar gagal"
           ls -l app/build/screens || true
