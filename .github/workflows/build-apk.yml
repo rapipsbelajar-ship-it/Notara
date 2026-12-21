@@ -2,6 +2,7 @@
 # Jalan setiap push ke branch main, atau manual lewat tab Actions > Build APK > Run workflow.
 # Hasil: APK di bagian Releases (tag "latest") dan sebagai artifact di halaman run.
 # Push ke branch dev-* hanya build + tes (tidak menerbitkan Release).
+# v2.3: commit dev yang pesannya memuat [shots] hanya membuat gambar layar (tanpa APK).
 name: Build APK
 
 on:
@@ -66,6 +67,7 @@ jobs:
       # Unit test (PBKDF2, kalender, backup, keuangan, pembaca notifikasi e-wallet)
       # ikut jalan: bila ada yang gagal, APK tidak dipublikasikan.
       - name: Build release APK + unit test
+        if: "!contains(github.event.head_commit.message, '[shots]')"
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleRelease testReleaseUnitTest
@@ -83,6 +85,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Rename APK
+        if: "!contains(github.event.head_commit.message, '[shots]')"
         run: |
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk out/Notara.apk
@@ -91,6 +94,7 @@ jobs:
       # v2.0: INTERNET boleh (sinkron laptop lokal), tapi layanan statistik ML Kit tetap harus tidak ada.
       # v2.1: CAMERA boleh (hitung push up di HP).
       - name: Cek APK
+        if: "!contains(github.event.head_commit.message, '[shots]')"
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/aapt2" dump badging out/Notara.apk | grep -E "^package|^uses-permission|application-debuggable|^native-code|^sdkVersion|^targetSdkVersion" || true
@@ -110,6 +114,7 @@ jobs:
           "$BT/aapt2" dump badging out/Notara.apk | grep -q "package: name='com.notara.app'" || { echo "GAGAL: nama paket berubah"; exit 1; }
 
       - uses: actions/upload-artifact@v4
+        if: "!contains(github.event.head_commit.message, '[shots]')"
         with:
           name: Notara-apk
           path: out/Notara.apk

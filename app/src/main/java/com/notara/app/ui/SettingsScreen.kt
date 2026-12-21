@@ -29,6 +29,9 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Download
@@ -90,6 +93,7 @@ import com.notara.app.ui.ios.IosSegmented
 import com.notara.app.ui.ios.IosSwitch
 import com.notara.app.ui.ios.LargeTitleScreen
 import com.notara.app.ui.ios.SectionDivider
+import com.notara.app.ui.ios.SectionFooter
 import com.notara.app.ui.ios.SheetHeader
 import com.notara.app.ui.ios.rememberHaptics
 import kotlinx.coroutines.delay
@@ -133,6 +137,11 @@ fun SettingsScreen(
     val lastCrash = remember(crashVersion) { vm.readLastCrash() }
 
     LaunchedEffect(Unit) { vm.refreshEncryptionStatus() }
+
+    // v2.3: saklar fitur tambahan (ikut berubah bila diubah dari tempat lain).
+    val extrasVersion by com.notara.app.features.Extras.changes(context).collectAsStateWithLifecycle()
+    val financeVersion by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
+    val extras = remember(extrasVersion, financeVersion) { ExtrasState.read(context) }
 
     // Status izin bisa berubah di Pengaturan sistem; cek ulang berkala selama layar tampil.
     val permissions by produceState(Pair(true, true)) {
@@ -190,180 +199,14 @@ fun SettingsScreen(
             }
         }
 
-        // v2.0
-        item(key = "privacy20") {
-            IosSection(
-                header = "Privasi & perangkat lain",
-                footer = "Catatan rahasia juga bisa dibuka dengan menekan lama judul \"Catatan\". Sinkron ke laptop hanya menyala saat layarnya dibuka, lewat Wi-Fi yang sama, tanpa server luar."
-            ) {
-                IosRow(
-                    title = "Catatan rahasia",
-                    subtitle = "Brankas dengan PIN sendiri",
-                    icon = Icons.Filled.Lock,
-                    iconColor = c.indigo,
-                    chevron = true,
-                    onClick = onOpenVault
-                )
-                SectionDivider(56.dp)
-                IosRow(
-                    title = "Sinkron ke laptop",
-                    subtitle = "Buka Notara di browser laptop",
-                    icon = Icons.Filled.Laptop,
-                    iconColor = c.teal,
-                    chevron = true,
-                    onClick = onOpenSync
-                )
-            }
-        }
-
-        // v2.1: suara notifikasi sendiri.
-        item(key = "sound21") {
-            val guardVersion by com.notara.app.guard.GuardPrefs.changes(context).collectAsStateWithLifecycle()
-            val reminderSound = remember(guardVersion) { com.notara.app.guard.GuardPrefs.reminderSound(context) }
-            val timerSound = remember(guardVersion) { com.notara.app.guard.GuardPrefs.timerSound(context) }
-            var soundTarget by remember { mutableStateOf<String?>(null) }
-            IosSection(
-                header = "Suara",
-                footer = "Tiap pengingat juga bisa punya suara sendiri di halaman detailnya."
-            ) {
-                IosRow(
-                    title = "Suara pengingat",
-                    value = com.notara.app.sound.SoundStore.label(context, reminderSound),
-                    icon = Icons.Filled.Notifications,
-                    iconColor = c.red,
-                    chevron = true,
-                    onClick = { soundTarget = "reminder_default" }
-                )
-                SectionDivider(56.dp)
-                IosRow(
-                    title = "Suara timer fokus",
-                    value = com.notara.app.sound.SoundStore.label(context, timerSound),
-                    icon = Icons.Filled.Timer,
-                    iconColor = c.accent,
-                    chevron = true,
-                    onClick = { soundTarget = "timer" }
-                )
-            }
-            soundTarget?.let { target ->
-                SoundPickerSheet(
-                    title = if (target == "timer") "Suara timer" else "Suara pengingat",
-                    target = target,
-                    current = if (target == "timer") timerSound else reminderSound,
-                    kindLabel = if (target == "timer") "suara timer" else "suara pengingat",
-                    onDismiss = { soundTarget = null },
-                    onPick = { uri ->
-                        if (target == "timer") com.notara.app.guard.GuardPrefs.setTimerSound(context, uri)
-                        else com.notara.app.guard.GuardPrefs.setReminderSound(context, uri)
-                        soundTarget = null
-                    }
-                )
-            }
-        }
-
-        item(key = "appearance") {
-            IosSection(header = "Tampilan") {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    IosSegmented(
-                        options = listOf("Sistem", "Terang", "Gelap"),
-                        selected = when (themeMode) {
-                            ThemeMode.SYSTEM -> 0
-                            ThemeMode.LIGHT -> 1
-                            ThemeMode.DARK -> 2
-                        },
-                        onSelect = { i ->
-                            vm.setThemeMode(listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)[i])
-                        }
-                    )
-                }
-                SectionDivider()
-                IosRow(title = "Warna aksen", value = AccentChoices[accent.mod(AccentChoices.size)].name)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AccentChoices.forEachIndexed { i, choice ->
-                        ColorDotChoice(if (c.dark) choice.dark else choice.light, selected = i == accent) {
-                            haptics.tick()
-                            vm.setAccent(i)
-                        }
-                    }
-                }
-                SectionDivider()
-                // v1.7: blur di menu bawah kaca (RenderEffect, Android 12+).
-                IosRow(
-                    title = "Efek kaca",
-                    subtitle = if (GlassBar.blurSupported) "Menu bawah memburamkan isi di belakangnya. Matikan bila HP terasa berat."
-                    else "Butuh Android 12 ke atas. Di HP ini menu bawah memakai warna tembus biasa.",
-                    enabled = GlassBar.blurSupported,
-                    trailing = {
-                        IosSwitch(
-                            checked = glassBlur && GlassBar.blurSupported,
-                            onCheckedChange = { vm.setGlassBlur(it) },
-                            enabled = GlassBar.blurSupported
-                        )
-                    }
-                )
-            }
-        }
-
-        // v2.2: Keuangan & Mode online.
-        item(key = "finance22") {
-            val finVersion by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
-            val online = remember(finVersion) { com.notara.app.finance.FinanceUiPrefs.onlineMode(context) }
-            val centerAdd = remember(finVersion) { com.notara.app.finance.FinanceUiPrefs.centerAdd(context) }
-            val hideAmounts = remember(finVersion) { com.notara.app.finance.FinanceUiPrefs.hideAmounts(context) }
-            IosSection(
-                header = "Keuangan & online",
-                footer = "Mode online mati dari awal. Bila dinyalakan, Notara hanya mengambil kurs mata uang (data ECB lewat frankfurter.dev) dan harga emas & perak dunia (currency-api lewat jsDelivr) sekitar tiap 6 jam dan saat tab Keuangan dibuka. Tidak ada catatan, transaksi, atau data lain yang dikirim; server itu hanya melihat permintaan biasa dari HP-mu, seperti saat membuka situs. Saat mati, kurs tersimpan dihapus."
-            ) {
-                IosRow(
-                    title = "Mode online",
-                    subtitle = "Kurs USD, SGD, EUR, MYR, JPY, SAR ke rupiah, plus emas & perak per gram",
-                    icon = Icons.Filled.Public,
-                    iconColor = c.blue,
-                    trailing = {
-                        IosSwitch(
-                            checked = online,
-                            onCheckedChange = { on ->
-                                com.notara.app.finance.FinanceUiPrefs.setOnlineMode(context, on)
-                                if (!on) com.notara.app.finance.FinanceUiPrefs.clearRates(context)
-                                runCatching { com.notara.app.finance.OnlineRates.schedule(context) }
-                            }
-                        )
-                    }
-                )
-                SectionDivider(56.dp)
-                IosRow(
-                    title = "Tombol + di menu bawah",
-                    subtitle = "Catat transaksi dari tab mana pun",
-                    icon = Icons.Filled.AddCircle,
-                    iconColor = c.accent,
-                    trailing = {
-                        IosSwitch(checked = centerAdd, onCheckedChange = { com.notara.app.finance.FinanceUiPrefs.setCenterAdd(context, it) })
-                    }
-                )
-                SectionDivider(56.dp)
-                IosRow(
-                    title = "Sembunyikan nominal",
-                    subtitle = "Saldo di tab Keuangan jadi titik-titik. Bisa juga lewat ikon mata.",
-                    icon = Icons.Filled.VisibilityOff,
-                    iconColor = c.gray,
-                    trailing = {
-                        IosSwitch(checked = hideAmounts, onCheckedChange = { com.notara.app.finance.FinanceUiPrefs.setHideAmounts(context, it) })
-                    }
-                )
-            }
-        }
-
+        // v2.3: urutan baru: keamanan & privasi, tampilan, notifikasi & suara,
+        // keuangan, fitur tambahan, lalu data.
         item(key = "security") {
             IosSection(
-                header = "Keamanan",
+                header = "Keamanan & privasi",
                 footer = if (hasPin)
-                    "Saat PIN aktif, isi Notara disembunyikan dari tangkapan layar dan daftar aplikasi terbaru, dan aplikasi terkunci lagi setelah 1 menit di latar."
-                else "PIN mengunci Notara saat dibuka. Setelah 5 kali salah, ada jeda sebelum bisa mencoba lagi."
+                    "Saat PIN aktif, isi Notara disembunyikan dari tangkapan layar dan daftar aplikasi terbaru, dan aplikasi terkunci lagi setelah 1 menit di latar. Catatan rahasia juga bisa dibuka dengan menekan lama judul \"Catatan\"."
+                else "PIN mengunci Notara saat dibuka. Setelah 5 kali salah, ada jeda sebelum bisa mencoba lagi. Catatan rahasia juga bisa dibuka dengan menekan lama judul \"Catatan\"."
             ) {
                 if (!hasPin) {
                     IosRow(
@@ -409,13 +252,77 @@ fun SettingsScreen(
                         )
                     }
                 )
+                SectionDivider(56.dp)
+                IosRow(
+                    title = "Catatan rahasia",
+                    subtitle = "Brankas dengan PIN sendiri",
+                    icon = Icons.Filled.Shield,
+                    iconColor = c.indigo,
+                    chevron = true,
+                    onClick = onOpenVault
+                )
             }
         }
 
+        item(key = "appearance") {
+            IosSection(header = "Tampilan") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    IosSegmented(
+                        options = listOf("Sistem", "Terang", "Gelap"),
+                        selected = when (themeMode) {
+                            ThemeMode.SYSTEM -> 0
+                            ThemeMode.LIGHT -> 1
+                            ThemeMode.DARK -> 2
+                        },
+                        onSelect = { i ->
+                            vm.setThemeMode(listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)[i])
+                        }
+                    )
+                }
+                SectionDivider()
+                IosRow(title = "Warna aksen", value = AccentChoices[accent.mod(AccentChoices.size)].name)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AccentChoices.forEachIndexed { i, choice ->
+                        ColorDotChoice(if (c.dark) choice.dark else choice.light, selected = i == accent) {
+                            haptics.tick()
+                            vm.setAccent(i)
+                        }
+                    }
+                }
+                SectionDivider()
+                // v1.7: blur di menu bawah kaca (RenderEffect, Android 12+).
+                IosRow(
+                    title = "Efek kaca",
+                    subtitle = if (GlassBar.blurSupported) "Menu bawah memburamkan isi di belakangnya"
+                    else "Butuh Android 12 ke atas",
+                    enabled = GlassBar.blurSupported,
+                    trailing = {
+                        IosSwitch(
+                            checked = glassBlur && GlassBar.blurSupported,
+                            onCheckedChange = { vm.setGlassBlur(it) },
+                            enabled = GlassBar.blurSupported
+                        )
+                    }
+                )
+            }
+        }
+
+        // v2.1: suara notifikasi sendiri (v2.3: digabung dengan izin notifikasi).
         item(key = "notifications") {
+            val guardVersion by com.notara.app.guard.GuardPrefs.changes(context).collectAsStateWithLifecycle()
+            val reminderSound = remember(guardVersion) { com.notara.app.guard.GuardPrefs.reminderSound(context) }
+            val timerSound = remember(guardVersion) { com.notara.app.guard.GuardPrefs.timerSound(context) }
+            var soundTarget by remember { mutableStateOf<String?>(null) }
             IosSection(
-                header = "Notifikasi",
-                footer = if (!exactAllowed) "Tanpa izin alarm tepat waktu, pengingat dan peringatan acara bisa meleset beberapa menit." else null
+                header = "Notifikasi & suara",
+                footer = if (!exactAllowed) "Tanpa izin alarm tepat waktu, pengingat dan peringatan acara bisa meleset beberapa menit."
+                else "Tiap pengingat juga bisa punya suara sendiri di halaman detailnya."
             ) {
                 IosRow(
                     title = "Izin notifikasi",
@@ -448,7 +355,74 @@ fun SettingsScreen(
                         runCatching { context.startActivity(intent) }
                     })
                 )
+                SectionDivider(56.dp)
+                IosRow(
+                    title = "Suara pengingat",
+                    value = com.notara.app.sound.SoundStore.label(context, reminderSound),
+                    icon = Icons.Filled.MusicNote,
+                    iconColor = c.pink,
+                    chevron = true,
+                    onClick = { soundTarget = "reminder_default" }
+                )
+                if (extras.study) {
+                    SectionDivider(56.dp)
+                    IosRow(
+                        title = "Suara timer fokus",
+                        value = com.notara.app.sound.SoundStore.label(context, timerSound),
+                        icon = Icons.Filled.Timer,
+                        iconColor = c.accent,
+                        chevron = true,
+                        onClick = { soundTarget = "timer" }
+                    )
+                }
             }
+            soundTarget?.let { target ->
+                SoundPickerSheet(
+                    title = if (target == "timer") "Suara timer" else "Suara pengingat",
+                    target = target,
+                    current = if (target == "timer") timerSound else reminderSound,
+                    kindLabel = if (target == "timer") "suara timer" else "suara pengingat",
+                    onDismiss = { soundTarget = null },
+                    onPick = { uri ->
+                        if (target == "timer") com.notara.app.guard.GuardPrefs.setTimerSound(context, uri)
+                        else com.notara.app.guard.GuardPrefs.setReminderSound(context, uri)
+                        soundTarget = null
+                    }
+                )
+            }
+        }
+
+        // v2.2: tampilan Keuangan (Mode online pindah ke Fitur tambahan di v2.3).
+        item(key = "finance22") {
+            val finVersion by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
+            val centerAdd = remember(finVersion) { com.notara.app.finance.FinanceUiPrefs.centerAdd(context) }
+            val hideAmounts = remember(finVersion) { com.notara.app.finance.FinanceUiPrefs.hideAmounts(context) }
+            IosSection(header = "Keuangan") {
+                IosRow(
+                    title = "Tombol + di menu bawah",
+                    subtitle = "Catat transaksi dari tab mana pun",
+                    icon = Icons.Filled.AddCircle,
+                    iconColor = c.accent,
+                    trailing = {
+                        IosSwitch(checked = centerAdd, onCheckedChange = { com.notara.app.finance.FinanceUiPrefs.setCenterAdd(context, it) })
+                    }
+                )
+                SectionDivider(56.dp)
+                IosRow(
+                    title = "Sembunyikan nominal",
+                    subtitle = "Saldo jadi titik-titik. Bisa juga lewat ikon mata.",
+                    icon = Icons.Filled.VisibilityOff,
+                    iconColor = c.gray,
+                    trailing = {
+                        IosSwitch(checked = hideAmounts, onCheckedChange = { com.notara.app.finance.FinanceUiPrefs.setHideAmounts(context, it) })
+                    }
+                )
+            }
+        }
+
+        // v2.3: fitur tambahan, mati dari awal. Mematikan hanya menyembunyikan, data tetap ada.
+        item(key = "extras23") {
+            ExtrasSection(extras = extras, onOpenSync = onOpenSync)
         }
 
         item(key = "data") {
@@ -758,5 +732,81 @@ private fun LogSheet(title: String, text: String, onDismiss: () -> Unit, onClear
                 }
             }
         }
+    }
+}
+
+// ================================================================ v2.3 Fitur tambahan
+
+/** Nilai saklar fitur tambahan saat ini. */
+internal data class ExtrasState(
+    val pushupCamera: Boolean,
+    val laptopSync: Boolean,
+    val study: Boolean,
+    val onlineRates: Boolean
+) {
+    companion object {
+        fun read(context: android.content.Context) = ExtrasState(
+            pushupCamera = com.notara.app.features.Extras.pushupCamera(context),
+            laptopSync = com.notara.app.features.Extras.laptopSync(context),
+            study = com.notara.app.features.Extras.study(context),
+            onlineRates = com.notara.app.features.Extras.onlineRates(context)
+        )
+    }
+}
+
+@Composable
+private fun ExtrasSection(extras: ExtrasState, onOpenSync: () -> Unit) {
+    val c = Ios.colors
+    val context = LocalContext.current
+    val E = com.notara.app.features.Extras
+    IosSection(
+        header = "Fitur tambahan",
+        footer = "Semua mati dari awal biar Notara tetap ringan. Mematikan fitur hanya menyembunyikannya: data yang sudah ada tetap tersimpan dan ikut backup."
+    ) {
+        IosRow(
+            title = "Belajar & fokus",
+            subtitle = "Timer fokus, jadwal pelajaran, tugas sekolah",
+            icon = Icons.Filled.School,
+            iconColor = c.indigo,
+            trailing = {
+                IosSwitch(checked = extras.study, onCheckedChange = { on ->
+                    if (!E.setStudy(context, on)) {
+                        Toast.makeText(context, "Fokus sedang berjalan. Akhiri dulu, baru bisa dimatikan.", Toast.LENGTH_LONG).show()
+                    }
+                })
+            }
+        )
+        SectionDivider(56.dp)
+        IosRow(
+            title = "Push up pakai kamera",
+            subtitle = if (extras.pushupCamera) "Kamera depan menghitung push up"
+            else "Push up dihitung sensor jarak saja",
+            icon = Icons.Filled.PhotoCamera,
+            iconColor = c.orange,
+            trailing = { IosSwitch(checked = extras.pushupCamera, onCheckedChange = { E.setPushupCamera(context, it) }) }
+        )
+        SectionDivider(56.dp)
+        IosRow(
+            title = "Kurs & emas online",
+            subtitle = "Kurs ke rupiah dan harga emas dunia di Keuangan",
+            icon = Icons.Filled.Public,
+            iconColor = c.blue,
+            trailing = { IosSwitch(checked = extras.onlineRates, onCheckedChange = { E.setOnlineRates(context, it) }) }
+        )
+        SectionDivider(56.dp)
+        IosRow(
+            title = "Sinkron ke laptop",
+            subtitle = "Buka Notara di browser laptop lewat Wi-Fi yang sama",
+            icon = Icons.Filled.Laptop,
+            iconColor = c.teal,
+            trailing = { IosSwitch(checked = extras.laptopSync, onCheckedChange = { E.setLaptopSync(context, it) }) }
+        )
+        if (extras.laptopSync) {
+            SectionDivider(56.dp)
+            IosRow(title = "Buka sinkron laptop", titleColor = c.accent, chevron = true, onClick = onOpenSync)
+        }
+    }
+    if (extras.onlineRates) {
+        SectionFooter("Kurs & emas online: Notara hanya mengambil kurs (data ECB lewat frankfurter.dev) dan harga emas & perak dunia (currency-api lewat jsDelivr) sekitar tiap 6 jam. Tidak ada catatan atau transaksi yang dikirim. Harga emas ini harga dunia, bukan harga Antam.")
     }
 }

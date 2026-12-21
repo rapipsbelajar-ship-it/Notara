@@ -901,22 +901,26 @@ class MainActivity : FragmentActivity() {
 }
 
 /**
- * v2.0: menu bawah = Hari ini, Catatan, Pengingat, Kalender, Keuangan, Diri.
- * Pengaturan pindah ke tombol roda gigi di Hari ini & Diri.
- * [TabScreens] = nomor layar untuk tiap posisi tab.
+ * v2.3: menu bawah 4 tab (standar 3-5 tab): Hari ini, Catatan, Jadwal (Pengingat ·
+ * Kalender), Keuangan. Diri dibuka dari Hari ini; Pengaturan dari roda gigi.
+ * [TabScreens] = nomor layar utama tiap posisi tab (Jadwal juga mencakup Kalender).
  */
 private val Tabs = listOf(
     GlassTab("Hari ini", Icons.Filled.WbSunny, Icons.Outlined.WbSunny),
     GlassTab("Catatan", Icons.Filled.EditNote, Icons.Outlined.EditNote),
-    GlassTab("Pengingat", Icons.Filled.Checklist, Icons.Outlined.Checklist),
-    GlassTab("Kalender", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
-    GlassTab("Keuangan", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
-    GlassTab("Diri", Icons.Filled.SelfImprovement, Icons.Outlined.SelfImprovement)
+    GlassTab("Jadwal", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
+    GlassTab("Keuangan", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet)
 )
 private val TabScreens = listOf(
-    MainActivity.SCREEN_TODAY, MainActivity.SCREEN_NOTES, MainActivity.SCREEN_REMINDERS,
-    MainActivity.SCREEN_CALENDAR, MainActivity.SCREEN_FINANCE, MainActivity.SCREEN_SELF
+    MainActivity.SCREEN_TODAY, MainActivity.SCREEN_NOTES, MainActivity.SCREEN_REMINDERS, MainActivity.SCREEN_FINANCE
 )
+private const val TAB_SCHEDULE = 2
+
+/** Posisi tab untuk nomor layar (Pengingat & Kalender sama-sama di tab Jadwal). */
+private fun tabIndexOf(screen: Int): Int = when (screen) {
+    MainActivity.SCREEN_REMINDERS, MainActivity.SCREEN_CALENDAR -> TAB_SCHEDULE
+    else -> TabScreens.indexOf(screen)
+}
 
 @Composable
 private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
@@ -945,6 +949,22 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     var syncOpen by rememberSaveable { mutableStateOf(false) }
     // v2.1: layar Belajar menutupi tab (seperti Pengaturan).
     var studyOpen by rememberSaveable { mutableStateOf(false) }
+    // v2.3: Diri juga menutupi tab (dibuka dari Hari ini).
+    var selfOpen by rememberSaveable { mutableStateOf(false) }
+    // v2.3: bagian Jadwal terakhir (Pengingat / Kalender) saat tab Jadwal diketuk.
+    var lastSchedule by rememberSaveable { mutableIntStateOf(MainActivity.SCREEN_REMINDERS) }
+    if (tab == MainActivity.SCREEN_REMINDERS || tab == MainActivity.SCREEN_CALENDAR) lastSchedule = tab
+    // Diri dulu tab (state lama 6): buka sebagai lapisan di atas Hari ini.
+    if (tab == MainActivity.SCREEN_SELF) {
+        tab = MainActivity.SCREEN_TODAY
+        selfOpen = true
+    }
+    // v2.3: fitur tambahan (saklar di Pengaturan).
+    val extrasVersion by com.notara.app.features.Extras.changes(context).collectAsStateWithLifecycle()
+    val studyOn = remember(extrasVersion) { com.notara.app.features.Extras.study(context) }
+    val syncOn = remember(extrasVersion) { com.notara.app.features.Extras.laptopSync(context) }
+    if (!studyOn && studyOpen) studyOpen = false
+    if (!syncOn && syncOpen) syncOpen = false
     // Layar Pengaturan lama (versi tab) disimpan di state 4: arahkan ke Pengaturan baru.
     if (tab == MainActivity.SCREEN_SETTINGS) {
         tab = MainActivity.SCREEN_TODAY
@@ -1002,20 +1022,27 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             syncOpen = false
             if (openTab == MainActivity.SCREEN_SETTINGS) {
                 settingsOpen = true
-            } else if (openTab == MainActivity.SCREEN_STUDY) {
+            } else if (openTab == MainActivity.SCREEN_STUDY && studyOn) {
                 settingsOpen = false
                 searchOpen = false
                 studyOpen = true
-            } else if (openTab == MainActivity.SCREEN_GUARD) {
+            } else if (openTab == MainActivity.SCREEN_GUARD || openTab == MainActivity.SCREEN_SELF) {
                 settingsOpen = false
                 studyOpen = false
                 searchOpen = false
-                selfVm.section.value = 2
-                tab = MainActivity.SCREEN_SELF
+                if (openTab == MainActivity.SCREEN_GUARD) selfVm.section.value = 2
+                tab = MainActivity.SCREEN_TODAY
+                selfOpen = true
             } else {
                 studyOpen = false
                 settingsOpen = false
-                tab = if (openTab in TabScreens) openTab else MainActivity.SCREEN_TODAY
+                selfOpen = false
+                tab = when {
+                    // Belajar mati: tugas sekolah tetap pengingat biasa di Jadwal.
+                    openTab == MainActivity.SCREEN_STUDY -> MainActivity.SCREEN_REMINDERS
+                    openTab in TabScreens || openTab == MainActivity.SCREEN_CALENDAR -> openTab
+                    else -> MainActivity.SCREEN_TODAY
+                }
             }
             vm.openTabRequest.value = -1
         }
@@ -1038,6 +1065,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             settingsOpen = false
             vaultOpen = false
             syncOpen = false
+            selfOpen = false
             tab = 3
         }
     }
@@ -1054,6 +1082,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             settingsOpen = false
             vaultOpen = false
             syncOpen = false
+            selfOpen = false
             tab = 0
             openNote(openNoteId)
             vm.openNoteRequest.value = 0L
@@ -1071,6 +1100,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
         settingsOpen = false
         vaultOpen = false
         syncOpen = false
+        selfOpen = false
+        studyOpen = false
         tab = 3
         when (kind) {
             "SCAN" -> activity.startReceiptScan(ReceiptSource.CAMERA)
@@ -1128,6 +1159,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 showVaultShortcut = vaultShortcut
                             )
                             1 -> RemindersScreen(
+                                titleTabs = com.notara.app.ui.ios.TitleTabs(listOf("Pengingat", "Kalender"), 0) { tab = MainActivity.SCREEN_CALENDAR },
                                 vm = remindersVm,
                                 bottomPadding = contentBottom,
                                 createRequest = reminderCreate,
@@ -1142,6 +1174,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onOpenFinance = { tab = 3 }
                             )
                             2 -> CalendarScreen(
+                                titleTabs = com.notara.app.ui.ios.TitleTabs(listOf("Pengingat", "Kalender"), 1) { tab = MainActivity.SCREEN_REMINDERS },
                                 vm = calendarVm,
                                 bottomPadding = contentBottom,
                                 createRequest = eventCreate,
@@ -1168,12 +1201,6 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 openTxRequest = txOpen,
                                 onOpenTxHandled = { txOpen = null }
                             )
-                            MainActivity.SCREEN_SELF -> SelfScreen(
-                                vm = selfVm,
-                                bottomPadding = contentBottom,
-                                onOpenSettings = { settingsOpen = true },
-                                onOpenStudy = { studyVm.section.value = 0; studyOpen = true }
-                            )
                             else -> TodayScreen(
                                 vm = todayVm,
                                 bottomPadding = contentBottom,
@@ -1191,8 +1218,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onOpenCalendar = { tab = 2 },
                                 onOpenFinance = { tab = 3 },
                                 onOpenSelf = { section ->
-                                    selfVm.section.value = section
-                                    tab = MainActivity.SCREEN_SELF
+                                    if (section >= 0) selfVm.section.value = section
+                                    selfOpen = true
                                 },
                                 onOpenStudy = { section ->
                                     studyVm.section.value = section
@@ -1207,8 +1234,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
 
                 GlassTabBar(
                     tabs = Tabs,
-                    selected = TabScreens.indexOf(tab).coerceAtLeast(0),
-                    badges = mapOf(TabScreens.indexOf(MainActivity.SCREEN_FINANCE) to pendingFinance),
+                    selected = tabIndexOf(tab).coerceAtLeast(0),
+                    badges = mapOf(tabIndexOf(MainActivity.SCREEN_FINANCE) to pendingFinance),
                     backdrop = if (useBlur) backdrop else null,
                     backdropOrigin = { backdropOrigin },
                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -1218,21 +1245,44 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                     centerAction = if (centerAddOn) ({
                         searchOpen = false
                         settingsOpen = false
+                        selfOpen = false
+                        studyOpen = false
                         tab = MainActivity.SCREEN_FINANCE
                         financeCreateType = TxType.EXPENSE
                         financeCreate++
                     }) else null,
-                    onSelect = { index -> tab = TabScreens.getOrElse(index) { MainActivity.SCREEN_TODAY } },
+                    onSelect = { index ->
+                        tab = if (index == TAB_SCHEDULE) {
+                            // Sudah di Jadwal: tetap di bagian yang sedang dibuka.
+                            if (tabIndexOf(tab) == TAB_SCHEDULE) tab else lastSchedule
+                        } else TabScreens.getOrElse(index) { MainActivity.SCREEN_TODAY }
+                    },
                     onLongPress = { index ->
                         // Tekan lama ikon tab = buat item baru di tab itu.
                         when (TabScreens.getOrNull(index)) {
                             0 -> openNote(0L)
-                            1 -> { tab = 1; reminderCreate++ }
-                            2 -> { tab = 2; eventCreate++ }
+                            1 -> if (tab == MainActivity.SCREEN_CALENDAR) eventCreate++ else { tab = 1; reminderCreate++ }
                             3 -> { tab = 3; financeCreateType = TxType.EXPENSE; financeCreate++ }
                         }
                     }
                 )
+
+                // v2.3: Diri (jurnal, kebiasaan, jaga diri) menutupi tab, dibuka dari Hari ini.
+                AnimatedVisibility(
+                    visible = selfOpen,
+                    enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
+                    exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220))
+                ) {
+                    holder.SaveableStateProvider("self") {
+                        SelfScreen(
+                            vm = selfVm,
+                            bottomPadding = navBottom,
+                            onOpenSettings = { settingsOpen = true },
+                            onOpenStudy = { if (studyOn) { studyVm.section.value = 0; studyOpen = true } },
+                            onBack = { selfOpen = false }
+                        )
+                    }
+                }
 
                 // v2.0: Pengaturan, catatan rahasia, dan sinkron laptop menutupi tab.
                 AnimatedVisibility(
@@ -1249,13 +1299,13 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                             onPickBackupFolder = { activity.launchPickBackupFolder() },
                             onBack = { settingsOpen = false },
                             onOpenVault = { vaultOpen = true },
-                            onOpenSync = { syncOpen = true }
+                            onOpenSync = { if (syncOn) syncOpen = true }
                         )
                     }
                 }
                 // v2.1: Belajar (timer fokus, jadwal, tugas).
                 AnimatedVisibility(
-                    visible = studyOpen,
+                    visible = studyOpen && studyOn,
                     enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
                     exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220))
                 ) {
@@ -1271,7 +1321,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                     VaultScreen(vm = vaultVm, onClose = { vaultOpen = false })
                 }
                 AnimatedVisibility(
-                    visible = syncOpen,
+                    visible = syncOpen && syncOn,
                     enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
                     exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220))
                 ) {

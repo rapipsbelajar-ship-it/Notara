@@ -262,13 +262,16 @@ private fun UrgeSheet(reasons: String, onDismiss: () -> Unit, onChoose: (String)
                     fontSize = 16.sp, color = c.label, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
                 )
                 IosSection {
-                    IosRow("Push up 20 kali", subtitle = "Dihitung kamera atau sensor", icon = Icons.Filled.FitnessCenter, iconColor = c.orange, chevron = true) { onChoose("pushup") }
+                    IosRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(LocalContext.current)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Filled.FitnessCenter, iconColor = c.orange, chevron = true) { onChoose("pushup") }
                     SectionDivider(56.dp)
                     IosRow("Tarik napas 1 menit", icon = Icons.Filled.Spa, iconColor = c.teal, chevron = true) { onChoose("napas") }
                     SectionDivider(56.dp)
                     IosRow("Jalan kaki 10 menit", subtitle = "Notara kabari saat selesai", icon = Icons.AutoMirrored.Filled.DirectionsWalk, iconColor = c.green, chevron = true) { onChoose("jalan") }
-                    SectionDivider(56.dp)
-                    IosRow("Mulai fokus belajar", icon = Icons.Filled.Timer, iconColor = c.accent, chevron = true) { onChoose("fokus") }
+                    // v2.3: hanya bila fitur tambahan "Belajar & fokus" menyala.
+                    if (com.notara.app.features.Extras.study(LocalContext.current)) {
+                        SectionDivider(56.dp)
+                        IosRow("Mulai fokus belajar", icon = Icons.Filled.Timer, iconColor = c.accent, chevron = true) { onChoose("fokus") }
+                    }
                     SectionDivider(56.dp)
                     IosRow("Baca alasanku", icon = Icons.AutoMirrored.Filled.MenuBook, iconColor = c.blue) {
                         if (!showReasons) onChoose("alasan")

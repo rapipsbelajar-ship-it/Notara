@@ -56,6 +56,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
@@ -98,6 +99,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -300,6 +303,28 @@ fun BarIconButton(
     }
 }
 
+/** v2.3: tombol kembali standar (panah + "Kembali") untuk layar yang menutupi tab. */
+@Composable
+fun BackButton(text: String = "Kembali", onClick: () -> Unit) {
+    val c = Ios.colors
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .bounceClick(onClick = onClick)
+            .padding(end = 8.dp)
+            .heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+            contentDescription = null,
+            tint = c.accent,
+            modifier = Modifier.size(32.dp)
+        )
+        Text(text, color = c.accent, fontSize = 17.sp)
+    }
+}
+
 /** Garis rambut (hairline) pemisah. */
 @Composable
 fun Hairline(modifier: Modifier = Modifier, startInset: Dp = 0.dp, color: Color = Ios.colors.separator) {
@@ -330,6 +355,8 @@ fun LargeTitleScreen(
     trailing: @Composable RowScope.() -> Unit = {},
     /** v2.0: tekan lama judul besar (mis. pintasan tersembunyi). */
     onTitleLongClick: (() -> Unit)? = null,
+    /** v2.3: judul besar berupa beberapa pilihan (mis. Pengingat · Kalender di tab Jadwal). */
+    titleTabs: TitleTabs? = null,
     content: LazyListScope.() -> Unit
 ) {
     val c = Ios.colors
@@ -352,7 +379,9 @@ fun LargeTitleScreen(
         ) {
             item(key = "__large_title") {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp)) {
-                    Text(
+                    if (titleTabs != null) {
+                        TitleTabsRow(titleTabs, Modifier.graphicsLayer { alpha = 1f - barAlpha * 0.9f })
+                    } else Text(
                         title,
                         style = MaterialTheme.typography.displaySmall,
                         color = c.label,
@@ -392,7 +421,7 @@ fun LargeTitleScreen(
                     content = leading
                 )
                 Text(
-                    title,
+                    titleTabs?.labels?.getOrNull(titleTabs.selected) ?: title,
                     style = MaterialTheme.typography.titleMedium,
                     color = c.label,
                     maxLines = 1,
@@ -413,6 +442,39 @@ fun LargeTitleScreen(
                 )
             }
             Hairline(Modifier.graphicsLayer { alpha = barAlpha })
+        }
+    }
+}
+
+/** v2.3: pilihan di judul besar (yang aktif tebal terang, lainnya redup). */
+class TitleTabs(val labels: List<String>, val selected: Int, val onSelect: (Int) -> Unit)
+
+@Composable
+private fun TitleTabsRow(tabs: TitleTabs, modifier: Modifier = Modifier) {
+    val c = Ios.colors
+    val haptics = rememberHaptics()
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Bottom) {
+        tabs.labels.forEachIndexed { i, label ->
+            val isSel = i == tabs.selected
+            val color by animateColorAsState(if (isSel) c.label else c.tertiaryLabel, label = "titleTab")
+            Text(
+                label,
+                style = MaterialTheme.typography.displaySmall,
+                color = color,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        if (!isSel) {
+                            haptics.tick()
+                            tabs.onSelect(i)
+                        }
+                    }
+                    .semantics { selected = isSel }
+            )
         }
     }
 }

@@ -35,7 +35,7 @@ import java.time.Duration
 
 /**
  * v2.3: gambar layar Notara tanpa HP (Robolectric, grafis asli). Hanya untuk melihat
- * tampilan di CI; hasilnya di app/build/screens/*.png. Data contoh di database memori.
+ * tampilan di CI; hasilnya di folder app/build/screens. Data contoh di database memori.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

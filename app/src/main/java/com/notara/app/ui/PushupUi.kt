@@ -102,7 +102,18 @@ fun PushupPanel(
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val hasProximity = remember { (context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager)?.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null }
-    var mode by remember { mutableStateOf(GuardPrefs.pushupMode(context).let { if (!hasProximity) GuardPrefs.MODE_CAMERA else it }) }
+    // v2.3: kamera = fitur tambahan. Saat mati, hitung lewat sensor jarak saja
+    // (kecuali HP tanpa sensor jarak: kamera tetap dipakai agar kunci tetap bisa dibuka).
+    val cameraFeature = remember { com.notara.app.features.Extras.pushupCamera(context) || !hasProximity }
+    var mode by remember {
+        mutableStateOf(
+            when {
+                !hasProximity -> GuardPrefs.MODE_CAMERA
+                !cameraFeature -> GuardPrefs.MODE_PROXIMITY
+                else -> GuardPrefs.pushupMode(context)
+            }
+        )
+    }
     var sensitivity by remember { mutableIntStateOf(GuardPrefs.pushupSensitivity(context)) }
     var count by remember { mutableIntStateOf(0) }
     var done by remember { mutableStateOf(false) }
@@ -135,7 +146,7 @@ fun PushupPanel(
     }
 
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (hasProximity) {
+        if (hasProximity && cameraFeature) {
             IosSegmented(
                 options = listOf("Kamera", "Sensor jarak"),
                 selected = if (mode == GuardPrefs.MODE_CAMERA) 0 else 1,

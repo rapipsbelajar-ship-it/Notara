@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.WbSunny
@@ -133,6 +134,8 @@ fun TodayScreen(
     val payments by vm.debtPayments.collectAsStateWithLifecycle()
     val owned by vm.ownedReminderIds.collectAsStateWithLifecycle()
     val todayKey by vm.todayKey.collectAsStateWithLifecycle()
+    val extrasVersion by com.notara.app.features.Extras.changes(context).collectAsStateWithLifecycle()
+    val studyOn = remember(extrasVersion) { com.notara.app.features.Extras.study(context) }
 
     // Jam berjalan (untuk "terlambat" dan pergantian hari).
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -180,6 +183,8 @@ fun TodayScreen(
         bottomPadding = bottomPadding,
         trailing = {
             BarIconButton(Icons.Filled.Search, "Cari semua") { onSearch() }
+            // v2.3: Diri (jurnal, kebiasaan, jaga diri) tidak lagi di menu bawah.
+            BarIconButton(Icons.Filled.SelfImprovement, "Diri") { onOpenSelf(-1) }
             BarIconButton(Icons.Filled.Settings, "Pengaturan") { onOpenSettings() }
         }
     ) {
@@ -251,7 +256,8 @@ fun TodayScreen(
         }
 
         // ---------------- Belajar (v2.1)
-        item(key = "study") { TodayStudyCard(vm, now, onOpenStudy) }
+        // v2.3: hanya bila fitur tambahan "Belajar & fokus" menyala.
+        if (studyOn) item(key = "study") { TodayStudyCard(vm, now, onOpenStudy) }
 
         // ---------------- Kebiasaan
         item(key = "habits") {

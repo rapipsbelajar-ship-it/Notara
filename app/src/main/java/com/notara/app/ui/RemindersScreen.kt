@@ -107,7 +107,9 @@ fun RemindersScreen(
     openRequest: Reminder? = null,
     onOpenHandled: () -> Unit = {},
     // v1.9: pengingat setoran tabungan / jatuh tempo utang dibuka di tab Keuangan.
-    onOpenFinance: () -> Unit = {}
+    onOpenFinance: () -> Unit = {},
+    // v2.3: tab Jadwal (Pengingat · Kalender) memakai judul berupa pilihan.
+    titleTabs: com.notara.app.ui.ios.TitleTabs? = null
 ) {
     val c = Ios.colors
     val haptics = rememberHaptics()
@@ -146,6 +148,7 @@ fun RemindersScreen(
 
     LargeTitleScreen(
         title = "Pengingat",
+        titleTabs = titleTabs,
         subtitle = if (active.isEmpty()) "Semua beres" else "${active.size} aktif",
         bottomPadding = bottomPadding + 56.dp,
         trailing = {

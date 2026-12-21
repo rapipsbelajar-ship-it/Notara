@@ -131,9 +131,12 @@ fun SelfScreen(
     vm: SelfViewModel,
     bottomPadding: Dp,
     onOpenSettings: () -> Unit,
-    onOpenStudy: () -> Unit = {}
+    onOpenStudy: () -> Unit = {},
+    // v2.3: Diri dibuka dari Hari ini (bukan tab lagi): tombol kembali di kiri atas.
+    onBack: (() -> Unit)? = null
 ) {
     val section by vm.section.collectAsStateWithLifecycle()
+    if (onBack != null) androidx.activity.compose.BackHandler { onBack() }
     var todayKey by remember { mutableIntStateOf(CalendarMath.dayKey(System.currentTimeMillis())) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { todayKey = CalendarMath.dayKey(System.currentTimeMillis()) }
 
@@ -142,6 +145,7 @@ fun SelfScreen(
         modifier = Modifier.imePadding(),
         subtitle = when (section) { 0 -> "Jurnal & mood"; 1 -> "Kebiasaan harian"; else -> "Hari bersih & pemblokir" },
         bottomPadding = bottomPadding,
+        leading = { if (onBack != null) com.notara.app.ui.ios.BackButton(onClick = onBack) },
         trailing = { BarIconButton(Icons.Filled.Settings, "Pengaturan") { onOpenSettings() } }
     ) {
         item(key = "segment") {

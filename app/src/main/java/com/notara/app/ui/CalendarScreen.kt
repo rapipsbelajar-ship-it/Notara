@@ -134,7 +134,9 @@ fun CalendarScreen(
     // v1.8: pencarian global
     onSearch: () -> Unit = {},
     openRequest: Event? = null,
-    onOpenHandled: () -> Unit = {}
+    onOpenHandled: () -> Unit = {},
+    // v2.3: tab Jadwal (Pengingat · Kalender) memakai judul berupa pilihan.
+    titleTabs: com.notara.app.ui.ios.TitleTabs? = null
 ) {
     val c = Ios.colors
     val haptics = rememberHaptics()
@@ -225,6 +227,7 @@ fun CalendarScreen(
 
     LargeTitleScreen(
         title = "Kalender",
+        titleTabs = titleTabs,
         subtitle = Fmt.capitalized(Fmt.fullDate(selectedDay)),
         listState = listState,
         bottomPadding = bottomPadding + 32.dp,

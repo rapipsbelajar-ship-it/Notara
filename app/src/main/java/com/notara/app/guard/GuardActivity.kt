@@ -181,7 +181,7 @@ class GuardActivity : ComponentActivity() {
             )
         }
         IosSection(header = "Lagi kepengen? Alihkan dulu") {
-            IosRow("Push up 20 kali", subtitle = "Dihitung kamera atau sensor", icon = Icons.Filled.FitnessCenter, iconColor = c.orange, chevron = true, onClick = onPushup)
+            IosRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(this@GuardActivity)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Filled.FitnessCenter, iconColor = c.orange, chevron = true, onClick = onPushup)
             SectionDivider(56.dp)
             IosRow("Tarik napas 1 menit", icon = Icons.Filled.Spa, iconColor = c.teal, chevron = true, onClick = onBreath)
             SectionDivider(56.dp)
