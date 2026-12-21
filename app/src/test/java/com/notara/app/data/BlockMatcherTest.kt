@@ -63,3 +63,52 @@ class BlockMatcherTest {
         assertEquals(setOf("satu.example", "dua.example", "tiga.example"), set)
     }
 }
+
+/** v2.4: pelesetan, isi layar, aplikasi dewasa, dan daftar hash. */
+class BlockMatcher24Test {
+
+    private val m = BlockMatcher(BlockMatcher.DefaultDomains)
+
+    @Test
+    fun obfuscatedSearches() {
+        listOf("b0k3p indo", "p o r n", "b.o.k.e.p", "pooorrrn", "x n x x", "https://www.google.com/search?q=b%6Fkep",
+            "tobrut viral", "p0rnhub.com", "dood.la/e/abc", "ngent0t").forEach { assertTrue(it, m.isBlockedText(it)) }
+        listOf("top ornament", "jadwal kereta 4 5 6", "kontrol diri", "jeruk 3 kg", "jerome.com", "bakteri e coli")
+            .forEach { assertFalse(it, m.isBlockedText(it)) }
+    }
+
+    @Test
+    fun screenNeedsMoreThanOneMention() {
+        assertTrue(m.screenHit(listOf("Free Porn Videos - XXX Sex Movies")) != null)
+        assertTrue(m.screenHit(listOf("BOKEP INDO VIRAL", "bokep terbaru")) != null)
+        assertTrue(m.screenHit(listOf("lihat di xvideos.com")) != null)
+        assertTrue(m.screenHit(listOf("Pendidikan seks untuk remaja", "seks aman", "seks", "seks")) == null)
+        assertTrue(m.screenHit(listOf("UU Pornografi disahkan", "pornografi dilarang")) == null)
+        assertTrue(m.screenHit(listOf("Cewek viral hot panas")) == null)
+    }
+
+    @Test
+    fun adultApps() {
+        assertTrue(m.appHit("com.xnxx.videos", "Video") != null)
+        assertTrue(m.appHit("com.example.player", "Simontok VPN") != null)
+        assertTrue(m.appHit("com.whatsapp", "WhatsApp") == null)
+        assertTrue(m.appHit("com.example.notes", "Notara") == null)
+    }
+
+    @Test
+    fun hashedListMatchesBuildScript() {
+        // Nilai sama dengan fnv64() di .github/scripts/blocklist.py.
+        assertEquals(-5518577871501868968L, BlockMatcher.fnv64("pornhub.com"))
+        val hashes = listOf("situs-rahasia.example", "lain.example").map(BlockMatcher::fnv64).sorted().toLongArray()
+        val bytes = java.io.ByteArrayOutputStream().also { bos ->
+            java.io.DataOutputStream(bos).use { out ->
+                out.write("NTB1".toByteArray()); out.writeInt(hashes.size); hashes.forEach(out::writeLong)
+            }
+        }.toByteArray()
+        val loaded = BlockMatcher.readHashed(bytes.inputStream())
+        val hm = BlockMatcher(emptySet(), hashedDomains = loaded)
+        assertTrue(hm.isBlockedHost("www.situs-rahasia.example"))
+        assertTrue(hm.isBlockedHost("video.situs-rahasia.example"))
+        assertFalse(hm.isBlockedHost("situs-biasa.example"))
+    }
+}

@@ -61,10 +61,34 @@ object GuardPrefs {
     fun setBlockedApps(c: Context, v: Set<String>) = p(c).edit().putStringSet("blocked_apps", v.toSet()).apply()
 
     fun blockedCount(c: Context) = p(c).getInt("blocked_count", 0)
-    fun recordBlocked(c: Context) {
+    fun recordBlocked(c: Context, app: String = "", reason: String = "") {
         val prefs = p(c)
-        prefs.edit().putInt("blocked_count", prefs.getInt("blocked_count", 0) + 1).putLong("blocked_last", System.currentTimeMillis()).apply()
+        val edit = prefs.edit().putInt("blocked_count", prefs.getInt("blocked_count", 0) + 1).putLong("blocked_last", System.currentTimeMillis())
+        // v2.4: riwayat 30 blokir terakhir (hanya di HP ini), supaya kelihatan apa yang ditutup.
+        if (reason.isNotEmpty()) {
+            val arr = runCatching { org.json.JSONArray(prefs.getString("blocked_log", "[]")) }.getOrDefault(org.json.JSONArray())
+            val out = org.json.JSONArray()
+            out.put(org.json.JSONObject().put("at", System.currentTimeMillis()).put("app", app.take(60)).put("why", reason.take(140)))
+            for (i in 0 until minOf(arr.length(), 29)) out.put(arr.opt(i))
+            edit.putString("blocked_log", out.toString())
+        }
+        edit.apply()
     }
+
+    data class BlockedEntry(val at: Long, val app: String, val reason: String)
+
+    fun blockedLog(c: Context): List<BlockedEntry> {
+        val arr = runCatching { org.json.JSONArray(p(c).getString("blocked_log", "[]")) }.getOrDefault(org.json.JSONArray())
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map {
+            BlockedEntry(it.optLong("at"), it.optString("app"), it.optString("why"))
+        }
+    }
+
+    fun clearBlockedLog(c: Context) = p(c).edit().remove("blocked_log").apply()
+
+    /** v2.4: cek isi layar (judul halaman, teks aplikasi). Bawaan nyala. */
+    fun screenScan(c: Context) = p(c).getBoolean("screen_scan", true)
+    fun setScreenScan(c: Context, v: Boolean) = p(c).edit().putBoolean("screen_scan", v).apply()
 
     // ---------------------------------------------------------------- Buka kunci
 

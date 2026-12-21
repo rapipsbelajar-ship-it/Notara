@@ -25,6 +25,10 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
@@ -343,12 +347,16 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
     var editList by remember { mutableIntStateOf(0) } // 1 situs, 2 kata
     var pickApps by remember { mutableStateOf(false) }
     var pinFlow by remember { mutableStateOf(false) }
+    var showLog by remember { mutableStateOf(false) }
+    var showTester by remember { mutableStateOf(false) }
+    val screenScan = remember(version) { GuardPrefs.screenScan(context) }
+    val lastBlocked = remember(version) { GuardPrefs.blockedLog(context).firstOrNull() }
     val locked = on || focusActive
 
     IosSection(
         header = "Pemblokir konten dewasa",
         footer = if (on) "Mematikan pemblokir butuh push up atau PIN kontrol. Izin Aksesibilitas tetap bisa kamu matikan dari Pengaturan HP, jadi ini alat bantu disiplin, bukan kunci mutlak."
-        else "Menutup situs dewasa dan pencarian sejenis di browser (Chrome, Firefox, Samsung Internet, dll.) serta kolom cari Google dan YouTube. Semua dicek di HP, tanpa server."
+        else "Menutup situs dewasa, pencarian (termasuk pelesetan seperti b0kep), aplikasi dewasa, serta halaman di browser dalam aplikasi lain (X, Telegram, Instagram, TikTok, dll.). Semua dicek di HP, tanpa server."
     ) {
         IosRow(
             "Pemblokir", subtitle = if (on) "Menyala · $blockedCount kali memblokir" else "Mati",
@@ -376,7 +384,33 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
         IosRow("Aplikasi yang selalu dikunci", value = "${blockedApps.size}", icon = Icons.Filled.Apps, iconColor = c.orange, chevron = true) {
             vm.loadApps(); pickApps = true
         }
+        // v2.4: baca isi layar, riwayat, dan cek cepat.
+        SectionDivider(56.dp)
+        IosRow(
+            "Cek isi layar",
+            subtitle = if (screenScan) "Judul & teks halaman ikut dicek, bukan cuma alamat" else "Mati: hanya alamat dan kolom cari",
+            icon = Icons.Filled.Visibility, iconColor = c.purple,
+            trailing = {
+                IosSwitch(screenScan, { want ->
+                    if (!want && on) {
+                        Toast.makeText(context, "Matikan pemblokir dulu untuk mematikan ini", Toast.LENGTH_LONG).show()
+                    } else GuardPrefs.setScreenScan(context, want)
+                })
+            }
+        )
+        SectionDivider(56.dp)
+        IosRow(
+            "Riwayat blokir",
+            subtitle = lastBlocked?.let { "Terakhir: " + it.reason } ?: "Belum ada",
+            icon = Icons.Filled.History, iconColor = c.gray, chevron = true
+        ) { showLog = true }
+        SectionDivider(56.dp)
+        IosRow("Cek situs atau kata", subtitle = "Ada yang lolos? Cek lalu tambahkan", icon = Icons.Filled.Search, iconColor = c.green, chevron = true) {
+            showTester = true
+        }
     }
+    if (showLog) BlockedLogSheet(onDismiss = { showLog = false })
+    if (showTester) BlockTesterSheet(onDismiss = { showTester = false })
     if (!on && !serviceOn) {
         SectionFooter("Bila tombol izin Aksesibilitas abu-abu: buka Info aplikasi Notara › titik tiga di pojok › Izinkan setelan terbatas, lalu coba lagi.")
     }
@@ -420,7 +454,17 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
             context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_PUSHUP, target = 5))
         }
     }
-    SectionFooter("Lapisan tambahan opsional: Pengaturan HP › Koneksi/Jaringan › DNS pribadi, isi family.cloudflare-dns.com. Itu layanan Cloudflare (bukan Notara) yang ikut menyaring situs dewasa di semua aplikasi.")
+    // v2.4: lapisan kedua di luar Notara (DNS pribadi), dengan tombol salin.
+    IosSection(
+        header = "Lapisan kedua (disarankan)",
+        footer = "Pengaturan HP › Koneksi/Jaringan › DNS pribadi › isi nama host di atas. Itu layanan CleanBrowsing (bukan Notara): menyaring situs dewasa di semua aplikasi dan memaksa SafeSearch Google/YouTube, jadi gambar dewasa di hasil cari ikut tersaring."
+    ) {
+        IosRow(
+            SuggestedPrivateDns,
+            subtitle = "Salin nama host DNS pribadi",
+            icon = Icons.Filled.Dns, iconColor = c.blue, chevron = true
+        ) { copyText(context, SuggestedPrivateDns) }
+    }
 
     if (editList != 0) {
         WordListSheet(

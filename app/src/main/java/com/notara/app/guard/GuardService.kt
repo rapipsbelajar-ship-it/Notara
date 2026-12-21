@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.notara.app.CrashReporter
+import com.notara.app.data.BlockMatcher
 
 /**
  * v2.1: layanan Aksesibilitas Notara ("Notara: fokus & pemblokir").
@@ -29,10 +30,14 @@ class GuardService : AccessibilityService() {
     private var lastUrlCheck = 0L
     private var lastAction = 0L
     private var lastActionPkg = ""
+    private var lastScreenCheck = 0L
+    private var browsersLoadedAt = 0L
+    private val adultCache = HashMap<String, java.util.Optional<BlockMatcher.Hit>>()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         browsers = loadBrowsers()
+        browsersLoadedAt = SystemClock.uptimeMillis()
         CrashReporter.log(this, "Layanan fokus & pemblokir aktif (${browsers.size} browser)")
     }
 
@@ -61,24 +66,110 @@ class GuardService : AccessibilityService() {
             }
         }
         if (!GuardPrefs.blockerOn(this)) return
-        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg in GuardPrefs.blockedApps(this)) {
-            act(pkg, GuardActivity.MODE_BLOCKED_APP, home = true)
-            return
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (pkg in GuardPrefs.blockedApps(this)) {
+                act(pkg, GuardActivity.MODE_BLOCKED_APP, home = true, reason = "aplikasi ini ada di daftar yang kamu kunci")
+                return
+            }
+            // v2.4: aplikasi yang jelas aplikasi dewasa (dari nama paket / namanya) selalu ditutup.
+            adultApp(pkg)?.let { hit ->
+                act(pkg, GuardActivity.MODE_BLOCKED_APP, home = true, reason = hit.describe())
+                return
+            }
+        }
+        if (now - browsersLoadedAt > 10 * 60_000L) {
+            browsers = loadBrowsers()
+            browsersLoadedAt = now
         }
         val isBrowser = pkg in browsers || pkg in KnownBrowsers
-        if (!isBrowser && pkg !in SearchApps) return
         val matcher = BlockList.matcher(this)
         when (type) {
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+                // v2.4: kolom cari di aplikasi apa pun (X, TikTok, Telegram, Instagram, dll.), bukan hanya browser.
+                val searchy = isBrowser || pkg in SearchApps || pkg in ContentApps || isSearchField(event)
+                if (!searchy) return
                 val text = event.text?.joinToString(" ")
-                if (matcher.isBlockedText(text)) act(pkg, GuardActivity.MODE_BLOCKED_PAGE, home = false)
+                matcher.textHit(text)?.let { act(pkg, GuardActivity.MODE_BLOCKED_PAGE, home = false, reason = it.describe() + " di kolom cari") }
             }
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
-                if (!isBrowser) return
-                if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && now - lastUrlCheck < 400) return
-                lastUrlCheck = now
-                val url = readUrlBar(pkg) ?: return
-                if (matcher.isBlockedText(url)) act(pkg, GuardActivity.MODE_BLOCKED_PAGE, home = false)
+                if (isBrowser && (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || now - lastUrlCheck >= 400)) {
+                    lastUrlCheck = now
+                    val url = readUrlBar(pkg)
+                    if (url != null) matcher.textHit(url)?.let {
+                        act(pkg, GuardActivity.MODE_BLOCKED_PAGE, home = false, reason = it.describe())
+                        return
+                    }
+                }
+                if (!GuardPrefs.screenScan(this)) return
+                // v2.4: baca teks di layar (judul halaman, hasil cari, nama kanal/grup) dengan jeda.
+                val known = isBrowser || pkg in ContentApps || pkg in SearchApps
+                val gap = if (known) 1_200L else 3_000L
+                if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && now - lastScreenCheck < gap) return
+                lastScreenCheck = now
+                val texts = collectScreen(onlyWebViews = !known) ?: return
+                matcher.screenHit(texts)?.let { act(pkg, GuardActivity.MODE_BLOCKED_PAGE, home = false, reason = it.describe()) }
+            }
+        }
+    }
+
+    /** v2.4: hasil cek aplikasi dewasa per paket (disimpan agar tidak dicek berulang). */
+    private fun adultApp(pkg: String): BlockMatcher.Hit? {
+        adultCache[pkg]?.let { return it.orElse(null) }
+        val label = runCatching {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        }.getOrNull()
+        val hit = BlockList.matcher(this).appHit(pkg, label)
+        if (adultCache.size > 300) adultCache.clear()
+        adultCache[pkg] = java.util.Optional.ofNullable(hit)
+        return hit
+    }
+
+    /** True bila sumber kejadian ketik adalah kolom cari / kolom alamat. */
+    private fun isSearchField(event: AccessibilityEvent): Boolean {
+        val node = runCatching { event.source }.getOrNull() ?: return false
+        return try {
+            val id = node.viewIdResourceName?.lowercase().orEmpty()
+            val hint = (if (android.os.Build.VERSION.SDK_INT >= 26) node.hintText?.toString() else null).orEmpty().lowercase()
+            val cls = node.className?.toString().orEmpty()
+            SearchHints.any { id.contains(it) || hint.contains(it) } ||
+                (cls.contains("SearchView") || cls.contains("SearchAutoComplete"))
+        } finally {
+            @Suppress("DEPRECATION")
+            runCatching { node.recycle() }
+        }
+    }
+
+    /**
+     * Kumpulkan teks yang tampil di jendela aktif (dibatasi jumlah simpul supaya ringan).
+     * [onlyWebViews] = untuk aplikasi yang tidak dikenal: hanya isi halaman web di dalamnya.
+     */
+    private fun collectScreen(onlyWebViews: Boolean): List<CharSequence>? {
+        val root = rootInActiveWindow ?: return null
+        val out = ArrayList<CharSequence>(64)
+        try {
+            walk(root, 0, IntArray(1), out, insideWeb = !onlyWebViews)
+        } finally {
+            @Suppress("DEPRECATION")
+            runCatching { root.recycle() }
+        }
+        return out.takeIf { it.isNotEmpty() }
+    }
+
+    private fun walk(node: AccessibilityNodeInfo, depth: Int, visited: IntArray, out: MutableList<CharSequence>, insideWeb: Boolean) {
+        if (depth > 40 || visited[0] > MAX_NODES || out.size > 160) return
+        visited[0]++
+        val web = insideWeb || node.className?.toString()?.contains("WebView") == true
+        if (web) {
+            node.text?.takeIf { it.isNotBlank() }?.let { out += it }
+            node.contentDescription?.takeIf { it.isNotBlank() && it.length < 300 }?.let { out += it }
+        }
+        for (i in 0 until node.childCount) {
+            val child = runCatching { node.getChild(i) }.getOrNull() ?: continue
+            try {
+                walk(child, depth + 1, visited, out, web)
+            } finally {
+                @Suppress("DEPRECATION")
+                runCatching { child.recycle() }
             }
         }
     }
@@ -116,16 +207,16 @@ class GuardService : AccessibilityService() {
         return null
     }
 
-    private fun act(pkg: String, mode: String, home: Boolean) {
+    private fun act(pkg: String, mode: String, home: Boolean, reason: String = "") {
         lastAction = SystemClock.uptimeMillis()
         lastActionPkg = pkg
-        if (mode != GuardActivity.MODE_FOCUS) GuardPrefs.recordBlocked(this)
-        // Halaman: kembali dulu (keluar dari halaman/hasil cari), lalu layar Notara menutupinya.
-        performGlobalAction(if (home) GLOBAL_ACTION_HOME else GLOBAL_ACTION_BACK)
         val label = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
         }.getOrDefault(pkg)
-        GuardActivity.launch(this, mode, appLabel = label)
+        if (mode != GuardActivity.MODE_FOCUS) GuardPrefs.recordBlocked(this, label, reason)
+        // Halaman: kembali dulu (keluar dari halaman/hasil cari), lalu layar Notara menutupinya.
+        performGlobalAction(if (home) GLOBAL_ACTION_HOME else GLOBAL_ACTION_BACK)
+        GuardActivity.launch(this, mode, appLabel = label, reason = reason)
     }
 
     private fun loadBrowsers(): Set<String> = runCatching {
@@ -163,7 +254,29 @@ class GuardService : AccessibilityService() {
         )
 
         /** Aplikasi pencarian yang kolom cari-nya ikut dicek. */
-        val SearchApps = setOf("com.google.android.googlequicksearchbox", "com.google.android.youtube")
+        val SearchApps = setOf(
+            "com.google.android.googlequicksearchbox", "com.google.android.youtube", "com.google.android.apps.youtube.music",
+            "com.microsoft.bing", "com.google.android.apps.searchlite", "com.pinterest"
+        )
+
+        /**
+         * v2.4: aplikasi sosial/konten yang sering jadi jalan pintas (browser di dalam aplikasi,
+         * kanal/grup, pencarian). Kolom cari dan isi layarnya ikut dicek.
+         */
+        val ContentApps = setOf(
+            "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus", "org.thunderdog.challegram",
+            "tw.nekomimi.nekogram", "com.twitter.android", "com.reddit.frontpage", "com.instagram.android",
+            "com.instagram.lite", "com.facebook.katana", "com.facebook.lite", "com.zhiliaoapp.musically",
+            "com.ss.android.ugc.trill", "com.zhiliaoapp.musically.go", "com.discord", "com.tumblr", "com.snapchat.android",
+            "jp.naver.line.android", "sg.bigo.live", "com.michatapp.im", "com.p1.mobile.putong", "com.litmatchapp",
+            "tv.danmaku.bili", "com.bstar.intl", "video.like", "com.kwai.bulldog", "com.kwai.video", "com.snackvideo",
+            "com.lemon.lvoverseas", "com.vk.android", "com.vkontakte.android", "com.bsky.app", "org.joinmastodon.android",
+            "com.quora.android", "com.whisper.app", "com.imgur.mobile", "com.lazyswipe", "com.opera.app.news",
+            "com.mi.globalbrowser.mini", "com.vivo.browser", "com.yandex.searchapp", "com.yandex.browser"
+        )
+
+        private val SearchHints = listOf("search", "query", "url", "omnibox", "omnibar", "cari", "telusuri", "find")
+        private const val MAX_NODES = 700
 
         private val UrlBarIds: Map<String, List<String>> = mapOf(
             "com.android.chrome" to listOf("com.android.chrome:id/url_bar"),

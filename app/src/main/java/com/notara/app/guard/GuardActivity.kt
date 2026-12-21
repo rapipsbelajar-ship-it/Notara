@@ -88,19 +88,20 @@ class GuardActivity : ComponentActivity() {
         val mode = intent.getStringExtra(EXTRA_MODE) ?: MODE_BLOCKED_PAGE
         val action = intent.getStringExtra(EXTRA_ACTION)
         val label = intent.getStringExtra(EXTRA_LABEL)
+        val reason = intent.getStringExtra(EXTRA_REASON)
         val target = intent.getIntExtra(EXTRA_TARGET, 0)
         val prefs = Preferences(this)
         setContent {
             NotaraTheme(themeMode = prefs.themeMode, accentIndex = prefs.accentIndex) {
                 Box(Modifier.fillMaxSize().background(Ios.colors.groupedBackground)) {
-                    GuardContent(mode, action, label, target)
+                    GuardContent(mode, action, label, target, reason)
                 }
             }
         }
     }
 
     @Composable
-    private fun GuardContent(startMode: String, action: String?, label: String?, target: Int) {
+    private fun GuardContent(startMode: String, action: String?, label: String?, target: Int, reason: String? = null) {
         var mode by remember { mutableStateOf(startMode) }
         var pushupTarget by remember { mutableStateOf(if (target > 0) target else 20) }
         BackHandler { finish() }
@@ -145,6 +146,8 @@ class GuardActivity : ComponentActivity() {
                 }
                 else -> Blocked(
                     app = if (mode == MODE_BLOCKED_APP) label else null,
+                    source = label,
+                    reason = reason,
                     onPushup = { pushupTarget = 20; logUrge("pushup"); mode = MODE_PUSHUP },
                     onBreath = { logUrge("napas"); mode = MODE_BREATH },
                     onWalk = {
@@ -160,7 +163,7 @@ class GuardActivity : ComponentActivity() {
     // ------------------------------------------------------------ Diblokir
 
     @Composable
-    private fun Blocked(app: String?, onPushup: () -> Unit, onBreath: () -> Unit, onWalk: () -> Unit) {
+    private fun Blocked(app: String?, source: String?, reason: String?, onPushup: () -> Unit, onBreath: () -> Unit, onWalk: () -> Unit) {
         val c = Ios.colors
         val events by NotaraRepository.get(this).cleanEvents.collectAsStateWithLifecycle(initialValue = emptyList<CleanEvent>())
         val status = remember(events) { CleanMath.status(events, System.currentTimeMillis()) }
@@ -169,9 +172,19 @@ class GuardActivity : ComponentActivity() {
         Spacer(Modifier.height(16.dp))
         Title(
             if (app != null) "$app dikunci" else "Halaman ini diblokir",
-            if (app != null) "Aplikasi ini kamu kunci selama pemblokir Notara menyala."
+            if (app != null) (if (reason?.startsWith("aplikasi dewasa") == true) "Notara menutup aplikasi dewasa selama pemblokir menyala."
+            else "Aplikasi ini kamu kunci selama pemblokir Notara menyala.")
             else "Notara menutupnya karena masuk daftar blokir."
         )
+        // v2.4: alasan diblokir (kata/situs/isi layar yang terdeteksi).
+        if (!reason.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Alasan: $reason" + (if (app == null && !source.isNullOrBlank()) " · di $source" else ""),
+                fontSize = 14.sp, color = c.secondaryLabel, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 32.dp)
+            )
+        }
         if (status.started) {
             Spacer(Modifier.height(8.dp))
             Text(
@@ -340,6 +353,7 @@ class GuardActivity : ComponentActivity() {
         const val EXTRA_ACTION = "guard_action"
         const val EXTRA_LABEL = "guard_label"
         const val EXTRA_TARGET = "guard_target"
+        const val EXTRA_REASON = "guard_reason"
 
         const val MODE_BLOCKED_PAGE = "BLOCKED_PAGE"
         const val MODE_BLOCKED_APP = "BLOCKED_APP"
@@ -353,13 +367,14 @@ class GuardActivity : ComponentActivity() {
         const val ACTION_STOP_FOCUS = "STOP_FOCUS"
 
         /** Dari layanan Aksesibilitas (di luar aplikasi): tugas baru. */
-        fun launch(context: Context, mode: String, appLabel: String? = null) {
+        fun launch(context: Context, mode: String, appLabel: String? = null, reason: String? = null) {
             runCatching {
                 context.startActivity(
                     Intent(context, GuardActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                         .putExtra(EXTRA_MODE, mode)
                         .putExtra(EXTRA_LABEL, appLabel)
+                        .putExtra(EXTRA_REASON, reason)
                 )
             }
         }

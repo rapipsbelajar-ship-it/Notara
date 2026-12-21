@@ -30,23 +30,29 @@ jobs:
         run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms"
 
       # v2.1: daftar domain dewasa tambahan untuk pemblokir (jalan di HP, ikut di APK).
-      # Opsional: bila gagal diunduh, aplikasi tetap memakai daftar bawaan di kode.
+      # v2.4: beberapa daftar publik digabung jadi hash 64-bit (assets/blocklist/domains.bin,
+      # lihat .github/scripts/blocklist.py). Opsional: bila semua gagal diunduh, aplikasi
+      # tetap memakai daftar bawaan di kode.
       - name: Ambil daftar blokir tambahan
         run: |
-          mkdir -p app/src/main/assets/blocklist
-          ok=0
+          mkdir -p app/src/main/assets/blocklist /tmp/lists
+          i=0
           for url in \
             https://raw.githubusercontent.com/StevenBlack/hosts/master/extensions/porn/sinfonietta/hosts \
-            https://raw.githubusercontent.com/Sinfonietta/hostfiles/master/pornography-hosts; do
-            if curl -fsSL --max-time 60 "$url" -o /tmp/extra.txt; then ok=1; break; fi
+            https://raw.githubusercontent.com/StevenBlack/hosts/master/extensions/porn/clefspeare13/hosts \
+            https://raw.githubusercontent.com/blocklistproject/Lists/master/porn.txt \
+            https://raw.githubusercontent.com/Bon-Appetit/porn-domains/master/block.txt \
+            https://nsfw.oisd.nl/domainswild2; do
+            i=$((i+1))
+            if curl -fsSL --max-time 120 "$url" -o "/tmp/lists/list$i.txt"; then
+              echo "OK $url ($(wc -l < /tmp/lists/list$i.txt) baris)"
+            else
+              echo "Gagal diunduh: $url"; rm -f "/tmp/lists/list$i.txt"
+            fi
           done
-          if [ "$ok" = 1 ]; then
-            awk '$1=="0.0.0.0" || $1=="127.0.0.1" {print tolower($2)}' /tmp/extra.txt | grep '\.' | grep -v '^0\.0\.0\.0$' | sort -u > /tmp/extra-domains.txt
-            echo "Daftar tambahan: $(wc -l < /tmp/extra-domains.txt) domain"
-            for d in google.com youtube.com reddit.com wikipedia.org x.com instagram.com; do
-              grep -qx "$d" /tmp/extra-domains.txt && echo "Catatan: $d ada di daftar (tetap dibuka, dilindungi SafeDomains)" || true
-            done
-            gzip -9 -c /tmp/extra-domains.txt > app/src/main/assets/blocklist/extra.txt.gz
+          if ls /tmp/lists/*.txt >/dev/null 2>&1; then
+            python3 .github/scripts/blocklist.py app/src/main/assets/blocklist/domains.bin /tmp/lists/*.txt
+            ls -l app/src/main/assets/blocklist/
           else
             echo "Daftar tambahan tidak bisa diunduh; memakai daftar bawaan saja"
           fi
