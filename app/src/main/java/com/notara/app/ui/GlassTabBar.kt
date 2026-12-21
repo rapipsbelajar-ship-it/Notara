@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -224,8 +225,12 @@ fun GlassTabBar(
                     }
                 }
                 .drawWithContent {
-                    rowLayer.record { this@drawWithContent.drawContent() }
-                    drawLayer(rowLayer)
+                    // v2.3: lapisan hanya bisa dipakai di kanvas hardware (gambar layar
+                    // di tes memakai kanvas software).
+                    if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                        rowLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(rowLayer)
+                    } else drawContent()
                 }
                 .pointerInput(count, selected, center) {
                     val slop = viewConfiguration.touchSlop
@@ -391,7 +396,12 @@ fun GlassTabBar(
                     Text(
                         item.label,
                         color = tint,
-                        fontSize = if (slots > 6) 9.5.sp else 10.sp,
+                        // v2.3: 4 tab + tombol tengah = label lebih lega (11sp).
+                        fontSize = when {
+                            slots > 6 -> 9.5.sp
+                            slots > 5 -> 10.sp
+                            else -> 11.sp
+                        },
                         letterSpacing = if (slots > 6) (-0.2).sp else 0.sp,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
