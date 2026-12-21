@@ -52,6 +52,8 @@ object LanSyncServer {
     private var scope: CoroutineScope? = null
     private var socket: ServerSocket? = null
     private var auth: SyncAuth? = null
+    /** v2.4: saluran terenkripsi end-to-end (lihat [SyncChannel]). */
+    private var channel: SyncChannel? = null
     private var api: SyncApi? = null
     @Volatile private var lastActivity = 0L
     private var hostHeader: String = ""
@@ -113,6 +115,7 @@ object LanSyncServer {
         }
         val newAuth = SyncAuth()
         auth = newAuth
+        channel = SyncChannel(newAuth)
         api = SyncApi(app)
         socket = server
         hostHeader = "${address.hostAddress}:${server.localPort}"
@@ -149,6 +152,8 @@ object LanSyncServer {
         val wasRunning = socket != null
         runCatching { socket?.close() }
         socket = null
+        channel?.revokeAll()
+        channel = null
         auth?.revokeAll()
         auth = null
         api = null
@@ -160,7 +165,7 @@ object LanSyncServer {
     private fun touch() {
         lastActivity = System.currentTimeMillis()
         val a = auth ?: return
-        _state.value = _state.value.copy(lastActivity = lastActivity, paired = a.pairedCount(), code = a.code)
+        _state.value = _state.value.copy(lastActivity = lastActivity, paired = channel?.count() ?: 0, code = a.code)
     }
 
     private fun isLocal(address: InetAddress?): Boolean =
@@ -204,19 +209,51 @@ object LanSyncServer {
         if (request.method != "GET" && request.header("content-type")?.startsWith("application/json") != true) {
             return HttpLite.Response.text(415, "Harus JSON")
         }
-        if (request.path == "/api/pair" && request.method == "POST") {
-            val code = runCatching { org.json.JSONObject(request.bodyText).optString("code") }.getOrDefault("")
-            val result = a.pair(code)
-            touch()
-            return when (result) {
-                is SyncAuth.PairResult.Ok -> HttpLite.Response.json(200, org.json.JSONObject().put("token", result.token).toString())
-                is SyncAuth.PairResult.Wrong -> HttpLite.Response.json(401, "{\"error\":\"Kode salah\"}")
-                is SyncAuth.PairResult.Blocked -> HttpLite.Response.json(429, "{\"error\":\"Terlalu banyak salah. Lihat kode baru di HP dan coba lagi sebentar lagi.\"}")
+        val ch = channel ?: return HttpLite.Response.text(503, "Sinkron berhenti")
+        if (request.method != "POST") return HttpLite.Response.json(405, "{\"error\":\"Harus POST\"}")
+        val body = runCatching { org.json.JSONObject(request.bodyText) }.getOrNull()
+            ?: return HttpLite.Response.json(400, "{\"error\":\"JSON tidak sah\"}")
+        // v2.4: semua isi data lewat saluran terenkripsi end-to-end. Alamat lama (tanpa enkripsi) ditolak.
+        return when (request.path) {
+            "/api/hello" -> { touch(); reply(ch.hello(body)) }
+            "/api/pair" -> { val r = ch.pair(body); touch(); reply(r) }
+            "/api/x" -> {
+                val opened = ch.open(body) ?: return HttpLite.Response.json(401, "{\"error\":\"Belum dipasangkan\"}")
+                touch()
+                val inner = runCatching { innerRequest(opened.plaintext) }.getOrElse {
+                    return sealedReply(ch, opened, 400, org.json.JSONObject().put("error", "Permintaan tidak sah").toString())
+                }
+                val response = runCatching { runBlocking { handler.handle(inner) } }
+                    .getOrElse { HttpLite.Response.json(500, org.json.JSONObject().put("error", "Galat di HP").toString()) }
+                sealedReply(ch, opened, response.status, String(response.body, Charsets.UTF_8))
             }
+            else -> HttpLite.Response.json(426, "{\"error\":\"Halaman lama. Muat ulang halaman Notara di laptop.\"}")
         }
-        val token = request.header("authorization")?.removePrefix("Bearer ")?.trim()
-        if (!a.isValid(token)) return HttpLite.Response.json(401, "{\"error\":\"Belum dipasangkan\"}")
-        touch()
-        return runBlocking { handler.handle(request) }
+    }
+
+    private fun reply(r: SyncChannel.Result): HttpLite.Response = when (r) {
+        is SyncChannel.Result.Ok -> HttpLite.Response.json(200, r.json.toString())
+        is SyncChannel.Result.Fail -> HttpLite.Response.json(r.status, org.json.JSONObject().put("error", r.message).toString())
+    }
+
+    private fun sealedReply(ch: SyncChannel, opened: SyncChannel.Opened, status: Int, body: String): HttpLite.Response {
+        val plain = org.json.JSONObject().put("s", status).put("b", body).toString().toByteArray(Charsets.UTF_8)
+        val sealed = ch.seal(opened, plain) ?: return HttpLite.Response.json(401, "{\"error\":\"Belum dipasangkan\"}")
+        return HttpLite.Response.json(200, org.json.JSONObject().put("c", sealed).toString())
+    }
+
+    /** Isi permintaan terenkripsi: {"m": metode, "p": "notes?q=..", "b": isi JSON atau null}. */
+    private fun innerRequest(plain: ByteArray): HttpLite.Request {
+        val o = org.json.JSONObject(String(plain, Charsets.UTF_8))
+        val method = o.optString("m", "GET").uppercase()
+        require(method in setOf("GET", "POST", "DELETE", "PUT")) { "Metode" }
+        val target = o.optString("p").trimStart('/')
+        val q = target.indexOf('?')
+        val rawPath = "/api/" + (if (q >= 0) target.substring(0, q) else target)
+        val path = java.net.URLDecoder.decode(rawPath, "UTF-8")
+        require(!path.contains("..")) { "Alamat" }
+        val query = if (q >= 0) HttpLite.parseQuery(target.substring(q + 1)) else emptyMap()
+        val body = if (o.isNull("b")) ByteArray(0) else o.optString("b").toByteArray(Charsets.UTF_8)
+        return HttpLite.Request(method, path, query, mapOf("content-type" to "application/json"), body)
     }
 }

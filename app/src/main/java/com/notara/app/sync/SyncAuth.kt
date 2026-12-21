@@ -29,10 +29,18 @@ class SyncAuth(private val clock: () -> Long = System::currentTimeMillis) {
     private fun newCode(): String = (0 until 6).map { random.nextInt(10) }.joinToString("")
 
     @Synchronized
-    fun pair(attempt: String): PairResult {
+    fun pair(attempt: String): PairResult =
+        pairWith { current -> MessageDigest.isEqual(attempt.trim().toByteArray(), current.toByteArray()) }
+
+    /**
+     * v2.4: pasangan dengan bukti (laptop tidak mengirim kodenya, hanya bukti HMAC yang
+     * dibuat dari kode + hasil tukar kunci). [check] menerima kode sekarang.
+     */
+    @Synchronized
+    fun pairWith(check: (String) -> Boolean): PairResult {
         val now = clock()
         if (now < blockedUntil) return PairResult.Blocked(blockedUntil)
-        val ok = MessageDigest.isEqual(attempt.trim().toByteArray(), code.toByteArray())
+        val ok = check(code)
         if (!ok) {
             failures++
             if (failures >= MAX_FAILURES) {

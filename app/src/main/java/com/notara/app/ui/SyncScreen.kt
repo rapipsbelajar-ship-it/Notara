@@ -171,9 +171,10 @@ fun SyncScreen(onClose: () -> Unit) {
                 }
             }
             SectionFooter(
-                "Keamanan: hanya perangkat di jaringan lokal yang bisa menghubungi HP, dan hanya setelah memasukkan kode. " +
-                    "Sinkron mati saat kamu meninggalkan layar ini, menutup Notara, atau HP terkunci. Catatan rahasia, foto, dan rekaman suara tidak ikut. " +
-                    "Pakai di Wi-Fi rumah, jangan di Wi-Fi umum."
+                "Keamanan: terenkripsi ujung ke ujung (X25519 + ChaCha20-Poly1305). Isi data dikunci di HP dan hanya bisa dibuka " +
+                    "browser yang memasukkan kode ini, jadi orang lain di Wi-Fi yang sama tidak bisa membacanya walau alamatnya http. " +
+                    "Kodenya sendiri tidak pernah dikirim lewat jaringan. Sinkron mati saat kamu meninggalkan layar ini, menutup Notara, atau HP terkunci. " +
+                    "Catatan rahasia, foto, dan rekaman suara tidak ikut. Tetap lebih aman di Wi-Fi rumah."
             )
         }
     }
