@@ -76,6 +76,18 @@ abstract class AppDatabase : RoomDatabase() {
                 instance ?: open(context.applicationContext).also { instance = it }
             }
 
+        /**
+         * v2.3: hanya untuk tes JVM (gambar layar di CI): pakai database di memori.
+         * Tidak pernah dipanggil oleh aplikasi.
+         */
+        @androidx.annotation.VisibleForTesting
+        fun useForTests(db: AppDatabase) {
+            synchronized(this) {
+                instance = db
+                isEncrypted = false
+            }
+        }
+
         private fun open(app: Context): AppDatabase {
             val target = DatabaseEncryption.prepare(app)
             val builder = Room.databaseBuilder(app, AppDatabase::class.java, target.fileName)

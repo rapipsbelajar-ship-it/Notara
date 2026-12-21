@@ -78,6 +78,13 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // v2.3: gambar layar (Robolectric) butuh resource aplikasi. Tesnya hanya di
+        // src/testDebug, jadi tes release tetap sama seperti sebelumnya.
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { test ->
+            test.systemProperty("roborazzi.test.record", "true")
+            test.maxHeapSize = "2g"
+        }
     }
 }
 
@@ -138,4 +145,8 @@ dependencies {
     // Unit test logika murni (PBKDF2, pengulangan kalender, backup JSON).
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+
+    // v2.3: gambar layar UI di CI (tanpa HP): Robolectric + Roborazzi, hanya tes debug.
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.26.0")
 }

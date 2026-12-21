@@ -1,0 +1,121 @@
+package com.notara.app.screens
+
+import android.content.Intent
+import android.os.Looper
+import androidx.room.Room
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.notara.app.MainActivity
+import com.notara.app.data.AppDatabase
+import com.notara.app.data.Budget
+import com.notara.app.data.CalendarMath
+import com.notara.app.data.Event
+import com.notara.app.data.FinanceTx
+import com.notara.app.data.Habit
+import com.notara.app.data.HabitCheck
+import com.notara.app.data.JournalEntry
+import com.notara.app.data.Note
+import com.notara.app.data.Preferences
+import com.notara.app.data.RecurringTx
+import com.notara.app.data.Reminder
+import com.notara.app.data.SavingsGoal
+import com.notara.app.data.ThemeMode
+import com.notara.app.data.TxType
+import com.notara.app.finance.FinanceNotifications
+import kotlinx.coroutines.runBlocking
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
+
+/**
+ * v2.3: gambar layar Notara tanpa HP (Robolectric, grafis asli). Hanya untuk melihat
+ * tampilan di CI; hasilnya di app/build/screens/*.png. Data contoh di database memori.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-xhdpi")
+class ScreenshotTest {
+
+    private val app get() = RuntimeEnvironment.getApplication()
+
+    @Before
+    fun setUp() {
+        val db = Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java).allowMainThreadQueries().build()
+        AppDatabase.useForTests(db)
+        runBlocking { seed(db) }
+        Preferences(app).glassBlur = false
+    }
+
+    private fun shoot(name: String, tab: Int, dark: Boolean = true) {
+        Preferences(app).themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
+        val intent = Intent(app, MainActivity::class.java).putExtra(FinanceNotifications.EXTRA_OPEN_TAB, tab)
+        val controller = Robolectric.buildActivity(MainActivity::class.java, intent).setup()
+        settle()
+        controller.get().window.decorView.captureRoboImage("build/screens/$name.png")
+        runCatching { controller.pause().stop().destroy() }
+    }
+
+    private fun settle() {
+        repeat(40) {
+            Thread.sleep(40)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        }
+    }
+
+    @Test fun today() = shoot("01-hari-ini", MainActivity.SCREEN_TODAY)
+    @Test fun notes() = shoot("02-catatan", MainActivity.SCREEN_NOTES)
+    @Test fun reminders() = shoot("03-pengingat", MainActivity.SCREEN_REMINDERS)
+    @Test fun calendar() = shoot("04-kalender", MainActivity.SCREEN_CALENDAR)
+    @Test fun finance() = shoot("05-keuangan", MainActivity.SCREEN_FINANCE)
+    @Test fun self() = shoot("06-diri", MainActivity.SCREEN_SELF)
+    @Test fun settings() = shoot("07-pengaturan", MainActivity.SCREEN_SETTINGS)
+    @Test fun todayLight() = shoot("11-hari-ini-terang", MainActivity.SCREEN_TODAY, dark = false)
+    @Test fun financeLight() = shoot("15-keuangan-terang", MainActivity.SCREEN_FINANCE, dark = false)
+    @Test fun settingsLight() = shoot("17-pengaturan-terang", MainActivity.SCREEN_SETTINGS, dark = false)
+
+    private suspend fun seed(db: AppDatabase) {
+        val now = System.currentTimeMillis()
+        val day = CalendarMath.startOfDay(now)
+        val hour = 60 * 60_000L
+        val notes = db.noteDao()
+        notes.insert(Note(title = "Ide tugas akhir", content = "Aplikasi pencatat keuangan pelajar.\n- riset pengguna\n- bikin desain", folder = "Sekolah", tags = "ide,tugas", pinned = true, updatedAt = now - hour))
+        notes.insert(Note(title = "Belanja bulanan", content = "- [x] Beras 5 kg\n- [ ] Minyak goreng\n- [ ] Sabun", folder = "Rumah", updatedAt = now - 3 * hour))
+        notes.insert(Note(title = "Rangkuman Biologi bab 3", content = "Sel adalah unit terkecil kehidupan. Organel penting: nukleus, mitokondria, ribosom.", folder = "Sekolah", tags = "biologi", updatedAt = now - 26 * hour))
+        notes.insert(Note(title = "Kutipan", content = "Disiplin adalah jembatan antara tujuan dan pencapaian.", updatedAt = now - 50 * hour))
+
+        val reminders = db.reminderDao()
+        reminders.insert(Reminder(title = "Bayar listrik", triggerAt = day + 19 * hour))
+        reminders.insert(Reminder(title = "Kerjakan PR Matematika", description = "Hal. 42 no. 1-10", triggerAt = day + 16 * hour))
+        reminders.insert(Reminder(title = "Telepon ibu", triggerAt = day + 30 * hour))
+        reminders.insert(Reminder(title = "Minum vitamin", triggerAt = day + 7 * hour, repeat = "DAILY"))
+
+        val events = db.eventDao()
+        events.insert(Event(title = "Rapat OSIS", location = "Ruang 12", startAt = day + 14 * hour, endAt = day + 15 * hour, colorIndex = 4))
+        events.insert(Event(title = "Futsal", startAt = day + 2 * 24 * hour + 16 * hour, endAt = day + 2 * 24 * hour + 18 * hour, colorIndex = 3))
+        events.insert(Event(title = "Ulang tahun Rina", startAt = day + 5 * 24 * hour, allDay = true, colorIndex = 0))
+
+        val fin = db.financeDao()
+        fin.insert(FinanceTx(type = TxType.INCOME.name, amount = 2_500_000, category = "Gaji", wallet = "Bank", note = "Gaji paruh waktu", occurredAt = day - 3 * 24 * hour))
+        fin.insert(FinanceTx(amount = 25_000, category = "Makan & minum", wallet = "GoPay", note = "Nasi goreng", occurredAt = day + 12 * hour))
+        fin.insert(FinanceTx(amount = 150_000, category = "Pulsa & data", wallet = "DANA", note = "Paket data", occurredAt = day - 24 * hour))
+        fin.insert(FinanceTx(amount = 85_000, category = "Transportasi", wallet = "Tunai", note = "Bensin", occurredAt = day - 2 * 24 * hour))
+        fin.insert(FinanceTx(type = TxType.TRANSFER.name, amount = 200_000, category = "Top up", wallet = "Bank", toWallet = "GoPay", occurredAt = day - 2 * 24 * hour))
+        fin.insert(FinanceTx(amount = 42_000, category = "Belanja", wallet = "GoPay", note = "Indomaret", occurredAt = day - 4 * 24 * hour, source = FinanceTx.SOURCE_AUTO, pending = true))
+        db.budgetDao().upsert(Budget(category = "Makan & minum", monthlyLimit = 800_000))
+        db.recurringDao().insert(RecurringTx(name = "Internet rumah", amount = 300_000, category = "Tagihan", wallet = "Bank", anchorAt = day + 4 * 24 * hour, nextDueAt = day + 4 * 24 * hour))
+        db.savingsDao().insertGoal(SavingsGoal(name = "Laptop baru", targetAmount = 8_000_000))
+
+        val habits = db.habitDao()
+        val water = habits.insertHabit(Habit(name = "Minum air 8 gelas", iconIndex = 0))
+        habits.insertHabit(Habit(name = "Baca buku 15 menit", iconIndex = 3))
+        habits.insertCheck(HabitCheck(habitId = water, dayKey = CalendarMath.dayKey(now)))
+        habits.insertCheck(HabitCheck(habitId = water, dayKey = CalendarMath.dayKey(now - 24 * hour)))
+        db.journalDao().insert(JournalEntry(dayKey = CalendarMath.dayKey(now - 24 * hour), mood = 4, text = "Hari yang produktif."))
+    }
+}
