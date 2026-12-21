@@ -105,6 +105,8 @@ fun SelfGuardSection(onOpenStudy: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { now = System.currentTimeMillis() }
     val status = remember(events, now) { CleanMath.status(events, now) }
+    // v2.4: tanaman motivasi dari catatan hari bersih yang sama.
+    val garden = remember(events, now) { com.notara.app.data.PlantMath.garden(events, now) }
     var urgeOpen by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     var pickStart by remember { mutableStateOf(false) }
@@ -159,6 +161,9 @@ fun SelfGuardSection(onOpenStudy: () -> Unit) {
         )
     }
 
+    // ---------------- Tanamanku (v2.4)
+    PlantCard(garden)
+
     // ---------------- Alasan
     ReasonsEditor(reasonsRow?.text.orEmpty(), onSave = { vm.saveReasons(it) })
 
@@ -177,6 +182,9 @@ fun SelfGuardSection(onOpenStudy: () -> Unit) {
             onDismiss = { urgeOpen = false },
             onChoose = { note ->
                 vm.urge(note)
+                if (status.started && garden.plant.wateredToday < 3) {
+                    Toast.makeText(context, "Tanamanmu disiram. Kamu hebat bertahan.", Toast.LENGTH_SHORT).show()
+                }
                 when (note) {
                     "pushup" -> context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_PUSHUP, target = 20))
                     "napas" -> context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_BREATH))
