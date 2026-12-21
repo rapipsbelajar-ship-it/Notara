@@ -1,0 +1,89 @@
+package com.notara.app.screens
+
+import android.content.Intent
+import android.os.Looper
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.room.Room
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.notara.app.MainActivity
+import com.notara.app.data.AppDatabase
+import com.notara.app.data.PlantMath
+import com.notara.app.data.Preferences
+import com.notara.app.guard.GuardActivity
+import com.notara.app.reminder.AlarmActivity
+import com.notara.app.ui.PlantCanvas
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
+
+/** v2.4: gambar semua jenis & tahap tanaman, layar alarm, dan layar blokir dengan alasan. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-xhdpi")
+class PlantScreenshotTest {
+
+    private fun settle(rounds: Int = 30) {
+        repeat(rounds) {
+            Thread.sleep(40)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        }
+    }
+
+    @Test
+    fun plantsAlarmAndBlocked() {
+        val app = RuntimeEnvironment.getApplication()
+        AppDatabase.useForTests(Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java).allowMainThreadQueries().build())
+        Preferences(app).glassBlur = false
+        val main = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
+        settle(40)
+        main.get().setContent {
+            Column(Modifier.fillMaxSize().background(Color(0xFFEAF4EA)).padding(4.dp)) {
+                PlantMath.SpeciesNames.forEachIndexed { sp, name ->
+                    Text(name, fontSize = 11.sp)
+                    Row {
+                        listOf(1 to 0.08f, 3 to 0.2f, 4 to 0.35f, 5 to 0.6f, 6 to 0.95f).forEach { (stage, growth) ->
+                            PlantCanvas(sp, growth, stage, 0, Modifier.size(76.dp), animated = false)
+                        }
+                        PlantCanvas(sp, 0.5f, 4, 3, Modifier.size(76.dp), animated = false)
+                    }
+                }
+            }
+        }
+        settle()
+        runCatching { main.get().window.decorView.captureRoboImage("build/screens/20-tanaman.png") }.onFailure { println("GAGAL tanaman: $it") }
+
+        val alarm = Robolectric.buildActivity(
+            AlarmActivity::class.java,
+            AlarmActivity.intent(app, 5, "Bangun subuh", "Sholat lalu olahraga ringan")
+        ).setup()
+        settle()
+        runCatching { alarm.get().window.decorView.captureRoboImage("build/screens/21-alarm.png") }.onFailure { println("GAGAL alarm: $it") }
+
+        val guard = Robolectric.buildActivity(
+            GuardActivity::class.java,
+            Intent(app, GuardActivity::class.java)
+                .putExtra(GuardActivity.EXTRA_MODE, GuardActivity.MODE_BLOCKED_PAGE)
+                .putExtra(GuardActivity.EXTRA_LABEL, "Telegram")
+                .putExtra(GuardActivity.EXTRA_REASON, "isi layar: bokep (2x)")
+        ).setup()
+        settle()
+        runCatching { guard.get().window.decorView.captureRoboImage("build/screens/22-blokir.png") }.onFailure { println("GAGAL blokir: $it") }
+    }
+}

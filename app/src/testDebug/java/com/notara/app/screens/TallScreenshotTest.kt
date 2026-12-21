@@ -10,7 +10,8 @@ class TallScreenshotTest : ScreenshotTest() {
         "01-hari-ini" to MainActivity.SCREEN_TODAY,
         "02-catatan" to MainActivity.SCREEN_NOTES,
         "05-keuangan" to MainActivity.SCREEN_FINANCE,
-        "07-pengaturan" to MainActivity.SCREEN_SETTINGS
+        "07-pengaturan" to MainActivity.SCREEN_SETTINGS,
+        "08-jaga-diri" to MainActivity.SCREEN_GUARD
     )
     override val prefix = "panjang-"
     override val lightToo = false

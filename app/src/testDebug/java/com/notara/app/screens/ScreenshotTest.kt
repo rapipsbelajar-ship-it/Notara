@@ -135,5 +135,12 @@ open class ScreenshotTest {
         habits.insertCheck(HabitCheck(habitId = water, dayKey = CalendarMath.dayKey(now)))
         habits.insertCheck(HabitCheck(habitId = water, dayKey = CalendarMath.dayKey(now - 24 * hour)))
         db.journalDao().insert(JournalEntry(dayKey = CalendarMath.dayKey(now - 24 * hour), mood = 4, text = "Hari yang produktif."))
+        // v2.4: hari bersih (untuk tanaman) dan pengingat mode alarm.
+        val clean = db.cleanDao()
+        clean.insertEvent(com.notara.app.data.CleanEvent(at = now - 40 * 24 * hour, kind = com.notara.app.data.CleanEvent.START))
+        clean.insertEvent(com.notara.app.data.CleanEvent(at = now - 18 * 24 * hour, kind = com.notara.app.data.CleanEvent.RESET))
+        clean.insertEvent(com.notara.app.data.CleanEvent(at = now - 2 * 24 * hour, kind = com.notara.app.data.CleanEvent.URGE, note = "napas"))
+        clean.insertEvent(com.notara.app.data.CleanEvent(at = now - hour, kind = com.notara.app.data.CleanEvent.URGE, note = "pushup"))
+        reminders.insert(Reminder(title = "Bangun subuh", triggerAt = day + 28 * hour, repeat = "DAILY", alarm = true))
     }
 }
