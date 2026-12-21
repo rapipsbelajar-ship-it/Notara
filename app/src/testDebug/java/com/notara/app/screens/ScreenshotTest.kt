@@ -52,32 +52,43 @@ class ScreenshotTest {
         Preferences(app).glassBlur = false
     }
 
-    private fun shoot(name: String, tab: Int, dark: Boolean = true) {
-        Preferences(app).themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
-        val intent = Intent(app, MainActivity::class.java).putExtra(FinanceNotifications.EXTRA_OPEN_TAB, tab)
-        val controller = Robolectric.buildActivity(MainActivity::class.java, intent).setup()
-        settle()
-        controller.get().window.decorView.captureRoboImage("build/screens/$name.png")
+    /**
+     * Satu Activity untuk semua gambar: Compose di Robolectric hanya hidup penuh di tes
+     * pertama dalam satu JVM, jadi layar diganti lewat intent "buka tab" seperti notifikasi.
+     */
+    @Test
+    fun screens() {
+        Preferences(app).themeMode = ThemeMode.DARK
+        val controller = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
+        val activity = controller.get()
+        val appVm = androidx.lifecycle.ViewModelProvider(activity)[com.notara.app.ui.AppViewModel::class.java]
+        settle(60)
+        fun shot(name: String, tab: Int) {
+            controller.newIntent(Intent(app, MainActivity::class.java).putExtra(FinanceNotifications.EXTRA_OPEN_TAB, tab))
+            settle()
+            runCatching { activity.window.decorView.captureRoboImage("build/screens/$name.png") }
+                .onFailure { println("GAGAL gambar $name: $it") }
+        }
+        for (dark in listOf(true, false)) {
+            appVm.setThemeMode(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
+            val p = if (dark) "" else "terang-"
+            shot("${p}01-hari-ini", MainActivity.SCREEN_TODAY)
+            shot("${p}02-catatan", MainActivity.SCREEN_NOTES)
+            shot("${p}03-pengingat", MainActivity.SCREEN_REMINDERS)
+            shot("${p}04-kalender", MainActivity.SCREEN_CALENDAR)
+            shot("${p}05-keuangan", MainActivity.SCREEN_FINANCE)
+            shot("${p}06-diri", MainActivity.SCREEN_SELF)
+            shot("${p}07-pengaturan", MainActivity.SCREEN_SETTINGS)
+        }
         runCatching { controller.pause().stop().destroy() }
     }
 
-    private fun settle() {
-        repeat(40) {
+    private fun settle(rounds: Int = 30) {
+        repeat(rounds) {
             Thread.sleep(40)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
         }
     }
-
-    @Test fun today() = shoot("01-hari-ini", MainActivity.SCREEN_TODAY)
-    @Test fun notes() = shoot("02-catatan", MainActivity.SCREEN_NOTES)
-    @Test fun reminders() = shoot("03-pengingat", MainActivity.SCREEN_REMINDERS)
-    @Test fun calendar() = shoot("04-kalender", MainActivity.SCREEN_CALENDAR)
-    @Test fun finance() = shoot("05-keuangan", MainActivity.SCREEN_FINANCE)
-    @Test fun self() = shoot("06-diri", MainActivity.SCREEN_SELF)
-    @Test fun settings() = shoot("07-pengaturan", MainActivity.SCREEN_SETTINGS)
-    @Test fun todayLight() = shoot("11-hari-ini-terang", MainActivity.SCREEN_TODAY, dark = false)
-    @Test fun financeLight() = shoot("15-keuangan-terang", MainActivity.SCREEN_FINANCE, dark = false)
-    @Test fun settingsLight() = shoot("17-pengaturan-terang", MainActivity.SCREEN_SETTINGS, dark = false)
 
     private suspend fun seed(db: AppDatabase) {
         val now = System.currentTimeMillis()
