@@ -76,7 +76,13 @@ data class Reminder(
     val enabled: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
     /** v2.1: suara notifikasi sendiri (URI nada HP / file). Null = suara pengingat bawaan. */
-    val soundUri: String? = null
+    val soundUri: String? = null,
+    /**
+     * v2.4: mode alarm. True = berbunyi seperti jam alarm (layar penuh, nada dering
+     * berulang sampai dimatikan atau ditunda). Kolom baru di schema Room versi 8.
+     */
+    @androidx.room.ColumnInfo(defaultValue = "0")
+    val alarm: Boolean = false
 ) {
     val repeatType: RepeatType get() = RepeatType.fromName(repeat)
 }

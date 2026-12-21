@@ -21,6 +21,10 @@
          tanpa harus diizinkan manual (Android 14 menolak SCHEDULE_EXACT_ALARM
          secara bawaan untuk aplikasi yang baru dipasang). -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- v2.4: pengingat mode alarm tampil layar penuh (juga di atas layar kunci), seperti
+         aplikasi jam. Android 14+ bisa meminta izin ini dinyalakan manual; tanpa izin,
+         alarm tetap berbunyi sebagai notifikasi di atas layar. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Jadwal ulang pengingat setelah perangkat restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Getar saat notifikasi muncul. -->
@@ -152,6 +156,17 @@
         <receiver
             android:name=".guard.FocusReceiver"
             android:exported="false" />
+
+        <!-- v2.4: layar alarm (pengingat mode alarm). Tugas terpisah, tampil di atas layar kunci. -->
+        <activity
+            android:name=".reminder.AlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.notara.app.alarm"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.Notara" />
 
         <!-- Penerima alarm pengingat + aksi snooze dari notifikasi. -->
         <receiver

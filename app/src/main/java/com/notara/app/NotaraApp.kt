@@ -31,6 +31,13 @@ class NotaraApp : Application() {
             // v1.6: jadwal backup otomatis & bersihkan file foto sementara.
             // v1.9: di thread latar (membaca kunci Keystore bisa lambat di HP murah).
             Thread {
+                // v2.4: pasang ulang alarm pengingat setiap aplikasi dibuka (alarm bisa dibuang
+                // penghemat baterai HP) dan umumkan pengingat yang terlewat.
+                runCatching {
+                    kotlinx.coroutines.runBlocking {
+                        com.notara.app.reminder.ReminderScheduler.rescheduleAll(this@NotaraApp, "aplikasi dibuka")
+                    }
+                }.onFailure { CrashReporter.logError(this, "Jadwal ulang pengingat saat start gagal", it) }
                 runCatching { AutoBackup.reschedule(this) }
                 runCatching { AttachmentStore.cleanupTemp(this) }
             }.start()

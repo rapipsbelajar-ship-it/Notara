@@ -23,10 +23,11 @@ import org.json.JSONObject
  *   PIN rahasia) + secretVault, dan voiceNotes (rekaman suara, base64). Lihat [Backup20].
  * - 7 (Notara 2.1): + subjects, classSlots, schoolTasks, focusSessions, cleanEvents, selfTexts
  *   (lihat [Backup21]) dan soundUri di pengingat.
+ * - 8 (Notara 2.4): + alarm di pengingat (hanya ditulis bila true; file lama = pengingat biasa).
  */
 object Backup {
 
-    const val FORMAT_VERSION = 7
+    const val FORMAT_VERSION = 8
 
     /** Ubah semua data menjadi teks JSON. */
     fun toJson(
@@ -80,6 +81,7 @@ object Backup {
                     .put("enabled", r.enabled)
                     .put("createdAt", r.createdAt)
                     .apply { r.soundUri?.let { put("soundUri", it) } }
+                    .apply { if (r.alarm) put("alarm", true) }
             )
         }
         root.put("reminders", remindersArray)
@@ -391,7 +393,8 @@ object Backup {
                 noteId = noteId?.takeIf { it in noteIds },
                 enabled = o.optBoolean("enabled", true),
                 createdAt = o.optLong("createdAt", now),
-                soundUri = if (o.isNull("soundUri")) null else o.optString("soundUri").ifEmpty { null }
+                soundUri = if (o.isNull("soundUri")) null else o.optString("soundUri").ifEmpty { null },
+                alarm = o.optBoolean("alarm", false)
             )
         }
         val reminderIds = reminders.map { it.id }.toSet()

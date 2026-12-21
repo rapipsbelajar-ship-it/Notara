@@ -64,6 +64,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -131,6 +133,9 @@ fun SettingsScreen(
     val biometricAvailable = rememberBiometricAvailable()
 
     var pinFlow by remember { mutableStateOf<PinFlow?>(null) }
+    var showReminderCheck by remember { mutableStateOf(false) }
+    var reliable by remember { mutableStateOf(com.notara.app.reminder.ReminderPrefs.reliable(context)) }
+    val scope = rememberCoroutineScope()
     var confirmImport by remember { mutableStateOf(false) }
     var logSheet by remember { mutableStateOf<Pair<String, String>?>(null) } // judul, isi
     var crashVersion by remember { mutableIntStateOf(0) }
@@ -356,6 +361,32 @@ fun SettingsScreen(
                     })
                 )
                 SectionDivider(56.dp)
+                // v2.4: pengingat super andal (setAlarmClock) + pemeriksaan pengingat.
+                IosRow(
+                    title = "Pengingat super andal",
+                    subtitle = "Dibunyikan seperti alarm jam, tahan penghemat baterai. Ikon jam muncul di status bar.",
+                    icon = Icons.Filled.Alarm,
+                    iconColor = c.indigo,
+                    trailing = {
+                        IosSwitch(reliable, {
+                            com.notara.app.reminder.ReminderPrefs.setReliable(context, it)
+                            reliable = it
+                            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { com.notara.app.reminder.ReminderScheduler.rescheduleAll(context, "ganti mode andal") }
+                            }
+                        })
+                    }
+                )
+                SectionDivider(56.dp)
+                IosRow(
+                    title = "Cek pengingat",
+                    subtitle = "Kalau pengingat tidak muncul: cek izin, baterai, dan coba tes",
+                    icon = Icons.Filled.Notifications,
+                    iconColor = c.green,
+                    chevron = true,
+                    onClick = { showReminderCheck = true }
+                )
+                SectionDivider(56.dp)
                 IosRow(
                     title = "Suara pengingat",
                     value = com.notara.app.sound.SoundStore.label(context, reminderSound),
@@ -376,6 +407,7 @@ fun SettingsScreen(
                     )
                 }
             }
+            if (showReminderCheck) ReminderCheckSheet(onDismiss = { showReminderCheck = false })
             soundTarget?.let { target ->
                 SoundPickerSheet(
                     title = if (target == "timer") "Suara timer" else "Suara pengingat",

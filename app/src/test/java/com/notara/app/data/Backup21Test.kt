@@ -39,7 +39,7 @@ class Backup21Test {
         assertEquals(data.cleanEvents, v.cleanEvents)
         assertEquals(data.texts, v.texts)
         assertEquals("content://media/internal/audio/media/12", parsed.reminders.single().soundUri)
-        assertEquals(7, JSONObject(json).getInt("version"))
+        assertEquals(Backup.FORMAT_VERSION, JSONObject(json).getInt("version"))
     }
 
     @Test

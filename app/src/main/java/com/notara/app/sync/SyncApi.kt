@@ -178,7 +178,7 @@ class SyncApi(private val context: Context) {
             list.take(500).forEach { r ->
                 put(
                     JSONObject().put("id", r.id).put("title", r.title).put("description", r.description)
-                        .put("triggerAt", r.triggerAt).put("repeat", r.repeat).put("enabled", r.enabled)
+                        .put("triggerAt", r.triggerAt).put("repeat", r.repeat).put("enabled", r.enabled).put("alarm", r.alarm)
                 )
             }
         })
@@ -190,7 +190,8 @@ class SyncApi(private val context: Context) {
         val at = o.optLong("triggerAt")
         require(at > 0L) { "Waktu kosong" }
         val id = repo.saveReminder(
-            Reminder(title = title, description = o.optString("description").take(2000), triggerAt = at, repeat = RepeatType.fromName(o.optString("repeat")).name)
+            Reminder(title = title, description = o.optString("description").take(2000), triggerAt = at, repeat = RepeatType.fromName(o.optString("repeat")).name,
+                alarm = o.optBoolean("alarm", false))
         )
         return ok(JSONObject().put("id", id))
     }

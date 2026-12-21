@@ -3,7 +3,9 @@ package com.notara.app.reminder
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.notara.app.CrashReporter
 import com.notara.app.data.AppDatabase
+import com.notara.app.data.Reminder
 import com.notara.app.data.CalendarMath
 import com.notara.app.data.RepeatType
 import com.notara.app.widget.WidgetUpdater
@@ -24,6 +26,11 @@ class ReminderReceiver : BroadcastReceiver() {
         if (reminderId < 0) return
 
         when (intent.action) {
+            ReminderScheduler.ACTION_DISMISS -> {
+                // v2.4: matikan alarm yang berbunyi (tombol Matikan / waktu bunyi habis).
+                Notifications.dismiss(context, reminderId)
+            }
+
             ReminderScheduler.ACTION_SNOOZE -> {
                 val minutes = intent.getIntExtra(ReminderScheduler.EXTRA_SNOOZE_MINUTES, 5)
                 Notifications.dismiss(context, reminderId)
@@ -43,8 +50,9 @@ class ReminderReceiver : BroadcastReceiver() {
                             dao.update(updated)
                             WidgetUpdater.updateAll(context)
                         }
-                        ReminderScheduler.snooze(context, reminderId, minutes)
-                    } catch (_: Exception) {
+                        ReminderScheduler.snooze(context, reminderId, minutes, reminder?.title.orEmpty(), reminder?.alarm == true)
+                    } catch (e: Exception) {
+                        CrashReporter.logError(context, "Tunda pengingat: database gagal dibuka", e)
                         runCatching { ReminderScheduler.snooze(context, reminderId, minutes) }
                     } finally {
                         pendingResult.finish()
@@ -53,9 +61,13 @@ class ReminderReceiver : BroadcastReceiver() {
             }
 
             else -> {
+                val fallbackTitle = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()
+                val fallbackAlarm = intent.getBooleanExtra(ReminderScheduler.EXTRA_ALARM, false)
+                val scheduledAt = intent.getLongExtra(ReminderScheduler.EXTRA_SCHEDULED_AT, 0L)
                 // goAsync agar proses tidak dimatikan sebelum kerja database selesai.
                 val pendingResult = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
+                    var shown = false
                     try {
                         val dao = AppDatabase.get(context).reminderDao()
                         val reminder = dao.getById(reminderId) ?: return@launch
@@ -73,6 +85,8 @@ class ReminderReceiver : BroadcastReceiver() {
                             com.notara.app.data.NotaraRepository.get(context).isTaskReminder(reminder.id)
                         }.getOrDefault(false)
                         if (habitDone != true) {
+                            // v2.4: notifikasi dulu, baru urusan jadwal berikutnya, supaya kegagalan
+                            // di bawah tidak membuat pengingat diam.
                             Notifications.showReminder(
                                 context, reminder,
                                 openTab = when {
@@ -82,6 +96,8 @@ class ReminderReceiver : BroadcastReceiver() {
                                     else -> -1
                                 }
                             )
+                            shown = true
+                            ReminderPrefs.logFire(context, scheduledAt.takeIf { it > 0 } ?: reminder.triggerAt, reminder.title, if (reminder.alarm) "alarm" else "pengingat")
                         }
 
                         // v1.4: peringatan acara kalender dihitung ulang dari
@@ -116,9 +132,20 @@ class ReminderReceiver : BroadcastReceiver() {
                             }
                         }
                         WidgetUpdater.updateAll(context)
-                    } catch (_: Exception) {
-                        // Kegagalan database/alarm di latar tidak boleh
-                        // menjatuhkan proses aplikasi.
+                    } catch (e: Exception) {
+                        // v2.4: dulu kegagalan di sini ditelan diam-diam (pengingat tidak muncul
+                        // sama sekali). Sekarang dicatat, dan bila notifikasi belum tampil,
+                        // tampilkan dari judul cadangan yang ikut di alarm.
+                        CrashReporter.logError(context, "Pengingat berbunyi tapi gagal diproses", e)
+                        if (!shown) {
+                            runCatching {
+                                Notifications.showReminder(
+                                    context,
+                                    Reminder(id = reminderId, title = fallbackTitle.ifBlank { "Pengingat" }, triggerAt = scheduledAt, alarm = fallbackAlarm)
+                                )
+                                ReminderPrefs.logFire(context, scheduledAt, fallbackTitle, "gagal")
+                            }
+                        }
                     } finally {
                         pendingResult.finish()
                     }
@@ -134,7 +161,7 @@ class BootReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                ReminderScheduler.rescheduleAll(context)
+                ReminderScheduler.rescheduleAll(context, intent.action?.substringAfterLast('.') ?: "boot")
                 // v1.6: alarm transaksi rutin juga hilang saat reboot/update.
                 runCatching { com.notara.app.finance.RecurringProcessor.process(context) }
                 runCatching { com.notara.app.backup.AutoBackup.reschedule(context) }

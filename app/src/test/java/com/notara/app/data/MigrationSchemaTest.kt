@@ -133,12 +133,27 @@ class MigrationSchemaTest {
     }
 
     @Test
+    fun migration7to8MatchesRoomSchema() {
+        val database = currentSchema() ?: return
+        val all = capture(Migrations.MIGRATION_7_8).map(::norm)
+        assertEquals(listOf("ALTER TABLE `reminders` ADD COLUMN `alarm` INTEGER NOT NULL DEFAULT 0"), all)
+        val entities = database.getJSONArray("entities")
+        val reminders = (0 until entities.length()).map { entities.getJSONObject(it) }
+            .first { it.getString("tableName") == "reminders" }
+        val fields = reminders.getJSONArray("fields")
+        val alarm = (0 until fields.length()).map { fields.getJSONObject(it) }.first { it.getString("columnName") == "alarm" }
+        assertEquals("INTEGER", alarm.getString("affinity"))
+        assertEquals(true, alarm.getBoolean("notNull"))
+        assertEquals("0", alarm.getString("defaultValue"))
+    }
+
+    @Test
     fun migrationsChainToCurrentVersion() {
         val versions = Migrations.ALL.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7), versions)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8), versions)
     }
 
     private companion object {
-        const val CURRENT_VERSION = 7
+        const val CURRENT_VERSION = 8
     }
 }

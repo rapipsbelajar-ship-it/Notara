@@ -389,6 +389,11 @@ private fun ReminderRow(
                             Icon(Icons.Filled.Repeat, null, tint = c.secondaryLabel, modifier = Modifier.size(13.dp))
                             Text(" " + reminder.repeatType.label, fontSize = 14.sp, color = c.secondaryLabel)
                         }
+                        if (reminder.alarm) {
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Filled.Alarm, null, tint = c.orange, modifier = Modifier.size(13.dp))
+                            Text(" Alarm", fontSize = 14.sp, color = c.orange)
+                        }
                     }
                     if (isEvent || isFinance || linkedNote != null) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
@@ -465,6 +470,8 @@ private fun ReminderEditorSheet(
     var enabled by rememberSaveable { mutableStateOf(initial?.enabled ?: true) }
     // v2.1: suara sendiri untuk pengingat ini (null = suara pengingat bawaan).
     var soundUri by rememberSaveable { mutableStateOf(initial?.soundUri) }
+    // v2.4: mode alarm (layar penuh, nada dering terus sampai dimatikan).
+    var alarm by rememberSaveable { mutableStateOf(initial?.alarm ?: false) }
     var pickSound by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -499,7 +506,8 @@ private fun ReminderEditorSheet(
                                 repeat = repeat.name,
                                 noteId = noteId,
                                 enabled = enabled,
-                                soundUri = soundUri
+                                soundUri = soundUri,
+                                alarm = alarm
                             )
                         )
                     }
@@ -542,8 +550,16 @@ private fun ReminderEditorSheet(
                     )
                     SectionDivider(56.dp)
                     IosRow(
+                        title = "Bunyi seperti alarm",
+                        subtitle = if (alarm) "Layar penuh, nada dering terus sampai kamu matikan" else "Mati: notifikasi biasa",
+                        icon = Icons.Filled.Alarm,
+                        iconColor = c.orange,
+                        trailing = { IosSwitch(alarm, { alarm = it }) }
+                    )
+                    SectionDivider(56.dp)
+                    IosRow(
                         title = "Suara",
-                        value = if (soundUri == null) "Bawaan" else com.notara.app.sound.SoundStore.label(context, soundUri),
+                        value = if (soundUri == null) (if (alarm) "Nada alarm HP" else "Bawaan") else com.notara.app.sound.SoundStore.label(context, soundUri),
                         icon = Icons.Filled.MusicNote,
                         iconColor = c.pink,
                         chevron = true,

@@ -27,6 +27,8 @@ object SoundStore {
 
     const val KIND_REMINDER = "pengingat"
     const val KIND_TIMER = "timer"
+    /** v2.4: pengingat mode alarm (suara diputar sebagai alarm, diulang terus). */
+    const val KIND_ALARM = "alarm"
 
     private const val TIMER_CHANNEL = "timer_fokus"
     private const val MAX_FILE_BYTES = 15L * 1024 * 1024
@@ -41,7 +43,11 @@ object SoundStore {
      * Di bawah Android 8 mengembalikan id biasa; suara diatur lewat builder.
      */
     fun channelId(context: Context, kind: String, uri: String?): String {
-        val base = if (kind == KIND_TIMER) TIMER_CHANNEL else KIND_REMINDER
+        val base = when (kind) {
+            KIND_TIMER -> TIMER_CHANNEL
+            KIND_ALARM -> com.notara.app.reminder.Notifications.ALARM_CHANNEL_ID
+            else -> KIND_REMINDER
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return base
         val manager = context.getSystemService(NotificationManager::class.java) ?: return base
         if (uri.isNullOrBlank()) {
@@ -66,12 +72,13 @@ object SoundStore {
                 manager.createNotificationChannel(
                     NotificationChannel(
                         id,
-                        (if (kind == KIND_TIMER) "Timer fokus" else "Pengingat") + " · " + label(context, uri),
+                        (when (kind) { KIND_TIMER -> "Timer fokus"; KIND_ALARM -> "Alarm"; else -> "Pengingat" }) + " · " + label(context, uri),
                         NotificationManager.IMPORTANCE_HIGH
                     ).apply {
                         description = "Suara pilihan sendiri"
-                        setSound(parsed, audioAttributes())
+                        setSound(parsed, if (kind == KIND_ALARM) com.notara.app.reminder.Notifications.alarmAttributes() else audioAttributes())
                         enableVibration(true)
+                        if (kind == KIND_ALARM) lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                     }
                 )
             }.onFailure {
