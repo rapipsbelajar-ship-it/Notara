@@ -56,16 +56,22 @@ class NoteEditorTest : ScreenshotTest() {
         settle(10)
     }
 
-    /** Stiker contoh (oranye) benar-benar tergambar di gambar layar [name]. */
-    private fun assertStikerTampil(name: String) {
+    /** Titik tengah stiker contoh (oranye) di gambar layar [name]; gagal bila tidak tergambar. */
+    private fun stikerDi(name: String): Pair<Int, Int> {
         val bmp = android.graphics.BitmapFactory.decodeFile("build/screens/$name.png")
         var n = 0
+        var sx = 0L
+        var sy = 0L
         for (y in 0 until bmp.height step 2) for (x in 0 until bmp.width step 2) {
             val p = bmp.getPixel(x, y)
-            if (abs(android.graphics.Color.red(p) - 0xFF) < 12 && abs(android.graphics.Color.green(p) - 0x9F) < 12 && abs(android.graphics.Color.blue(p) - 0x5A) < 12) n++
+            if (abs(android.graphics.Color.red(p) - 0xFF) < 12 && abs(android.graphics.Color.green(p) - 0x9F) < 12 && abs(android.graphics.Color.blue(p) - 0x5A) < 12) { n++; sx += x; sy += y }
         }
         assertTrue("stiker tidak tampil di $name ($n titik)", n > 1500)
+        return (sx / n).toInt() to (sy / n).toInt()
     }
+
+    private fun assertDekat(a: Pair<Int, Int>, b: Pair<Int, Int>) =
+        assertTrue("letak stiker bergeser: $a jadi $b", abs(a.first - b.first) <= 4 && abs(a.second - b.second) <= 4)
 
     private fun note(id: Long): Note = runBlocking { db.noteDao().getById(id)!! }
     private fun content(id: Long): String { settle(80); return note(id).content }
@@ -81,8 +87,8 @@ class NoteEditorTest : ScreenshotTest() {
         open(vm, rich.id)
         assertNotNull(box())
         assertTrue("simbol mentah tampil", listOf("**", "~~", "- [", "# ").none { it in box()!!.text.toString() })
-        shot("v28-10-halaman")
-        assertStikerTampil("v28-10-halaman")
+        shot("v28-10-halaman"); shot("v28-10-halaman")
+        val awal = stikerDi("v28-10-halaman")
         vm.setThemeMode(ThemeMode.LIGHT)
         shot("v28-11-halaman-terang")
         vm.setThemeMode(ThemeMode.DARK)
@@ -159,15 +165,16 @@ class NoteEditorTest : ScreenshotTest() {
         // 4. Checklist diketuk langsung, coretan ikut turun saat baris di atasnya bertambah.
         open(vm, rich.id)
         val page = box()!!
-        shot("v28-14b-dibuka-lagi")
-        assertStikerTampil("v28-14b-dibuka-lagi")
+        // Robolectric baru menggambar saat difoto; foto pertama = bingkai pertama, jadi foto dua kali.
+        shot("v28-14b-dibuka-lagi"); shot("v28-14b-dibuka-lagi")
+        assertDekat(awal, stikerDi("v28-14b-dibuka-lagi"))
         val paras = runBlocking { repo.inkOf(rich.id) }.items.map { it.para }
         val ic2 = page.apply { requestFocus(); setSelection(0) }.onCreateInputConnection(EditorInfo())!!
         ic2.commitText("\n", 1)
         settle(80)
         assertEquals(paras.map { it + 1 }, runBlocking { repo.inkOf(rich.id) }.items.map { it.para })
         shot("v28-15-coretan-ikut-turun")
-        assertStikerTampil("v28-15-coretan-ikut-turun")
+        assertTrue(stikerDi("v28-15-coretan-ikut-turun").second > awal.second + 20)
         tap(activity, "Urungkan")
         assertEquals(untouched, content(rich.id))
         assertEquals(paras, runBlocking { repo.inkOf(rich.id) }.items.map { it.para })
@@ -175,6 +182,7 @@ class NoteEditorTest : ScreenshotTest() {
         tap(activity, "Selesai")
         assertEquals(1, tap(activity, "Stiker, ketuk untuk mengatur ".trim()).coerceAtMost(1))
         shot("v28-16-stiker-dipilih")
+        assertDekat(awal, stikerDi("v28-16-stiker-dipilih"))
 
         // 5. Catatan baru: kerangka siap isi.
         openTab(MainActivity.SCREEN_TODAY)

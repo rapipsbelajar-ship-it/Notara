@@ -360,6 +360,8 @@ fun StickerLayer(
     val density = LocalDensity.current.density
     // Hitung ulang letak setiap tata letak teks berubah.
     @Suppress("UNUSED_VARIABLE") val tick = state.layoutTick
+    // Saat catatan baru dibuka, letak isi belum diketahui: tunggu, jangan tampil di tempat yang salah.
+    if (page.bodyTop <= 0f || page.width == 0) return
     val frame = page.frame(density)
     state.ink.items.filterIsInstance<InkSticker>().forEachIndexed { index, s ->
         androidx.compose.runtime.key(index, s.key) {
