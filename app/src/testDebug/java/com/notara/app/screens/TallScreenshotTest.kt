@@ -32,6 +32,6 @@ class TallScreenshotTest : ScreenshotTest() {
         shot("panjang-11-pengaturan-sentuh")
         val opened = tap(activity, "Penjelasan ")
         shot("panjang-10-pengaturan-terbuka")
-        org.junit.Assert.assertTrue("penjelasan Pengaturan: $opened dari $lastSeen", opened >= 5)
+        org.junit.Assert.assertTrue("penjelasan Pengaturan: $opened", opened >= 5)
     }
 }
