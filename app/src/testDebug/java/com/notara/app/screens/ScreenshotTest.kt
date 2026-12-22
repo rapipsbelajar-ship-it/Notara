@@ -124,6 +124,8 @@ open class ScreenshotTest {
         }
     }
 
+    protected var lastSeen = ""
+
     /** v2.7: ketuk semua komponen yang teks/deskripsinya sama dengan [label] (diawali, bila [label] berakhir spasi); hasilnya jumlah yang diketuk. */
     protected fun tap(activity: MainActivity, label: String): Int {
         val roots = mutableListOf<androidx.compose.ui.node.RootForTest>()
@@ -137,6 +139,7 @@ open class ScreenshotTest {
             val texts = n.config.getOrNull(props.Text).orEmpty().map { it.text } + n.config.getOrNull(props.ContentDescription).orEmpty()
             texts.any { it == label || (label.endsWith(" ") && it.startsWith(label)) }
         }
+        lastSeen = roots.map { r -> r.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false).let { all -> "${all.size}: " + all.flatMap { it.config.getOrNull(props.Text).orEmpty().map { t -> t.text } + it.config.getOrNull(props.ContentDescription).orEmpty() }.takeLast(60) } }.toString()
         var tapped = 0
         nodes.forEach { n -> if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke() == true) tapped++ }
         settle()

@@ -181,7 +181,7 @@ kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
 
 ### Dompet kartu, rincian saldo, Mode online (baru di 2.2)
 - **Keuangan › kartu saldo:** total saldo dengan ikon mata untuk menyembunyikan
-  semua nominal di tab Keuangan, plus tombol Catat dan Transfer.
+  semua nominal di tab Keuangan, plus tombol Transfer.
 - **Dompet bergaya kartu:** tiap dompet tampil sebagai kartu yang bertumpuk.
   Ketuk kartu yang mengintip untuk memajukannya, geser kartu depan ke samping
   untuk ganti dompet, ketuk kartu depan untuk lembar **Aktivitas** dompet itu
@@ -819,3 +819,18 @@ Perbaikan saja, tanpa fitur baru.
   panjang dan acara yang sudah selesai dilipat, mood yang sudah dipilih satu baris, tagihan
   menyatu dengan keuangan, ikon sapaan diam. Isi memudar di belakang menu bawah.
 - versionCode 20, versionName 2.6. Izin sama dengan 2.5.
+
+## Catatan versi 2.7
+
+Tampilan saja, tanpa fitur baru. Database, izin, format backup, dan pengaturan sama dengan 2.6.
+
+- Judul atas dan latar menu bawah padat: isi yang digulir tidak lagi tembus di belakangnya.
+- Keuangan cukup satu tombol tambah: + di menu bawah. Bila itu dimatikan di Pengaturan, + muncul di
+  kanan atas Keuangan. Tombol Catat di kartu saldo dibuang.
+- Pengaturan dan Jaga diri lebih ringkas: penjelasan dilipat di tombol (i) tiap kelompok, peringatan
+  penting tetap tampil. Rincian pemblokir (daftar, cara membuka kunci, DNS) ada di "Atur pemblokir".
+- Tanamanku: tahap tumbuh dan poin jadi satu batang yang menumbuhkan daun (`GrowthStem`).
+- Ciri khas (`ui/Botanical.kt`): tiap bagian punya tanamannya sendiri di judul besar, ikon baris dan
+  tombol + berbentuk daun, palet kehijauan di tema gelap dan terang. Pilihan warna aksen tetap
+  berlaku, nadanya disesuaikan. Gambar di judul diam, jadi tidak menambah beban baterai.
+- versionCode 21, versionName 2.7.

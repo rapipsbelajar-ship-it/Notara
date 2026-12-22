@@ -24,8 +24,14 @@ class TallScreenshotTest : ScreenshotTest() {
         shot("panjang-09-jaga-diri-terbuka")
         openTab(MainActivity.SCREEN_TODAY)
         openTab(MainActivity.SCREEN_SETTINGS)
+        // Sentuhan sungguhan di tombol (i) "Keamanan & privasi".
+        val t = android.os.SystemClock.uptimeMillis()
+        listOf(android.view.MotionEvent.ACTION_DOWN to 0L, android.view.MotionEvent.ACTION_UP to 60L).forEach { (a, dt) ->
+            activity.window.decorView.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + dt, a, 349f, 162f, 0))
+        }
+        shot("panjang-11-pengaturan-sentuh")
         val opened = tap(activity, "Penjelasan ")
         shot("panjang-10-pengaturan-terbuka")
-        org.junit.Assert.assertTrue("penjelasan Pengaturan: $opened", opened >= 5)
+        org.junit.Assert.assertTrue("penjelasan Pengaturan: $opened dari $lastSeen", opened >= 5)
     }
 }
