@@ -98,7 +98,7 @@ fun PlantCanvas(
     val look = PlantLooks[species % PlantLooks.size]
     val loops = animated && loopsOn()
     val phase = if (loops) rememberLoop(12_000) else remember { mutableFloatStateOf(0f) }
-    val slow = if (loops) rememberLoop(90_000) else remember { mutableFloatStateOf(0.3f) }
+    val slow = if (loops) rememberLoop(90_000) else remember { mutableFloatStateOf(0.05f) }
     val wiltLevel by animateFloatAsState((wilt / PlantMath.WILT_DAYS.toFloat()).coerceIn(0f, 1f), tween(900), label = "wilt")
     val shownGrowth by animateFloatAsState(growth, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessVeryLow), label = "growth")
     val shownHour = remember(hour) { if (hour in 0..23) hour else Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
@@ -342,7 +342,7 @@ private fun PlantStat(icon: ImageVector, tint: Color, value: String, label: Stri
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(c.fill.copy(alpha = 0.45f))
+            .background(c.fill.copy(alpha = if (c.dark) 0.22f else 0.45f))
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

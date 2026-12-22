@@ -217,8 +217,8 @@ fun TodayScreen(
             val eventCount = agenda.count { it.event != null }
             // v2.5: sapaan + ringkasan hari dalam chip kecil yang rapi (dulu satu baris panjang
             // dengan titik pemisah yang sering terpotong jadi dua baris).
-            Column(Modifier.fillMaxWidth().entrance().padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxWidth().entrance().padding(top = 2.dp, bottom = 4.dp)) {
+                Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Ikon mengikuti jam (matahari / senja / bulan), berputar & berdenyut pelan.
                     val hourNow = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
                     val (gIcon, gTint) = when (hourNow) {
@@ -241,7 +241,7 @@ fun TodayScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     DayChip(Icons.Filled.CalendarMonth, c.red, if (eventCount == 0) "Tanpa acara" else "${animatedInt(eventCount)} acara")

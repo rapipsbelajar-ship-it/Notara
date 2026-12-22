@@ -305,6 +305,12 @@ private fun DrawScope.sparkle(c: Offset, r: Float, color: Color) {
 
 // ----------------------------------------------------------------- Pemandangan
 
+/** Angka acak tetap 0..1 dari indeks (untuk posisi bintang & rumput). */
+private fun hash01(i: Int): Float {
+    val v = sin(i * 12.9898 + 78.233) * 43758.5453
+    return (v - kotlin.math.floor(v)).toFloat()
+}
+
 private class Sky(val top: Color, val bottom: Color, val night: Boolean, val sunColor: Color, val sunY: Float)
 
 private fun skyFor(hour: Int): Sky = when (hour) {
@@ -339,8 +345,8 @@ private fun DrawScope.drawScene(f: PlantFrame, g: Geo) {
         drawCircle(top, sr * 0.86f, Offset(sun.x + sr * 0.42f, sun.y - sr * 0.22f))
         // Bintang berkelip.
         for (i in 0 until 22) {
-            val x = ((i * 0.6180339f) % 1f) * w
-            val y = ((i * 0.3819660f + 0.07f) % 1f) * h * 0.55f
+            val x = hash01(i * 2 + 1) * w
+            val y = (0.03f + hash01(i * 2 + 7) * 0.97f) * h * 0.55f
             val tw = if (f.loops) (0.55f + 0.45f * sin((f.phase * 6 + i * 0.37f) * 2 * PI).toFloat()) else 0.8f
             drawCircle(Color.White.copy(alpha = 0.25f + 0.55f * tw), g.s * (0.004f + 0.003f * (i % 3)), Offset(x, y))
         }
@@ -348,8 +354,8 @@ private fun DrawScope.drawScene(f: PlantFrame, g: Geo) {
         // Awan berarak pelan.
         val cloudColor = Color.White.copy(alpha = if (f.hour in 7..15) 0.85f else 0.55f)
         val span = w + g.s * 0.6f
-        cloud(Offset(((0.15f + f.slow) % 1f) * span - g.s * 0.3f, h * 0.18f), g.s * 0.055f, cloudColor)
-        cloud(Offset(((0.62f + f.slow * 0.7f) % 1f) * span - g.s * 0.3f, h * 0.3f), g.s * 0.04f, cloudColor.copy(alpha = cloudColor.alpha * 0.8f))
+        cloud(Offset(((0.15f + f.slow) % 1f) * span - g.s * 0.3f, h * 0.3f), g.s * 0.055f, cloudColor)
+        cloud(Offset(((0.62f + f.slow * 0.7f) % 1f) * span - g.s * 0.3f, h * 0.4f), g.s * 0.04f, cloudColor.copy(alpha = cloudColor.alpha * 0.8f))
     }
 
     // Bukit di kejauhan.
@@ -374,14 +380,22 @@ private fun DrawScope.drawScene(f: PlantFrame, g: Geo) {
         Brush.verticalGradient(listOf(lerp(grass, grey, f.wilt * 0.35f), lerp(grass, Color(0xFF3B2A1A), 0.45f)), groundTop, h),
         Offset(0f, groundTop), Size(w, h - groundTop)
     )
-    val blade = lerp(grass, Color.White, 0.15f)
-    var x = g.s * 0.02f
+    // Rumpun rumput kecil tak beraturan (bukan pagar rata).
+    val bladeLight = lerp(grass, Color.White, 0.18f)
+    val bladeDark = lerp(grass, Color.Black, 0.18f)
+    var x = g.s * 0.03f
     var i = 0
     while (x < w) {
-        val lean = f.wind * g.s * 0.012f + sin((i * 1.3f).toDouble()).toFloat() * g.s * 0.006f
-        val bh = g.s * (0.025f + 0.015f * ((i * 7) % 3))
-        drawLine(blade, Offset(x, groundTop + 2f), Offset(x + lean, groundTop - bh), strokeWidth = max(1f, g.s * 0.006f), cap = StrokeCap.Round)
-        x += g.s * 0.035f
+        val potGap = abs(x - g.cx) < g.potBotW * 0.8f
+        if (!potGap) {
+            for (k in -1..1) {
+                val bh = g.s * (0.012f + 0.02f * hash01(i * 3 + k + 5)) * (if (k == 0) 1.2f else 0.8f)
+                val lean = f.wind * g.s * 0.01f + k * g.s * 0.008f
+                val bx = x + k * g.s * 0.006f
+                drawLine(if (k == 0) bladeLight else bladeDark, Offset(bx, groundTop + 3f), Offset(bx + lean, groundTop + 3f - bh), strokeWidth = max(1f, g.s * 0.005f), cap = StrokeCap.Round)
+            }
+        }
+        x += g.s * (0.05f + 0.06f * hash01(i + 11))
         i++
     }
 
@@ -576,15 +590,20 @@ private fun DrawScope.drawHeartVine(f: PlantFrame, g: Geo, base: Offset) {
         if (f.stage >= 6) starCluster(top2, g.s * 0.07f, lerpPetal(f), lerpPetalDark(f), f.look.center, f.bloom)
     }
     taperedStem(base, ctrl, top, g.s * 0.02f, g.s * 0.009f, dark, leaf)
-    val leaves = when (f.stage) { 2 -> 4; 3 -> 6; 4 -> 9; else -> 12 }
+    val leaves = when (f.stage) { 2 -> 4; 3 -> 5; 4 -> 7; else -> 8 }
     for (i in 0 until leaves) {
-        val t = 0.18f + 0.82f * (i + 1f) / (leaves + 1f)
+        val t = 0.16f + 0.8f * (i + 1f) / (leaves + 1f)
         val p = bez(base, ctrl, top, t)
         val ang = bezAngle(base, ctrl, top, t)
         val right = i % 2 == 0
-        val side = if (right) ang + 75f else ang - 75f + 360f
-        val len = g.s * (0.13f - 0.045f * t) * (0.75f + 0.25f * (f.stage / 6f))
-        drawLeaf(p, len, droop(side, f.wilt) + flutter(f, i), if (i % 3 == 1) lerp(leaf, dark, 0.25f) else leaf, dark, light, HEART)
+        // Tangkai daun keluar miring ke atas, daun hati menggantung keluar darinya.
+        val petAng = Math.toRadians((if (right) ang + 55f else ang - 55f).toDouble())
+        val pet = g.s * 0.035f
+        val q = Offset(p.x + (cos(petAng) * pet).toFloat(), p.y + (sin(petAng) * pet).toFloat())
+        drawLine(dark, p, q, strokeWidth = max(1f, g.s * 0.007f), cap = StrokeCap.Round)
+        val side = if (right) ang + 105f else ang - 105f + 360f
+        val len = g.s * (0.12f - 0.03f * t) * (0.8f + 0.2f * (f.stage / 6f))
+        drawLeaf(q, len, droop(side, f.wilt) + flutter(f, i), if (i % 3 == 1) lerp(leaf, dark, 0.25f) else leaf, dark, light, HEART)
     }
     drawLeaf(top, g.s * 0.06f, droop(-70f, f.wilt) + flutter(f, 40), leaf, dark, light, HEART)
     drawLeaf(top, g.s * 0.05f, droop(250f, f.wilt) + flutter(f, 41), leaf, dark, light, HEART)
@@ -626,11 +645,13 @@ private fun DrawScope.drawCactus(f: PlantFrame, g: Geo, base: Offset) {
         for (r in -1..1) {
             val rx = x + r * width * 0.24f
             drawLine(dark.copy(alpha = 0.45f), Offset(rx, yBottom - height + width * 0.35f), Offset(rx, yBottom - width * 0.15f), strokeWidth = max(1f, width * 0.035f), cap = StrokeCap.Round)
-            var yy = yBottom - height + width * 0.45f
-            while (yy < yBottom - width * 0.2f) {
-                drawLine(Color(0xFFFFFBEA).copy(alpha = 0.9f), Offset(rx, yy), Offset(rx - width * 0.09f, yy - width * 0.07f), strokeWidth = max(0.8f, width * 0.02f), cap = StrokeCap.Round)
-                drawLine(Color(0xFFFFFBEA).copy(alpha = 0.9f), Offset(rx, yy), Offset(rx + width * 0.09f, yy - width * 0.07f), strokeWidth = max(0.8f, width * 0.02f), cap = StrokeCap.Round)
-                yy += width * 0.32f
+            var yy = yBottom - height + width * 0.5f + (r + 1) * width * 0.12f
+            while (yy < yBottom - width * 0.25f) {
+                val spine = Color(0xFFFFFBEA).copy(alpha = 0.6f)
+                drawCircle(spine, max(0.6f, width * 0.018f), Offset(rx, yy))
+                drawLine(spine, Offset(rx, yy), Offset(rx - width * 0.06f, yy - width * 0.05f), strokeWidth = max(0.6f, width * 0.012f), cap = StrokeCap.Round)
+                drawLine(spine, Offset(rx, yy), Offset(rx + width * 0.06f, yy - width * 0.05f), strokeWidth = max(0.6f, width * 0.012f), cap = StrokeCap.Round)
+                yy += width * 0.42f
             }
         }
     }
@@ -701,7 +722,13 @@ private fun DrawScope.drawCitrus(f: PlantFrame, g: Geo, base: Offset) {
     val ry = stemH * 0.3f
     taperedStem(trunkTop, Offset(trunkTop.x + rx * 0.2f, trunkTop.y - ry * 0.3f), Offset(crownC.x + rx * 0.45f, crownC.y - ry * 0.2f), g.s * 0.016f, g.s * 0.008f, Color(0xFF7A5536), Color(0xFF8A6440))
     taperedStem(trunkTop, Offset(trunkTop.x - rx * 0.2f, trunkTop.y - ry * 0.35f), Offset(crownC.x - rx * 0.45f, crownC.y - ry * 0.3f), g.s * 0.016f, g.s * 0.008f, Color(0xFF7A5536), Color(0xFF8A6440))
-    drawOval(Brush.radialGradient(listOf(lerp(dark, Color.Black, 0.1f).copy(alpha = 0.85f), dark.copy(alpha = 0.0f)), crownC, rx * 1.15f), Offset(crownC.x - rx, crownC.y - ry), Size(rx * 2, ry * 2))
+    // Mahkota: gumpalan daun bertumpuk (gelap di bawah, terang di atas), lalu daun lepas di tepinya.
+    val blobs = listOf(0f to 0.15f, -0.5f to 0.25f, 0.5f to 0.25f, -0.3f to -0.25f, 0.32f to -0.28f, 0f to -0.45f, -0.65f to -0.05f, 0.66f to -0.02f)
+    blobs.forEachIndexed { bi, (bx, by) ->
+        val bc = Offset(crownC.x + bx * rx, crownC.y + by * ry)
+        val br = ry * (0.62f - 0.04f * (bi % 3))
+        drawCircle(Brush.radialGradient(listOf(lerp(leaf, light, 0.35f), leaf, dark), Offset(bc.x - br * 0.3f, bc.y - br * 0.4f), br * 1.4f), br, bc)
+    }
     val count = if (f.stage >= 5) 30 else 22
     for (i in 0 until count) {
         val a = 2 * PI * i / count * 2.3
