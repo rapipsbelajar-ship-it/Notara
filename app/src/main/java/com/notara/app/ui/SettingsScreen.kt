@@ -10,10 +10,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,7 +31,6 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Info
@@ -51,7 +48,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -65,13 +61,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -95,7 +89,6 @@ import com.notara.app.ui.ios.IosSegmented
 import com.notara.app.ui.ios.IosSwitch
 import com.notara.app.ui.ios.LargeTitleScreen
 import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SectionFooter
 import com.notara.app.ui.ios.SheetHeader
 import com.notara.app.ui.ios.rememberHaptics
 import kotlinx.coroutines.delay
@@ -163,6 +156,8 @@ fun SettingsScreen(
     if (onBack != null) androidx.activity.compose.BackHandler { onBack() }
     LargeTitleScreen(
         title = "Pengaturan",
+        plant = SectionPlant.SETTINGS,
+        subtitle = "Semua tersimpan di HP ini",
         bottomPadding = bottomPadding + 24.dp,
         leading = {
             if (onBack != null) {
@@ -176,40 +171,12 @@ fun SettingsScreen(
             }
         }
     ) {
-        item(key = "profile") {
-            IosSection {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier
-                            .size(58.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Brush.linearGradient(listOf(c.accent, c.indigo))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.EditNote, null, tint = Color.White, modifier = Modifier.size(32.dp))
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Notara", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = c.label)
-                        Text(
-                            "Catatan, pengingat, kalender, dan keuangan pribadi. Semua tersimpan di perangkat ini.",
-                            fontSize = 14.sp,
-                            color = c.secondaryLabel
-                        )
-                    }
-                }
-            }
-        }
-
         // v2.3: urutan baru: keamanan & privasi, tampilan, notifikasi & suara,
         // keuangan, fitur tambahan, lalu data.
         item(key = "security") {
             IosSection(
                 header = "Keamanan & privasi",
-                footer = if (hasPin)
+                info = if (hasPin)
                     "Saat PIN aktif, isi Notara disembunyikan dari tangkapan layar dan daftar aplikasi terbaru, dan aplikasi terkunci lagi setelah 1 menit di latar. Catatan rahasia juga bisa dibuka dengan menekan lama judul \"Catatan\"."
                 else "PIN mengunci Notara saat dibuka. Setelah 5 kali salah, ada jeda sebelum bisa mencoba lagi. Catatan rahasia juga bisa dibuka dengan menekan lama judul \"Catatan\"."
             ) {
@@ -304,8 +271,7 @@ fun SettingsScreen(
                 // v1.7: blur di menu bawah kaca (RenderEffect, Android 12+).
                 IosRow(
                     title = "Efek kaca",
-                    subtitle = if (GlassBar.blurSupported) "Menu bawah memburamkan isi di belakangnya"
-                    else "Butuh Android 12 ke atas",
+                    subtitle = if (GlassBar.blurSupported) null else "Butuh Android 12 ke atas",
                     enabled = GlassBar.blurSupported,
                     trailing = {
                         IosSwitch(
@@ -326,8 +292,8 @@ fun SettingsScreen(
             var soundTarget by remember { mutableStateOf<String?>(null) }
             IosSection(
                 header = "Notifikasi & suara",
-                footer = if (!exactAllowed) "Tanpa izin alarm tepat waktu, pengingat dan peringatan acara bisa meleset beberapa menit."
-                else "Tiap pengingat juga bisa punya suara sendiri di halaman detailnya."
+                footer = if (!exactAllowed) "Tanpa izin alarm tepat waktu, pengingat bisa meleset beberapa menit." else null,
+                info = "Pengingat super andal dibunyikan seperti alarm jam, jadi tahan penghemat baterai. Ikon jam muncul di status bar. Tiap pengingat juga bisa punya suara sendiri di halaman detailnya."
             ) {
                 IosRow(
                     title = "Izin notifikasi",
@@ -364,7 +330,7 @@ fun SettingsScreen(
                 // v2.4: pengingat super andal (setAlarmClock) + pemeriksaan pengingat.
                 IosRow(
                     title = "Pengingat super andal",
-                    subtitle = "Dibunyikan seperti alarm jam, tahan penghemat baterai. Ikon jam muncul di status bar.",
+                    subtitle = "Tahan penghemat baterai",
                     icon = Icons.Filled.Alarm,
                     iconColor = c.indigo,
                     trailing = {
@@ -380,7 +346,7 @@ fun SettingsScreen(
                 SectionDivider(56.dp)
                 IosRow(
                     title = "Cek pengingat",
-                    subtitle = "Kalau pengingat tidak muncul: cek izin, baterai, dan coba tes",
+                    subtitle = "Kalau ada yang tidak bunyi",
                     icon = Icons.Filled.Notifications,
                     iconColor = c.green,
                     chevron = true,
@@ -432,7 +398,7 @@ fun SettingsScreen(
             IosSection(header = "Keuangan") {
                 IosRow(
                     title = "Tombol + di menu bawah",
-                    subtitle = "Catat transaksi dari tab mana pun",
+                    subtitle = if (centerAdd) "Catat transaksi dari tab mana pun" else "Mati: catat lewat kartu saldo",
                     icon = Icons.Filled.AddCircle,
                     iconColor = c.accent,
                     trailing = {
@@ -442,7 +408,6 @@ fun SettingsScreen(
                 SectionDivider(56.dp)
                 IosRow(
                     title = "Sembunyikan nominal",
-                    subtitle = "Saldo jadi titik-titik. Bisa juga lewat ikon mata.",
                     icon = Icons.Filled.VisibilityOff,
                     iconColor = c.gray,
                     trailing = {
@@ -460,7 +425,8 @@ fun SettingsScreen(
         item(key = "data") {
             IosSection(
                 header = "Data",
-                footer = "Export menghasilkan file JSON biasa (tidak terenkripsi, termasuk foto catatan), simpan di tempat aman. Import menerima file JSON maupun file backup otomatis terenkripsi (.ntbak) dan mengganti semua data saat ini; bagian yang tidak ada di backup versi lama (mis. keuangan atau anggaran) tidak dihapus. Backup otomatis Android dimatikan agar data tidak keluar dari perangkat tanpa sepengetahuanmu."
+                footer = "File Export tidak dikunci kata sandi. Simpan di tempat aman.",
+                info = "Export menghasilkan file JSON biasa (tidak terenkripsi, termasuk foto catatan). Import menerima file JSON maupun file backup otomatis terenkripsi (.ntbak) dan mengganti semua data saat ini; bagian yang tidak ada di backup versi lama (mis. keuangan atau anggaran) tidak dihapus. Backup Android ke cloud dimatikan agar data tidak keluar dari perangkat tanpa sepengetahuanmu."
             ) {
                 IosRow(
                     title = "Export backup",
@@ -477,13 +443,6 @@ fun SettingsScreen(
                     chevron = true,
                     onClick = { confirmImport = true }
                 )
-                SectionDivider(56.dp)
-                IosRow(
-                    title = "Backup Android (cloud)",
-                    icon = Icons.Filled.CloudOff,
-                    iconColor = c.gray,
-                    value = "Mati"
-                )
             }
         }
 
@@ -492,7 +451,11 @@ fun SettingsScreen(
         }
 
         item(key = "about") {
-            IosSection(header = "Tentang") {
+            IosSection(
+                header = "Tentang",
+                info = "Notara bekerja tanpa internet. Datamu tidak dikirim ke mana pun." +
+                    if (extras.onlineRates) " Pengecualian: Kurs & emas online mengambil kurs dan harga emas." else ""
+            ) {
                 IosRow(
                     title = "Versi",
                     icon = Icons.Filled.Info,
@@ -531,15 +494,6 @@ fun SettingsScreen(
                     )
                 }
             }
-        }
-
-        item(key = "footer") {
-            Text(
-                "Notara bekerja tanpa internet. Datamu tidak dikirim ke mana pun.",
-                fontSize = 13.sp,
-                color = c.secondaryLabel,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 20.dp)
-            )
         }
     }
 
@@ -793,7 +747,9 @@ private fun ExtrasSection(extras: ExtrasState, onOpenSync: () -> Unit) {
     val E = com.notara.app.features.Extras
     IosSection(
         header = "Fitur tambahan",
-        footer = "Semua mati dari awal biar Notara tetap ringan. Mematikan fitur hanya menyembunyikannya: data yang sudah ada tetap tersimpan dan ikut backup."
+        info = "Mematikan fitur hanya menyembunyikannya: data yang sudah ada tetap tersimpan dan ikut backup.\n\n" +
+            "Kurs & emas online hanya mengambil kurs (data ECB lewat frankfurter.dev) dan harga emas & perak dunia (currency-api lewat jsDelivr) sekitar tiap 6 jam. " +
+            "Tidak ada catatan atau transaksi yang dikirim. Harga emasnya harga dunia, bukan harga Antam."
     ) {
         IosRow(
             title = "Belajar & fokus",
@@ -820,7 +776,7 @@ private fun ExtrasSection(extras: ExtrasState, onOpenSync: () -> Unit) {
         SectionDivider(56.dp)
         IosRow(
             title = "Kurs & emas online",
-            subtitle = "Kurs ke rupiah dan harga emas dunia di Keuangan",
+            subtitle = "Kurs rupiah dan harga emas dunia",
             icon = Icons.Filled.Public,
             iconColor = c.blue,
             trailing = { IosSwitch(checked = extras.onlineRates, onCheckedChange = { E.setOnlineRates(context, it) }) }
@@ -828,7 +784,7 @@ private fun ExtrasSection(extras: ExtrasState, onOpenSync: () -> Unit) {
         SectionDivider(56.dp)
         IosRow(
             title = "Sinkron ke laptop",
-            subtitle = "Buka Notara di browser laptop lewat Wi-Fi yang sama",
+            subtitle = "Lewat Wi-Fi yang sama",
             icon = Icons.Filled.Laptop,
             iconColor = c.teal,
             trailing = { IosSwitch(checked = extras.laptopSync, onCheckedChange = { E.setLaptopSync(context, it) }) }
@@ -837,8 +793,5 @@ private fun ExtrasSection(extras: ExtrasState, onOpenSync: () -> Unit) {
             SectionDivider(56.dp)
             IosRow(title = "Buka sinkron laptop", titleColor = c.accent, chevron = true, onClick = onOpenSync)
         }
-    }
-    if (extras.onlineRates) {
-        SectionFooter("Kurs & emas online: Notara hanya mengambil kurs (data ECB lewat frankfurter.dev) dan harga emas & perak dunia (currency-api lewat jsDelivr) sekitar tiap 6 jam. Tidak ada catatan atau transaksi yang dikirim. Harga emas ini harga dunia, bukan harga Antam.")
     }
 }

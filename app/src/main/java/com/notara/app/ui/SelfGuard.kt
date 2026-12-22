@@ -1,6 +1,11 @@
 package com.notara.app.ui
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +42,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -160,7 +166,7 @@ fun SelfGuardSection(onOpenStudy: () -> Unit) {
         ) { haptics.tap(); urgeOpen = true }
         SectionFooter(
             if (status.urgesToday > 0) "Hari ini kamu sudah menahan ${status.urgesToday} kali. Itu kemenangan." else
-                "Tekan saat rasa itu datang. Biasanya reda dalam 10-15 menit kalau dialihkan."
+                "Biasanya reda dalam 10-15 menit kalau dialihkan."
         )
     }
 
@@ -174,7 +180,7 @@ fun SelfGuardSection(onOpenStudy: () -> Unit) {
     BlockerSection(vm, version)
 
     if (status.started) {
-        IosSection(footer = "Rekor dan hitungan sebelumnya tetap tersimpan.") {
+        IosSection {
             IosActionRow("Mulai lagi dari 0", color = c.red, centered = true) { confirmReset = true }
         }
     }
@@ -239,7 +245,7 @@ private fun ReasonsEditor(saved: String, onSave: (String) -> Unit) {
             onSave(latest); dirty = false
         }
         DisposableEffect(Unit) { onDispose { if (dirty) onSave(latest) } }
-        IosSection(header = "Alasanku berhenti", footer = "Baca lagi saat lagi kepengen. Tersimpan terenkripsi di HP ini.") {
+        IosSection(header = "Alasanku berhenti", info = "Baca lagi saat lagi kepengen. Tersimpan terenkripsi di HP ini.") {
             Box(Modifier.fillMaxWidth().heightIn(min = 110.dp).padding(16.dp)) {
                 if (text.isEmpty()) Text("Mis. biar fokus sekolah, biar lebih percaya diri, buat orang yang aku sayang…", fontSize = 17.sp, color = c.tertiaryLabel)
                 BasicTextField(
@@ -351,11 +357,18 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
     val screenScan = remember(version) { GuardPrefs.screenScan(context) }
     val lastBlocked = remember(version) { GuardPrefs.blockedLog(context).firstOrNull() }
     val locked = on || focusActive
+    var detail by rememberSaveable { mutableStateOf(false) }
 
+    val method = remember(version) { GuardPrefs.unlockMethod(context) }
+    val target = remember(version) { GuardPrefs.pushupTarget(context) }
+    val hasPin = remember(version) { GuardPrefs.hasControlPin(context) }
+    // v2.7: kartu utama cukup saklar, izin, dan riwayat. Rinciannya dilipat di "Atur pemblokir".
     IosSection(
         header = "Pemblokir konten dewasa",
-        footer = if (on) "Mematikan pemblokir butuh push up atau PIN kontrol. Izin Aksesibilitas tetap bisa kamu matikan dari Pengaturan HP, jadi ini alat bantu disiplin, bukan kunci mutlak."
-        else "Menutup situs dewasa, pencarian (termasuk pelesetan seperti b0kep), aplikasi dewasa, serta halaman di browser dalam aplikasi lain (X, Telegram, Instagram, TikTok, dll.). Semua dicek di HP, tanpa server."
+        footer = if (serviceOn) null
+        else "Tombol izin abu-abu? Buka Info aplikasi Notara › titik tiga di pojok › Izinkan setelan terbatas, lalu coba lagi.",
+        info = "Menutup situs dewasa, pencarian (termasuk pelesetan seperti b0kep), aplikasi dewasa, serta halaman di browser dalam aplikasi lain (X, Telegram, Instagram, TikTok, dll.). Semua dicek di HP, tanpa server.\n\n" +
+            "Mematikan pemblokir butuh push up atau PIN kontrol. Izin Aksesibilitas tetap bisa kamu matikan dari Pengaturan HP, jadi ini alat bantu disiplin, bukan kunci mutlak."
     ) {
         IosRow(
             "Pemblokir", subtitle = if (on) "Menyala · $blockedCount kali memblokir" else "Mati",
@@ -376,93 +389,102 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
             GuardServiceRow("Pemblokir belum bisa bekerja tanpa izin ini")
         }
         SectionDivider(56.dp)
-        IosRow("Situs tambahan", value = if (sites.isEmpty()) "${compactCount(listSize)} bawaan" else "${sites.size} + bawaan", icon = Icons.Filled.Language, iconColor = c.blue, chevron = true) { editList = 1 }
-        SectionDivider(56.dp)
-        IosRow("Kata pencarian tambahan", value = "${words.size}", icon = Icons.Filled.TextFields, iconColor = c.teal, chevron = true) { editList = 2 }
-        SectionDivider(56.dp)
-        IosRow("Aplikasi yang selalu dikunci", value = "${blockedApps.size}", icon = Icons.Filled.Apps, iconColor = c.orange, chevron = true) {
-            vm.loadApps(); pickApps = true
-        }
-        // v2.4: baca isi layar, riwayat, dan cek cepat.
-        SectionDivider(56.dp)
-        IosRow(
-            "Cek isi layar",
-            subtitle = if (screenScan) "Judul & teks halaman ikut dicek, bukan cuma alamat" else "Mati: hanya alamat dan kolom cari",
-            icon = Icons.Filled.Visibility, iconColor = c.purple,
-            trailing = {
-                IosSwitch(screenScan, { want ->
-                    if (!want && on) {
-                        Toast.makeText(context, "Matikan pemblokir dulu untuk mematikan ini", Toast.LENGTH_LONG).show()
-                    } else GuardPrefs.setScreenScan(context, want)
-                })
-            }
-        )
-        SectionDivider(56.dp)
         IosRow(
             "Riwayat blokir",
             subtitle = lastBlocked?.let { "Terakhir: " + it.reason } ?: "Belum ada",
             icon = Icons.Filled.History, iconColor = c.gray, chevron = true
         ) { showLog = true }
         SectionDivider(56.dp)
-        IosRow("Cek situs atau kata", subtitle = "Ada yang lolos? Cek lalu tambahkan", icon = Icons.Filled.Search, iconColor = c.green, chevron = true) {
-            showTester = true
-        }
+        IosRow(
+            if (detail) "Tutup pengaturan" else "Atur pemblokir",
+            subtitle = if (detail) null else "Daftar blokir, cara membuka kunci, DNS",
+            icon = Icons.Filled.Tune, iconColor = c.teal,
+            value = if (detail) null else if (sites.isEmpty()) "${compactCount(listSize)} situs" else null,
+            chevron = !detail
+        ) { detail = !detail }
     }
     if (showLog) BlockedLogSheet(onDismiss = { showLog = false })
     if (showTester) BlockTesterSheet(onDismiss = { showTester = false })
-    if (!on && !serviceOn) {
-        SectionFooter("Bila tombol izin Aksesibilitas abu-abu: buka Info aplikasi Notara › titik tiga di pojok › Izinkan setelan terbatas, lalu coba lagi.")
-    }
 
-    // ---------------- Cara membuka
-    val method = remember(version) { GuardPrefs.unlockMethod(context) }
-    val target = remember(version) { GuardPrefs.pushupTarget(context) }
-    val hasPin = remember(version) { GuardPrefs.hasControlPin(context) }
-    IosSection(
-        header = "Cara membuka kunci",
-        footer = if (locked) "Terkunci selama pemblokir menyala atau fokus berjalan. Matikan dulu untuk mengubah."
-        else "Dipakai untuk mematikan pemblokir dan mengakhiri fokus ketat lebih cepat. PIN bisa dipegang orang tua atau teman."
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            IosSegmented(
-                options = listOf("Push up", "PIN", "Salah satu"),
-                selected = when (method) { GuardPrefs.UNLOCK_PIN -> 1; GuardPrefs.UNLOCK_EITHER -> 2; else -> 0 },
-                onSelect = { i ->
-                    if (locked) return@IosSegmented
-                    val m = listOf(GuardPrefs.UNLOCK_PUSHUP, GuardPrefs.UNLOCK_PIN, GuardPrefs.UNLOCK_EITHER)[i]
-                    if (m != GuardPrefs.UNLOCK_PUSHUP && !hasPin) pinFlow = true
-                    GuardPrefs.setUnlockMethod(context, m)
+    AnimatedVisibility(detail, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        Column {
+            // ---------------- Daftar blokir
+            IosSection(header = "Yang diblokir") {
+                IosRow("Situs tambahan", value = if (sites.isEmpty()) "${compactCount(listSize)} bawaan" else "${sites.size} + bawaan", icon = Icons.Filled.Language, iconColor = c.blue, chevron = true) { editList = 1 }
+                SectionDivider(56.dp)
+                IosRow("Kata pencarian tambahan", value = "${words.size}", icon = Icons.Filled.TextFields, iconColor = c.teal, chevron = true) { editList = 2 }
+                SectionDivider(56.dp)
+                IosRow("Aplikasi yang selalu dikunci", value = "${blockedApps.size}", icon = Icons.Filled.Apps, iconColor = c.orange, chevron = true) {
+                    vm.loadApps(); pickApps = true
                 }
-            )
+                IosRow(
+                    "Cek isi layar",
+                    subtitle = if (screenScan) "Judul & teks halaman ikut dicek" else "Hanya alamat dan kolom cari",
+                    icon = Icons.Filled.Visibility, iconColor = c.purple,
+                    trailing = {
+                        IosSwitch(screenScan, { want ->
+                            if (!want && on) {
+                                Toast.makeText(context, "Matikan pemblokir dulu untuk mematikan ini", Toast.LENGTH_LONG).show()
+                            } else GuardPrefs.setScreenScan(context, want)
+                        })
+                    }
+                )
+                SectionDivider(56.dp)
+                IosRow("Cek situs atau kata", subtitle = "Kalau ada yang lolos", icon = Icons.Filled.Search, iconColor = c.green, chevron = true) {
+                    showTester = true
+                }
+            }
+
+            // ---------------- Cara membuka
+            IosSection(
+                header = "Cara membuka kunci",
+                footer = if (locked) "Terkunci selama pemblokir menyala atau fokus berjalan. Matikan dulu untuk mengubah." else null,
+                info = "Dipakai untuk mematikan pemblokir dan mengakhiri fokus ketat lebih cepat. PIN bisa dipegang orang tua atau teman."
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    IosSegmented(
+                        options = listOf("Push up", "PIN", "Salah satu"),
+                        selected = when (method) { GuardPrefs.UNLOCK_PIN -> 1; GuardPrefs.UNLOCK_EITHER -> 2; else -> 0 },
+                        onSelect = { i ->
+                            if (locked) return@IosSegmented
+                            val m = listOf(GuardPrefs.UNLOCK_PUSHUP, GuardPrefs.UNLOCK_PIN, GuardPrefs.UNLOCK_EITHER)[i]
+                            if (m != GuardPrefs.UNLOCK_PUSHUP && !hasPin) pinFlow = true
+                            GuardPrefs.setUnlockMethod(context, m)
+                        }
+                    )
+                }
+                SectionDivider()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.FitnessCenter, null, tint = c.orange, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text("Jumlah push up", fontSize = 17.sp, color = c.label, modifier = Modifier.weight(1f))
+                    StepButton(Icons.Filled.Remove, enabled = !locked && target > 5) { GuardPrefs.setPushupTarget(context, target - 5) }
+                    Text("$target", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label, modifier = Modifier.width(44.dp), textAlign = TextAlign.Center)
+                    StepButton(Icons.Filled.Add, enabled = !locked) { GuardPrefs.setPushupTarget(context, target + 5) }
+                }
+                SectionDivider(56.dp)
+                IosRow(if (hasPin) "Ganti PIN kontrol" else "Atur PIN kontrol", icon = Icons.Filled.Key, iconColor = c.gray, chevron = true, enabled = !locked) {
+                    pinFlow = true
+                }
+                SectionDivider(56.dp)
+                IosRow("Coba hitung push up", subtitle = "Latihan 5 kali, tidak membuka apa pun", icon = Icons.Filled.FitnessCenter, iconColor = c.green, chevron = true) {
+                    context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_PUSHUP, target = 5))
+                }
+            }
+
+            // v2.4: lapisan kedua di luar Notara (DNS pribadi), dengan tombol salin.
+            IosSection(
+                header = "Lapisan kedua (disarankan)",
+                footer = "Tempel di Pengaturan HP › Koneksi/Jaringan › DNS pribadi.",
+                info = "Itu layanan CleanBrowsing (bukan Notara): menyaring situs dewasa di semua aplikasi dan memaksa SafeSearch Google/YouTube, jadi gambar dewasa di hasil cari ikut tersaring."
+            ) {
+                IosRow(
+                    SuggestedPrivateDns,
+                    subtitle = "Ketuk untuk menyalin",
+                    icon = Icons.Filled.Dns, iconColor = c.blue, chevron = true
+                ) { copyText(context, SuggestedPrivateDns) }
+            }
         }
-        SectionDivider()
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.FitnessCenter, null, tint = c.orange, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(12.dp))
-            Text("Jumlah push up", fontSize = 17.sp, color = c.label, modifier = Modifier.weight(1f))
-            StepButton(Icons.Filled.Remove, enabled = !locked && target > 5) { GuardPrefs.setPushupTarget(context, target - 5) }
-            Text("$target", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label, modifier = Modifier.width(44.dp), textAlign = TextAlign.Center)
-            StepButton(Icons.Filled.Add, enabled = !locked) { GuardPrefs.setPushupTarget(context, target + 5) }
-        }
-        SectionDivider(56.dp)
-        IosRow(if (hasPin) "Ganti PIN kontrol" else "Atur PIN kontrol", icon = Icons.Filled.Key, iconColor = c.gray, chevron = true, enabled = !locked) {
-            pinFlow = true
-        }
-        SectionDivider(56.dp)
-        IosRow("Coba hitung push up", subtitle = "Latihan 5 kali, tidak membuka apa pun", icon = Icons.Filled.FitnessCenter, iconColor = c.green, chevron = true) {
-            context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_PUSHUP, target = 5))
-        }
-    }
-    // v2.4: lapisan kedua di luar Notara (DNS pribadi), dengan tombol salin.
-    IosSection(
-        header = "Lapisan kedua (disarankan)",
-        footer = "Pengaturan HP › Koneksi/Jaringan › DNS pribadi › isi nama host di atas. Itu layanan CleanBrowsing (bukan Notara): menyaring situs dewasa di semua aplikasi dan memaksa SafeSearch Google/YouTube, jadi gambar dewasa di hasil cari ikut tersaring."
-    ) {
-        IosRow(
-            SuggestedPrivateDns,
-            subtitle = "Salin nama host DNS pribadi",
-            icon = Icons.Filled.Dns, iconColor = c.blue, chevron = true
-        ) { copyText(context, SuggestedPrivateDns) }
     }
 
     if (editList != 0) {

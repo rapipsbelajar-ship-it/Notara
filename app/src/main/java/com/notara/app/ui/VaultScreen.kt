@@ -288,7 +288,7 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
         )
         val notes = notesOrNull
         if (notes != null && notes.isEmpty()) {
-            EmptyState(Icons.Filled.Lock, "Brankas kosong", "Ketuk + untuk menulis catatan rahasia pertama.")
+            EmptyState("Brankas kosong", "Ketuk + untuk menulis catatan rahasia pertama.")
         }
         LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 32.dp)) {
             val list = notes.orEmpty()

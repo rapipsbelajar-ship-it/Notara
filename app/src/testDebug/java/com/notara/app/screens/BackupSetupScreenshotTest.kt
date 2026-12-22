@@ -21,20 +21,24 @@ class BackupSetupScreenshotTest : ScreenshotTest() {
 
     override fun extra(activity: MainActivity, vm: AppViewModel, shot: (String) -> Unit) {
         // Geser ke atas berkali-kali: isi terakhir harus lepas dari menu bawah.
-        val view = activity.window.decorView
-        repeat(6) {
-            val t = android.os.SystemClock.uptimeMillis()
-            fun touch(action: Int, y: Float, dt: Long) {
-                val e = android.view.MotionEvent.obtain(t, t + dt, action, view.width / 2f, y, 0)
-                view.dispatchTouchEvent(e)
-                e.recycle()
-            }
-            touch(android.view.MotionEvent.ACTION_DOWN, view.height * 0.7f, 0)
-            for (k in 1..10) touch(android.view.MotionEvent.ACTION_MOVE, view.height * (0.7f - 0.05f * k), k * 16L)
-            touch(android.view.MotionEvent.ACTION_UP, view.height * 0.2f, 176)
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(600))
-        }
+        scrollUp(activity, 6)
         shot("v26-hari-ini-bawah")
+        // v2.7: isi yang tergulir tidak boleh tembus di belakang judul atas & menu bawah.
+        listOf(
+            "catatan" to MainActivity.SCREEN_NOTES, "pengingat" to MainActivity.SCREEN_REMINDERS,
+            "keuangan" to MainActivity.SCREEN_FINANCE
+        ).forEach { (name, tab) ->
+            openTab(tab)
+            scrollUp(activity, 1, 0.22f)
+            shot("v27-gulir-$name")
+        }
+        // Tombol + bawah dimatikan: Catat harus muncul di kartu saldo.
+        com.notara.app.finance.FinanceUiPrefs.setCenterAdd(app, false)
+        openTab(MainActivity.SCREEN_TODAY)
+        openTab(MainActivity.SCREEN_FINANCE)
+        shot("v27-keuangan-tanpa-plus")
+        org.junit.Assert.assertEquals("tombol Catat", 1, tap(activity, "Catat").coerceAtMost(1))
+        com.notara.app.finance.FinanceUiPrefs.setCenterAdd(app, true)
         activity.setContent {
             NotaraTheme(themeMode = ThemeMode.DARK, accentIndex = 0) {
                 Column(Modifier.fillMaxSize().background(Ios.colors.groupedBackground)) {

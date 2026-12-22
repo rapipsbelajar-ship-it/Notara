@@ -299,7 +299,8 @@ internal fun BalanceHeroCard(
     isCurrentMonth: Boolean,
     hidden: Boolean,
     onToggleHidden: () -> Unit,
-    onRecord: () -> Unit,
+    /** v2.7: null bila + di menu bawah menyala (tombol tambah cukup satu). */
+    onRecord: (() -> Unit)?,
     onTransfer: () -> Unit
 ) {
     val c = Ios.colors
@@ -361,7 +362,7 @@ internal fun BalanceHeroCard(
         }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillAction("Catat", Icons.Filled.Add, primary = true, modifier = Modifier.weight(1f), onClick = onRecord)
+            if (onRecord != null) PillAction("Catat", Icons.Filled.Add, primary = true, modifier = Modifier.weight(1f), onClick = onRecord)
             PillAction("Transfer", Icons.Filled.SwapHoriz, primary = false, modifier = Modifier.weight(1f), onClick = onTransfer)
         }
     }

@@ -56,7 +56,7 @@ data class NotaraColors(
     val purple: Color,
     val pink: Color,
     val gray: Color,
-    /** Latar bar atas/bawah yang tembus pandang (tanpa blur). */
+    /** Latar bar atas/bawah (v2.7: padat, tulisan di belakangnya tidak terlihat). */
     val bar: Color
 )
 
@@ -64,65 +64,67 @@ data class NotaraColors(
 data class AccentChoice(val name: String, val light: Color, val dark: Color)
 
 val AccentChoices = listOf(
-    AccentChoice("Biru", Color(0xFF007AFF), Color(0xFF0A84FF)),
-    AccentChoice("Indigo", Color(0xFF5856D6), Color(0xFF5E5CE6)),
-    AccentChoice("Ungu", Color(0xFFAF52DE), Color(0xFFBF5AF2)),
-    AccentChoice("Merah muda", Color(0xFFFF2D55), Color(0xFFFF375F)),
-    AccentChoice("Oranye", Color(0xFFFF9500), Color(0xFFFF9F0A)),
-    AccentChoice("Hijau", Color(0xFF34C759), Color(0xFF30D158)),
-    AccentChoice("Toska", Color(0xFF30B0C7), Color(0xFF40C8E0))
+    AccentChoice("Biru", Color(0xFF2A6FD6), Color(0xFF3D86E8)),
+    AccentChoice("Indigo", Color(0xFF5457C4), Color(0xFF6C6FDB)),
+    AccentChoice("Ungu", Color(0xFF9549BE), Color(0xFFA866D0)),
+    AccentChoice("Merah muda", Color(0xFFD33F6B), Color(0xFFE0567F)),
+    AccentChoice("Oranye", Color(0xFFD97A1C), Color(0xFFE8943A)),
+    AccentChoice("Hijau", Color(0xFF2B9A52), Color(0xFF3FB267)),
+    AccentChoice("Toska", Color(0xFF1F9191), Color(0xFF35A9A6))
 )
 
+// v2.7: abu-abunya condong hijau daun dan warna fitur memakai pigmen tanaman Notara. Bar
+// atas sekarang padat: isi yang digulir di belakang judul tidak lagi tembus.
 private fun lightPalette(accent: Color) = NotaraColors(
     dark = false,
-    groupedBackground = Color(0xFFF2F2F7),
+    groupedBackground = Color(0xFFEEF3EE),
     cell = Color(0xFFFFFFFF),
     elevated = Color(0xFFFFFFFF),
-    background = Color(0xFFFFFFFF),
-    separator = Color(0xFFC6C6C8),
-    label = Color(0xFF000000),
-    secondaryLabel = Color(0x993C3C43),
-    tertiaryLabel = Color(0x4D3C3C43),
-    fill = Color(0x1F767680),
+    background = Color(0xFFFAFCFA),
+    separator = Color(0xFFD2DAD3),
+    label = Color(0xFF16201A),
+    secondaryLabel = Color(0xFF5C6A61),
+    tertiaryLabel = Color(0xFF9BA79F),
+    fill = Color(0x1F5F7867),
     accent = accent,
-    red = Color(0xFFFF3B30),
-    orange = Color(0xFFFF9500),
-    yellow = Color(0xFFFFCC00),
-    green = Color(0xFF34C759),
-    teal = Color(0xFF30B0C7),
-    blue = Color(0xFF007AFF),
-    indigo = Color(0xFF5856D6),
-    purple = Color(0xFFAF52DE),
-    pink = Color(0xFFFF2D55),
-    gray = Color(0xFF8E8E93),
-    bar = Color(0xF2F9F9F9)
+    red = Color(0xFFD94335),
+    orange = Color(0xFFD97A1C),
+    yellow = Color(0xFFD9A514),
+    green = Color(0xFF2B9A52),
+    teal = Color(0xFF1F9191),
+    blue = Color(0xFF2A6FD6),
+    indigo = Color(0xFF5457C4),
+    purple = Color(0xFF9549BE),
+    pink = Color(0xFFD33F6B),
+    gray = Color(0xFF7F8A83),
+    bar = Color(0xFFF7FAF7)
 )
 
 // v1.7: gelap ala referensi: latar hitam kebiruan yang lembut (bukan hitam
 // pekat), kartu abu gelap membulat, garis pemisah lebih samar.
 private fun darkPalette(accent: Color) = NotaraColors(
     dark = true,
-    groupedBackground = Color(0xFF0C0D10),
-    cell = Color(0xFF17181C),
-    elevated = Color(0xFF222328),
-    background = Color(0xFF0C0D10),
-    separator = Color(0xFF2A2B31),
-    label = Color(0xFFFFFFFF),
-    secondaryLabel = Color(0x99EBEBF5),
-    tertiaryLabel = Color(0x4DEBEBF5),
-    fill = Color(0x3D767680),
+    groupedBackground = Color(0xFF0B100D),
+    cell = Color(0xFF151C18),
+    elevated = Color(0xFF1F2823),
+    background = Color(0xFF0B100D),
+    separator = Color(0xFF29332D),
+    label = Color(0xFFF3F7F3),
+    secondaryLabel = Color(0xFF9FABA3),
+    tertiaryLabel = Color(0xFF66726A),
+    fill = Color(0x3D6F8577),
     accent = accent,
-    red = Color(0xFFFF453A),
-    orange = Color(0xFFFF9F0A),
-    yellow = Color(0xFFFFD60A),
-    green = Color(0xFF30D158),
-    teal = Color(0xFF40C8E0),
-    blue = Color(0xFF0A84FF),
-    indigo = Color(0xFF5E5CE6),
-    purple = Color(0xFFBF5AF2),
-    pink = Color(0xFFFF375F),
-    gray = Color(0xFF8E8E93),
-    bar = Color(0xEB101114)
+    red = Color(0xFFEF5B4C),
+    orange = Color(0xFFE8943A),
+    yellow = Color(0xFFE9C046),
+    green = Color(0xFF3FB267),
+    teal = Color(0xFF35A9A6),
+    blue = Color(0xFF3D86E8),
+    indigo = Color(0xFF6C6FDB),
+    purple = Color(0xFFA866D0),
+    pink = Color(0xFFE0567F),
+    gray = Color(0xFF85918A),
+    bar = Color(0xFF101612)
 )
 
 val LocalNotaraColors = staticCompositionLocalOf { darkPalette(AccentChoices[0].dark) }
@@ -218,9 +220,9 @@ fun NotaraTheme(
                 tertiary = palette.orange,
                 background = palette.groupedBackground, onBackground = palette.label,
                 surface = palette.cell, onSurface = palette.label,
-                surfaceVariant = Color(0xFFE5E5EA), onSurfaceVariant = palette.secondaryLabel,
+                surfaceVariant = Color(0xFFE1E9E2), onSurfaceVariant = palette.secondaryLabel,
                 surfaceContainer = palette.cell, surfaceContainerHigh = palette.cell,
-                surfaceContainerLow = palette.cell, surfaceContainerHighest = Color(0xFFE5E5EA),
+                surfaceContainerLow = palette.cell, surfaceContainerHighest = Color(0xFFE1E9E2),
                 surfaceContainerLowest = palette.groupedBackground,
                 outline = palette.separator, outlineVariant = palette.separator,
                 error = palette.red, onError = Color.White

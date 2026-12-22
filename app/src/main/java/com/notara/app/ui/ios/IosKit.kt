@@ -11,9 +11,11 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,6 +63,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -77,6 +80,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,7 +113,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notara.app.ui.Ios
+import com.notara.app.ui.LeafShape
+import com.notara.app.ui.LocalSectionPlant
+import com.notara.app.ui.PlantCanvas
 import com.notara.app.ui.entrance
+import com.notara.app.ui.headerHills
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -359,6 +367,8 @@ fun LargeTitleScreen(
     onTitleLongClick: (() -> Unit)? = null,
     /** v2.3: judul besar berupa beberapa pilihan (mis. Pengingat · Kalender di tab Jadwal). */
     titleTabs: TitleTabs? = null,
+    /** v2.7: tanaman bagian ini di samping judul besar ([com.notara.app.ui.SectionPlant]). */
+    plant: Int? = null,
     content: LazyListScope.() -> Unit
 ) {
     val c = Ios.colors
@@ -374,7 +384,12 @@ fun LargeTitleScreen(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     // v2.5: isi layar masuk bergiliran (kartu & baris naik pelan) tiap layar dibuka.
+    // Tanaman disembunyikan bila huruf besar atau layar sempit, supaya tidak menabrak judul.
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val showPlant = plant != null && config.fontScale <= 1.15f && config.screenWidthDp >= 340
+    val plantSize = if (titleTabs != null) 62.dp else 78.dp
     com.notara.app.ui.EntranceScope {
+    CompositionLocalProvider(LocalSectionPlant provides (plant ?: LocalSectionPlant.current)) {
     Box(modifier.fillMaxSize().background(background)) {
         LazyColumn(
             state = listState,
@@ -382,7 +397,25 @@ fun LargeTitleScreen(
             contentPadding = PaddingValues(top = statusTop + 44.dp, bottom = bottomPadding + 24.dp)
         ) {
             item(key = "__large_title") {
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp)) {
+                Box(Modifier.fillMaxWidth().then(if (plant != null) Modifier.headerHills() else Modifier)) {
+                if (showPlant) PlantCanvas(
+                    species = plant ?: 0, growth = 0.92f, stage = 6, wilt = 0, animated = false,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 14.dp, bottom = 4.dp)
+                        .size(plantSize)
+                        // Memudar begitu mulai digulir, sebelum menyentuh tombol di bar atas.
+                        .graphicsLayer {
+                            alpha = if (listState.firstVisibleItemIndex > 0) 0f
+                            else (1f - listState.firstVisibleItemScrollOffset / (thresholdPx * 0.6f)).coerceIn(0f, 1f)
+                        }
+                )
+                Column(
+                    Modifier.padding(
+                        start = 16.dp, top = 2.dp, bottom = if (plant != null) 14.dp else 8.dp,
+                        end = if (showPlant && titleTabs == null) plantSize + 18.dp else 16.dp
+                    )
+                ) {
                     if (titleTabs != null) {
                         TitleTabsRow(titleTabs, Modifier.graphicsLayer { alpha = 1f - barAlpha * 0.9f })
                     } else Text(
@@ -406,6 +439,7 @@ fun LargeTitleScreen(
                             color = c.secondaryLabel
                         )
                     }
+                }
                 }
             }
             content()
@@ -449,6 +483,7 @@ fun LargeTitleScreen(
         }
     }
     }
+    }
 }
 
 /** v2.3: pilihan di judul besar (yang aktif tebal terang, lainnya redup). */
@@ -458,13 +493,14 @@ class TitleTabs(val labels: List<String>, val selected: Int, val onSelect: (Int)
 private fun TitleTabsRow(tabs: TitleTabs, modifier: Modifier = Modifier) {
     val c = Ios.colors
     val haptics = rememberHaptics()
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Bottom) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Bottom) {
         tabs.labels.forEachIndexed { i, label ->
             val isSel = i == tabs.selected
             val color by animateColorAsState(if (isSel) c.label else c.tertiaryLabel, label = "titleTab")
             Text(
                 label,
-                style = MaterialTheme.typography.displaySmall,
+                // v2.7: sedikit lebih kecil, supaya dua judul dan tanamannya muat sebaris.
+                style = MaterialTheme.typography.headlineLarge,
                 color = color,
                 maxLines = 1,
                 modifier = Modifier
@@ -544,10 +580,16 @@ fun IosSection(
     modifier: Modifier = Modifier,
     header: String? = null,
     footer: String? = null,
+    /** v2.7: penjelasan panjang, terlipat sampai tombol (i) di judul kelompok diketuk (butuh [header]). */
+    info: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    var infoOpen by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
-        if (header != null) SectionHeader(header) else Spacer(Modifier.height(20.dp))
+        if (header != null) SectionHeader(
+            header,
+            trailing = if (info == null) null else ({ InfoToggle(header, infoOpen) { infoOpen = !infoOpen } })
+        ) else Spacer(Modifier.height(20.dp))
         Column(
             Modifier
                 .entrance()
@@ -558,7 +600,27 @@ fun IosSection(
             content = content
         )
         if (footer != null) SectionFooter(footer)
+        if (info != null) AnimatedVisibility(
+            visible = infoOpen,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) { SectionFooter(info) }
     }
+}
+
+@Composable
+private fun InfoToggle(header: String, open: Boolean, onClick: () -> Unit) {
+    val c = Ios.colors
+    Icon(
+        Icons.Outlined.Info,
+        contentDescription = if (open) "Tutup penjelasan $header" else "Penjelasan $header",
+        tint = if (open) c.accent else c.secondaryLabel,
+        modifier = Modifier
+            .clip(CircleShape)
+            .bounceClick(pressedScale = 0.85f, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 2.dp)
+            .size(20.dp)
+    )
 }
 
 /**
@@ -598,17 +660,17 @@ fun SectionDivider(startInset: Dp = 16.dp) {
     Hairline(startInset = startInset)
 }
 
-/** Kotak ikon berwarna 29dp ala daftar Pengaturan iOS. */
+/** v2.7: ikon baris di atas daun berwarna lembut (dulu kotak padat ala Pengaturan iPhone). */
 @Composable
-fun IconSquare(icon: ImageVector, color: Color, modifier: Modifier = Modifier, size: Dp = 29.dp) {
+fun IconSquare(icon: ImageVector, color: Color, modifier: Modifier = Modifier, size: Dp = 32.dp) {
     Box(
         modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.24f))
-            .background(color),
+            .clip(LeafShape)
+            .background(color.copy(alpha = if (Ios.colors.dark) 0.22f else 0.16f)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.62f))
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(size * 0.6f))
     }
 }
 
@@ -640,7 +702,7 @@ fun IosRow(
     ) {
         if (icon != null) {
             IconSquare(icon, iconColor)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 17.sp, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -741,7 +803,7 @@ fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boo
 }
 
 private fun Color.compositeOverFill(c: com.notara.app.ui.NotaraColors): Color =
-    if (c.dark) Color(0xFF39393D) else Color(0xFFE9E9EA)
+    if (c.dark) Color(0xFF354039) else Color(0xFFDDE5DE)
 
 // ---------------------------------------------------- Segmented control
 
@@ -775,7 +837,7 @@ fun IosSegmented(
                 .fillMaxHeight()
                 .shadow(2.dp, RoundedCornerShape(7.dp))
                 .clip(RoundedCornerShape(7.dp))
-                .background(if (c.dark) Color(0xFF636366) else Color.White)
+                .background(if (c.dark) Color(0xFF4B5850) else Color.White)
         )
         Row(Modifier.fillMaxSize()) {
             options.forEachIndexed { i, label ->
@@ -1138,27 +1200,24 @@ fun IosAlert(
     )
 }
 
-/** Kartu kosong (ikon besar abu + teks) untuk daftar tanpa isi. */
+/** Daftar tanpa isi. v2.7: tunas tanaman bagian itu, menunggu diisi (dulu ikon abu-abu). */
 @Composable
-fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modifier = Modifier) {
+fun EmptyState(title: String, message: String, modifier: Modifier = Modifier) {
     val c = Ios.colors
     Column(
         modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // v2.5: ikon muncul memantul lalu melayang pelan.
         val appear = rememberAppear()
-        val float by com.notara.app.ui.rememberPulse(2600)
-        Icon(
-            icon, contentDescription = null, tint = c.tertiaryLabel,
+        PlantCanvas(
+            species = LocalSectionPlant.current, growth = 0.16f, stage = 3, wilt = 0, animated = false,
             modifier = Modifier
-                .size(56.dp)
+                .size(112.dp)
                 .graphicsLayer {
                     val a = appear()
                     scaleX = 0.6f + 0.4f * a
                     scaleY = 0.6f + 0.4f * a
                     alpha = a.coerceIn(0f, 1f)
-                    translationY = -float * 6.dp.toPx()
                 }
         )
         Spacer(Modifier.height(12.dp))

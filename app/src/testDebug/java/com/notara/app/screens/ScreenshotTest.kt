@@ -2,6 +2,8 @@ package com.notara.app.screens
 
 import android.content.Intent
 import android.os.Looper
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.room.Room
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.notara.app.MainActivity
@@ -88,6 +90,10 @@ open class ScreenshotTest {
             val p = prefix + if (dark) "" else "terang-"
             shots.forEach { (name, tab) -> shot(p + name, tab) }
         }
+        openTab = { tab ->
+            controller.newIntent(Intent(app, MainActivity::class.java).putExtra(FinanceNotifications.EXTRA_OPEN_TAB, tab))
+            settle()
+        }
         extra(activity, appVm) { name ->
             settle()
             runCatching { activity.window.decorView.captureRoboImage("build/screens/$name.png") }.onFailure { println("GAGAL gambar $name: $it") }
@@ -97,6 +103,46 @@ open class ScreenshotTest {
 
     /** v2.6: gambar tambahan setelah semua layar (kelas turunan). */
     protected open fun extra(activity: MainActivity, vm: com.notara.app.ui.AppViewModel, shot: (String) -> Unit) = Unit
+
+    /** v2.7: buka layar lain dari [extra]. */
+    protected lateinit var openTab: (Int) -> Unit
+
+    /** v2.7: geser isi layar ke atas [times] kali. */
+    protected fun scrollUp(activity: MainActivity, times: Int, distance: Float = 0.5f) {
+        val view = activity.window.decorView
+        repeat(times) {
+            val t = android.os.SystemClock.uptimeMillis()
+            fun touch(action: Int, y: Float, dt: Long) {
+                val e = android.view.MotionEvent.obtain(t, t + dt, action, view.width / 2f, y, 0)
+                view.dispatchTouchEvent(e)
+                e.recycle()
+            }
+            touch(android.view.MotionEvent.ACTION_DOWN, view.height * 0.7f, 0)
+            for (k in 1..10) touch(android.view.MotionEvent.ACTION_MOVE, view.height * (0.7f - distance / 10 * k), k * 16L)
+            touch(android.view.MotionEvent.ACTION_UP, view.height * (0.7f - distance), 176)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+        }
+    }
+
+    /** v2.7: ketuk semua komponen yang teks/deskripsinya diawali [label]; hasilnya jumlah yang diketuk. */
+    protected fun tap(activity: MainActivity, label: String): Int {
+        val roots = mutableListOf<androidx.compose.ui.node.RootForTest>()
+        fun walk(v: android.view.View) {
+            if (v is androidx.compose.ui.node.RootForTest) roots += v
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(activity.window.decorView)
+        val props = androidx.compose.ui.semantics.SemanticsProperties
+        val nodes = roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }.filter { n ->
+            val texts = n.config.getOrNull(props.Text).orEmpty().map { it.text } + n.config.getOrNull(props.ContentDescription).orEmpty()
+            texts.any { it.startsWith(label) }
+        }
+        var tapped = 0
+        nodes.forEach { n -> if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke() == true) tapped++ }
+        settle()
+        println("KETUK '$label': $tapped")
+        return tapped
+    }
 
     private fun settle(rounds: Int = 30) {
         repeat(rounds) {

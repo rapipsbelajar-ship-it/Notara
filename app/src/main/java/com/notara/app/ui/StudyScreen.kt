@@ -103,6 +103,7 @@ fun StudyScreen(vm: StudyViewModel, bottomPadding: Dp, onClose: () -> Unit) {
     BackHandler { onClose() }
     LargeTitleScreen(
         title = "Belajar",
+        plant = SectionPlant.SCHEDULE,
         subtitle = listOf("Timer fokus", "Jadwal pelajaran", "Tugas")[section.coerceIn(0, 2)],
         modifier = Modifier.imePadding(),
         bottomPadding = bottomPadding + 24.dp,

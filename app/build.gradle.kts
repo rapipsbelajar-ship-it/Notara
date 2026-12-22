@@ -16,8 +16,8 @@ android {
         applicationId = "com.notara.app"   // JANGAN diganti (update menimpa butuh nama sama)
         minSdk = 24          // minimal SDK 24 (Android 7.0)
         targetSdk = 34       // target SDK 34 (Android 14)
-        versionCode = 20
-        versionName = "2.6"
+        versionCode = 21
+        versionName = "2.7"
         // v1.8: hanya arsitektur HP Android (ARM). Library native SQLCipher dan
         // pembaca teks struk untuk emulator x86 tidak ikut, agar APK tidak membengkak.
         ndk {

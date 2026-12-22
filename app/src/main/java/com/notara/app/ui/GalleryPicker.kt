@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -123,7 +122,6 @@ fun DeviceGalleryDialog(
                         modifier = Modifier.align(Alignment.Center)
                     )
                     list.isEmpty() -> EmptyState(
-                        Icons.Filled.PhotoLibrary,
                         "Tidak ada foto",
                         "Notara tidak menemukan foto di penyimpanan HP. Coba pemilih foto sistem di bawah.",
                         Modifier.align(Alignment.Center)

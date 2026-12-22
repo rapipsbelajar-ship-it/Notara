@@ -149,6 +149,7 @@ fun RemindersScreen(
 
     LargeTitleScreen(
         title = "Pengingat",
+        plant = SectionPlant.SCHEDULE,
         titleTabs = titleTabs,
         subtitle = if (active.isEmpty()) "Semua beres" else "${active.size} aktif",
         bottomPadding = bottomPadding + 56.dp,
@@ -203,7 +204,6 @@ fun RemindersScreen(
         if (remindersOrNull != null && shown.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
-                    Icons.Filled.Notifications,
                     if (list == SmartList.DONE) "Belum ada yang selesai" else "Tidak ada pengingat",
                     "Ketuk + untuk membuat pengingat. Notifikasi berbunyi walau aplikasi ditutup."
                 )

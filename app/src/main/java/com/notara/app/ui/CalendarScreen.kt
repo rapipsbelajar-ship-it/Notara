@@ -227,6 +227,7 @@ fun CalendarScreen(
 
     LargeTitleScreen(
         title = "Kalender",
+        plant = SectionPlant.SCHEDULE,
         titleTabs = titleTabs,
         subtitle = Fmt.capitalized(Fmt.fullDate(selectedDay)),
         listState = listState,
@@ -362,7 +363,6 @@ fun CalendarScreen(
                 if (upcoming.isEmpty()) {
                     item(key = "list-empty") {
                         EmptyState(
-                            Icons.Filled.EventAvailable,
                             "Kosong 60 hari ke depan",
                             "Ketuk + untuk menjadwalkan acara. Pengingat juga tampil di sini."
                         )

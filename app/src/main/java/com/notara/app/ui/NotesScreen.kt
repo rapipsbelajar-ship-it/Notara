@@ -32,7 +32,6 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
@@ -123,6 +122,7 @@ fun NotesScreen(
 
     LargeTitleScreen(
         title = "Catatan",
+        plant = SectionPlant.NOTES,
         subtitle = "${Fmt.greeting()} · $count catatan",
         bottomPadding = bottomPadding,
         onTitleLongClick = onOpenVault,
@@ -188,13 +188,12 @@ fun NotesScreen(
             list == null -> Unit
             notes.isEmpty() -> item(key = "empty") {
                 EmptyState(
-                    Icons.Filled.NoteAlt,
                     "Belum ada catatan",
                     "Ketuk ikon pena di kanan atas untuk menulis catatan pertama."
                 )
             }
             list.isEmpty() -> item(key = "no-result") {
-                EmptyState(Icons.Filled.NoteAlt, "Tidak ada hasil", "Coba kata kunci atau filter lain.")
+                EmptyState("Tidak ada hasil", "Coba kata kunci atau filter lain.")
             }
             else -> {
                 val groups: List<Pair<String, List<Note>>> = if (browsing) {

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -164,13 +163,11 @@ fun GlobalSearchScreen(
         Box(Modifier.weight(1f).fillMaxWidth().imePadding()) {
             when {
                 query.isBlank() -> EmptyState(
-                    Icons.Filled.Search,
                     "Cari di semua data",
                     "Catatan, pengingat, acara kalender, dan transaksi. Nominal bisa dicari, mis. 25000.",
                     Modifier.align(Alignment.Center)
                 )
                 results.isEmpty -> EmptyState(
-                    Icons.Filled.SearchOff,
                     "Tidak ditemukan",
                     "Coba kata lain atau lebih sedikit kata.",
                     Modifier.align(Alignment.Center)

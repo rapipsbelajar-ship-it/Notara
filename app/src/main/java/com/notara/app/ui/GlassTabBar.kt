@@ -109,7 +109,7 @@ private val FollowSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 1400f
  *
  * [backdrop] = isi layar yang direkam ke GraphicsLayer. Bila tidak null
  * (Android 12+ dan efek kaca menyala), latar bar dan lensa memakai blur
- * asli dari isi di belakangnya. Bila null, bar memakai warna tembus pandang
+ * asli dari isi di belakangnya. Bila null, bar memakai warna padat
  * biasa (aman untuk HP lama / GPU lemah).
  */
 @Composable
@@ -152,8 +152,8 @@ fun GlassTabBar(
     }
 
     val dark = c.dark
-    val glassTint = if (dark) Color(0x991A1B20) else Color(0x99F6F6F9)
-    val solidTint = if (dark) Color(0xF01A1B1F) else Color(0xF5F7F7FA)
+    val glassTint = if (dark) Color(0xB3161D19) else Color(0xB3F5F9F5)
+    val solidTint = if (dark) Color(0xFF18201B) else Color(0xFFF7FAF7)
     val restPill = if (dark) Color(0x24FFFFFF) else Color(0x14000000)
     val rimTop = if (dark) Color(0x47FFFFFF) else Color(0xB3FFFFFF)
     val rimBottom = if (dark) Color(0x12FFFFFF) else Color(0x1F000000)
@@ -423,7 +423,7 @@ fun GlassTabBar(
                         stretch = stretch.value,
                         blurred = if (backdrop != null) blurLayer else null,
                         rowLayer = rowLayer,
-                        fill = if (dark) Color(0xFF1E1F24) else Color(0xFFF4F4F7),
+                        fill = if (dark) Color(0xFF1C2520) else Color(0xFFF2F6F2),
                         tint = if (dark) Color(0x1FFFFFFF) else Color(0x33FFFFFF)
                     )
                 }
@@ -447,9 +447,10 @@ private fun CenterAddButton(modifier: Modifier, action: () -> Unit) {
         Box(
             Modifier
                 .size(46.dp)
-                .shadow(6.dp, CircleShape, clip = false, ambientColor = c.accent, spotColor = c.accent)
-                .clip(CircleShape)
-                .drawBehind { drawCircle(c.accent) },
+                // v2.7: berbentuk daun, sama dengan ikon barisnya.
+                .shadow(6.dp, LeafShape, clip = false, ambientColor = c.accent, spotColor = c.accent)
+                .clip(LeafShape)
+                .drawBehind { drawRect(c.accent) },
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))

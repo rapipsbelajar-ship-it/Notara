@@ -15,4 +15,15 @@ class TallScreenshotTest : ScreenshotTest() {
     )
     override val prefix = "panjang-"
     override val lightToo = false
+
+    /** v2.7: penjelasan & rincian yang dilipat tetap bisa dibuka. */
+    override fun extra(activity: MainActivity, vm: com.notara.app.ui.AppViewModel, shot: (String) -> Unit) {
+        openTab(MainActivity.SCREEN_GUARD)
+        org.junit.Assert.assertTrue(tap(activity, "Atur pemblokir") > 0)
+        org.junit.Assert.assertTrue(tap(activity, "Penjelasan") > 0)
+        shot("panjang-09-jaga-diri-terbuka")
+        openTab(MainActivity.SCREEN_SETTINGS)
+        org.junit.Assert.assertTrue(tap(activity, "Penjelasan") > 0)
+        shot("panjang-10-pengaturan-terbuka")
+    }
 }

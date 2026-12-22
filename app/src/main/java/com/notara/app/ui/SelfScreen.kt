@@ -142,6 +142,7 @@ fun SelfScreen(
 
     LargeTitleScreen(
         title = "Diri",
+        plant = SectionPlant.SELF,
         modifier = Modifier.imePadding(),
         subtitle = when (section) { 0 -> "Jurnal & mood"; 1 -> "Kebiasaan harian"; else -> "Hari bersih & pemblokir" },
         bottomPadding = bottomPadding,
@@ -392,7 +393,6 @@ private fun HabitsSection(vm: SelfViewModel, todayKey: Int) {
             "Tambah kebiasaan",
             modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
         ) { creating = true }
-        SectionFooter("Centang setiap hari. Pengingat tidak berbunyi bila kebiasaan hari itu sudah dicentang.")
         if (archived.isNotEmpty()) {
             IosSection(header = "Diarsipkan") {
                 archived.forEachIndexed { i, h ->

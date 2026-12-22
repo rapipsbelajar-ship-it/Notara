@@ -259,12 +259,14 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
                 )
             }
             if (garden.started) {
-                StageTrack(plant.stage)
-                Spacer(Modifier.height(14.dp))
-                AnimatedBar(plant.progress, c.green, c.fill)
-                Spacer(Modifier.height(6.dp))
+                // v2.7: tahap dan poin jadi satu batang (dulu dua garis bertumpuk).
+                GrowthStem(
+                    plant.stage, plant.progress, PlantMath.Stages.size,
+                    "Tahap ${plant.stageName}, ${plant.stage + 1} dari ${PlantMath.Stages.size}"
+                )
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    "${formatPoints(plant.nextAt - plant.points)} poin lagi menuju ${plant.nextName}",
+                    "${formatPoints(plant.nextAt - plant.points)} poin lagi " + if (plant.stage + 1 < PlantMath.Stages.size) "menuju ${plant.nextName}" else plant.nextName,
                     fontSize = 13.sp, color = c.secondaryLabel
                 )
                 Spacer(Modifier.height(14.dp))
@@ -320,36 +322,6 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
                     }
                 }
             }
-        }
-    }
-}
-
-/** Tujuh titik tahap tumbuh: yang sudah dilewati terisi, tahap sekarang berdenyut. */
-@Composable
-private fun StageTrack(stage: Int) {
-    val c = Ios.colors
-    val pulse by rememberPulse(1600)
-    val n = PlantMath.Stages.size
-    val green = c.green
-    val fill = c.fill
-    Column(Modifier.fillMaxWidth()) {
-        Canvas(Modifier.fillMaxWidth().height(18.dp)) {
-            val r = size.height * 0.28f
-            val step = (size.width - r * 2) / (n - 1)
-            val y = size.height / 2
-            drawLine(fill, Offset(r, y), Offset(size.width - r, y), strokeWidth = r * 0.55f)
-            drawLine(green, Offset(r, y), Offset(r + step * stage, y), strokeWidth = r * 0.55f)
-            for (i in 0 until n) {
-                val x = r + step * i
-                val done = i <= stage
-                if (i == stage) drawCircle(green.copy(alpha = 0.25f * (1f - pulse)), r * (1.4f + 0.9f * pulse), Offset(x, y))
-                drawCircle(if (done) green else fill, if (i == stage) r * 1.15f else r * 0.8f, Offset(x, y))
-                if (done && i != stage) drawCircle(Color.White.copy(alpha = 0.85f), r * 0.28f, Offset(x, y))
-            }
-        }
-        Row(Modifier.fillMaxWidth()) {
-            Text("Biji", fontSize = 11.sp, color = c.tertiaryLabel, modifier = Modifier.weight(1f))
-            Text("Mekar penuh", fontSize = 11.sp, color = c.tertiaryLabel)
         }
     }
 }

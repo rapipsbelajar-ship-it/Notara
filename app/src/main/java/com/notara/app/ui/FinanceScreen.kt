@@ -29,8 +29,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
@@ -275,6 +273,8 @@ fun FinanceScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val uiVersion by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
     val hideAmounts = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.hideAmounts(context) }
+    // v2.7: satu tombol tambah saja. + di menu bawah, atau Catat di kartu saldo bila + dimatikan.
+    val centerAdd = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.centerAdd(context) }
     val onlineMode = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.onlineMode(context) }
     val rates = remember(uiVersion) { com.notara.app.finance.OnlineRates.snapshot(context) }
     val ratesError = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.ratesError(context) }
@@ -392,6 +392,7 @@ fun FinanceScreen(
     androidx.compose.runtime.CompositionLocalProvider(LocalHideAmounts provides hideAmounts) {
     LargeTitleScreen(
         title = "Keuangan",
+        plant = SectionPlant.FINANCE,
         subtitle = if (pending.isNotEmpty()) "${pending.size} transaksi perlu dicek" else "Saldo ${if (hideAmounts) "Rp $AmountMask" else Money.format(balance)}",
         bottomPadding = bottomPadding + 56.dp,
         trailing = {
@@ -401,7 +402,6 @@ fun FinanceScreen(
                 "Catat otomatis",
                 tint = if (autoLog && access) c.accent else c.gray
             ) { showAutoLog = true }
-            BarIconButton(Icons.Filled.AddCircle, "Transaksi baru") { creating = TxType.EXPENSE }
         }
     ) {
         if (onlineMode) {
@@ -446,7 +446,7 @@ fun FinanceScreen(
                     haptics.tick()
                     com.notara.app.finance.FinanceUiPrefs.setHideAmounts(context, !hideAmounts)
                 },
-                onRecord = { creating = TxType.EXPENSE },
+                onRecord = if (centerAdd) null else ({ creating = TxType.EXPENSE }),
                 onTransfer = { creating = TxType.TRANSFER }
             )
         }
@@ -595,9 +595,9 @@ fun FinanceScreen(
         if (txsOrNull != null && shownTx.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
-                    Icons.Filled.AccountBalanceWallet,
                     if (txs.isEmpty()) "Belum ada transaksi" else "Tidak ada transaksi bulan ini",
-                    "Ketuk + untuk mencatat pemasukan atau pengeluaran."
+                    if (centerAdd) "Ketuk + di menu bawah untuk mencatat pemasukan atau pengeluaran."
+                    else "Ketuk Catat di kartu saldo untuk mencatat pemasukan atau pengeluaran."
                 )
             }
         }

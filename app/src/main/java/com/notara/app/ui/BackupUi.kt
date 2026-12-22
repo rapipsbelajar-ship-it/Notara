@@ -75,19 +75,21 @@ fun AutoBackupSection(vm: AppViewModel, onPickFolder: () -> Unit) {
     LaunchedEffect(Unit) { vm.refreshBackupState() }
 
     val ready = state.treeUri != null && state.hasPassword
+    // v2.7: yang tampil cuma peringatan sandi dan hasil backup terakhir; cara kerjanya dilipat.
     val footer = buildString {
-        append("Backup berisi semua data termasuk foto, dikunci dengan kata sandi backup, dan disimpan di folder pilihanmu (HP, kartu SD, atau penyimpanan lain yang muncul di pemilih folder). ")
-        append("${AutoBackup.KEEP_FILES} file terbaru disimpan. Untuk memulihkan, pakai Import backup lalu masukkan kata sandinya. ")
         append("Kata sandi yang lupa tidak bisa dipulihkan.")
         if (state.lastAt > 0L) {
-            append("\n\nTerakhir: ")
+            append("\nTerakhir: ")
             append(Fmt.relativeDay(state.lastAt)).append(" ").append(Fmt.time(state.lastAt))
             append(if (state.lastOk) " · berhasil" else " · gagal")
             if (!state.lastOk && state.lastMessage != null) append(". ").append(state.lastMessage)
         }
     }
+    val info = "Backup berisi semua data termasuk foto, dikunci dengan kata sandi backup, dan disimpan di folder pilihanmu " +
+        "(HP, kartu SD, atau penyimpanan lain yang muncul di pemilih folder). ${AutoBackup.KEEP_FILES} file terbaru disimpan. " +
+        "Untuk memulihkan, pakai Import backup lalu masukkan kata sandinya."
 
-    IosSection(header = "Backup otomatis", footer = footer) {
+    IosSection(header = "Backup otomatis", footer = footer, info = info) {
         if (!ready || state.frequency == AutoBackup.Frequency.OFF) {
             IosRow(
                 title = "Nyalakan backup otomatis",
