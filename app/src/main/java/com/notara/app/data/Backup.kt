@@ -82,6 +82,8 @@ object Backup {
                     .put("createdAt", r.createdAt)
                     .apply { r.soundUri?.let { put("soundUri", it) } }
                     .apply { if (r.alarm) put("alarm", true) }
+                    // v2.6: titik awal pengulangan (tanggal 29-31).
+                    .apply { if (r.anchorAt > 0L) put("anchorAt", r.anchorAt) }
             )
         }
         root.put("reminders", remindersArray)
@@ -394,7 +396,8 @@ object Backup {
                 enabled = o.optBoolean("enabled", true),
                 createdAt = o.optLong("createdAt", now),
                 soundUri = if (o.isNull("soundUri")) null else o.optString("soundUri").ifEmpty { null },
-                alarm = o.optBoolean("alarm", false)
+                alarm = o.optBoolean("alarm", false),
+                anchorAt = o.optLong("anchorAt", 0L).coerceAtLeast(0L)
             )
         }
         val reminderIds = reminders.map { it.id }.toSet()

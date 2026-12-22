@@ -51,6 +51,7 @@ data class Note(
  * Satu pengingat.
  * - [triggerAt] waktu bunyi berikutnya (epoch millis).
  * - [repeat] nama [RepeatType].
+ * - [anchorAt] titik awal pengulangan, lihat [ReminderRepeat].
  * - [noteId] catatan terkait (opsional); kaitan dilepas bila catatan dihapus.
  * - [enabled] false = pengingat dimatikan / sudah selesai (tidak dijadwalkan).
  */
@@ -82,7 +83,14 @@ data class Reminder(
      * berulang sampai dimatikan atau ditunda). Kolom baru di schema Room versi 8.
      */
     @androidx.room.ColumnInfo(defaultValue = "0")
-    val alarm: Boolean = false
+    val alarm: Boolean = false,
+    /**
+     * v2.6: waktu yang dipilih pengguna sebagai awal pengulangan, supaya tanggal 29-31 tidak
+     * bergeser permanen di bulan pendek. 0 = pengingat sekali, atau baris dari versi lama
+     * (diisi saat bunyi/disimpan berikutnya). Kolom baru di schema Room versi 9.
+     */
+    @androidx.room.ColumnInfo(defaultValue = "0")
+    val anchorAt: Long = 0
 ) {
     val repeatType: RepeatType get() = RepeatType.fromName(repeat)
 }

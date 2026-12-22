@@ -4,13 +4,8 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -23,14 +18,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LongState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
@@ -41,6 +38,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -184,20 +184,59 @@ fun AnimatedBar(
     }
 }
 
+/**
+ * v2.6: jam untuk animasi berulang, paling banyak ~30 gambar per detik (dulu mengikuti layar,
+ * 60-120 per detik). Berhenti saat [active] false atau layar tidak di depan, lalu lanjut dari
+ * titik terakhir. Nilainya milidetik berjalan; baca saat menggambar agar tidak menyusun ulang.
+ */
+@Composable
+internal fun rememberFrameClock(active: Boolean = true): LongState {
+    val elapsed = remember { mutableLongStateOf(0L) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(active, owner) {
+        if (!active) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var last = withFrameMillis { it }
+            while (true) {
+                delay(FRAME_GAP_MS)
+                withFrameMillis { now ->
+                    elapsed.longValue += (now - last).coerceIn(0L, 100L)
+                    last = now
+                }
+            }
+        }
+    }
+    return elapsed
+}
+
+/** Jeda tidur antar gambar; gambar berikutnya di vsync sesudahnya (33 ms di layar 60 & 120 Hz). */
+private const val FRAME_GAP_MS = 25L
+
+/** Fase 0..1 berulang tiap [periodMs] dari jam [clock]. */
+internal fun loopPhase(clock: Long, periodMs: Int): Float = (clock % periodMs) / periodMs.toFloat()
+
+/** Denyut 0..1..0: naik selama [periodMs], lalu turun selama [periodMs]. */
+internal fun pulsePhase(clock: Long, periodMs: Int): Float {
+    val t = (clock % (periodMs * 2L)) / periodMs.toFloat()
+    return FastOutSlowInEasing.transform(if (t <= 1f) t else 2f - t)
+}
+
 /** v2.5: denyut pelan 0..1 berulang (ikon hidup). 0 bila animasi berulang mati. */
 @Composable
 fun rememberPulse(periodMs: Int = 2400): State<Float> {
-    if (!loopsOn()) return remember { mutableFloatStateOf(0f) }
-    val t = rememberInfiniteTransition(label = "pulse")
-    return t.animateFloat(0f, 1f, infiniteRepeatable(tween(periodMs, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulseV")
+    val clock = rememberFrameClock(loopsOn())
+    return remember(clock, periodMs) {
+        object : State<Float> { override val value: Float get() = pulsePhase(clock.longValue, periodMs) }
+    }
 }
 
 /** v2.5: fase 0..1 linear berulang (putaran, aliran). 0 bila animasi berulang mati. */
 @Composable
 fun rememberLoop(periodMs: Int): State<Float> {
-    if (!loopsOn()) return remember { mutableFloatStateOf(0f) }
-    val t = rememberInfiniteTransition(label = "loop")
-    return t.animateFloat(0f, 1f, infiniteRepeatable(tween(periodMs, easing = LinearEasing)), label = "loopV")
+    val clock = rememberFrameClock(loopsOn())
+    return remember(clock, periodMs) {
+        object : State<Float> { override val value: Float get() = loopPhase(clock.longValue, periodMs) }
+    }
 }
 
 /**

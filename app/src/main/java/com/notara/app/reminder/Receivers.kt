@@ -7,6 +7,7 @@ import com.notara.app.CrashReporter
 import com.notara.app.data.AppDatabase
 import com.notara.app.data.Reminder
 import com.notara.app.data.CalendarMath
+import com.notara.app.data.ReminderRepeat
 import com.notara.app.data.RepeatType
 import com.notara.app.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
@@ -121,12 +122,8 @@ class ReminderReceiver : BroadcastReceiver() {
                             dao.update(reminder.copy(enabled = false))
                         } else {
                             // Simpan waktu bunyi berikutnya, lalu jadwalkan.
-                            val next = ReminderScheduler.nextTriggerFrom(
-                                reminder,
-                                System.currentTimeMillis()
-                            )
-                            if (next != null) {
-                                val updated = reminder.copy(triggerAt = next)
+                            val updated = ReminderRepeat.advance(reminder, System.currentTimeMillis())
+                            if (updated != null) {
                                 dao.update(updated)
                                 ReminderScheduler.schedule(context, updated)
                             }

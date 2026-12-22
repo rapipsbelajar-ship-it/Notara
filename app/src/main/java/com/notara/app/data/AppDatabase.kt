@@ -25,6 +25,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
  * v2.0: versi 6 (jurnal, kebiasaan, catatan rahasia, rekaman suara) dengan migrasi 5 -> 6.
  * v2.1: versi 7 (pelajaran, jadwal, tugas, sesi fokus, hari bersih, suara pengingat) dengan migrasi 6 -> 7.
  * v2.4: versi 8 (mode alarm di pengingat) dengan migrasi 7 -> 8.
+ * v2.6: versi 9 (titik awal pengulangan pengingat) dengan migrasi 8 -> 9.
  */
 @Database(
     entities = [
@@ -37,7 +38,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         // v2.1
         Subject::class, ClassSlot::class, SchoolTask::class, FocusSession::class, CleanEvent::class, SelfText::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

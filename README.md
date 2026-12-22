@@ -799,3 +799,23 @@ lalu tiga fitur baru.
   ("1,15 jt bawaan"), keterangan Tanamanku muncul di dalam kartu.
 - Semua animasi berulang dan animasi masuk mati bila "Hapus animasi" / skala animasi 0 di HP.
 - Database, izin, dan format backup sama dengan 2.4.
+
+## Catatan versi 2.6
+
+Perbaikan saja, tanpa fitur baru.
+
+- Pengingat bulanan tanggal 29, 30, 31 (dan tahunan 29 Februari) tidak lagi bergeser permanen
+  setelah bulan pendek: bunyi di hari terakhir bulan itu, lalu kembali ke tanggal semula.
+  Tiap pengingat berulang menyimpan titik awalnya (kolom `anchorAt`, database versi 9, migrasi
+  8 -> 9; ikut di backup). Tunda dan nyalakan-lagi juga tidak menggeser jadwal berikutnya.
+  Pengingat yang sudah telanjur bergeser di versi lama tidak ditebak; tanggalnya perlu diatur
+  ulang sekali (kecuali pengingat setoran tabungan, tanggal aslinya diambil dari targetnya).
+- Backup: Hari ini mengajak menyiapkan backup sampai benar-benar jalan (atau saat gagal), dengan
+  panduan satu lembar: folder, kata sandi buatan sendiri, jadwal, lalu backup pertama langsung
+  dibuat. "Nanti" menyembunyikan ajakan 3 hari.
+- Tanaman lebih hemat: gerak maksimal ~30 gambar per detik, berhenti saat tergulir keluar layar
+  atau Notara tidak di depan, langit dan pot tidak digambar ulang, bentuk daun dan kelopak dipakai ulang.
+- Hari ini lebih tenang: chip ringkasan jadi angka di judul bagian, kebiasaan satu baris, daftar
+  panjang dan acara yang sudah selesai dilipat, mood yang sudah dipilih satu baris, tagihan
+  menyatu dengan keuangan, ikon sapaan diam. Isi memudar di belakang menu bawah.
+- versionCode 20, versionName 2.6. Izin sama dengan 2.5.

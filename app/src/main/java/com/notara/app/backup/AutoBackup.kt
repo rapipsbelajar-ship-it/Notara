@@ -52,6 +52,7 @@ object AutoBackup {
     private const val KEY_LAST_AT = "last_at"
     private const val KEY_LAST_OK = "last_ok"
     private const val KEY_LAST_MSG = "last_message"
+    private const val KEY_SNOOZE = "prompt_snoozed_until"
     private const val WORK_NAME = "notara-auto-backup"
     const val FILE_PREFIX = "Notara-backup-"
     const val KEEP_FILES = 10
@@ -65,7 +66,9 @@ object AutoBackup {
         val hasPassword: Boolean,
         val lastAt: Long,
         val lastOk: Boolean,
-        val lastMessage: String?
+        val lastMessage: String?,
+        /** v2.6: ajakan di Hari ini disembunyikan sampai waktu ini. */
+        val snoozedUntil: Long = 0L
     )
 
     private fun prefs(context: Context) =
@@ -81,7 +84,8 @@ object AutoBackup {
             hasPassword = p.contains(KEY_SALT) && LocalKeys.backupKey(context) != null,
             lastAt = p.getLong(KEY_LAST_AT, 0L),
             lastOk = p.getBoolean(KEY_LAST_OK, true),
-            lastMessage = p.getString(KEY_LAST_MSG, null)
+            lastMessage = p.getString(KEY_LAST_MSG, null),
+            snoozedUntil = p.getLong(KEY_SNOOZE, 0L)
         )
     }
 
@@ -121,10 +125,17 @@ object AutoBackup {
         reschedule(context)
     }
 
+    /** v2.6: tombol "Nanti" di ajakan backup. */
+    fun snoozePrompt(context: Context, until: Long) {
+        prefs(context).edit().putLong(KEY_SNOOZE, until).apply()
+    }
+
     /** Matikan backup otomatis dan lupakan folder & kata sandinya. */
     fun reset(context: Context) {
         val tree = prefs(context).getString(KEY_TREE, null)
-        prefs(context).edit().clear().apply()
+        prefs(context).edit().clear()
+            .putLong(KEY_SNOOZE, System.currentTimeMillis() + BackupPrompt.SNOOZE_TURNED_OFF)
+            .apply()
         LocalKeys.clearBackupKey(context)
         tree?.let { t ->
             runCatching {

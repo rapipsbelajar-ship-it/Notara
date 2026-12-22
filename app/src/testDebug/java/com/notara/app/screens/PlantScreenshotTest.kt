@@ -23,6 +23,7 @@ import com.notara.app.data.Preferences
 import com.notara.app.guard.GuardActivity
 import com.notara.app.reminder.AlarmActivity
 import com.notara.app.ui.PlantCanvas
+import com.notara.app.ui.drawPlantLayer
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -92,6 +93,9 @@ class PlantScreenshotTest {
         settle()
         runCatching { main.get().window.decorView.captureRoboImage("build/screens/24-pemandangan.png") }.onFailure { println("GAGAL pemandangan: $it") }
 
+        // v2.6: gerakan berikutnya memakai ulang bentuk yang sudah dibuat (hemat baterai).
+        checkShapesReused()
+
         // Kartu "Tanamanku" dengan riwayat: sempat kambuh, lalu bersih lagi, satu tanaman di kebun.
         val now = System.currentTimeMillis()
         val day = 86_400_000L
@@ -135,5 +139,31 @@ class PlantScreenshotTest {
         ).setup()
         settle()
         runCatching { guard.get().window.decorView.captureRoboImage("build/screens/22-blokir.png") }.onFailure { println("GAGAL blokir: $it") }
+    }
+
+    private fun checkShapesReused() {
+        val scope = androidx.compose.ui.graphics.drawscope.CanvasDrawScope()
+        val bitmap = androidx.compose.ui.graphics.ImageBitmap(600, 600)
+        val canvas = androidx.compose.ui.graphics.Canvas(bitmap)
+        fun draw(species: Int, clock: Long) = scope.draw(
+            androidx.compose.ui.unit.Density(2f), androidx.compose.ui.unit.LayoutDirection.Ltr, canvas,
+            androidx.compose.ui.geometry.Size(600f, 600f)
+        ) {
+            val phase = com.notara.app.ui.loopPhase(clock, 12_000)
+            val frame = com.notara.app.ui.PlantFrame(
+                look = com.notara.app.ui.PlantLooks[species], growth = 0.95f, stage = 6, wilt = 0f,
+                wind = kotlin.math.sin(phase * 18f), phase = phase, slow = 0.1f, bloom = 1f, wobble = 0f,
+                water = 1f, celebrate = 1f, loops = true, scene = true, hour = 21
+            )
+            com.notara.app.ui.PlantLayer.entries.forEach { drawPlantLayer(frame, it) }
+        }
+        for (species in com.notara.app.ui.PlantLooks.indices) {
+            repeat(12) { draw(species, it * 1_000L) }
+            val before = com.notara.app.ui.PlantShapes.created
+            val t0 = System.nanoTime()
+            repeat(60) { draw(species, it * 33L) }
+            println("TANAMAN $species: 60 gambar ${(System.nanoTime() - t0) / 1_000_000} ms, bentuk baru ${com.notara.app.ui.PlantShapes.created - before}")
+            org.junit.Assert.assertEquals("jenis $species membuat bentuk baru tiap gerakan", before, com.notara.app.ui.PlantShapes.created)
+        }
     }
 }

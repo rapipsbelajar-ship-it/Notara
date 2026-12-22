@@ -41,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,8 +53,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -97,8 +99,10 @@ fun PlantCanvas(
 ) {
     val look = PlantLooks[species % PlantLooks.size]
     val loops = animated && loopsOn()
-    val phase = if (loops) rememberLoop(12_000) else remember { mutableFloatStateOf(0f) }
-    val slow = if (loops) rememberLoop(90_000) else remember { mutableFloatStateOf(0.05f) }
+    // v2.6: gerakannya berhenti saat tanaman tergulir keluar layar (kartunya bagian dari satu
+    // isi panjang, jadi dulu terus digambar walau tidak terlihat) atau Notara tidak di depan.
+    var visible by remember { mutableStateOf(true) }
+    val clock = rememberFrameClock(loops && visible)
     val wiltLevel by animateFloatAsState((wilt / PlantMath.WILT_DAYS.toFloat()).coerceIn(0f, 1f), tween(900), label = "wilt")
     val shownGrowth by animateFloatAsState(growth, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessVeryLow), label = "growth")
     val shownHour = remember(hour) { if (hour in 0..23) hour else Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
@@ -148,27 +152,41 @@ fun PlantCanvas(
     } else Modifier
 
     val name = PlantMath.SpeciesNames[species % PlantMath.SpeciesNames.size]
-    Canvas(modifier.then(tapMod).semantics { contentDescription = "Tanaman $name" }) {
-        val p = phase.value
-        val wind = if (loops) (sin(p * 3 * 2 * PI) * 0.65 + sin(p * 7 * 2 * PI) * 0.25).toFloat() else 0f
-        drawPlantFrame(
-            PlantFrame(
-                look = look,
-                growth = shownGrowth,
-                stage = stage,
-                wilt = wiltLevel,
-                wind = wind,
-                phase = p,
-                slow = slow.value,
-                bloom = bloom.value,
-                wobble = wobble.value,
-                water = water.value,
-                celebrate = celebrate.value,
-                loops = loops,
-                scene = scene,
-                hour = shownHour
-            )
+    val watch = if (loops) Modifier.onGloballyPositioned {
+        val b = it.boundsInWindow()
+        visible = b.width > 0f && b.height > 0f
+    } else Modifier
+
+    // Nilai yang berubah tiap gerakan hanya dibaca bila [moves], jadi lapisan diam tidak ikut digambar ulang.
+    fun frame(moves: Boolean): PlantFrame {
+        val t = if (moves && loops) clock.longValue else 0L
+        val p = loopPhase(t, 12_000)
+        return PlantFrame(
+            look = look,
+            growth = shownGrowth,
+            stage = stage,
+            wilt = wiltLevel,
+            wind = if (moves && loops) (sin(p * 3 * 2 * PI) * 0.65 + sin(p * 7 * 2 * PI) * 0.25).toFloat() else 0f,
+            phase = p,
+            slow = if (loops) loopPhase(t, 90_000) else 0.05f,
+            bloom = if (moves) bloom.value else 1f,
+            wobble = if (moves) wobble.value else 0f,
+            water = if (moves) water.value else 1f,
+            celebrate = if (moves) celebrate.value else 1f,
+            loops = loops,
+            scene = scene,
+            hour = shownHour
         )
+    }
+
+    Box(modifier.then(watch).then(tapMod).semantics { contentDescription = "Tanaman $name" }) {
+        PlantLayer.entries.forEach { layer ->
+            if (scene || layer != PlantLayer.SCENE_STILL) {
+                val moves = layer == PlantLayer.SCENE_MOVING || layer == PlantLayer.PLANT
+                // graphicsLayer sendiri: menggambar ulang satu lapis tidak menyentuh lapis lain.
+                Canvas(Modifier.matchParentSize().graphicsLayer()) { drawPlantLayer(frame(moves), layer) }
+            }
+        }
     }
 }
 

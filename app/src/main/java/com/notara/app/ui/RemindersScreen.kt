@@ -484,6 +484,10 @@ private fun ReminderEditorSheet(
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // v2.6: tanggal asli pengulangan (tanggal 31 tetap 31 walau bunyi berikutnya 28 Februari).
+    val anchorAt = remember(initial, triggerAt, repeat) {
+        com.notara.app.data.ReminderRepeat.anchorAfterEdit(initial, triggerAt, repeat)
+    }
     val past = repeat == RepeatType.NONE && triggerAt < System.currentTimeMillis()
 
     ModalBottomSheet(
@@ -515,7 +519,8 @@ private fun ReminderEditorSheet(
                                 noteId = noteId,
                                 enabled = enabled,
                                 soundUri = soundUri,
-                                alarm = alarm
+                                alarm = alarm,
+                                anchorAt = anchorAt
                             )
                         )
                     }
@@ -526,7 +531,8 @@ private fun ReminderEditorSheet(
                     CellTextField(description, { description = it }, "Keterangan", singleLine = false, minHeight = 70)
                 }
                 IosSection(
-                    footer = if (past) "Waktunya sudah lewat. Pengingat sekali tidak akan berbunyi; pilih waktu yang akan datang." else null
+                    footer = if (past) "Waktunya sudah lewat. Pengingat sekali tidak akan berbunyi; pilih waktu yang akan datang."
+                    else com.notara.app.data.ReminderRepeat.shortMonthNote(anchorAt, repeat)
                 ) {
                     DateTimeRows("Waktu", triggerAt, { triggerAt = it })
                     SectionDivider(56.dp)

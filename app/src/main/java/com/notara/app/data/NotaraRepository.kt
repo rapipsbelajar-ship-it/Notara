@@ -183,8 +183,9 @@ class NotaraRepository private constructor(private val app: Context) {
 
     // ---------------- Pengingat ----------------
 
-    suspend fun saveReminder(reminder: Reminder): Long = withContext(Dispatchers.IO) {
+    suspend fun saveReminder(input: Reminder): Long = withContext(Dispatchers.IO) {
         val dao = db().reminderDao()
+        val reminder = ReminderRepeat.anchored(input)
         val saved = if (reminder.id == 0L) {
             reminder.copy(id = dao.insert(reminder))
         } else {
@@ -210,11 +211,35 @@ class NotaraRepository private constructor(private val app: Context) {
         val updated = if (reminder.repeatType == RepeatType.NONE) {
             reminder.copy(enabled = false)
         } else {
-            val from = maxOf(now, reminder.triggerAt) + 1
-            val next = ReminderScheduler.nextTriggerFrom(reminder, from)
-            if (next == null) reminder.copy(enabled = false) else reminder.copy(triggerAt = next)
+            nextOf(reminder, maxOf(now, reminder.triggerAt) + 1) ?: reminder.copy(enabled = false)
         }
         saveReminder(updated)
+    }
+
+    /**
+     * v2.6: pengingat berulang yang dimajukan ke sesudah [from]. Peringatan acara dihitung dari
+     * acaranya (menit sebelum mulai bisa jatuh di tanggal lain), selain itu dari titik awalnya.
+     */
+    private suspend fun nextOf(reminder: Reminder, from: Long): Reminder? {
+        val event = db().eventDao().getByReminderId(reminder.id)
+        return if (event != null) CalendarMath.nextAlertTime(event, from)?.let { reminder.copy(triggerAt = it) }
+        else ReminderRepeat.advance(reminder, from)
+    }
+
+    /** Nyalakan/matikan pengingat. Yang sudah lewat digeser ke waktu berikutnya. */
+    suspend fun setReminderEnabled(reminder: Reminder, enabled: Boolean) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val updated = when {
+            !enabled || reminder.triggerAt >= now -> reminder
+            // Pengingat sekali yang sudah lewat: besok (atau hari pertama yang belum lewat) jam yang sama.
+            reminder.repeatType == RepeatType.NONE -> {
+                var t = reminder.triggerAt
+                while (t < now) t = CalendarMath.addDays(t, 1)
+                reminder.copy(triggerAt = t)
+            }
+            else -> nextOf(reminder, now) ?: reminder
+        }
+        saveReminder(updated.copy(enabled = enabled))
     }
 
     // ---------------- Acara kalender ----------------
@@ -246,7 +271,9 @@ class NotaraRepository private constructor(private val app: Context) {
                 description = alertDescription(saved),
                 triggerAt = nextAlert ?: (saved.startAt - saved.alertMinutes * 60_000L),
                 repeat = saved.repeat,
-                enabled = nextAlert != null
+                enabled = nextAlert != null,
+                // Peringatan acara dihitung dari acaranya, bukan dari titik awal pengingat.
+                anchorAt = 0L
             )
             val reminderId = if (linked == null) reminderDao.insert(reminder) else {
                 reminderDao.update(reminder); reminder.id
@@ -791,7 +818,8 @@ class NotaraRepository private constructor(private val app: Context) {
             title = title,
             description = description,
             triggerAt = anchor,
-            repeat = repeat.name
+            repeat = repeat.name,
+            anchorAt = if (repeat == RepeatType.NONE) 0L else anchor
         )
         // Pengingat berulang yang titik awalnya sudah lewat: tampilkan waktu berikutnya.
         val next = ReminderScheduler.nextTriggerFrom(draft, now)

@@ -1110,6 +1110,16 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
         }
     }
 
+    // v2.6: ajakan menyiapkan backup di Hari ini, sampai backup otomatisnya benar-benar jalan.
+    val backupState by vm.backupState.collectAsStateWithLifecycle()
+    val backupLoaded by vm.backupLoaded.collectAsStateWithLifecycle()
+    val backupPrompt = remember(backupState, backupLoaded, tab) {
+        if (backupLoaded) com.notara.app.backup.BackupPrompt.kind(backupState, backupState.snoozedUntil, System.currentTimeMillis()) else null
+    }
+    var backupGuide by rememberSaveable { mutableStateOf(false) }
+    // Backup terjadwal bisa selesai/gagal saat Notara di latar.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.refreshBackupState() }
+
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // v1.7: menu bawah melayang; daftar diberi ruang agar item terakhir tidak tertutup.
     val contentBottom = GlassBar.Occupied + navBottom
@@ -1258,13 +1268,35 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onOpenStudy = { section ->
                                     studyVm.section.value = section
                                     studyOpen = true
-                                }
+                                },
+                                backupCard = if (backupPrompt == null) null else ({
+                                    com.notara.app.ui.BackupPromptCard(
+                                        backupPrompt, backupState.lastMessage,
+                                        onSetup = { backupGuide = true },
+                                        onLater = { vm.snoozeBackupPrompt() }
+                                    )
+                                })
                             )
                         }
                     }
                 }
 
                 }
+
+                // v2.6: isi yang lewat di belakang menu memudar, jadi tulisannya tidak bertabrakan.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(contentBottom + 20.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                0f to c.groupedBackground.copy(alpha = 0f),
+                                0.45f to c.groupedBackground.copy(alpha = 0.88f),
+                                1f to c.groupedBackground
+                            )
+                        )
+                )
 
                 GlassTabBar(
                     tabs = Tabs,
@@ -1299,6 +1331,10 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                             3 -> { tab = 3; financeCreateType = TxType.EXPENSE; financeCreate++ }
                         }
                     }
+                )
+
+                if (backupGuide) com.notara.app.ui.BackupSetupSheet(
+                    vm, onPickFolder = { activity.launchPickBackupFolder() }, onDismiss = { backupGuide = false }
                 )
 
                 // v2.3: Diri (jurnal, kebiasaan, jaga diri) menutupi tab, dibuka dari Hari ini.

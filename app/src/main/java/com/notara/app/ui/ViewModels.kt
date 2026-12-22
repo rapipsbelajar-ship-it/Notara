@@ -203,6 +203,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     )
     val backupState: StateFlow<AutoBackup.State> = _backup.asStateFlow()
 
+    /** v2.6: false sampai status backup pertama kali terbaca (ajakan tidak berkedip saat dibuka). */
+    private val _backupLoaded = MutableStateFlow(false)
+    val backupLoaded: StateFlow<Boolean> = _backupLoaded.asStateFlow()
+
     init { refreshBackupState() }
 
     private val _backupBusy = MutableStateFlow(false)
@@ -211,6 +215,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshBackupState() {
         viewModelScope.launch {
             _backup.value = withContext(Dispatchers.IO) { AutoBackup.state(getApplication()) }
+            _backupLoaded.value = true
         }
     }
 
@@ -251,6 +256,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _backupBusy.value = false
             refreshBackupState()
             onDone(result.fold({ it }, { it.message ?: "Backup gagal" }))
+        }
+    }
+
+    fun snoozeBackupPrompt() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                AutoBackup.snoozePrompt(getApplication(), System.currentTimeMillis() + com.notara.app.backup.BackupPrompt.SNOOZE_LATER)
+            }
+            refreshBackupState()
+        }
+    }
+
+    /**
+     * v2.6: langkah terakhir panduan backup: simpan kata sandi (bila diisi), nyalakan jadwal,
+     * lalu langsung buat backup pertama supaya terbukti jalan. [onDone] menerima hasilnya.
+     */
+    fun finishBackupSetup(password: String?, frequency: AutoBackup.Frequency, onDone: (Boolean, String) -> Unit) {
+        if (_backupBusy.value) return
+        _backupBusy.value = true
+        viewModelScope.launch {
+            val saved = password == null || withContext(Dispatchers.Default) {
+                runCatching { AutoBackup.setPassword(getApplication(), password) }
+                    .onFailure { CrashReporter.logError(getApplication(), "Gagal mengatur kata sandi backup", it) }
+                    .getOrDefault(false)
+            }
+            val result = if (!saved) Result.failure(Exception("Kata sandi gagal disimpan")) else {
+                withContext(Dispatchers.IO) { AutoBackup.setFrequency(getApplication(), frequency) }
+                AutoBackup.runOnce(getApplication())
+            }
+            _backupBusy.value = false
+            refreshBackupState()
+            onDone(result.isSuccess, result.fold({ it }, { it.message ?: "Backup gagal" }))
         }
     }
 
@@ -696,20 +733,14 @@ class RemindersViewModel(app: Application) : AndroidViewModel(app) {
     fun complete(reminder: Reminder) = launchSafe(repo, "Pengingat gagal diperbarui") { repo.completeReminder(reminder) }
 
     fun setEnabled(reminder: Reminder, enabled: Boolean) = launchSafe(repo, "Pengingat gagal diperbarui") {
-        val now = System.currentTimeMillis()
-        // Mengaktifkan lagi pengingat sekali yang sudah lewat: geser ke besok jam yang sama.
-        val trigger = if (enabled && reminder.triggerAt < now) {
-            var t = reminder.triggerAt
-            while (t < now) t = CalendarMath.addDays(t, 1)
-            t
-        } else reminder.triggerAt
-        repo.saveReminder(reminder.copy(enabled = enabled, triggerAt = trigger))
+        repo.setReminderEnabled(reminder, enabled)
     }
 
     /** Tunda [minutes] menit dari sekarang. */
     fun postpone(reminder: Reminder, minutes: Int) = launchSafe(repo, "Pengingat gagal ditunda") {
         repo.saveReminder(
-            reminder.copy(
+            // v2.6: hanya bunyi kali ini yang ditunda; pengulangan tetap dari titik awalnya.
+            com.notara.app.data.ReminderRepeat.anchored(reminder).copy(
                 enabled = true,
                 triggerAt = System.currentTimeMillis() + minutes * 60_000L
             )
@@ -780,7 +811,7 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
                     }
             }
             reminders.filter { it.enabled && it.id !in eventReminderIds }.forEach { r ->
-                CalendarMath.occurrences(r.triggerAt, 0L, r.repeatType, rangeStart, rangeEnd).forEach { s ->
+                com.notara.app.data.ReminderRepeat.occurrences(r, rangeStart, rangeEnd).forEach { s ->
                     items += AgendaItem(
                         start = s,
                         end = null,

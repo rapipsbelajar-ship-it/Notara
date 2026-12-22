@@ -148,12 +148,30 @@ class MigrationSchemaTest {
     }
 
     @Test
+    fun migration8to9MatchesRoomSchema() {
+        val database = currentSchema() ?: return
+        val all = capture(Migrations.MIGRATION_8_9).map(::norm)
+        assertEquals("ALTER TABLE `reminders` ADD COLUMN `anchorAt` INTEGER NOT NULL DEFAULT 0", all.first())
+        // Selain kolom baru, hanya mengisi titik awal pengingat setoran tabungan.
+        assertEquals(2, all.size)
+        assertTrue(all[1].startsWith("UPDATE `reminders` SET `anchorAt`"))
+        val entities = database.getJSONArray("entities")
+        val reminders = (0 until entities.length()).map { entities.getJSONObject(it) }
+            .first { it.getString("tableName") == "reminders" }
+        val fields = reminders.getJSONArray("fields")
+        val anchor = (0 until fields.length()).map { fields.getJSONObject(it) }.first { it.getString("columnName") == "anchorAt" }
+        assertEquals("INTEGER", anchor.getString("affinity"))
+        assertEquals(true, anchor.getBoolean("notNull"))
+        assertEquals("0", anchor.getString("defaultValue"))
+    }
+
+    @Test
     fun migrationsChainToCurrentVersion() {
         val versions = Migrations.ALL.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8), versions)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9), versions)
     }
 
     private companion object {
-        const val CURRENT_VERSION = 8
+        const val CURRENT_VERSION = 9
     }
 }

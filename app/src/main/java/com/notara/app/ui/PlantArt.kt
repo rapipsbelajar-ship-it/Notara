@@ -135,6 +135,37 @@ private fun DrawScope.taperedStem(p0: Offset, p1: Offset, p2: Offset, w0: Float,
     }
 }
 
+// ---------------------------------------------------------------------- Simpanan bentuk
+
+/**
+ * v2.6: bentuk & gradasi yang dipakai ulang antar gambar. Dulu tiap daun dan kelopak membuat
+ * Path dan gradasi baru di setiap gambar (ratusan per detik per tanaman). Bentuk disimpan
+ * berukuran 1 lalu diperbesar saat digambar. Hanya dipakai dari thread utama.
+ */
+internal object PlantShapes {
+    private const val MAX = 160
+    private val paths = HashMap<Any, Path>()
+    private val brushes = HashMap<Any, Brush>()
+
+    /** Berapa kali sesuatu benar-benar dibuat (untuk tes). */
+    var created = 0
+        private set
+
+    fun path(key: Any, build: Path.() -> Unit): Path = paths[key] ?: Path().apply(build).also {
+        if (paths.size >= MAX) paths.clear()
+        paths[key] = it; created++
+    }
+
+    fun brush(key: Any, build: () -> Brush): Brush = brushes[key] ?: build().also {
+        if (brushes.size >= MAX) brushes.clear()
+        brushes[key] = it; created++
+    }
+}
+
+private data class LeafKey(val kind: Int, val half: Boolean)
+private data class PetalKey(val open: Float, val notch: Boolean)
+private data class ColorKey(val a: Color, val b: Color, val c: Color)
+
 // ---------------------------------------------------------------------- Daun
 
 /** Jenis daun. */
@@ -144,43 +175,44 @@ private const val ROUND = 2
 private const val NARROW = 3
 private const val BROAD = 4
 
-private fun leafPath(kind: Int, l: Float): Path {
-    val w = when (kind) { HEART -> l * 0.5f; LANCE -> l * 0.3f; ROUND -> l * 0.48f; NARROW -> l * 0.12f; else -> l * 0.55f }
-    return Path().apply {
-        when (kind) {
-            HEART, BROAD -> {
-                moveTo(l * 0.06f, 0f)
-                cubicTo(-l * 0.1f, -w * 0.95f, l * 0.55f, -w * 1.15f, l, 0f)
-                cubicTo(l * 0.55f, w * 1.15f, -l * 0.1f, w * 0.95f, l * 0.06f, 0f)
-            }
-            ROUND -> {
-                moveTo(0f, 0f)
-                cubicTo(l * 0.1f, -w * 1.15f, l * 0.98f, -w * 1.05f, l, 0f)
-                cubicTo(l * 0.98f, w * 1.05f, l * 0.1f, w * 1.15f, 0f, 0f)
-            }
-            else -> {
-                moveTo(0f, 0f)
-                cubicTo(l * 0.28f, -w * 1.1f, l * 0.72f, -w * 0.8f, l, 0f)
-                cubicTo(l * 0.72f, w * 0.8f, l * 0.28f, w * 1.1f, 0f, 0f)
-            }
+private fun leafWidth(kind: Int): Float = when (kind) { HEART -> 0.5f; LANCE -> 0.3f; ROUND -> 0.48f; NARROW -> 0.12f; else -> 0.55f }
+
+/** Bentuk daun sepanjang 1, pangkal di (0,0), ujung di (1,0). */
+private fun leafPath(kind: Int): Path = PlantShapes.path(LeafKey(kind, false)) {
+    val w = leafWidth(kind)
+    when (kind) {
+        HEART, BROAD -> {
+            moveTo(0.06f, 0f)
+            cubicTo(-0.1f, -w * 0.95f, 0.55f, -w * 1.15f, 1f, 0f)
+            cubicTo(0.55f, w * 1.15f, -0.1f, w * 0.95f, 0.06f, 0f)
         }
-        close()
+        ROUND -> {
+            moveTo(0f, 0f)
+            cubicTo(0.1f, -w * 1.15f, 0.98f, -w * 1.05f, 1f, 0f)
+            cubicTo(0.98f, w * 1.05f, 0.1f, w * 1.15f, 0f, 0f)
+        }
+        else -> {
+            moveTo(0f, 0f)
+            cubicTo(0.28f, -w * 1.1f, 0.72f, -w * 0.8f, 1f, 0f)
+            cubicTo(0.72f, w * 0.8f, 0.28f, w * 1.1f, 0f, 0f)
+        }
     }
+    close()
 }
 
-private fun lowerHalf(kind: Int, l: Float): Path {
-    val w = when (kind) { HEART -> l * 0.5f; LANCE -> l * 0.3f; ROUND -> l * 0.48f; NARROW -> l * 0.12f; else -> l * 0.55f }
-    return Path().apply {
-        moveTo(l * 0.04f, 0f)
-        lineTo(l, 0f)
-        when (kind) {
-            HEART, BROAD -> cubicTo(l * 0.55f, w * 1.15f, -l * 0.1f, w * 0.95f, l * 0.06f, 0f)
-            ROUND -> cubicTo(l * 0.98f, w * 1.05f, l * 0.1f, w * 1.15f, 0f, 0f)
-            else -> cubicTo(l * 0.72f, w * 0.8f, l * 0.28f, w * 1.1f, 0f, 0f)
-        }
-        close()
+private fun lowerHalf(kind: Int): Path = PlantShapes.path(LeafKey(kind, true)) {
+    val w = leafWidth(kind)
+    moveTo(0.04f, 0f)
+    lineTo(1f, 0f)
+    when (kind) {
+        HEART, BROAD -> cubicTo(0.55f, w * 1.15f, -0.1f, w * 0.95f, 0.06f, 0f)
+        ROUND -> cubicTo(0.98f, w * 1.05f, 0.1f, w * 1.15f, 0f, 0f)
+        else -> cubicTo(0.72f, w * 0.8f, 0.28f, w * 1.1f, 0f, 0f)
     }
+    close()
 }
+
+private val LeafShade = Color.Black.copy(alpha = 0.13f)
 
 /** Satu daun: gradasi pangkal-ujung, sisi bawah lebih gelap, tulang daun terang. */
 private fun DrawScope.drawLeaf(at: Offset, l: Float, angle: Float, base: Color, dark: Color, light: Color, kind: Int) {
@@ -189,8 +221,12 @@ private fun DrawScope.drawLeaf(at: Offset, l: Float, angle: Float, base: Color, 
         translate(at.x, at.y)
         rotate(angle, Offset.Zero)
     }) {
-        drawPath(leafPath(kind, l), Brush.linearGradient(listOf(dark, base, lerp(base, light, 0.45f)), Offset.Zero, Offset(l, 0f)))
-        drawPath(lowerHalf(kind, l), Color.Black.copy(alpha = 0.13f))
+        val tip = lerp(base, light, 0.45f)
+        val fill = PlantShapes.brush(ColorKey(dark, base, tip)) { Brush.linearGradient(listOf(dark, base, tip), Offset.Zero, Offset(1f, 0f)) }
+        withTransform({ scale(l, l, Offset.Zero) }) {
+            drawPath(leafPath(kind), fill)
+            drawPath(lowerHalf(kind), LeafShade)
+        }
         val vein = lerp(base, light, 0.75f).copy(alpha = 0.7f)
         drawLine(vein, Offset(l * 0.04f, 0f), Offset(l * 0.86f, 0f), strokeWidth = max(1f, l * 0.035f), cap = StrokeCap.Round)
         if (kind == HEART || kind == BROAD || kind == ROUND) {
@@ -213,54 +249,70 @@ private fun DrawScope.blossom(
 ) {
     if (r <= 0.5f) return
     val o = open.coerceIn(0f, 1f)
-    val len = r * (0.35f + 0.65f * o)
-    val wid = r * (0.25f + 0.25f * o)
+    val petalPath = PlantShapes.path(PetalKey(o, notch)) {
+        val len = 0.35f + 0.65f * o
+        val wid = 0.25f + 0.25f * o
+        moveTo(0f, 0f)
+        cubicTo(len * 0.3f, -wid, len * 0.9f, -wid * 0.9f, len, if (notch) -wid * 0.18f else 0f)
+        if (notch) lineTo(len * 0.86f, 0f)
+        if (notch) lineTo(len, wid * 0.18f)
+        cubicTo(len * 0.9f, wid * 0.9f, len * 0.3f, wid, 0f, 0f)
+        close()
+    }
+    // Gradasinya sepanjang kelopak yang sedang terbuka, jadi ikut kunci [o].
+    val fill = PlantShapes.brush(ColorKey(dark, petal, Color(o, 0f, 0f))) {
+        Brush.linearGradient(listOf(dark, petal, lerp(petal, Color.White, 0.25f)), Offset.Zero, Offset(0.35f + 0.65f * o, 0f))
+    }
     for (i in 0 until petals) {
         val ang = spin + 360f * i / petals
         withTransform({
             translate(c.x, c.y)
             rotate(ang, Offset.Zero)
+            scale(r, r, Offset.Zero)
         }) {
-            val p = Path().apply {
-                moveTo(0f, 0f)
-                cubicTo(len * 0.3f, -wid, len * 0.9f, -wid * 0.9f, len, if (notch) -wid * 0.18f else 0f)
-                if (notch) lineTo(len * 0.86f, 0f)
-                if (notch) lineTo(len, wid * 0.18f)
-                cubicTo(len * 0.9f, wid * 0.9f, len * 0.3f, wid, 0f, 0f)
-                close()
-            }
-            drawPath(p, Brush.linearGradient(listOf(dark, petal, lerp(petal, Color.White, 0.25f)), Offset.Zero, Offset(len, 0f)))
+            drawPath(petalPath, fill)
         }
     }
-    drawCircle(Brush.radialGradient(listOf(lerp(mid, Color.White, 0.35f), mid), Offset(c.x - r * 0.08f, c.y - r * 0.08f), r * 0.32f), r * 0.26f, c)
+    val heart = lerp(mid, Color.White, 0.35f)
+    val heartFill = PlantShapes.brush(ColorKey(heart, mid, mid)) { Brush.radialGradient(listOf(heart, mid), Offset(-0.08f, -0.08f), 0.32f) }
+    withTransform({
+        translate(c.x, c.y)
+        scale(r, r, Offset.Zero)
+    }) { drawCircle(heartFill, 0.26f, Offset.Zero) }
     for (i in 0 until 5) {
         val a = 2 * PI * i / 5 + 0.4
         drawCircle(lerp(mid, Color.White, 0.6f), r * 0.045f, Offset(c.x + (cos(a) * r * 0.16f).toFloat(), c.y + (sin(a) * r * 0.16f).toFloat()))
     }
 }
 
+private val StarKeys = List(5) { "star$it" }
+
+private fun starPetal(k: Int): Path = PlantShapes.path(StarKeys[k]) {
+    val a = 2 * PI * k / 5 - PI / 2
+    val a1 = a + PI / 5
+    val a2 = a - PI / 5
+    moveTo(cos(a).toFloat(), sin(a).toFloat())
+    lineTo((cos(a1) * 0.42f).toFloat(), (sin(a1) * 0.42f).toFloat())
+    lineTo(0f, 0f)
+    lineTo((cos(a2) * 0.42f).toFloat(), (sin(a2) * 0.42f).toFloat())
+    close()
+}
+
 /** Gerombol bunga bintang kecil (Daun Hati). */
 private fun DrawScope.starCluster(c: Offset, r: Float, petal: Color, dark: Color, mid: Color, open: Float) {
     val spots = listOf(0f to 0f, -0.55f to 0.25f, 0.55f to 0.25f, -0.3f to -0.4f, 0.32f to -0.42f, -0.62f to -0.18f, 0.64f to -0.15f)
     val n = (3 + (open * 4).toInt()).coerceAtMost(spots.size)
+    val fill = PlantShapes.brush("star" to ColorKey(dark, petal, mid)) {
+        Brush.radialGradient(listOf(dark, petal, lerp(petal, Color.White, 0.3f)), Offset.Zero, 1f)
+    }
     for (i in 0 until n) {
         val (dx, dy) = spots[i]
         val p = Offset(c.x + dx * r, c.y + dy * r)
         val rr = r * 0.42f * (0.6f + 0.4f * open)
-        for (k in 0 until 5) {
-            val a = 2 * PI * k / 5 - PI / 2
-            val tip = Offset(p.x + (cos(a) * rr).toFloat(), p.y + (sin(a) * rr).toFloat())
-            val a1 = a + PI / 5
-            val a2 = a - PI / 5
-            val path = Path().apply {
-                moveTo(tip.x, tip.y)
-                lineTo(p.x + (cos(a1) * rr * 0.42f).toFloat(), p.y + (sin(a1) * rr * 0.42f).toFloat())
-                lineTo(p.x, p.y)
-                lineTo(p.x + (cos(a2) * rr * 0.42f).toFloat(), p.y + (sin(a2) * rr * 0.42f).toFloat())
-                close()
-            }
-            drawPath(path, Brush.radialGradient(listOf(dark, petal, lerp(petal, Color.White, 0.3f)), p, rr))
-        }
+        withTransform({
+            translate(p.x, p.y)
+            scale(rr, rr, Offset.Zero)
+        }) { for (k in 0 until 5) drawPath(starPetal(k), fill) }
         drawCircle(mid, rr * 0.2f, p)
         drawCircle(Color.White.copy(alpha = 0.7f), rr * 0.08f, Offset(p.x - rr * 0.05f, p.y - rr * 0.05f))
     }
@@ -292,15 +344,19 @@ private fun DrawScope.fruit(c: Offset, r: Float) {
 }
 
 private fun DrawScope.sparkle(c: Offset, r: Float, color: Color) {
-    val p = Path().apply {
-        moveTo(c.x, c.y - r)
-        quadraticTo(c.x, c.y, c.x + r, c.y)
-        quadraticTo(c.x, c.y, c.x, c.y + r)
-        quadraticTo(c.x, c.y, c.x - r, c.y)
-        quadraticTo(c.x, c.y, c.x, c.y - r)
+    if (r <= 0f) return
+    val p = PlantShapes.path("sparkle") {
+        moveTo(0f, -1f)
+        quadraticTo(0f, 0f, 1f, 0f)
+        quadraticTo(0f, 0f, 0f, 1f)
+        quadraticTo(0f, 0f, -1f, 0f)
+        quadraticTo(0f, 0f, 0f, -1f)
         close()
     }
-    drawPath(p, color)
+    withTransform({
+        translate(c.x, c.y)
+        scale(r, r, Offset.Zero)
+    }) { drawPath(p, color) }
 }
 
 // ----------------------------------------------------------------- Pemandangan
@@ -327,7 +383,8 @@ private fun DrawScope.cloud(c: Offset, r: Float, color: Color) {
     drawRoundRect(color, Offset(c.x - r * 1.6f, c.y + r * 0.1f), Size(r * 3.2f, r * 0.8f), CornerRadius(r * 0.4f))
 }
 
-private fun DrawScope.drawScene(f: PlantFrame, g: Geo) {
+/** Langit, matahari/bulan, bukit, dan tanah: tidak bergerak, cukup digambar sekali. */
+private fun DrawScope.drawSceneStill(f: PlantFrame, g: Geo) {
     val w = size.width
     val h = size.height
     val sky = skyFor(f.hour)
@@ -343,19 +400,6 @@ private fun DrawScope.drawScene(f: PlantFrame, g: Geo) {
     drawCircle(sky.sunColor, sr, sun)
     if (sky.night) {
         drawCircle(top, sr * 0.86f, Offset(sun.x + sr * 0.42f, sun.y - sr * 0.22f))
-        // Bintang berkelip.
-        for (i in 0 until 22) {
-            val x = hash01(i * 2 + 1) * w
-            val y = (0.03f + hash01(i * 2 + 7) * 0.97f) * h * 0.55f
-            val tw = if (f.loops) (0.55f + 0.45f * sin((f.phase * 6 + i * 0.37f) * 2 * PI).toFloat()) else 0.8f
-            drawCircle(Color.White.copy(alpha = 0.25f + 0.55f * tw), g.s * (0.004f + 0.003f * (i % 3)), Offset(x, y))
-        }
-    } else {
-        // Awan berarak pelan.
-        val cloudColor = Color.White.copy(alpha = if (f.hour in 7..15) 0.85f else 0.55f)
-        val span = w + g.s * 0.6f
-        cloud(Offset(((0.15f + f.slow) % 1f) * span - g.s * 0.3f, h * 0.3f), g.s * 0.055f, cloudColor)
-        cloud(Offset(((0.62f + f.slow * 0.7f) % 1f) * span - g.s * 0.3f, h * 0.4f), g.s * 0.04f, cloudColor.copy(alpha = cloudColor.alpha * 0.8f))
     }
 
     // Bukit di kejauhan.
@@ -380,6 +424,31 @@ private fun DrawScope.drawScene(f: PlantFrame, g: Geo) {
         Brush.verticalGradient(listOf(lerp(grass, grey, f.wilt * 0.35f), lerp(grass, Color(0xFF3B2A1A), 0.45f)), groundTop, h),
         Offset(0f, groundTop), Size(w, h - groundTop)
     )
+}
+
+/** Bagian pemandangan yang bergerak: bintang, awan, rumput, kunang-kunang. */
+private fun DrawScope.drawSceneMoving(f: PlantFrame, g: Geo) {
+    val w = size.width
+    val h = size.height
+    val sky = skyFor(f.hour)
+    if (sky.night) {
+        // Bintang berkelip.
+        for (i in 0 until 22) {
+            val x = hash01(i * 2 + 1) * w
+            val y = (0.03f + hash01(i * 2 + 7) * 0.97f) * h * 0.55f
+            val tw = if (f.loops) (0.55f + 0.45f * sin((f.phase * 6 + i * 0.37f) * 2 * PI).toFloat()) else 0.8f
+            drawCircle(Color.White.copy(alpha = 0.25f + 0.55f * tw), g.s * (0.004f + 0.003f * (i % 3)), Offset(x, y))
+        }
+    } else {
+        // Awan berarak pelan.
+        val cloudColor = Color.White.copy(alpha = if (f.hour in 7..15) 0.85f else 0.55f)
+        val span = w + g.s * 0.6f
+        cloud(Offset(((0.15f + f.slow) % 1f) * span - g.s * 0.3f, h * 0.3f), g.s * 0.055f, cloudColor)
+        cloud(Offset(((0.62f + f.slow * 0.7f) % 1f) * span - g.s * 0.3f, h * 0.4f), g.s * 0.04f, cloudColor.copy(alpha = cloudColor.alpha * 0.8f))
+    }
+
+    val groundTop = g.ground - g.s * 0.05f
+    val grass = if (sky.night) Color(0xFF2E5A3C) else Color(0xFF6DBA5A)
     // Rumpun rumput kecil tak beraturan (bukan pagar rata).
     val bladeLight = lerp(grass, Color.White, 0.18f)
     val bladeDark = lerp(grass, Color.Black, 0.18f)
@@ -479,29 +548,46 @@ private fun DrawScope.drawPot(f: PlantFrame, g: Geo) {
 
 // ---------------------------------------------------------------- Tanaman
 
-/** Gambar penuh: pemandangan (opsional), pot, tanaman, partikel, siram, perayaan. */
-internal fun DrawScope.drawPlantFrame(f: PlantFrame) {
+/**
+ * v2.6: gambar dibagi empat lapis agar yang diam tidak digambar ulang tiap gerakan:
+ * pemandangan diam, pemandangan bergerak, pot, lalu tanaman & efeknya.
+ */
+internal enum class PlantLayer { SCENE_STILL, SCENE_MOVING, POT, PLANT }
+
+private fun DrawScope.geoOf(scene: Boolean): Geo {
     val w = size.width
     val h = size.height
-    val s = if (f.scene) min(w, h * 1.05f) else min(w, h)
-    val ground = if (f.scene) h * 0.9f else h * 0.97f
-    val g = Geo(w / 2f, ground, s)
-    if (f.scene) drawScene(f, g)
+    return Geo(w / 2f, if (scene) h * 0.9f else h * 0.97f, if (scene) min(w, h * 1.05f) else min(w, h))
+}
 
+internal fun DrawScope.drawPlantLayer(f: PlantFrame, layer: PlantLayer) {
+    val g = geoOf(f.scene)
+    when (layer) {
+        PlantLayer.SCENE_STILL -> if (f.scene) drawSceneStill(f, g)
+        PlantLayer.SCENE_MOVING -> {
+            if (f.scene) drawSceneMoving(f, g)
+            drawStageGlow(f, g)
+        }
+        // Pot dulu, tanaman di atasnya, karena pangkal batang tertanam di tanah (bagian atas pot).
+        PlantLayer.POT -> drawPot(f, g)
+        PlantLayer.PLANT -> drawPlant(f, g)
+    }
+}
+
+private fun DrawScope.drawStageGlow(f: PlantFrame, g: Geo) {
+    val s = g.s
     // Cahaya lembut di belakang tanaman saat naik tahap.
     if (f.celebrate < 1f) {
         val glowC = Offset(g.cx, g.potTop - g.maxH * 0.35f)
         val a = (1f - f.celebrate)
         drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF3B0).copy(alpha = 0.7f * a), Color.Transparent), glowC, s * (0.25f + 0.3f * f.celebrate)), s * (0.25f + 0.3f * f.celebrate), glowC)
     }
+}
 
+private fun DrawScope.drawPlant(f: PlantFrame, g: Geo) {
     val bounce = if (f.water < 1f) 1f + 0.035f * sin(f.water * 4 * PI).toFloat() * (1f - f.water) else 1f
     val pop = if (f.celebrate < 1f) 1f + 0.12f * sin(f.celebrate * PI).toFloat() else 1f
     val base = Offset(g.cx, g.potTop + g.rimH * 0.3f)
-
-    // Tanaman digambar sebelum bibir pot ditimpa ulang? Tidak: pot dulu, tanaman di atasnya,
-    // karena pangkal batang tertanam di tanah (bagian atas pot).
-    drawPot(f, g)
 
     withTransform({
         scale(pop, pop * bounce, base)
@@ -723,11 +809,18 @@ private fun DrawScope.drawCitrus(f: PlantFrame, g: Geo, base: Offset) {
     taperedStem(trunkTop, Offset(trunkTop.x + rx * 0.2f, trunkTop.y - ry * 0.3f), Offset(crownC.x + rx * 0.45f, crownC.y - ry * 0.2f), g.s * 0.016f, g.s * 0.008f, Color(0xFF7A5536), Color(0xFF8A6440))
     taperedStem(trunkTop, Offset(trunkTop.x - rx * 0.2f, trunkTop.y - ry * 0.35f), Offset(crownC.x - rx * 0.45f, crownC.y - ry * 0.3f), g.s * 0.016f, g.s * 0.008f, Color(0xFF7A5536), Color(0xFF8A6440))
     // Mahkota: gumpalan daun bertumpuk (gelap di bawah, terang di atas), lalu daun lepas di tepinya.
+    val crownTop = lerp(leaf, light, 0.35f)
+    val crownFill = PlantShapes.brush("crown" to ColorKey(crownTop, leaf, dark)) {
+        Brush.radialGradient(listOf(crownTop, leaf, dark), Offset(-0.3f, -0.4f), 1.4f)
+    }
     val blobs = listOf(0f to 0.15f, -0.5f to 0.25f, 0.5f to 0.25f, -0.3f to -0.25f, 0.32f to -0.28f, 0f to -0.45f, -0.65f to -0.05f, 0.66f to -0.02f)
     blobs.forEachIndexed { bi, (bx, by) ->
         val bc = Offset(crownC.x + bx * rx, crownC.y + by * ry)
         val br = ry * (0.62f - 0.04f * (bi % 3))
-        drawCircle(Brush.radialGradient(listOf(lerp(leaf, light, 0.35f), leaf, dark), Offset(bc.x - br * 0.3f, bc.y - br * 0.4f), br * 1.4f), br, bc)
+        withTransform({
+            translate(bc.x, bc.y)
+            scale(br, br, Offset.Zero)
+        }) { drawCircle(crownFill, 1f, Offset.Zero) }
     }
     val count = if (f.stage >= 5) 30 else 22
     for (i in 0 until count) {

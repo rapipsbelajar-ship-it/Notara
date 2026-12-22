@@ -374,5 +374,21 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+    /**
+     * v2.6: titik awal pengulangan pengingat. Baris lama = 0 (tanggal aslinya tidak tersimpan,
+     * jadi tidak ditebak), kecuali pengingat setoran tabungan: tanggal aslinya ada di targetnya.
+     */
+    val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `reminders` ADD COLUMN `anchorAt` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL(
+                "UPDATE `reminders` SET `anchorAt` = " +
+                    "(SELECT g.`remindAt` FROM `savings_goals` g WHERE g.`reminderId` = `reminders`.`id`) " +
+                    "WHERE `repeat` <> 'NONE' AND EXISTS " +
+                    "(SELECT 1 FROM `savings_goals` g WHERE g.`reminderId` = `reminders`.`id` AND g.`remindAt` > 0)"
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
 }

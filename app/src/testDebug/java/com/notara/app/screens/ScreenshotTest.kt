@@ -88,8 +88,15 @@ open class ScreenshotTest {
             val p = prefix + if (dark) "" else "terang-"
             shots.forEach { (name, tab) -> shot(p + name, tab) }
         }
+        extra(activity, appVm) { name ->
+            settle()
+            runCatching { activity.window.decorView.captureRoboImage("build/screens/$name.png") }.onFailure { println("GAGAL gambar $name: $it") }
+        }
         runCatching { controller.pause().stop().destroy() }
     }
+
+    /** v2.6: gambar tambahan setelah semua layar (kelas turunan). */
+    protected open fun extra(activity: MainActivity, vm: com.notara.app.ui.AppViewModel, shot: (String) -> Unit) = Unit
 
     private fun settle(rounds: Int = 30) {
         repeat(rounds) {
@@ -133,6 +140,9 @@ open class ScreenshotTest {
         val habits = db.habitDao()
         val water = habits.insertHabit(Habit(name = "Minum air 8 gelas", iconIndex = 0))
         habits.insertHabit(Habit(name = "Baca buku 15 menit", iconIndex = 3))
+        listOf("Olahraga 20 menit", "Hafalan 1 halaman", "Tidur sebelum jam 11", "Rapikan kamar").forEachIndexed { i, n ->
+            habits.insertHabit(Habit(name = n, iconIndex = i + 4))
+        }
         habits.insertCheck(HabitCheck(habitId = water, dayKey = CalendarMath.dayKey(now)))
         habits.insertCheck(HabitCheck(habitId = water, dayKey = CalendarMath.dayKey(now - 24 * hour)))
         db.journalDao().insert(JournalEntry(dayKey = CalendarMath.dayKey(now - 24 * hour), mood = 4, text = "Hari yang produktif."))

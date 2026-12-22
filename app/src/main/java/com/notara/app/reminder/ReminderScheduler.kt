@@ -9,8 +9,8 @@ import com.notara.app.CrashReporter
 import com.notara.app.MainActivity
 import com.notara.app.data.AppDatabase
 import com.notara.app.data.Reminder
+import com.notara.app.data.ReminderRepeat
 import com.notara.app.data.RepeatType
-import java.util.Calendar
 
 /**
  * Penjadwalan pengingat dengan AlarmManager.
@@ -117,7 +117,7 @@ object ReminderScheduler {
                 if (next != null) reminder.copy(triggerAt = next) else reminder.copy(enabled = false)
             }
             reminder.repeatType == RepeatType.NONE -> reminder.copy(enabled = false)
-            else -> nextTriggerFrom(reminder, now)?.let { reminder.copy(triggerAt = it) } ?: reminder.copy(enabled = false)
+            else -> ReminderRepeat.advance(reminder, now) ?: reminder.copy(enabled = false)
         }
         dao.update(updated)
         return updated.takeIf { it.enabled }
@@ -125,26 +125,10 @@ object ReminderScheduler {
 
     /**
      * Hitung waktu bunyi berikutnya >= [fromMillis].
-     * Untuk pengulangan, lompat maju per periode sampai ketemu waktu di masa depan.
+     * v2.6: pengulangan dihitung dari titik awalnya ([ReminderRepeat]), bukan dari bunyi terakhir.
      * Null bila pengingat sekali dan waktunya sudah terlewat.
      */
-    fun nextTriggerFrom(reminder: Reminder, fromMillis: Long): Long? {
-        if (reminder.triggerAt > fromMillis) return reminder.triggerAt
-        if (reminder.repeatType == RepeatType.NONE) return null
-        val calendar = Calendar.getInstance().apply { timeInMillis = reminder.triggerAt }
-        // Batasi iterasi agar tidak berputar selamanya pada data rusak.
-        repeat(10_000) {
-            when (reminder.repeatType) {
-                RepeatType.DAILY -> calendar.add(Calendar.DAY_OF_YEAR, 1)
-                RepeatType.WEEKLY -> calendar.add(Calendar.WEEK_OF_YEAR, 1)
-                RepeatType.MONTHLY -> calendar.add(Calendar.MONTH, 1)
-                RepeatType.YEARLY -> calendar.add(Calendar.YEAR, 1)
-                RepeatType.NONE -> return null
-            }
-            if (calendar.timeInMillis > fromMillis) return calendar.timeInMillis
-        }
-        return null
-    }
+    fun nextTriggerFrom(reminder: Reminder, fromMillis: Long): Long? = ReminderRepeat.next(reminder, fromMillis)
 
     /** True bila HP mengizinkan alarm tepat waktu. */
     fun canExact(context: Context): Boolean {

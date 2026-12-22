@@ -1,12 +1,5 @@
 package com.notara.app.ui
 
-import androidx.compose.material.icons.filled.TaskAlt
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material.icons.filled.Nightlight
 import androidx.compose.foundation.background
@@ -36,7 +29,6 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.School
@@ -65,6 +57,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -125,7 +119,9 @@ fun TodayScreen(
     onOpenCalendar: () -> Unit,
     onOpenFinance: () -> Unit,
     onOpenSelf: (Int) -> Unit,
-    onOpenStudy: (Int) -> Unit = {}
+    onOpenStudy: (Int) -> Unit = {},
+    /** v2.6: ajakan menyiapkan backup (null = tidak perlu). */
+    backupCard: (@Composable () -> Unit)? = null
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -163,6 +159,11 @@ fun TodayScreen(
     var input by rememberSaveable { mutableStateOf("") }
     var preview by remember { mutableStateOf<QuickParser.Result?>(null) }
     val focusManager = LocalFocusManager.current
+    // v2.6: tiap bagian menampilkan yang penting dulu; sisanya satu ketukan.
+    var allAgenda by rememberSaveable { mutableStateOf(false) }
+    var allHabits by rememberSaveable { mutableStateOf(false) }
+    var allBills by rememberSaveable { mutableStateOf(false) }
+    var editMood by rememberSaveable { mutableStateOf(false) }
 
     val dayStart = remember(todayKey) { HabitMath.startOfDayKey(todayKey) }
     val dayEnd = remember(dayStart) { CalendarMath.addDays(dayStart, 1) }
@@ -212,52 +213,36 @@ fun TodayScreen(
         }
 
         item(key = "greeting") {
-            val pending = agenda.count { it.reminder != null } + overdue.size
-            val habitLeft = activeHabits.count { it.id !in doneToday }
-            val eventCount = agenda.count { it.event != null }
-            // v2.5: sapaan + ringkasan hari dalam chip kecil yang rapi (dulu satu baris panjang
-            // dengan titik pemisah yang sering terpotong jadi dua baris).
-            Column(Modifier.fillMaxWidth().entrance().padding(top = 2.dp, bottom = 4.dp)) {
-                Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Ikon mengikuti jam (matahari / senja / bulan), berputar & berdenyut pelan.
-                    val hourNow = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
-                    val (gIcon, gTint) = when (hourNow) {
-                        in 4..15 -> Icons.Filled.WbSunny to c.orange
-                        in 16..18 -> Icons.Filled.WbTwilight to c.pink
-                        else -> Icons.Filled.Nightlight to c.indigo
-                    }
-                    val spin by rememberLoop(24_000)
-                    val glow by rememberPulse(2200)
-                    Icon(
-                        gIcon, null, tint = gTint,
-                        modifier = Modifier.size(20.dp).graphicsLayer {
-                            if (gIcon == Icons.Filled.WbSunny) rotationZ = spin * 360f
-                            scaleX = 1f + 0.08f * glow
-                            scaleY = 1f + 0.08f * glow
-                        }
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(Fmt.greeting(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+            // v2.6: satu baris tenang. Jumlah acara/kebiasaan pindah ke judul bagiannya, dan
+            // ikonnya diam (dulu berputar terus, jadi layar ini digambar ulang tanpa henti).
+            Row(
+                Modifier.fillMaxWidth().entrance().padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val hourNow = remember(now) { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+                val (gIcon, gTint) = when (hourNow) {
+                    in 4..15 -> Icons.Filled.WbSunny to c.orange
+                    in 16..18 -> Icons.Filled.WbTwilight to c.pink
+                    else -> Icons.Filled.Nightlight to c.indigo
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DayChip(Icons.Filled.CalendarMonth, c.red, if (eventCount == 0) "Tanpa acara" else "${animatedInt(eventCount)} acara")
-                    if (pending > 0) DayChip(Icons.Filled.Alarm, c.orange, "${animatedInt(pending)} pengingat")
-                    if (activeHabits.isNotEmpty()) DayChip(
-                        Icons.Filled.TaskAlt, c.green,
-                        if (habitLeft == 0) "Kebiasaan beres" else "${animatedInt(habitLeft)} kebiasaan lagi"
-                    )
-                }
+                Icon(gIcon, null, tint = gTint, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(Fmt.greeting(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label)
             }
         }
 
+        if (backupCard != null) item(key = "backup") { backupCard() }
+
         // ---------------- Agenda & pengingat
         item(key = "agenda") {
-            IosSection(header = "Agenda hari ini") {
-                if (agenda.isEmpty() && overdue.isEmpty()) {
+            // Yang terlambat dan yang belum lewat dulu; acara yang sudah selesai dilipat.
+            val rows = overdue.map { TodayRow(it, null) } + agenda.map { TodayRow(it.reminder, it) }
+            val (past, open) = rows.partition { it.isPastEvent(now) }
+            val main = open.take(AGENDA_SHOWN)
+            val hidden = rows.size - main.size
+            val shown = if (allAgenda) rows else main
+            IosSection(header = if (rows.isEmpty()) "Agenda hari ini" else "Agenda hari ini · ${rows.size}") {
+                if (rows.isEmpty()) {
                     IosRow(
                         title = "Kosong, hari yang lega",
                         subtitle = "Tulis di atas, mis. \"rapat jam 3\"",
@@ -266,26 +251,25 @@ fun TodayScreen(
                         onClick = onOpenCalendar
                     )
                 }
-                overdue.take(5).forEachIndexed { i, r ->
+                shown.forEachIndexed { i, row ->
                     if (i > 0) SectionDivider(52.dp)
-                    ReminderLine(r, label = "Terlambat · " + Fmt.reminderTime(r.triggerAt), late = true,
-                        onDone = { vm.completeReminder(r); haptics.success() }, onOpen = { onOpenReminder(r) })
-                }
-                agenda.forEachIndexed { i, item ->
-                    if (i > 0 || overdue.isNotEmpty()) SectionDivider(52.dp)
-                    val r = item.reminder
+                    val r = row.reminder
                     if (r != null) {
+                        val item = row.item
                         ReminderLine(
                             r,
-                            label = Fmt.time(item.start),
-                            late = item.start < now,
+                            label = if (item == null) "Terlambat · " + Fmt.reminderTime(r.triggerAt) else Fmt.time(item.start),
+                            late = item == null || item.start < now,
                             onDone = { vm.completeReminder(r); haptics.success() },
                             onOpen = { onOpenReminder(r) }
                         )
-                    } else {
-                        AgendaLine(item, now) { item.event?.let(onOpenEvent) }
-                    }
+                    } else row.item?.let { item -> AgendaLine(item, now) { item.event?.let(onOpenEvent) } }
                 }
+                if (hidden > 0) MoreRow(
+                    expanded = allAgenda,
+                    more = if (past.size == hidden) "$hidden acara sudah selesai" else "Lihat $hidden lainnya",
+                    divider = shown.isNotEmpty()
+                ) { allAgenda = !allAgenda }
             }
         }
 
@@ -295,7 +279,14 @@ fun TodayScreen(
 
         // ---------------- Kebiasaan
         item(key = "habits") {
-            IosSection(header = "Kebiasaan") {
+            val doneCount = activeHabits.count { it.id in doneToday }
+            IosSection(
+                header = when {
+                    activeHabits.isEmpty() -> "Kebiasaan"
+                    doneCount == activeHabits.size -> "Kebiasaan · beres semua"
+                    else -> "Kebiasaan · $doneCount dari ${activeHabits.size}"
+                }
+            ) {
                 if (activeHabits.isEmpty()) {
                     IosRow(
                         title = "Mulai satu kebiasaan",
@@ -306,71 +297,86 @@ fun TodayScreen(
                         onClick = { onOpenSelf(1) }
                     )
                 } else {
-                    activeHabits.forEachIndexed { i, h ->
+                    val shown = if (allHabits) activeHabits else activeHabits.take(HABITS_SHOWN)
+                    shown.forEachIndexed { i, h ->
                         if (i > 0) SectionDivider(52.dp)
                         val done = h.id in doneToday
                         val streak = HabitMath.streak(checkDays[h.id].orEmpty(), todayKey)
+                        // v2.6: satu baris per kebiasaan; hari beruntun jadi angka kecil di kanan.
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CheckCircle(done, onToggle = { vm.toggleHabit(h.id, !done) }, color = habitColor(h.iconIndex))
                             Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f).bounceClick(pressedScale = 0.98f) { onOpenSelf(1) }) {
+                            Row(
+                                Modifier.weight(1f).bounceClick(pressedScale = 0.98f) { onOpenSelf(1) },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
                                     h.name, fontSize = 17.sp,
                                     color = if (done) c.secondaryLabel else c.label,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                Text(
-                                    if (streak > 0) "🔥 $streak hari beruntun" else "Belum ada hari beruntun",
-                                    fontSize = 13.sp, color = c.secondaryLabel
+                                if (streak > 0) Text(
+                                    "🔥 $streak", fontSize = 13.sp, color = c.secondaryLabel,
+                                    modifier = Modifier.padding(start = 10.dp).semantics { contentDescription = "$streak hari beruntun" }
                                 )
                             }
-                            Icon(habitIcon(h.iconIndex), null, tint = habitColor(h.iconIndex), modifier = Modifier.size(22.dp))
                         }
                     }
+                    val rest = activeHabits.drop(HABITS_SHOWN)
+                    val restLeft = rest.count { it.id !in doneToday }
+                    if (rest.isNotEmpty()) MoreRow(
+                        expanded = allHabits,
+                        more = if (restLeft > 0) "Lihat ${rest.size} lainnya, $restLeft belum" else "Lihat ${rest.size} lainnya, sudah beres"
+                    ) { allHabits = !allHabits }
                 }
             }
         }
 
         // ---------------- Mood
         item(key = "mood") {
-            IosSection(header = "Mood hari ini") {
-                Row(
+            val mood = todayEntry?.mood ?: 0
+            IosSection(header = "Mood & jurnal") {
+                // v2.6: setelah dipilih, mood cukup satu baris; ketuk untuk menggantinya.
+                if (mood in 1..5 && !editMood) {
+                    Row(
+                        Modifier.fillMaxWidth().bounceClick(pressedScale = 0.98f) { editMood = true }
+                            .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(MoodFaces[mood - 1], fontSize = 24.sp)
+                        Spacer(Modifier.width(14.dp))
+                        Text(MoodLabels[mood - 1], fontSize = 17.sp, color = c.label, modifier = Modifier.weight(1f))
+                        Text("Ganti", fontSize = 15.sp, color = c.secondaryLabel)
+                    }
+                } else Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     MoodFaces.forEachIndexed { i, face ->
-                        val mood = i + 1
-                        val selected = todayEntry?.mood == mood
-                        // v2.5: wajah terpilih membesar memantul, latarnya memudar masuk.
-                        val moodScale by animateFloatAsState(
-                            if (selected) 1.18f else 1f,
-                            spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium),
-                            label = "mood"
-                        )
-                        val moodBg by animateColorAsState(
-                            if (selected) c.accent.copy(alpha = 0.16f) else c.accent.copy(alpha = 0f),
-                            label = "moodBg"
-                        )
+                        val value = i + 1
+                        val selected = mood == value
                         Column(
                             Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(moodBg)
+                                .background(if (selected) c.accent.copy(alpha = 0.16f) else Color.Transparent)
                                 .bounceClick(pressedScale = 0.85f) {
-                                    vm.setMood(if (selected) 0 else mood)
+                                    vm.setMood(if (selected) 0 else value)
+                                    editMood = false
                                     haptics.tick()
                                 }
                                 .padding(horizontal = 8.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(face, fontSize = 28.sp, modifier = Modifier.graphicsLayer { scaleX = moodScale; scaleY = moodScale })
+                            Text(face, fontSize = 28.sp)
                             Text(MoodLabels[i], fontSize = 11.sp, color = if (selected) c.accent else c.secondaryLabel)
                         }
                     }
                 }
-                SectionDivider()
+                SectionDivider(52.dp)
                 IosRow(
                     title = if (todayEntry?.text.isNullOrBlank()) "Tulis jurnal hari ini" else "Jurnal hari ini",
                     subtitle = todayEntry?.text?.takeIf { it.isNotBlank() }?.lineSequence()?.firstOrNull(),
@@ -384,7 +390,10 @@ fun TodayScreen(
 
         // ---------------- Keuangan
         item(key = "money") {
-            IosSection(header = "Keuangan bulan ini") {
+            IosSection(
+                header = "Keuangan bulan ini",
+                footer = if (bills.isEmpty()) null else "Tagihan: transaksi rutin dan utang yang jatuh tempo 14 hari ke depan."
+            ) {
                 Column(
                     Modifier.fillMaxWidth().bounceClick(pressedScale = 0.98f) { onOpenFinance() }.padding(16.dp)
                 ) {
@@ -422,22 +431,9 @@ fun TodayScreen(
                     Spacer(Modifier.height(4.dp))
                     Text("Hari ini keluar ${Money.format(todaySpent)}", fontSize = 13.sp, color = c.secondaryLabel)
                 }
-            }
-        }
-
-        // ---------------- Tagihan terdekat
-        item(key = "bills") {
-            IosSection(header = "Tagihan terdekat", footer = if (bills.isEmpty()) null else "Dari transaksi rutin dan utang yang jatuh tempo 14 hari ke depan.") {
-                if (bills.isEmpty()) {
-                    IosRow(
-                        title = "Tidak ada tagihan dalam 14 hari",
-                        icon = Icons.Filled.Payments,
-                        iconColor = c.green,
-                        onClick = onOpenFinance
-                    )
-                }
-                bills.take(6).forEachIndexed { i, b ->
-                    if (i > 0) SectionDivider(56.dp)
+                // v2.6: tagihan terdekat satu kartu dengan keuangan (dulu bagian sendiri, juga saat kosong).
+                (if (allBills) bills else bills.take(BILLS_SHOWN)).forEach { b ->
+                    SectionDivider(56.dp)
                     IosRow(
                         title = b.title,
                         subtitle = b.whenLabel,
@@ -447,6 +443,7 @@ fun TodayScreen(
                         onClick = onOpenFinance
                     )
                 }
+                if (bills.size > BILLS_SHOWN) MoreRow(allBills, "Lihat ${bills.size - BILLS_SHOWN} tagihan lainnya") { allBills = !allBills }
             }
         }
     }
@@ -799,21 +796,24 @@ private fun TodayStudyCard(vm: TodayViewModel, now: Long, onOpenStudy: (Int) -> 
     }
 }
 
-/** v2.5: chip ringkasan hari di bawah sapaan. */
+private const val AGENDA_SHOWN = 4
+private const val HABITS_SHOWN = 4
+private const val BILLS_SHOWN = 2
+
+/** Satu baris agenda: pengingat (terlambat bila [item] null) atau acara. */
+private class TodayRow(val reminder: Reminder?, val item: AgendaItem?) {
+    fun isPastEvent(now: Long): Boolean =
+        reminder == null && item != null && !item.allDay && (item.end ?: item.start) < now
+}
+
+/** v2.6: baris "Lihat lainnya" / "Tampilkan lebih sedikit" di kaki kartu. */
 @Composable
-private fun DayChip(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, text: String) {
-    val c = Ios.colors
-    Row(
-        Modifier
-            .clip(CircleShape)
-            .background(cellColor())
-            .padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(22.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(14.dp))
-        }
-        Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.label, maxLines = 1)
-    }
+private fun MoreRow(expanded: Boolean, more: String, divider: Boolean = true, onClick: () -> Unit) {
+    if (divider) SectionDivider(52.dp)
+    Text(
+        if (expanded) "Tampilkan lebih sedikit" else more,
+        fontSize = 15.sp, color = Ios.colors.accent,
+        modifier = Modifier.fillMaxWidth().bounceClick(pressedScale = 0.98f) { onClick() }
+            .padding(start = 52.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+    )
 }
