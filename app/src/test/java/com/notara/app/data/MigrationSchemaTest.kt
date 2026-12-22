@@ -100,10 +100,11 @@ class MigrationSchemaTest {
     fun migration5to6MatchesRoomSchema() {
         val database = currentSchema() ?: return
         val actual = capture(Migrations.MIGRATION_5_6).map(::norm)
+        // Kolom deletedAt di secret_notes baru ada sejak versi 10 (lihat migrasi 9 -> 10).
         val expected = expectedSql(
             database,
             listOf("journal_entries", "habits", "habit_checks", "secret_notes", "voice_notes")
-        )
+        ).map { it.replace(", `deletedAt` INTEGER NOT NULL DEFAULT 0", "") }.toSet()
         assertEquals(expected.size, actual.size)
         assertEquals(expected, actual.toSet())
     }
@@ -166,12 +167,27 @@ class MigrationSchemaTest {
     }
 
     @Test
+    fun migration9to10MatchesRoomSchema() {
+        val database = currentSchema() ?: return
+        val all = capture(Migrations.MIGRATION_9_10).map(::norm)
+        val alter = all.filter { it.startsWith("ALTER TABLE") }
+        assertEquals(
+            listOf("notes", "secret_notes").map { "ALTER TABLE `$it` ADD COLUMN `deletedAt` INTEGER NOT NULL DEFAULT 0" },
+            alter
+        )
+        val actual = all - alter.toSet()
+        val expected = expectedSql(database, listOf("note_ink", "stickers"))
+        assertEquals(expected, actual.toSet())
+        assertEquals(expected.size, actual.size)
+    }
+
+    @Test
     fun migrationsChainToCurrentVersion() {
         val versions = Migrations.ALL.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9), versions)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10), versions)
     }
 
     private companion object {
-        const val CURRENT_VERSION = 9
+        const val CURRENT_VERSION = 10
     }
 }

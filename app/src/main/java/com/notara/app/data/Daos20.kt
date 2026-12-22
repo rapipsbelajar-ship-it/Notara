@@ -85,6 +85,11 @@ interface SecretDao {
     @Query("SELECT * FROM secret_notes ORDER BY updatedAt DESC")
     fun observeAll(): Flow<List<SecretNote>>
 
+    /** v2.8: buang isi sampah brankas yang lebih lama dari [before]. */
+    @Query("DELETE FROM secret_notes WHERE deletedAt > 0 AND deletedAt < :before")
+    suspend fun purgeTrash(before: Long)
+
+    /** Semua baris, TERMASUK sampah brankas (ganti PIN & backup harus membawanya juga). */
     @Query("SELECT * FROM secret_notes")
     suspend fun getAll(): List<SecretNote>
 

@@ -94,7 +94,10 @@ data class SecretNote(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val payload: String,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    /** v2.8: 0 = aktif; selain itu waktu dipindah ke sampah brankas. Kolom baru di schema versi 10. */
+    @androidx.room.ColumnInfo(defaultValue = "0")
+    val deletedAt: Long = 0
 )
 
 /** Rekaman suara di sebuah catatan. File-nya terenkripsi di files/voice/. */

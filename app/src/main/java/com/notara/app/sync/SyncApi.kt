@@ -147,7 +147,8 @@ class SyncApi(private val context: Context) {
 
     private suspend fun note(id: Long): HttpLite.Response {
         val n = repo.notes.first().firstOrNull { it.id == id } ?: return fail(404, "Catatan tidak ada")
-        return ok(noteJson(n, true))
+        val drawn = repo.inkInfo.first().any { it.noteId == n.id }
+        return ok(noteJson(n, true).put("drawn", drawn))
     }
 
     private suspend fun saveNote(o: JSONObject): HttpLite.Response {
@@ -157,7 +158,7 @@ class SyncApi(private val context: Context) {
         require(title.isNotBlank() || content.isNotBlank()) { "Catatan kosong" }
         val existing = if (id != 0L) repo.notes.first().firstOrNull { it.id == id } ?: return fail(404, "Catatan tidak ada") else null
         val now = System.currentTimeMillis()
-        val saved = repo.saveNote(
+        val saved = repo.saveNoteRemapped(
             existing?.copy(title = title.trim(), content = content.trimEnd(), updatedAt = now)
                 ?: Note(title = title.trim(), content = content.trimEnd())
         )
@@ -166,7 +167,8 @@ class SyncApi(private val context: Context) {
 
     private suspend fun deleteNote(id: Long): HttpLite.Response {
         val n = repo.notes.first().firstOrNull { it.id == id } ?: return fail(404, "Catatan tidak ada")
-        repo.deleteNote(n)
+        // v2.8: ke Tempat sampah di HP, bisa dibalikin 30 hari.
+        repo.trashNote(n.id)
         return ok()
     }
 

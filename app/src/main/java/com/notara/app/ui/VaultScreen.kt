@@ -230,6 +230,11 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var changePin by remember { mutableStateOf(false) }
 
+    // v2.8: sampah brankas, terpisah dari Tempat sampah biasa karena isinya terkunci PIN rahasia.
+    var trashOpen by rememberSaveable { mutableStateOf(false) }
+    var purge by remember { mutableStateOf<OpenSecret?>(null) }
+    val trashed = notesOrNull.orEmpty().filter { it.note.deletedAt > 0L }.sortedByDescending { it.note.deletedAt }
+
     val editing = editingId?.let { id -> if (id == 0L) null else notesOrNull?.firstOrNull { it.note.id == id } }
     if (editingId != null && (editingId == 0L || editing != null)) {
         androidx.compose.runtime.key(editingId) {
@@ -239,7 +244,7 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
                 existing = editing,
                 onSave = { title, body -> vm.save(session, id, title, body) },
                 onDone = { title, body, changed ->
-                    if (title.isBlank() && body.isBlank()) vm.deleteSession(session, id)
+                    if (title.isBlank() && body.isBlank()) vm.deleteSession(session, id, keep = id != 0L)
                     else if (changed) vm.save(session, id, title, body)
                     editingId = null
                 },
@@ -253,6 +258,33 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
             changePin = false
             Toast.makeText(context, if (ok) "PIN rahasia diganti" else "PIN rahasia gagal diganti", Toast.LENGTH_SHORT).show()
         })
+        return
+    }
+
+    if (trashOpen) {
+        BackHandler { trashOpen = false }
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            VaultTopBar("Catatan rahasia", { trashOpen = false })
+            Text(
+                "Sampah brankas", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = c.label,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+            if (trashed.isEmpty()) EmptyState("Sampahnya kosong", "Catatan rahasia yang dihapus bisa dibalikin dari sini selama 30 hari.")
+            LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 32.dp)) {
+                itemsIndexed(trashed, key = { _, n -> n.note.id }) { i, n ->
+                    TrashRow(
+                        n.title.ifBlank { "Tanpa judul" }, com.notara.app.data.RichText.plain(n.body), n.note.deletedAt,
+                        Modifier.groupedCell(i, trashed.size), onRestore = { vm.restore(n.note) }, onPurge = { purge = n }
+                    )
+                }
+            }
+        }
+        purge?.let { n ->
+            IosAlert(
+                title = "Hapus permanen?", message = "\"${n.title.ifBlank { "Tanpa judul" }}\" tidak bisa dibalikin lagi.",
+                confirmText = "Hapus", destructive = true, onConfirm = { vm.delete(n.note) }, onDismiss = { purge = null }
+            )
+        }
         return
     }
 
@@ -270,6 +302,7 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
                             if (shortcut) "Sembunyikan pintasan di Catatan" else "Tampilkan pintasan di Catatan",
                             if (shortcut) Icons.Filled.VisibilityOff else Icons.Filled.Visibility
                         ) { vm.setShortcut(!shortcut) },
+                        MenuAction("Sampah brankas (${trashed.size})", Icons.Filled.Delete) { trashOpen = true },
                         MenuAction("Ganti PIN rahasia", Icons.Filled.Password) { changePin = true },
                         MenuAction("Kunci brankas", Icons.Filled.Lock) { vm.close() }
                     )
@@ -286,7 +319,7 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
             fontSize = 13.sp, color = c.secondaryLabel,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
         )
-        val notes = notesOrNull
+        val notes = notesOrNull?.filter { it.note.deletedAt == 0L }
         if (notes != null && notes.isEmpty()) {
             EmptyState("Brankas kosong", "Ketuk + untuk menulis catatan rahasia pertama.")
         }
@@ -302,7 +335,7 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
                 ) {
                     Text(n.title.ifBlank { "Tanpa judul" }, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        Fmt.noteDate(n.note.updatedAt) + (if (n.body.isNotBlank()) "  " + n.body.trim().replace('\n', ' ') else ""),
+                        Fmt.noteDate(n.note.updatedAt) + (if (n.body.isNotBlank()) "  " + com.notara.app.data.RichText.plain(n.body).trim().replace('\n', ' ') else ""),
                         fontSize = 14.sp, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -320,27 +353,30 @@ private fun SecretEditor(
 ) {
     val c = Ios.colors
     var title by rememberSaveable { mutableStateOf(existing?.title ?: "") }
-    var body by rememberSaveable { mutableStateOf(existing?.body ?: "") }
+    // v2.8: tulisannya juga langsung jadi. Isi rahasia tidak dititipkan ke papan klip format.
+    val editor = rememberSaveable(saver = NoteEditorState.Saver) { NoteEditorState(existing?.body ?: "", private = true) }
+    val firstRich = remember { editor.rich }
     var confirmDelete by remember { mutableStateOf(false) }
     var changed by rememberSaveable { mutableStateOf(false) }
-    val latest by rememberUpdatedState(Triple(title, body, changed))
+    LaunchedEffect(editor.rich) { if (editor.rich !== firstRich) changed = true }
     var finished by remember { mutableStateOf(false) }
     fun finish() {
         if (finished) return
         finished = true
-        onDone(latest.first.trim(), latest.second.trimEnd(), latest.third)
+        onDone(title.trim(), editor.markdown().take(100_000), changed || editor.rich !== firstRich)
     }
     BackHandler { finish() }
     // Simpan otomatis 1 detik setelah berhenti mengetik (brankas bisa tertutup paksa
     // saat aplikasi ke latar, dan kuncinya ikut dibuang).
-    LaunchedEffect(title, body) {
+    LaunchedEffect(title, editor.rich, changed) {
         if (!changed) return@LaunchedEffect
         kotlinx.coroutines.delay(1_000)
-        if (title.isNotBlank() || body.isNotBlank()) onSave(title.trim(), body.trimEnd())
+        if (title.isNotBlank() || !editor.isEmpty) onSave(title.trim(), editor.markdown().take(100_000))
     }
     DisposableEffect(Unit) { onDispose { finish() } }
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().imePadding()) {
         VaultTopBar("Rahasia", { finish() }) {
+            UndoButtons(editor, visible = editor.canUndo || editor.canRedo) { }
             if (existing != null) BarIconButton(Icons.Filled.Delete, "Hapus", tint = c.red) { confirmDelete = true }
             BarTextButton("Selesai", bold = true) { finish() }
         }
@@ -357,23 +393,15 @@ private fun SecretEditor(
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Box {
-                if (body.isEmpty()) Text("Tulis rahasiamu…", fontSize = 17.sp, color = c.tertiaryLabel)
-                BasicTextField(
-                    value = body,
-                    onValueChange = { body = it.take(100_000); changed = true },
-                    textStyle = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, color = c.label),
-                    cursorBrush = SolidColor(c.accent),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp)
-                )
-            }
+            RichTextBox(editor, "Tulis rahasiamu…", 320.dp)
+            Spacer(Modifier.height(40.dp))
         }
+        NoteToolbar(editor, formatOnly = true, onCommand = {}, modifier = Modifier.navigationBarsPadding())
     }
     if (confirmDelete && existing != null) {
         IosAlert(
             title = "Hapus catatan rahasia?",
-            message = "Tidak bisa dibatalkan.",
+            message = "Masuk ke sampah brankas dan bisa dibalikin dalam 30 hari.",
             confirmText = "Hapus",
             destructive = true,
             onConfirm = { confirmDelete = false; finished = true; onDelete() },

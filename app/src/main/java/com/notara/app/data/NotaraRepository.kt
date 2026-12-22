@@ -57,6 +57,10 @@ class NotaraRepository private constructor(private val app: Context) {
 
     val notes: Flow<List<Note>> = dbFlow(emptyList()) { it.noteDao().observeAll() }
     val reminders: Flow<List<Reminder>> = dbFlow(emptyList()) { it.reminderDao().observeAll() }
+    // v2.8
+    val trash: Flow<List<Note>> = dbFlow(emptyList()) { it.noteDao().observeTrash() }
+    val inkInfo: Flow<List<NoteInkInfo>> = dbFlow(emptyList()) { it.inkDao().observeInfo() }
+    val stickers: Flow<List<Sticker>> = dbFlow(emptyList()) { it.stickerDao().observeAll() }
     val events: Flow<List<Event>> = dbFlow(emptyList()) { it.eventDao().observeAll() }
     val finance: Flow<List<FinanceTx>> = dbFlow(emptyList()) { it.financeDao().observeAll() }
     val budgets: Flow<List<Budget>> = dbFlow(emptyList()) { it.budgetDao().observeAll() }
@@ -105,7 +109,104 @@ class NotaraRepository private constructor(private val app: Context) {
         }
     }
 
-    suspend fun deleteNote(note: Note) = withContext(Dispatchers.IO) {
+    /**
+     * v2.8: pindah ke Tempat sampah. Isi, foto, rekaman, coretan, dan kaitan pengingatnya
+     * tetap utuh sampai dipulihkan atau dihapus permanen ([purgeNote]).
+     */
+    suspend fun trashNote(id: Long) = withContext(Dispatchers.IO) {
+        db().noteDao().setDeleted(id, System.currentTimeMillis())
+        WidgetUpdater.updateAll(app)
+    }
+
+    suspend fun restoreNote(id: Long) = withContext(Dispatchers.IO) {
+        db().noteDao().setDeleted(id, 0L)
+        WidgetUpdater.updateAll(app)
+    }
+
+    /** Buang permanen isi Tempat sampah yang sudah lewat [TRASH_DAYS] hari. */
+    suspend fun purgeExpiredTrash(now: Long = System.currentTimeMillis()) {
+        val limit = now - TRASH_DAYS * 86_400_000L
+        withContext(Dispatchers.IO) { db().noteDao().trashedBefore(limit) }.forEach { purgeNote(it) }
+        withContext(Dispatchers.IO) { db().secretDao().purgeTrash(limit) }
+    }
+
+    /**
+     * Simpan dari editor: isi dan coretan ditulis bersamaan supaya tambatan coretan selalu cocok
+     * dengan barisnya. [ink] null = coretan tidak berubah.
+     */
+    suspend fun saveNoteWithInk(note: Note, ink: InkDoc?): Long = withContext(Dispatchers.IO) {
+        val database = db()
+        val row = ink?.takeIf { !it.isEmpty }?.let { NoteInk.of(note.id, it) }
+        check((row?.data?.size ?: 0) <= NoteInk.MAX_BYTES) { "coretan di catatan ini sudah terlalu banyak" }
+        database.withTransaction {
+            val dao = database.noteDao()
+            val id = if (note.id == 0L) dao.insert(note) else {
+                // Sematan & sampah bisa berubah dari tempat lain; editor tidak boleh membatalkannya.
+                val stored = dao.getById(note.id)
+                dao.update(if (stored != null) note.copy(deletedAt = stored.deletedAt) else note)
+                note.id
+            }
+            if (ink != null) {
+                if (row == null) database.inkDao().delete(id)
+                else database.inkDao().put(NoteInk(id, row.data, row.strokes, row.stickerKeys))
+            }
+            id
+        }
+    }
+
+    suspend fun inkOf(noteId: Long): InkDoc = withContext(Dispatchers.IO) {
+        if (noteId == 0L) InkDoc.EMPTY else db().inkDao().get(noteId)?.doc() ?: InkDoc.EMPTY
+    }
+
+    /** Isi catatan diganti di luar editor (laptop): coretan ikut disesuaikan ke baris barunya. */
+    suspend fun saveNoteRemapped(note: Note): Long {
+        val old = withContext(Dispatchers.IO) { if (note.id == 0L) null else db().noteDao().getById(note.id) }
+        if (old == null || old.content == note.content) return saveNoteWithInk(note, null)
+        val ink = inkOf(note.id)
+        return saveNoteWithInk(note, if (ink.isEmpty) null else ink.remapped(old.content, note.content))
+    }
+
+    /** Catatan punya foto atau rekaman (tidak boleh dianggap kosong walau tanpa tulisan). */
+    suspend fun hasFiles(noteId: Long): Boolean = withContext(Dispatchers.IO) {
+        if (noteId == 0L) return@withContext false
+        val database = db()
+        database.attachmentDao().countForNote(noteId) > 0 || database.voiceDao().getForNote(noteId).isNotEmpty()
+    }
+
+    // ---------------- Stiker (v2.8) ----------------
+
+    /** Simpan stiker (isi file) ke koleksi Notara; stiker yang sama tidak dobel. */
+    suspend fun addSticker(bytes: ByteArray, starred: Boolean? = null): Sticker = withContext(Dispatchers.IO) {
+        dataMutex.withLock {
+            val saved = com.notara.app.media.StickerStore.save(app, bytes)
+            val dao = db().stickerDao()
+            val existing = dao.get(saved.key)
+            val row = (existing ?: saved).copy(usedAt = System.currentTimeMillis(), starred = starred ?: existing?.starred ?: false)
+            dao.put(row)
+            row
+        }
+    }
+
+    suspend fun starSticker(key: String, starred: Boolean) = withContext(Dispatchers.IO) { db().stickerDao().setStarred(key, starred) }
+    suspend fun touchSticker(key: String) = withContext(Dispatchers.IO) { db().stickerDao().touch(key, System.currentTimeMillis()) }
+
+    /**
+     * Stiker yang tidak berbintang, tidak dipakai catatan mana pun (termasuk di sampah), dan sudah
+     * seminggu tidak disentuh dibuang supaya penyimpanan tidak menumpuk. Dipanggil saat aplikasi dibuka.
+     */
+    suspend fun cleanupStickers(now: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        dataMutex.withLock {
+            val database = db()
+            val used = database.inkDao().usedKeys().flatMap { it.split(',') }.toSet()
+            database.stickerDao().getAll().filter { !it.starred && it.key !in used && it.usedAt < now - 7 * 86_400_000L }.forEach {
+                database.stickerDao().delete(it.key)
+                com.notara.app.media.StickerStore.delete(app, it.key)
+            }
+        }
+    }
+
+    /** Hapus permanen, termasuk semua lampirannya. */
+    suspend fun purgeNote(note: Note) = withContext(Dispatchers.IO) {
         val database = db()
         // v1.6: hapus juga file foto lampirannya.
         val files = database.attachmentDao().getForNote(note.id)
@@ -117,16 +218,7 @@ class NotaraRepository private constructor(private val app: Context) {
         WidgetUpdater.updateAll(app)
     }
 
-    /** Catatan baru disimpan walau masih kosong (mis. sebelum menambah foto). */
-    suspend fun insertNoteEvenIfEmpty(note: Note): Long = withContext(Dispatchers.IO) {
-        db().noteDao().insert(note.copy(id = 0))
-    }
-
     // ---------------- Lampiran foto (v1.6) ----------------
-
-    suspend fun attachmentCount(noteId: Long): Int = withContext(Dispatchers.IO) {
-        if (noteId == 0L) 0 else db().attachmentDao().countForNote(noteId)
-    }
 
     /** Ambil foto dari galeri/kamera, simpan terenkripsi, kaitkan ke catatan. */
     suspend fun addAttachment(noteId: Long, uri: Uri): Long = withContext(Dispatchers.IO) { dataMutex.withLock {
@@ -436,9 +528,17 @@ class NotaraRepository private constructor(private val app: Context) {
                 CrashReporter.log(app, "Foto tidak ikut backup: total terlalu besar")
             }
             val writer = java.io.BufferedWriter(java.io.OutputStreamWriter(out, Charsets.UTF_8), 64 * 1024)
+            // v2.8: catatan di Tempat sampah, coretan, dan stiker ikut backup.
+            val allNotes = database.noteDao().getAll()
+            val inks = database.inkDao().noteIds().mapNotNull { id ->
+                database.inkDao().get(id)?.let { Backup28.Ink(id, it.doc().encode()) }
+            }
+            val stickerRows = database.stickerDao().getAll()
+            val stickersFit = includePhotos && stickerRows.sumOf { it.sizeBytes } <= MAX_BACKUP_PHOTO_BYTES
+            if (includePhotos && !stickersFit) CrashReporter.log(app, "Stiker tidak ikut backup: total terlalu besar")
             Backup.write(
                 writer,
-                notes = database.noteDao().getAll(),
+                notes = allNotes.filter { it.deletedAt == 0L },
                 reminders = database.reminderDao().getAll(),
                 events = database.eventDao().getAll(),
                 finance = database.financeDao().getAll(),
@@ -464,6 +564,13 @@ class NotaraRepository private constructor(private val app: Context) {
                         texts = database.cleanDao().getTexts()
                     )
                 ),
+                v28 = Backup28.Data(trash = allNotes.filter { it.deletedAt > 0L }, inks = inks),
+                stickers = if (stickersFit) stickerRows else null,
+                stickerData = { s ->
+                    runCatching { Base64.encodeToString(com.notara.app.media.StickerStore.read(app, s.key), Base64.NO_WRAP) }
+                        .onFailure { CrashReporter.logError(app, "Stiker tidak bisa dibaca untuk backup", it) }
+                        .getOrNull()
+                },
                 voices = if (voicesFit) voiceRows else null,
                 voiceData = { v ->
                     runCatching { Base64.encodeToString(com.notara.app.media.VoiceStore.readBytes(app, v.fileName), Base64.NO_WRAP) }
@@ -526,18 +633,49 @@ class NotaraRepository private constructor(private val app: Context) {
                 v.meta.copy(fileName = name, sizeBytes = size)
             }.onFailure { CrashReporter.logError(app, "Rekaman backup ${v.meta.id} gagal dipulihkan", it) }.getOrNull()
         } ?: emptyList()
+        // v2.8: stiker dari backup ditulis dulu; yang sudah ada di HP dipertahankan.
+        val restoredStickers = parsed.v28.stickers.mapNotNull { s ->
+            runCatching {
+                com.notara.app.media.StickerStore.restore(app, s.meta.key, Base64.decode(s.dataBase64, Base64.NO_WRAP))
+                s.meta
+            }.onFailure { CrashReporter.logError(app, "Stiker backup gagal dipulihkan", it) }.getOrNull()
+        }
+        // Backup lama tanpa Tempat sampah: isi sampah di HP tidak ikut hilang, kecuali catatan yang
+        // sama memang ada di backup (berarti dipulihkan jadi aktif).
+        val current = database.noteDao().getAll()
+        val activeIds = parsed.notes.map { it.id }.toSet()
+        val trashRows = if (parsed.v28.hasTrash) parsed.v28.trash else current.filter { it.deletedAt > 0L && it.id !in activeIds }
+        val keptInks = if (parsed.v28.hasInks) emptyList() else {
+            // Backup lama tanpa coretan: coretan dipertahankan untuk catatan yang masih ada (seperti foto).
+            val old = current.associateBy { it.id }
+            (parsed.notes + trashRows).mapNotNull { n ->
+                val was = old[n.id] ?: return@mapNotNull null
+                database.inkDao().get(n.id)?.let { NoteInk.of(n.id, it.doc().remapped(was.content, n.content)) }
+            }
+        }
+        val restoredInks = parsed.v28.inks.mapNotNull { ink ->
+            InkDoc.decode(ink.data).takeIf { !it.isEmpty }?.let { NoteInk.of(ink.noteId, it) }
+        }
         // Backup tanpa bagian foto: foto yang sudah ada dipertahankan untuk catatan yang masih ada.
-        val newNoteIds = parsed.notes.map { it.id }.toSet()
-        val keptVoices = if (parsed.voices != null) emptyList() else
+        val newNoteIds = activeIds + trashRows.map { it.id }
+        // Sampah HP yang dipertahankan membawa foto & rekamannya sendiri (id baru, supaya tidak
+        // menimpa baris dari backup).
+        val localTrash = if (parsed.v28.hasTrash) emptySet() else trashRows.map { it.id }.toSet()
+        val keptVoices = if (parsed.voices != null) database.voiceDao().getAll().filter { it.noteId in localTrash }.map { it.copy(id = 0) } else
             database.voiceDao().getAll().filter { it.noteId in newNoteIds }
-        val keptPhotos = if (parsed.hasAttachments) emptyList() else
+        val keptPhotos = if (parsed.hasAttachments) database.attachmentDao().getAll().filter { it.noteId in localTrash }.map { it.copy(id = 0) } else
             database.attachmentDao().getAll().filter { it.noteId in newNoteIds }
         database.withTransaction {
             // Urutan hapus mengikuti kaitan: acara -> pengingat -> catatan.
             database.eventDao().deleteAll()
             database.reminderDao().deleteAll()
             database.noteDao().deleteAll()
-            parsed.notes.forEach { database.noteDao().insert(it) }
+            (parsed.notes + trashRows).forEach { database.noteDao().insert(it) }
+            (restoredInks + keptInks).forEach { database.inkDao().put(it) }
+            restoredStickers.forEach { s ->
+                val mine = database.stickerDao().get(s.key)
+                database.stickerDao().put(if (mine?.starred == true) s.copy(starred = true) else s)
+            }
             parsed.reminders.forEach { database.reminderDao().insert(it) }
             parsed.events.forEach { database.eventDao().insert(it) }
             // Backup lama (tanpa bagian keuangan) tidak menghapus catatan keuangan.
@@ -629,6 +767,7 @@ class NotaraRepository private constructor(private val app: Context) {
             .onFailure { CrashReporter.logError(app, "Pengingat kebiasaan gagal dibuat ulang", it) }
         runCatching { database.studyDao().getTasks().forEach { syncTaskReminder(it.id) } }
             .onFailure { CrashReporter.logError(app, "Pengingat tugas gagal dibuat ulang", it) }
+        com.notara.app.media.StickerStore.cleanupOrphans(app, database.stickerDao().getAll().map { it.key }.toSet())
         // File foto yang tidak lagi dipakai dibersihkan.
         AttachmentStore.cleanupOrphans(app, database.attachmentDao().getAll().map { it.fileName }.toSet())
         // v1.9: pengingat setoran & jatuh tempo dibuat ulang dari datanya.
@@ -927,6 +1066,13 @@ class NotaraRepository private constructor(private val app: Context) {
 
     suspend fun deleteSecret(note: SecretNote) = withContext(Dispatchers.IO) { db().secretDao().delete(note) }
 
+    /** v2.8: pindah ke / keluar dari sampah brankas. */
+    suspend fun setSecretTrashed(id: Long, trashed: Boolean) = withContext(Dispatchers.IO) {
+        val dao = db().secretDao()
+        dao.getAll().firstOrNull { it.id == id }?.let { dao.update(it.copy(deletedAt = if (trashed) System.currentTimeMillis() else 0L)) }
+        Unit
+    }
+
     suspend fun allSecrets(): List<SecretNote> = withContext(Dispatchers.IO) { db().secretDao().getAll() }
 
     /** Ganti PIN rahasia: semua catatan dienkripsi ulang dalam satu transaksi. */
@@ -1073,6 +1219,8 @@ class NotaraRepository private constructor(private val app: Context) {
     }
 
     companion object {
+        /** Lama catatan disimpan di Tempat sampah. */
+        const val TRASH_DAYS = 30L
         private const val DEDUP_WINDOW_MS = 10 * 60_000L
         private const val MAX_BACKUP_PHOTO_BYTES = 25L * 1024 * 1024
 

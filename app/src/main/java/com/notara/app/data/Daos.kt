@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.Flow
 /** Akses data catatan. Semua query lokal (SQLite), tanpa jaringan. */
 @Dao
 interface NoteDao {
-    /** Semua catatan: yang di-pin dulu, lalu yang terbaru diubah. */
-    @Query("SELECT * FROM notes ORDER BY pinned DESC, updatedAt DESC")
+    /** Semua catatan aktif: yang di-pin dulu, lalu yang terbaru diubah. */
+    @Query("SELECT * FROM notes WHERE deletedAt = 0 ORDER BY pinned DESC, updatedAt DESC")
     fun observeAll(): Flow<List<Note>>
 
     /**
@@ -22,18 +22,29 @@ interface NoteDao {
     @Query(
         """
         SELECT * FROM notes
-        WHERE title LIKE '%' || :query || '%'
+        WHERE deletedAt = 0 AND (title LIKE '%' || :query || '%'
            OR content LIKE '%' || :query || '%'
            OR category LIKE '%' || :query || '%'
            OR folder LIKE '%' || :query || '%'
-           OR tags LIKE '%' || :query || '%'
+           OR tags LIKE '%' || :query || '%')
         ORDER BY pinned DESC, updatedAt DESC
         """
     )
     fun search(query: String): Flow<List<Note>>
 
+    /** Semua baris, TERMASUK yang di Tempat sampah (deletedAt > 0). */
     @Query("SELECT * FROM notes")
     suspend fun getAll(): List<Note>
+
+    /** v2.8: isi Tempat sampah, yang terakhir dihapus di atas. */
+    @Query("SELECT * FROM notes WHERE deletedAt > 0 ORDER BY deletedAt DESC")
+    fun observeTrash(): Flow<List<Note>>
+
+    @Query("SELECT * FROM notes WHERE deletedAt > 0 AND deletedAt < :before")
+    suspend fun trashedBefore(before: Long): List<Note>
+
+    @Query("UPDATE notes SET deletedAt = :at WHERE id = :id")
+    suspend fun setDeleted(id: Long, at: Long)
 
     @Query("SELECT * FROM notes WHERE id = :id")
     suspend fun getById(id: Long): Note?

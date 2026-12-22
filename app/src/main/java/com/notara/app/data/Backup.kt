@@ -24,10 +24,34 @@ import org.json.JSONObject
  * - 7 (Notara 2.1): + subjects, classSlots, schoolTasks, focusSessions, cleanEvents, selfTexts
  *   (lihat [Backup21]) dan soundUri di pengingat.
  * - 8 (Notara 2.4): + alarm di pengingat (hanya ditulis bila true; file lama = pengingat biasa).
+ * - 9 (Notara 2.8): + trash (Tempat sampah), inks (coretan), stickers (lihat [Backup28]).
  */
 object Backup {
 
-    const val FORMAT_VERSION = 8
+    const val FORMAT_VERSION = 9
+
+    internal fun noteJson(n: Note): JSONObject = JSONObject()
+        .put("id", n.id)
+        .put("title", n.title)
+        .put("content", n.content)
+        .put("category", n.category)
+        .put("folder", n.folder)
+        .put("tags", n.tags)
+        .put("pinned", n.pinned)
+        .put("createdAt", n.createdAt)
+        .put("updatedAt", n.updatedAt)
+
+    internal fun noteFrom(o: JSONObject, now: Long): Note = Note(
+        id = o.optLong("id"),
+        title = o.optString("title"),
+        content = o.optString("content"),
+        category = o.optString("category"),
+        folder = o.optString("folder"),
+        tags = o.optString("tags"),
+        pinned = o.optBoolean("pinned"),
+        createdAt = o.optLong("createdAt", now),
+        updatedAt = o.optLong("updatedAt", now)
+    )
 
     /** Ubah semua data menjadi teks JSON. */
     fun toJson(
@@ -44,7 +68,8 @@ object Backup {
         deposits: List<SavingsDeposit> = emptyList(),
         debts: List<Debt> = emptyList(),
         payments: List<DebtPayment> = emptyList(),
-        extras: Backup20.Extras = Backup20.Extras()
+        extras: Backup20.Extras = Backup20.Extras(),
+        v28: Backup28.Data = Backup28.Data()
     ): String {
         val root = JSONObject()
         root.put("app", "Notara")
@@ -53,18 +78,7 @@ object Backup {
 
         val notesArray = JSONArray()
         notes.forEach { n ->
-            notesArray.put(
-                JSONObject()
-                    .put("id", n.id)
-                    .put("title", n.title)
-                    .put("content", n.content)
-                    .put("category", n.category)
-                    .put("folder", n.folder)
-                    .put("tags", n.tags)
-                    .put("pinned", n.pinned)
-                    .put("createdAt", n.createdAt)
-                    .put("updatedAt", n.updatedAt)
-            )
+            notesArray.put(noteJson(n))
         }
         root.put("notes", notesArray)
 
@@ -236,6 +250,7 @@ object Backup {
 
         // v2.0
         Backup20.put(root, extras)
+        Backup28.put(root, v28)
 
         val attachmentsArray = JSONArray()
         attachments.forEach { a ->
@@ -268,15 +283,20 @@ object Backup {
         extras: Backup20.Extras = Backup20.Extras(),
         voices: List<VoiceNote>? = null,
         voiceData: (VoiceNote) -> String? = { null },
+        v28: Backup28.Data = Backup28.Data(),
+        /** Null = gambar stiker tidak ikut. */
+        stickers: List<Sticker>? = null,
+        stickerData: (Sticker) -> String? = { null },
         photoData: (NoteAttachment) -> String?
     ) {
         val head = toJson(
             notes, reminders, events, finance, budgets, recurring,
             includeAttachments = false,
             goals = goals, deposits = deposits, debts = debts, payments = payments,
-            extras = extras
+            extras = extras,
+            v28 = v28
         ).trimEnd()
-        if (photos == null && voices == null) {
+        if (photos == null && voices == null && stickers == null) {
             out.write(head)
             return
         }
@@ -305,6 +325,22 @@ object Backup {
             voices.forEach { v ->
                 val data = voiceData(v) ?: return@forEach
                 val meta = Backup20.voiceMeta(v).toString()
+                if (!first) out.write(",")
+                first = false
+                out.write(meta, 0, meta.length - 1)
+                out.write(",\"data\":\"")
+                out.write(data)
+                out.write("\"}")
+            }
+            out.write("]")
+        }
+        // v2.8: gambar stiker, satu per satu.
+        if (stickers != null) {
+            out.write(",\n\"stickers\":[")
+            var first = true
+            stickers.forEach { s ->
+                val data = stickerData(s) ?: return@forEach
+                val meta = Backup28.stickerMeta(s).toString()
                 if (!first) out.write(",")
                 first = false
                 out.write(meta, 0, meta.length - 1)
@@ -352,7 +388,9 @@ object Backup {
         // v2.0
         val extras: Backup20.Extras = Backup20.Extras(),
         /** Null = backup tanpa bagian rekaman suara (rekaman yang ada dipertahankan). */
-        val voices: List<Backup20.BackupVoice>? = null
+        val voices: List<Backup20.BackupVoice>? = null,
+        // v2.8
+        val v28: Backup28.Data = Backup28.Data()
     )
 
     /**
@@ -367,19 +405,11 @@ object Backup {
         val notesArray = root.optJSONArray("notes") ?: JSONArray()
         for (i in 0 until notesArray.length()) {
             val o = notesArray.getJSONObject(i)
-            notes += Note(
-                id = o.optLong("id"),
-                title = o.optString("title"),
-                content = o.optString("content"),
-                category = o.optString("category"),
-                folder = o.optString("folder"),
-                tags = o.optString("tags"),
-                pinned = o.optBoolean("pinned"),
-                createdAt = o.optLong("createdAt", now),
-                updatedAt = o.optLong("updatedAt", now)
-            )
+            notes += noteFrom(o, now)
         }
-        val noteIds = notes.map { it.id }.toSet()
+        val trash = Backup28.parseTrash(root, notes.map { it.id }.toSet(), now)
+        // Foto, rekaman, coretan, dan pengingat milik catatan di sampah juga tetap tersambung.
+        val noteIds = (notes + trash).map { it.id }.toSet()
         val reminders = mutableListOf<Reminder>()
         val remindersArray = root.optJSONArray("reminders") ?: JSONArray()
         for (i in 0 until remindersArray.length()) {
@@ -619,8 +649,9 @@ object Backup {
             payments = payments,
             hasGoals = goalsArray != null,
             hasDebts = debtsArray != null,
-            extras = Backup20.parse(root, notes.map { it.id }.toSet()),
-            voices = Backup20.parseVoices(root, notes.map { it.id }.toSet())
+            extras = Backup20.parse(root, noteIds),
+            voices = Backup20.parseVoices(root, noteIds),
+            v28 = Backup28.parse(root, trash, noteIds, now)
         )
     }
 }

@@ -66,7 +66,8 @@ object Backup20 {
         })
         root.put("secretNotes", JSONArray().apply {
             extras.secretNotes.forEach { n ->
-                put(JSONObject().put("id", n.id).put("payload", n.payload).put("createdAt", n.createdAt).put("updatedAt", n.updatedAt))
+                put(JSONObject().put("id", n.id).put("payload", n.payload).put("createdAt", n.createdAt).put("updatedAt", n.updatedAt)
+                    .apply { if (n.deletedAt > 0L) put("deletedAt", n.deletedAt) })
             }
         })
         extras.vault?.let { v ->
@@ -143,7 +144,8 @@ object Backup20 {
                     id = o.optLong("id"),
                     payload = payload,
                     createdAt = o.optLong("createdAt", now),
-                    updatedAt = o.optLong("updatedAt", now)
+                    updatedAt = o.optLong("updatedAt", now),
+                    deletedAt = o.optLong("deletedAt", 0L).coerceAtLeast(0L)
                 )
             }
         }

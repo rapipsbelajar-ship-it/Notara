@@ -23,6 +23,8 @@ class RescheduleWorker(
         ReminderScheduler.rescheduleAll(applicationContext, "berkala")
         // v1.6: jaring pengaman transaksi rutin (bila alarmnya pernah dibersihkan sistem).
         runCatching { com.notara.app.finance.RecurringProcessor.process(applicationContext) }
+        // v2.8: Tempat sampah tetap dikosongkan walau Notara lama tidak dibuka.
+        runCatching { com.notara.app.data.NotaraRepository.get(applicationContext).purgeExpiredTrash() }
         WidgetUpdater.updateAll(applicationContext)
         return Result.success()
     }

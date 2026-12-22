@@ -281,6 +281,21 @@ class MainActivity : FragmentActivity() {
         if (!ok) Toast.makeText(this, "Pemilih folder tidak tersedia di HP ini", Toast.LENGTH_LONG).show()
     }
 
+    /** v2.8: pilih folder stiker WhatsApp (sekali saja, hanya izin baca folder itu). */
+    fun launchPickStickerFolder() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            if (Build.VERSION.SDK_INT >= 26) {
+                putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, com.notara.app.media.StickerFolder.startUri())
+            }
+        }
+        val ok = runCatching {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_STICKER_FOLDER)
+        }.isSuccess
+        if (!ok) Toast.makeText(this, "Pemilih folder tidak tersedia di HP ini", Toast.LENGTH_LONG).show()
+    }
+
     /**
      * Pilih foto untuk catatan [noteId].
      * v1.6.1: pakai pemilih foto sistem Android (Android 11+ dengan pembaruan
@@ -801,6 +816,13 @@ class MainActivity : FragmentActivity() {
                     Toast.makeText(this, "Folder itu tidak bisa dipakai. Coba folder lain.", Toast.LENGTH_LONG).show()
                 }
             }
+            REQUEST_STICKER_FOLDER -> {
+                val ok = runCatching {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }.onFailure { CrashReporter.logError(this, "Izin folder stiker ditolak", it) }.isSuccess
+                if (ok) com.notara.app.media.StickerFolder.set(this, uri)
+                else Toast.makeText(this, "Folder itu tidak bisa dibaca. Coba folder lain.", Toast.LENGTH_LONG).show()
+            }
             REQUEST_PICK_IMAGE -> {
                 val noteId = pendingPhotoNoteId
                 if (noteId != 0L) addPhoto(noteId, uri, null)
@@ -873,6 +895,8 @@ class MainActivity : FragmentActivity() {
         // v2.1: pemilih suara notifikasi.
         private const val REQUEST_RINGTONE = 1013
         private const val REQUEST_AUDIO_FILE = 1014
+        // v2.8
+        private const val REQUEST_STICKER_FOLDER = 1015
         private const val STATE_PHOTO_NOTE = "pending_photo_note"
         private const val STATE_CAMERA_FILE = "pending_camera_file"
         private const val STATE_RECEIPT_FILE = "pending_receipt_file"
@@ -947,6 +971,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var vaultOpen by rememberSaveable { mutableStateOf(false) }
     var syncOpen by rememberSaveable { mutableStateOf(false) }
+    // v2.8: Tempat sampah (dari Catatan atau Pengaturan).
+    var trashOpen by rememberSaveable { mutableStateOf(false) }
     // v2.1: layar Belajar menutupi tab (seperti Pengaturan).
     var studyOpen by rememberSaveable { mutableStateOf(false) }
     // v2.3: Diri juga menutupi tab (dibuka dari Hari ini).
@@ -1018,6 +1044,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     LaunchedEffect(openTab) {
         if (openTab >= 0) {
             noteRoute = null
+            trashOpen = false
             vaultOpen = false
             syncOpen = false
             if (openTab == MainActivity.SCREEN_SETTINGS) {
@@ -1200,7 +1227,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onOpenCalendar = { tab = 2 },
                                 onSearchAll = { searchOpen = true },
                                 onOpenVault = { vaultOpen = true },
-                                showVaultShortcut = vaultShortcut
+                                showVaultShortcut = vaultShortcut,
+                                onOpenTrash = { trashOpen = true }
                             )
                             1 -> RemindersScreen(
                                 titleTabs = com.notara.app.ui.ios.TitleTabs(listOf("Pengingat", "Kalender"), 0) { tab = MainActivity.SCREEN_CALENDAR },
@@ -1371,7 +1399,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                             onPickBackupFolder = { activity.launchPickBackupFolder() },
                             onBack = { settingsOpen = false },
                             onOpenVault = { vaultOpen = true },
-                            onOpenSync = { if (syncOn) syncOpen = true }
+                            onOpenSync = { if (syncOn) syncOpen = true },
+                            onOpenTrash = { trashOpen = true }
                         )
                     }
                 }
@@ -1399,6 +1428,19 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                 ) {
                     SyncScreen(onClose = { syncOpen = false })
                 }
+
+                AnimatedVisibility(
+                    visible = trashOpen,
+                    enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
+                    exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220))
+                ) {
+                    com.notara.app.ui.TrashScreen(notesVm, bottomPadding = navBottom, onClose = { trashOpen = false })
+                }
+
+                // v2.8: catatan yang baru dihapus bisa langsung dibalikin.
+                if (noteRoute == null && !trashOpen) com.notara.app.ui.UndoTrashPill(
+                    notesVm, Modifier.align(Alignment.BottomCenter).padding(bottom = contentBottom + 10.dp)
+                )
 
                 // v1.8: pencarian global menutupi tab dan menu bawah.
                 AnimatedVisibility(
@@ -1452,7 +1494,8 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                         onPickPhotoSystem = { activity.launchSystemPhotoPicker(it) },
                         onTakePhoto = { activity.launchCamera(it) },
                         onSharePhoto = { activity.shareAttachment(it) },
-                        onRecordVoice = { activity.launchRecordVoice(it) }
+                        onRecordVoice = { activity.launchRecordVoice(it) },
+                        onPickStickerFolder = { activity.launchPickStickerFolder() }
                     )
                     }
                 }

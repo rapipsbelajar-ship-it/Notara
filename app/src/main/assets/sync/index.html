@@ -190,8 +190,8 @@ const VIEWS={
   async function open(id){current=id?await api("notes/"+id):{id:0,title:"",content:""};draw();
    const t=el("input",{placeholder:"Judul",value:current.title});const c=el("textarea",{placeholder:"Isi catatan (markdown, - [ ] checklist)"});c.value=current.content;
    const save=el("button",{class:"btn",text:"Simpan",onclick:async()=>{try{const r=await api("notes",{method:"POST",body:{id:current.id,title:t.value,content:c.value}});current.id=r.id;toast("Tersimpan di HP");list=await api("notes?q="+encodeURIComponent(search.value));draw()}catch(e){toast(e.message)}}});
-   const del=current.id?el("button",{class:"btn danger",text:"Hapus",onclick:async()=>{if(!confirm("Hapus catatan ini dari HP?"))return;await api("notes/"+current.id,{method:"DELETE"});current=null;list=await api("notes");draw();right.replaceChildren(el("p",{class:"muted",text:"Dihapus"}))}}):null;
-   right.replaceChildren(t,el("div",{style:"height:8px"}),c,el("div",{style:"display:flex;gap:8px;margin-top:8px"},save,del))}
+   const del=current.id?el("button",{class:"btn danger",text:"Hapus",onclick:async()=>{if(!confirm("Pindahkan catatan ini ke Tempat sampah di HP? Bisa dibalikin dalam 30 hari."))return;await api("notes/"+current.id,{method:"DELETE"});current=null;list=await api("notes");draw();right.replaceChildren(el("p",{class:"muted",text:"Dipindah ke Tempat sampah di HP"}))}}):null;
+   right.replaceChildren(...[t,el("div",{style:"height:8px"}),c,current.drawn?el("p",{class:"muted",text:"Coretan dan stiker di catatan ini tampil di HP."}):null].filter(Boolean),el("div",{style:"display:flex;gap:8px;margin-top:8px"},save,del))}
   draw();right.append(el("p",{class:"muted",text:"Pilih catatan di kiri, atau buat yang baru. Catatan rahasia tidak pernah tampil di sini."}));
   v.replaceChildren(el("div",{class:"split"},left,right))},
  async reminders(v){const list=await api("reminders");const card=el("div",{class:"card"});

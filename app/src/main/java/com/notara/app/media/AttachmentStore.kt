@@ -251,14 +251,14 @@ object AttachmentStore {
 
     // ------------------------------------------------------------ kripto
 
-    private fun encrypt(context: Context, plain: ByteArray): ByteArray {
+    internal fun encrypt(context: Context, plain: ByteArray): ByteArray {
         val iv = ByteArray(IV_BYTES).also { SecureRandom().nextBytes(it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(LocalKeys.attachmentKey(context), "AES"), GCMParameterSpec(128, iv))
         return iv + cipher.doFinal(plain)
     }
 
-    private fun decrypt(context: Context, data: ByteArray): ByteArray {
+    internal fun decrypt(context: Context, data: ByteArray): ByteArray {
         require(data.size > IV_BYTES) { "File foto rusak" }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(

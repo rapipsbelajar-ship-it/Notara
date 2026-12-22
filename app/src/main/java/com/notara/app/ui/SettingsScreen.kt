@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Info
@@ -112,7 +113,8 @@ fun SettingsScreen(
     // v2.0: Pengaturan dibuka dari tombol roda gigi (bukan tab lagi).
     onBack: (() -> Unit)? = null,
     onOpenVault: () -> Unit = {},
-    onOpenSync: () -> Unit = {}
+    onOpenSync: () -> Unit = {},
+    onOpenTrash: () -> Unit = {}
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -442,6 +444,15 @@ fun SettingsScreen(
                     iconColor = c.teal,
                     chevron = true,
                     onClick = { confirmImport = true }
+                )
+                SectionDivider(56.dp)
+                IosRow(
+                    title = "Tempat sampah",
+                    subtitle = "Catatan yang dihapus, disimpan 30 hari",
+                    icon = Icons.Filled.Delete,
+                    iconColor = c.gray,
+                    chevron = true,
+                    onClick = onOpenTrash
                 )
             }
         }

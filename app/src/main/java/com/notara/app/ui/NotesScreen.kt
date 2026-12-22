@@ -2,10 +2,6 @@ package com.notara.app.ui
 
 import android.content.Context
 import android.content.Intent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -17,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,19 +20,19 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Notes
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.CheckCircleOutline
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -50,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -60,13 +54,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Note
+import com.notara.app.data.NoteInkInfo
 import com.notara.app.data.NoteText
-import com.notara.app.data.Reminder
+import com.notara.app.data.RichText
 import com.notara.app.ui.ios.SectionRadius
 import com.notara.app.ui.ios.BarIconButton
 import com.notara.app.ui.ios.BoldSectionHeader
 import com.notara.app.ui.ios.EmptyState
-import com.notara.app.ui.ios.IosAlert
 import com.notara.app.ui.ios.IosChip
 import com.notara.app.ui.ios.IosContextMenu
 import com.notara.app.ui.ios.IosSearchField
@@ -78,7 +72,6 @@ import com.notara.app.ui.ios.SwipeRow
 import com.notara.app.ui.ios.bounceClick
 import com.notara.app.ui.ios.cellColor
 import com.notara.app.ui.ios.groupedCell
-import com.notara.app.ui.ios.rememberAppear
 import com.notara.app.ui.ios.rowClick
 
 /**
@@ -100,7 +93,9 @@ fun NotesScreen(
     onSearchAll: () -> Unit = {},
     // v2.0: catatan rahasia (tekan lama judul, atau ikon gembok bila pintasan ditampilkan).
     onOpenVault: () -> Unit = {},
-    showVaultShortcut: Boolean = false
+    showVaultShortcut: Boolean = false,
+    // v2.8: Tempat sampah.
+    onOpenTrash: () -> Unit = {}
 ) {
     val c = Ios.colors
     val context = LocalContext.current
@@ -113,8 +108,8 @@ fun NotesScreen(
     val attachments by vm.attachments.collectAsStateWithLifecycle()
     val photoCounts = remember(attachments) { attachments.groupingBy { it.noteId }.eachCount() }
 
-    var pendingDelete by remember { mutableStateOf<Note?>(null) }
-    val appear = rememberAppear()
+    val inkInfo by vm.inkInfo.collectAsStateWithLifecycle()
+    val trash by vm.trash.collectAsStateWithLifecycle()
 
     val notes = allNotes.orEmpty()
     val browsing = query.isBlank() && filter == null
@@ -123,7 +118,7 @@ fun NotesScreen(
     LargeTitleScreen(
         title = "Catatan",
         plant = SectionPlant.NOTES,
-        subtitle = "${Fmt.greeting()} · $count catatan",
+        subtitle = if (count == 0) Fmt.greeting() else "$count catatan",
         bottomPadding = bottomPadding,
         onTitleLongClick = onOpenVault,
         trailing = {
@@ -168,7 +163,8 @@ fun NotesScreen(
             // v2.3: kotak ringkasan (Semua/Disematkan/Hari ini/Berikutnya) dibuang: isinya
             // sudah ada di chip di atas dan di Hari ini/Jadwal. Catatan jadi lebih lega.
             val recent = notes.sortedByDescending { it.updatedAt }.take(8)  // daftar kecil, murah
-            if (recent.size >= 2) {
+            // v2.8: di koleksi kecil isinya sama persis dengan daftar di bawahnya.
+            if (notes.size >= 5) {
                 item(key = "continue-title") { BoldSectionHeader("Lanjutkan") }
                 item(key = "continue") {
                     LazyRow(
@@ -176,7 +172,7 @@ fun NotesScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(recent, key = { "r${it.id}" }) { note ->
-                            RecentCard(note) { onOpenNote(note.id) }
+                            RecentCard(note, photoCounts[note.id] ?: 0, inkInfo[note.id]) { onOpenNote(note.id) }
                         }
                     }
                 }
@@ -217,35 +213,30 @@ fun NotesScreen(
                                 .animateItem()
                                 .groupedCell(index, groupNotes.size),
                             photoCount = photoCounts[note.id] ?: 0,
+                            ink = inkInfo[note.id],
                             onOpen = { onOpenNote(note.id) },
                             onTogglePin = { vm.togglePin(note) },
                             onShare = { shareNote(context, note) },
-                            onDelete = { pendingDelete = note }
+                            onDelete = { vm.delete(note) }
                         )
                     }
                 }
-                item(key = "count") {
-                    Text(
-                        "${list.size} catatan",
-                        fontSize = 13.sp,
-                        color = c.secondaryLabel,
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                }
             }
         }
-    }
 
-    pendingDelete?.let { note ->
-        IosAlert(
-            title = "Hapus catatan ini?",
-            message = "\"${note.title.ifBlank { "Tanpa judul" }}\" akan dihapus permanen. Pengingat yang terkait tetap ada.",
-            confirmText = "Hapus",
-            destructive = true,
-            onConfirm = { vm.delete(note) },
-            onDismiss = { pendingDelete = null }
-        )
+        // v2.8: Tempat sampah, hanya muncul bila ada isinya.
+        if (browsing && trash.isNotEmpty()) item(key = "trash") {
+            Row(
+                Modifier.animateItem().padding(top = 22.dp).groupedCell(0, 1)
+                    .rowClick(onClick = onOpenTrash).padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.Delete, null, tint = c.secondaryLabel, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("Tempat sampah", fontSize = 17.sp, color = c.label, modifier = Modifier.weight(1f))
+                Text(trash.size.toString(), fontSize = 17.sp, color = c.secondaryLabel)
+            }
+        }
     }
 }
 
@@ -253,7 +244,7 @@ fun NotesScreen(
 fun shareNote(context: Context, note: Note) {
     val text = buildString {
         if (note.title.isNotBlank()) append(note.title).append("\n\n")
-        append(note.content)
+        append(RichText.plain(note.content))
     }
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
@@ -265,22 +256,15 @@ fun shareNote(context: Context, note: Note) {
 
 /** Baris pertama isi catatan tanpa tanda markdown (untuk pratinjau). */
 fun notePreview(note: Note): String =
-    note.content.lines()
-        .map { line ->
-            line.trim()
-                .removePrefix("- [ ]").removePrefix("- [x]").removePrefix("- [X]")
-                .trimStart('#', '>', '-', '*', ' ')
-                .replace("**", "").replace("~~", "").replace("`", "")
-                .trim()
-        }
-        .firstOrNull { it.isNotEmpty() }
-        ?: "Tidak ada teks tambahan"
+    RichText.parse(note.content.lineSequence().take(30).joinToString("\n")).text.lineSequence()
+        .map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "Tidak ada teks tambahan"
 
 @Composable
 private fun NoteRow(
     note: Note,
     modifier: Modifier,
     photoCount: Int,
+    ink: NoteInkInfo?,
     onOpen: () -> Unit,
     onTogglePin: () -> Unit,
     onShare: () -> Unit,
@@ -349,20 +333,14 @@ private fun NoteRow(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    // v1.6: progres checklist & jumlah foto ikut tampil.
+                    // v1.6: progres checklist & jumlah foto ikut tampil. v2.8: satu ikon per isi.
                     val (done, total) = progress
-                    val meta = listOfNotNull(
-                        total.takeIf { it > 0 }?.let { "☑ $done/$it" },
-                        photoCount.takeIf { it > 0 }?.let { "$it foto" },
-                        note.folder.takeIf { it.isNotBlank() },
-                        note.category.takeIf { it.isNotBlank() }
-                    ) + note.tagList.map { "#$it" }
-                    if (meta.isNotEmpty()) {
-                        Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Folder, null, tint = c.tertiaryLabel, modifier = Modifier.size(13.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                meta.joinToString("  ·  "),
+                    val place = listOf(note.folder, note.category).filter { it.isNotBlank() } + note.tagList.map { "#$it" }
+                    if (total > 0 || photoCount > 0 || ink != null || place.isNotEmpty()) {
+                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            NoteBadges(done, total, photoCount, ink)
+                            if (place.isNotEmpty()) Text(
+                                place.joinToString("  ·  "),
                                 fontSize = 13.sp,
                                 color = c.secondaryLabel,
                                 maxLines = 1,
@@ -389,141 +367,57 @@ private fun NoteRow(
     }
 }
 
-private data class Summary(
-    val label: String,
-    val count: String,
-    val icon: ImageVector,
-    val color: Color,
-    val detail: String?,
-    val onClick: () -> Unit
-)
-
-/** Kartu ringkas 2x2 ala "smart list" Pengingat iOS. */
+/** Ikon kecil isi catatan: centang, foto, coretan, stiker. */
 @Composable
-private fun SummaryGrid(
-    notes: List<Note>,
-    reminders: List<Reminder>,
-    appear: () -> Float,
-    onAll: () -> Unit,
-    onPinned: () -> Unit,
-    onReminders: () -> Unit,
-    onCalendar: () -> Unit
-) {
+private fun NoteBadges(done: Int, total: Int, photos: Int, ink: NoteInkInfo?) {
     val c = Ios.colors
-    val now = System.currentTimeMillis()
-    val active = reminders.filter { it.enabled }
-    val next = active.filter { it.triggerAt >= now }.minByOrNull { it.triggerAt }
-    val todayCount = active.count { Fmt.isToday(it.triggerAt) }
-    val items = listOf(
-        Summary("Semua", notes.size.toString(), Icons.AutoMirrored.Filled.Notes, c.gray, null, onAll),
-        Summary("Disematkan", notes.count { it.pinned }.toString(), Icons.Filled.PushPin, c.orange, null, onPinned),
-        Summary("Hari ini", todayCount.toString(), Icons.Filled.CalendarToday, c.blue, "pengingat", onCalendar),
-        Summary(
-            "Berikutnya",
-            if (next == null) "–" else Fmt.time(next.triggerAt),
-            Icons.Filled.Notifications,
-            c.red,
-            next?.let { "${it.title.ifBlank { "Pengingat" }} · ${Fmt.relativeDay(it.triggerAt)}" },
-            onReminders
-        )
-    )
-    Column(
-        Modifier
-            .padding(horizontal = 16.dp)
-            .padding(top = 14.dp)
-            .graphicsLayer {
-                val a = appear()
-                alpha = a
-                translationY = (1f - a) * 24f
-            },
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        items.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { s -> SummaryTile(s, Modifier.weight(1f)) }
-            }
-        }
+    @Composable
+    fun badge(icon: ImageVector, text: String?, label: String, tint: Color = c.secondaryLabel) {
+        Icon(icon, label, tint = tint, modifier = Modifier.size(14.dp))
+        if (text != null) Text(text, fontSize = 13.sp, color = c.secondaryLabel, modifier = Modifier.padding(start = 3.dp))
+        Spacer(Modifier.width(10.dp))
     }
+    if (total > 0) badge(Icons.Filled.CheckCircleOutline, "$done/$total", "Checklist", if (done == total) c.green else c.secondaryLabel)
+    if (photos > 0) badge(Icons.Outlined.Image, photos.toString(), "Foto")
+    if (ink != null && ink.strokes > 0) badge(Icons.Outlined.Draw, null, "Ada coretan")
+    if (ink != null && ink.stickers > 0) badge(Icons.Outlined.EmojiEmotions, null, "Ada stiker")
 }
 
+/** Kartu catatan terbaru (gulir horizontal) dengan pratinjau isi yang sudah jadi. */
 @Composable
-private fun SummaryTile(s: Summary, modifier: Modifier) {
+private fun RecentCard(note: Note, photos: Int, ink: NoteInkInfo?, onClick: () -> Unit) {
     val c = Ios.colors
-    Column(
-        modifier
-            .clip(RoundedCornerShape(SectionRadius))
-            .background(cellColor())
-            .bounceClick(onClick = s.onClick)
-            .heightIn(min = 82.dp)
-            .padding(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(
-                Modifier.size(32.dp).clip(CircleShape).background(s.color),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(s.icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            Text(s.count, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = c.label, maxLines = 1)
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(s.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)
-        AnimatedVisibility(s.detail != null, enter = fadeIn(), exit = fadeOut()) {
-            Text(
-                s.detail.orEmpty(),
-                fontSize = 12.sp,
-                color = c.tertiaryLabel,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-/** Kartu catatan terbaru (gulir horizontal) dengan pratinjau isi. */
-@Composable
-private fun RecentCard(note: Note, onClick: () -> Unit) {
-    val c = Ios.colors
+    val preview = remember(note.content, c) { previewText(note.content, c.label, c.tertiaryLabel) }
     Column(
         Modifier
             .width(158.dp)
-            .height(170.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .height(164.dp)
+            .clip(RoundedCornerShape(SectionRadius))
             .background(cellColor())
             .bounceClick(onClick = onClick)
-            .animateContentSize()
+            .padding(14.dp)
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(12.dp)
-        ) {
-            Text(
-                note.content.ifBlank { " " }.take(220),
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
+        Text(
+            note.title.ifBlank { "Tanpa judul" },
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = c.label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Box(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) {
+            if (preview.isNotEmpty()) Text(
+                preview,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
                 color = c.secondaryLabel,
-                maxLines = 7,
+                maxLines = 5,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(c.fill.copy(alpha = c.fill.alpha * 0.6f))
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            Text(
-                note.title.ifBlank { "Tanpa judul" },
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = c.label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(Fmt.noteDate(note.updatedAt), fontSize = 12.sp, color = c.secondaryLabel)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            NoteBadges(0, 0, photos, ink)
+            Text(Fmt.noteDate(note.updatedAt), fontSize = 12.sp, color = c.tertiaryLabel, maxLines = 1)
         }
     }
 }

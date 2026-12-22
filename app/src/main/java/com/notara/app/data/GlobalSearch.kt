@@ -65,7 +65,7 @@ object GlobalSearch {
     private val markdown = Regex("""[*_#>`]+""")
 
     /** Teks isi catatan yang enak dibaca di hasil: tanpa tanda checklist & markdown. */
-    fun plain(text: String): String = text.replace(checkbox, "").replace(markdown, "").replace(Regex("\\s+"), " ").trim()
+    fun plain(text: String): String = text.replace(RichText.GUARD.toString(), "").replace(checkbox, "").replace(markdown, "").replace(Regex("\\s+"), " ").trim()
 
     /** Potongan sekitar kata pertama yang cocok di [text] (maks ~90 huruf). */
     fun snippet(text: String, terms: List<String>, width: Int = 90): String {
@@ -95,7 +95,7 @@ object GlobalSearch {
         if (terms.isEmpty()) return EMPTY
 
         val noteHits = notes.filter { n ->
-            matchesAll(normalize(listOf(n.title, n.content, n.category, n.folder, n.tags).joinToString("\n")), terms)
+            matchesAll(normalize(listOf(n.title, n.content.replace(RichText.GUARD.toString(), ""), n.category, n.folder, n.tags).joinToString("\n")), terms)
         }.sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedAt })
             .take(limit)
             .map { n ->

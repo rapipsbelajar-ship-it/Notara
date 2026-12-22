@@ -390,5 +390,39 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+    /**
+     * v2.8: tempat sampah (deletedAt di catatan & catatan rahasia, 0 = aktif), coretan, dan
+     * stiker. Hanya menambah kolom & tabel; isi catatan lama tidak disentuh.
+     */
+    val MIGRATION_9_10 = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `notes` ADD COLUMN `deletedAt` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `secret_notes` ADD COLUMN `deletedAt` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `note_ink` (" +
+                    "`noteId` INTEGER NOT NULL, " +
+                    "`data` BLOB NOT NULL, " +
+                    "`strokes` INTEGER NOT NULL, " +
+                    "`stickerKeys` TEXT NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`noteId`), " +
+                    "FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `stickers` (" +
+                    "`key` TEXT NOT NULL, " +
+                    "`mimeType` TEXT NOT NULL, " +
+                    "`width` INTEGER NOT NULL, " +
+                    "`height` INTEGER NOT NULL, " +
+                    "`sizeBytes` INTEGER NOT NULL, " +
+                    "`animated` INTEGER NOT NULL, " +
+                    "`starred` INTEGER NOT NULL, " +
+                    "`usedAt` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`key`))"
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
 }

@@ -616,7 +616,58 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         onSaved(id)
     }
 
-    fun delete(note: Note) = launchSafe(repo, "Catatan gagal dihapus") { repo.deleteNote(note) }
+    // ------------------------------------------------------------ v2.8: Tempat sampah
+
+    /** Isi Tempat sampah, yang terakhir dihapus di atas. */
+    val trash: StateFlow<List<Note>> = repo.trash
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+
+    /** Catatan yang baru saja dihapus (untuk tombol Urungkan); null = tidak ada. */
+    val justTrashed = MutableStateFlow<Note?>(null)
+
+    /** Pindah ke Tempat sampah; bisa dipulihkan 30 hari. */
+    fun delete(note: Note) = launchSafe(repo, "Catatan gagal dihapus") {
+        repo.trashNote(note.id)
+        justTrashed.value = note
+    }
+
+    fun restore(note: Note) = launchSafe(repo, "Catatan gagal dipulihkan") {
+        repo.restoreNote(note.id)
+        if (justTrashed.value?.id == note.id) justTrashed.value = null
+    }
+
+    fun purge(note: Note) = launchSafe(repo, "Catatan gagal dihapus") { repo.purgeNote(note) }
+
+    fun emptyTrash() = launchSafe(repo, "Tempat sampah gagal dikosongkan") {
+        repo.trash.first().forEach { repo.purgeNote(it) }
+    }
+
+    // ------------------------------------------------------------ v2.8: coretan & stiker
+
+    /** Ringkasan coretan per catatan (ikon di daftar). */
+    val inkInfo: StateFlow<Map<Long, com.notara.app.data.NoteInkInfo>> = repo.inkInfo.map { list -> list.associateBy { it.noteId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyMap())
+
+    val stickers: StateFlow<List<com.notara.app.data.Sticker>> = repo.stickers
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+
+    suspend fun loadInk(noteId: Long): com.notara.app.data.InkDoc = repo.inkOf(noteId)
+
+    /** Salin stiker dari [uri] (WhatsApp / papan ketik) ke Notara, lalu [onReady]. */
+    fun importSticker(uri: android.net.Uri, starred: Boolean? = null, release: () -> Unit = {}, onReady: (com.notara.app.data.Sticker) -> Unit = {}) =
+        launchSafe(repo, "Stiker gagal diambil") {
+            try {
+                val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.notara.app.media.StickerFolder.bytes(getApplication(), uri)
+                }
+                onReady(repo.addSticker(bytes, starred))
+            } finally {
+                release()
+            }
+        }
+
+    fun starSticker(key: String, starred: Boolean) = launchSafe(repo, "Bintang gagal disimpan") { repo.starSticker(key, starred) }
+    fun touchSticker(key: String) = launchSafe(repo, "Stiker gagal diperbarui") { repo.touchSticker(key) }
 
     private val editorLock = Mutex()
     private val editorIds = mutableMapOf<Long, Long>()
@@ -624,23 +675,29 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Simpan dari editor. Satu sesi editor ([session]) selalu menulis ke
      * baris yang sama, jadi catatan baru tidak terduplikasi walau disimpan
-     * berkali-kali cepat. Catatan yang dikosongkan dihapus (ala Catatan iOS).
+     * berkali-kali cepat. [ink] null = coretan tidak berubah.
+     *
+     * Catatan yang dikosongkan ([blank], tanpa foto/rekaman) tidak disimpan kosong. v2.8: isi
+     * terakhirnya masuk Tempat sampah, kecuali catatan yang baru dibuat di sesi ini ([fresh]).
      */
-    fun saveFromEditor(session: Long, note: Note, onSaved: (Long) -> Unit = {}) =
-        launchSafe(repo, "Catatan gagal disimpan") {
-            editorLock.withLock {
-                val id = if (note.id != 0L) note.id else editorIds[session] ?: 0L
-                if (note.title.isBlank() && note.content.isBlank() && repo.attachmentCount(id) == 0) {
-                    if (id != 0L) repo.deleteNote(note.copy(id = id))
-                    editorIds.remove(session)
-                    onSaved(0L)
-                } else {
-                    val saved = repo.saveNote(note.copy(id = id, updatedAt = System.currentTimeMillis()))
-                    editorIds[session] = saved
-                    onSaved(saved)
+    fun saveFromEditor(
+        session: Long, note: Note, ink: com.notara.app.data.InkDoc?, blank: Boolean, fresh: Boolean, onSaved: (Long) -> Unit = {}
+    ) = launchSafe(repo, "Catatan gagal disimpan") {
+        editorLock.withLock {
+            val id = if (note.id != 0L) note.id else editorIds[session] ?: 0L
+            if (blank && !repo.hasFiles(id)) {
+                if (id != 0L) {
+                    if (fresh) repo.purgeNote(note.copy(id = id)) else repo.trashNote(id)
                 }
+                editorIds.remove(session)
+                onSaved(0L)
+            } else {
+                val saved = repo.saveNoteWithInk(note.copy(id = id, updatedAt = System.currentTimeMillis()), ink)
+                editorIds[session] = saved
+                onSaved(saved)
             }
         }
+    }
 
     // ------------------------------------------------------------ v1.6
 
@@ -657,15 +714,11 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
      * Pastikan catatan dari editor punya id (dipakai sebelum menambah foto ke
      * catatan baru yang mungkin masih kosong). [onReady] dipanggil dengan id-nya.
      */
-    fun ensureSaved(session: Long, note: Note, onReady: (Long) -> Unit) =
+    fun ensureSaved(session: Long, note: Note, ink: com.notara.app.data.InkDoc?, onReady: (Long) -> Unit) =
         launchSafe(repo, "Catatan gagal disimpan") {
             editorLock.withLock {
                 val existing = if (note.id != 0L) note.id else editorIds[session] ?: 0L
-                val id = if (existing != 0L) {
-                    repo.saveNote(note.copy(id = existing, updatedAt = System.currentTimeMillis()))
-                } else {
-                    repo.insertNoteEvenIfEmpty(note.copy(updatedAt = System.currentTimeMillis()))
-                }
+                val id = repo.saveNoteWithInk(note.copy(id = existing, updatedAt = System.currentTimeMillis()), ink)
                 editorIds[session] = id
                 onReady(id)
             }
@@ -684,16 +737,6 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     fun togglePin(note: Note) = launchSafe(repo, "Gagal menyematkan") {
         repo.saveNote(note.copy(pinned = !note.pinned))
     }
-
-    fun toggleChecklist(note: Note, lineIndex: Int, checked: Boolean) =
-        launchSafe(repo, "Checklist gagal disimpan") {
-            repo.saveNote(
-                note.copy(
-                    content = toggleChecklistLine(note.content, lineIndex, checked),
-                    updatedAt = System.currentTimeMillis()
-                )
-            )
-        }
 
     companion object {
         fun matchesFilter(note: Note, f: String?): Boolean = when {

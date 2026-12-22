@@ -158,4 +158,36 @@ class BackupTest {
         ) { null }
         assertEquals(false, Backup.fromJson(noPhotos.toString()).hasAttachments)
     }
+
+    @Test
+    fun trashInkAndStickersRoundTrip() {
+        val active = Note(id = 1, title = "Aktif", content = "- satu", createdAt = 1, updatedAt = 2)
+        val gone = Note(id = 2, title = "Dihapus", content = "isi", createdAt = 1, updatedAt = 2, deletedAt = 99)
+        val key = "0123456789abcdef0123456789abcdef"
+        val ink = InkDoc(listOf(InkSticker(key, 10f, 20f, 120f, 0f, 0, 393))).encode()
+        val sticker = Sticker(key, "image/webp", 512, 512, 3, animated = true, starred = true, usedAt = 5, createdAt = 4)
+        val out = java.io.StringWriter()
+        Backup.write(
+            out, listOf(active), listOf(Reminder(id = 3, title = "r", triggerAt = 1, noteId = 2)), emptyList(), emptyList(), emptyList(), emptyList(),
+            emptyList(), emptyList(), emptyList(), emptyList(), photos = null,
+            v28 = Backup28.Data(trash = listOf(gone), inks = listOf(Backup28.Ink(1, ink), Backup28.Ink(77, ink))),
+            stickers = listOf(sticker), stickerData = { "QUJD" }
+        ) { null }
+        val parsed = Backup.fromJson(out.toString())
+        assertEquals(listOf(active), parsed.notes)
+        assertEquals(listOf(gone), parsed.v28.trash)
+        // Pengingat catatan yang ada di sampah tetap tersambung.
+        assertEquals(2L, parsed.reminders.single().noteId)
+        assertEquals(listOf(Backup28.Ink(1, ink)), parsed.v28.inks)
+        assertEquals(sticker, parsed.v28.stickers.single().meta)
+        assertEquals("QUJD", parsed.v28.stickers.single().dataBase64)
+    }
+
+    @Test
+    fun oldBackupHasNoTrashSection() {
+        val parsed = Backup.fromJson("""{"version":8,"notes":[{"id":1,"title":"a","content":"b"}],"reminders":[]}""")
+        assertEquals(false, parsed.v28.hasTrash)
+        assertEquals(false, parsed.v28.hasInks)
+        assertEquals(0L, parsed.notes.single().deletedAt)
+    }
 }

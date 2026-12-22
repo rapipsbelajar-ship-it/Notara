@@ -40,6 +40,14 @@ class NotaraApp : Application() {
                 }.onFailure { CrashReporter.logError(this, "Jadwal ulang pengingat saat start gagal", it) }
                 runCatching { AutoBackup.reschedule(this) }
                 runCatching { AttachmentStore.cleanupTemp(this) }
+                // v2.8: isi Tempat sampah yang lewat 30 hari & stiker yang tidak terpakai.
+                runCatching {
+                    kotlinx.coroutines.runBlocking {
+                        val repo = com.notara.app.data.NotaraRepository.get(this@NotaraApp)
+                        repo.purgeExpiredTrash()
+                        repo.cleanupStickers()
+                    }
+                }.onFailure { CrashReporter.logError(this, "Bersih-bersih Tempat sampah gagal", it) }
             }.start()
         }, 3_000)
     }

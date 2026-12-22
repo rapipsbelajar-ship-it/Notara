@@ -2,6 +2,7 @@ package com.notara.app.screens
 
 import android.content.Intent
 import android.os.Looper
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.room.Room
@@ -144,11 +145,36 @@ open class ScreenshotTest {
         return tapped
     }
 
-    private fun settle(rounds: Int = 30) {
+    protected fun settle(rounds: Int = 30) {
         repeat(rounds) {
             Thread.sleep(40)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
         }
+    }
+
+    /** Stiker contoh buatan sendiri: bintang laut tersenyum. */
+    private fun demoSticker(): androidx.compose.ui.graphics.ImageBitmap {
+        val bmp = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val star = android.graphics.Path()
+        for (i in 0 until 10) {
+            val r = if (i % 2 == 0) 112f else 58f
+            val a = Math.PI * i / 5 - Math.PI / 2
+            val x = 128 + r * Math.cos(a).toFloat()
+            val y = 134 + r * Math.sin(a).toFloat()
+            if (i == 0) star.moveTo(x, y) else star.lineTo(x, y)
+        }
+        star.close()
+        p.pathEffect = android.graphics.CornerPathEffect(34f)
+        p.style = android.graphics.Paint.Style.FILL_AND_STROKE
+        p.strokeWidth = 20f; p.color = android.graphics.Color.WHITE; canvas.drawPath(star, p)
+        p.style = android.graphics.Paint.Style.FILL; p.color = 0xFFFF9F5A.toInt(); canvas.drawPath(star, p)
+        p.pathEffect = null; p.color = 0xFF4A2C1A.toInt()
+        canvas.drawCircle(106f, 126f, 8f, p); canvas.drawCircle(150f, 126f, 8f, p)
+        p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 6f
+        canvas.drawArc(110f, 128f, 146f, 158f, 20f, 140f, false, p)
+        return bmp.asImageBitmap()
     }
 
     private suspend fun seed(db: AppDatabase) {
@@ -160,6 +186,37 @@ open class ScreenshotTest {
         notes.insert(Note(title = "Belanja bulanan", content = "- [x] Beras 5 kg\n- [ ] Minyak goreng\n- [ ] Sabun", folder = "Rumah", updatedAt = now - 3 * hour))
         notes.insert(Note(title = "Rangkuman Biologi bab 3", content = "Sel adalah unit terkecil kehidupan. Organel penting: nukleus, mitokondria, ribosom.", folder = "Sekolah", tags = "biologi", updatedAt = now - 26 * hour))
         notes.insert(Note(title = "Kutipan", content = "Disiplin adalah jembatan antara tujuan dan pencapaian.", updatedAt = now - 50 * hour))
+
+        // v2.8: catatan dengan tulisan jadi, coretan, stiker, dan satu di Tempat sampah.
+        val sticker = "00112233445566778899aabbccddeeff"
+        com.notara.app.media.StickerStore.prime(sticker, demoSticker())
+        db.stickerDao().put(com.notara.app.data.Sticker(sticker, "image/webp", 256, 256, 1000, animated = false, starred = true))
+        val rich = notes.insert(
+            Note(
+                title = "Persiapan ujian", folder = "Sekolah", updatedAt = now - 5 * 60_000L,
+                content = "# Fisika\nRumus gaya **F = m × a**, jangan ketuker sama *energi*.\n- hukum Newton 1 sampai 3\n- satuan ~~joule~~ newton\n\n" +
+                    "## Yang belum\n- [x] Rangkum bab 4\n- [ ] Latihan soal `hal 88`\n- [ ] Tanya Pak Budi soal gaya gesek yang ada di bidang miring\n> Pelan-pelan asal paham"
+            )
+        )
+        fun dots(vararg p: Pair<Float, Float>) = p.toList()
+        fun wave(x0: Float, x1: Float, y: Float, a: Float) = (0..40).map { x0 + (x1 - x0) * it / 40 to y + a * kotlin.math.sin(it * 0.5f) }
+        fun loop(cx: Float, cy: Float, rx: Float, ry: Float) = (0..44).map { cx + rx * kotlin.math.cos(it * 0.15f - 1.6f) to cy + ry * kotlin.math.sin(it * 0.15f - 1.6f) }
+        db.inkDao().put(
+            com.notara.app.data.NoteInk.of(
+                rich,
+                com.notara.app.data.InkDoc(
+                    listOf(
+                        com.notara.app.data.InkDoc.stroke(com.notara.app.data.InkTool.HIGHLIGHT, 3, 20f, 393, wave(128f, 214f, 12f, 0.4f), 1, 0f),
+                        com.notara.app.data.InkDoc.stroke(com.notara.app.data.InkTool.MARKER, 1, 4f, 393, loop(92f, 12f, 62f, 17f), 2, 0f),
+                        com.notara.app.data.InkDoc.stroke(com.notara.app.data.InkTool.PEN, 5, 2.4f, 393, wave(22f, 170f, 30f, 3f), 5, 0f),
+                        com.notara.app.data.InkDoc.stroke(com.notara.app.data.InkTool.MARKER, 4, 7f, 393, dots(60f to 70f, 80f to 92f, 128f to 46f), 9, 0f),
+                        com.notara.app.data.InkSticker(sticker, 300f, 100f, 110f, 8f, 9, 393)
+                    )
+                )
+            )
+        )
+        notes.insert(Note(title = "Draf lama", content = "Coba-coba", updatedAt = now - 90 * hour, deletedAt = now - 4 * 24 * hour))
+        notes.insert(Note(title = "Daftar kado", content = "- [ ] buku", updatedAt = now - 90 * hour, deletedAt = now - 28 * 24 * hour))
 
         val reminders = db.reminderDao()
         reminders.insert(Reminder(title = "Bayar listrik", triggerAt = day + 19 * hour))

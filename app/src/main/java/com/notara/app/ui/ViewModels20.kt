@@ -298,16 +298,21 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun deleteSession(session: Long, id: Long) = launchSafe20(repo, "Catatan rahasia gagal dihapus") {
+    /** v2.8: ke sampah brankas (30 hari). Catatan baru yang langsung dikosongkan dihapus saja. */
+    fun deleteSession(session: Long, id: Long, keep: Boolean = true) = launchSafe20(repo, "Catatan rahasia gagal dihapus") {
         saveLock.lock()
         try {
             val targetId = if (id != 0L) id else sessionIds[session] ?: return@launchSafe20
-            repo.allSecrets().firstOrNull { it.id == targetId }?.let { repo.deleteSecret(it) }
+            if (keep) repo.setSecretTrashed(targetId, true)
+            else repo.allSecrets().firstOrNull { it.id == targetId }?.let { repo.deleteSecret(it) }
         } finally {
             saveLock.unlock()
         }
     }
 
+    fun restore(note: SecretNote) = launchSafe20(repo, "Catatan rahasia gagal dipulihkan") { repo.setSecretTrashed(note.id, false) }
+
+    /** Hapus permanen dari sampah brankas. */
     fun delete(note: SecretNote) = launchSafe20(repo, "Catatan rahasia gagal dihapus") { repo.deleteSecret(note) }
 
     /** Pindahkan catatan biasa ke brankas (judul & isi saja), lalu catatan aslinya dihapus. */
@@ -319,7 +324,8 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
                     SecretCrypto.encryptContent(key, SecretCrypto.Content(note.title, note.content))
                 }
                 repo.saveSecret(SecretNote(payload = payload, createdAt = note.createdAt))
-                repo.deleteNote(note)
+                // Permanen: salinan polosnya tidak boleh tertinggal di Tempat sampah.
+                repo.purgeNote(note)
             }.onFailure { CrashReporter.logError(getApplication(), "Pindah ke rahasia gagal", it) }.isSuccess
             withContext(Dispatchers.Main) { onDone(ok) }
         }
