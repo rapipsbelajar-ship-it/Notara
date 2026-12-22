@@ -312,7 +312,7 @@ private fun SmartTile(
             .entrance()
             .clip(RoundedCornerShape(SectionRadius))
             .background(cellColor())
-            .then(Modifier.background(border.copy(alpha = if (selected) 0.12f else 0f)))
+            .then(Modifier.background(border.copy(alpha = if (selected) (if (c.dark) 0.14f else 0.24f) else 0f)))
             .bounceClick(onClick = onClick)
             .padding(12.dp)
     ) {

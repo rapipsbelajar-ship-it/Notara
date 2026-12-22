@@ -398,7 +398,7 @@ fun SettingsScreen(
             IosSection(header = "Keuangan") {
                 IosRow(
                     title = "Tombol + di menu bawah",
-                    subtitle = if (centerAdd) "Catat transaksi dari tab mana pun" else "Mati: catat lewat kartu saldo",
+                    subtitle = if (centerAdd) "Catat transaksi dari tab mana pun" else "Mati: + pindah ke kanan atas Keuangan",
                     icon = Icons.Filled.AddCircle,
                     iconColor = c.accent,
                     trailing = {

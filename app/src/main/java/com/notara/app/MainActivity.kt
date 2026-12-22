@@ -1292,7 +1292,9 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                         .background(
                             androidx.compose.ui.graphics.Brush.verticalGradient(
                                 0f to c.groupedBackground.copy(alpha = 0f),
-                                0.45f to c.groupedBackground.copy(alpha = 0.88f),
+                                // v2.7: sudah padat di belakang menu, tidak ada tulisan mengintip di bawahnya.
+                                0.3f to c.groupedBackground.copy(alpha = 0.92f),
+                                0.45f to c.groupedBackground,
                                 1f to c.groupedBackground
                             )
                         )

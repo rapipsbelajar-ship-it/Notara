@@ -397,9 +397,8 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
         SectionDivider(56.dp)
         IosRow(
             if (detail) "Tutup pengaturan" else "Atur pemblokir",
-            subtitle = if (detail) null else "Daftar blokir, cara membuka kunci, DNS",
+            subtitle = if (detail) null else "Daftar blokir, cara buka, DNS",
             icon = Icons.Filled.Tune, iconColor = c.teal,
-            value = if (detail) null else if (sites.isEmpty()) "${compactCount(listSize)} situs" else null,
             chevron = !detail
         ) { detail = !detail }
     }
@@ -417,6 +416,7 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
                 IosRow("Aplikasi yang selalu dikunci", value = "${blockedApps.size}", icon = Icons.Filled.Apps, iconColor = c.orange, chevron = true) {
                     vm.loadApps(); pickApps = true
                 }
+                SectionDivider(56.dp)
                 IosRow(
                     "Cek isi layar",
                     subtitle = if (screenScan) "Judul & teks halaman ikut dicek" else "Hanya alamat dan kolom cari",

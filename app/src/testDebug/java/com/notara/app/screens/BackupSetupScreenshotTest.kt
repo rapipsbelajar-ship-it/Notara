@@ -23,6 +23,16 @@ class BackupSetupScreenshotTest : ScreenshotTest() {
         // Geser ke atas berkali-kali: isi terakhir harus lepas dari menu bawah.
         scrollUp(activity, 6)
         shot("v26-hari-ini-bawah")
+        // v2.7: + bawah dimatikan, jadi + pindah ke kanan atas Keuangan; bila menyala, tidak ada di atas.
+        openTab(MainActivity.SCREEN_FINANCE)
+        val doubled = tap(activity, "Transaksi baru")
+        com.notara.app.finance.FinanceUiPrefs.setCenterAdd(app, false)
+        openTab(MainActivity.SCREEN_TODAY)
+        openTab(MainActivity.SCREEN_FINANCE)
+        shot("v27-keuangan-tanpa-plus")
+        val single = tap(activity, "Transaksi baru")
+        com.notara.app.finance.FinanceUiPrefs.setCenterAdd(app, true)
+        org.junit.Assert.assertEquals("+ atas saat + bawah menyala/mati", 0 to 1, doubled to single)
         // v2.7: isi yang tergulir tidak boleh tembus di belakang judul atas & menu bawah.
         listOf(
             "catatan" to MainActivity.SCREEN_NOTES, "pengingat" to MainActivity.SCREEN_REMINDERS,
@@ -32,13 +42,6 @@ class BackupSetupScreenshotTest : ScreenshotTest() {
             scrollUp(activity, 1, 0.22f)
             shot("v27-gulir-$name")
         }
-        // Tombol + bawah dimatikan: Catat harus muncul di kartu saldo.
-        com.notara.app.finance.FinanceUiPrefs.setCenterAdd(app, false)
-        openTab(MainActivity.SCREEN_TODAY)
-        openTab(MainActivity.SCREEN_FINANCE)
-        shot("v27-keuangan-tanpa-plus")
-        org.junit.Assert.assertEquals("tombol Catat", 1, tap(activity, "Catat").coerceAtMost(1))
-        com.notara.app.finance.FinanceUiPrefs.setCenterAdd(app, true)
         activity.setContent {
             NotaraTheme(themeMode = ThemeMode.DARK, accentIndex = 0) {
                 Column(Modifier.fillMaxSize().background(Ios.colors.groupedBackground)) {

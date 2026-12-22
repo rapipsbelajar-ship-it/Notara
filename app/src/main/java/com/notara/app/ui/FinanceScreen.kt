@@ -273,7 +273,7 @@ fun FinanceScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val uiVersion by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
     val hideAmounts = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.hideAmounts(context) }
-    // v2.7: satu tombol tambah saja. + di menu bawah, atau Catat di kartu saldo bila + dimatikan.
+    // v2.7: satu tombol tambah saja. + di menu bawah, atau + di kanan atas bila yang bawah dimatikan.
     val centerAdd = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.centerAdd(context) }
     val onlineMode = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.onlineMode(context) }
     val rates = remember(uiVersion) { com.notara.app.finance.OnlineRates.snapshot(context) }
@@ -402,6 +402,7 @@ fun FinanceScreen(
                 "Catat otomatis",
                 tint = if (autoLog && access) c.accent else c.gray
             ) { showAutoLog = true }
+            if (!centerAdd) BarIconButton(Icons.Filled.AddCircle, "Transaksi baru") { creating = TxType.EXPENSE }
         }
     ) {
         if (onlineMode) {
@@ -446,7 +447,6 @@ fun FinanceScreen(
                     haptics.tick()
                     com.notara.app.finance.FinanceUiPrefs.setHideAmounts(context, !hideAmounts)
                 },
-                onRecord = if (centerAdd) null else ({ creating = TxType.EXPENSE }),
                 onTransfer = { creating = TxType.TRANSFER }
             )
         }
@@ -596,8 +596,7 @@ fun FinanceScreen(
             item(key = "empty") {
                 EmptyState(
                     if (txs.isEmpty()) "Belum ada transaksi" else "Tidak ada transaksi bulan ini",
-                    if (centerAdd) "Ketuk + di menu bawah untuk mencatat pemasukan atau pengeluaran."
-                    else "Ketuk Catat di kartu saldo untuk mencatat pemasukan atau pengeluaran."
+                    "Ketuk + untuk mencatat pemasukan atau pengeluaran."
                 )
             }
         }

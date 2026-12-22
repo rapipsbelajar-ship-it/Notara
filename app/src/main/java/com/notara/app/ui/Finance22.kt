@@ -290,7 +290,7 @@ private fun WalletCardView(card: WalletCard, modifier: Modifier = Modifier) {
 
 // ------------------------------------------------------------- Kartu saldo utama
 
-/** Kartu saldo atas: total saldo + ikon mata, selisih bulan, tombol Catat dan Transfer. */
+/** Kartu saldo atas: total saldo + ikon mata, selisih bulan, tombol Transfer. */
 @Composable
 internal fun BalanceHeroCard(
     walletCount: Int,
@@ -299,8 +299,6 @@ internal fun BalanceHeroCard(
     isCurrentMonth: Boolean,
     hidden: Boolean,
     onToggleHidden: () -> Unit,
-    /** v2.7: null bila + di menu bawah menyala (tombol tambah cukup satu). */
-    onRecord: (() -> Unit)?,
     onTransfer: () -> Unit
 ) {
     val c = Ios.colors
@@ -361,10 +359,8 @@ internal fun BalanceHeroCard(
             MiniStat("Keluar", fmtMoney(animatedLong(summary.expense)), c.red, Modifier.weight(1f))
         }
         Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (onRecord != null) PillAction("Catat", Icons.Filled.Add, primary = true, modifier = Modifier.weight(1f), onClick = onRecord)
-            PillAction("Transfer", Icons.Filled.SwapHoriz, primary = false, modifier = Modifier.weight(1f), onClick = onTransfer)
-        }
+        // v2.7: Catat dibuang, tombol + (menu bawah atau kanan atas) sudah melakukan hal yang sama.
+        PillAction("Transfer", Icons.Filled.SwapHoriz, primary = false, modifier = Modifier.fillMaxWidth(), onClick = onTransfer)
     }
 }
 

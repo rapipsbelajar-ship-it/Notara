@@ -20,10 +20,12 @@ class TallScreenshotTest : ScreenshotTest() {
     override fun extra(activity: MainActivity, vm: com.notara.app.ui.AppViewModel, shot: (String) -> Unit) {
         openTab(MainActivity.SCREEN_GUARD)
         org.junit.Assert.assertTrue(tap(activity, "Atur pemblokir") > 0)
-        org.junit.Assert.assertTrue(tap(activity, "Penjelasan") > 0)
+        org.junit.Assert.assertTrue(tap(activity, "Penjelasan ") > 0)
         shot("panjang-09-jaga-diri-terbuka")
+        openTab(MainActivity.SCREEN_TODAY)
         openTab(MainActivity.SCREEN_SETTINGS)
-        org.junit.Assert.assertTrue(tap(activity, "Penjelasan") > 0)
+        val opened = tap(activity, "Penjelasan ")
         shot("panjang-10-pengaturan-terbuka")
+        org.junit.Assert.assertTrue("penjelasan Pengaturan: $opened", opened >= 5)
     }
 }

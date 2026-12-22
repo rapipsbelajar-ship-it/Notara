@@ -124,7 +124,7 @@ open class ScreenshotTest {
         }
     }
 
-    /** v2.7: ketuk semua komponen yang teks/deskripsinya diawali [label]; hasilnya jumlah yang diketuk. */
+    /** v2.7: ketuk semua komponen yang teks/deskripsinya sama dengan [label] (diawali, bila [label] berakhir spasi); hasilnya jumlah yang diketuk. */
     protected fun tap(activity: MainActivity, label: String): Int {
         val roots = mutableListOf<androidx.compose.ui.node.RootForTest>()
         fun walk(v: android.view.View) {
@@ -135,7 +135,7 @@ open class ScreenshotTest {
         val props = androidx.compose.ui.semantics.SemanticsProperties
         val nodes = roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }.filter { n ->
             val texts = n.config.getOrNull(props.Text).orEmpty().map { it.text } + n.config.getOrNull(props.ContentDescription).orEmpty()
-            texts.any { it.startsWith(label) }
+            texts.any { it == label || (label.endsWith(" ") && it.startsWith(label)) }
         }
         var tapped = 0
         nodes.forEach { n -> if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke() == true) tapped++ }
