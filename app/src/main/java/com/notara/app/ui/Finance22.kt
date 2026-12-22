@@ -1,5 +1,7 @@
 package com.notara.app.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -166,18 +168,30 @@ internal fun WalletStack(cards: List<WalletCard>, onOpen: (String) -> Unit, modi
         order.forEachIndexed { slot, index ->
             val card = cards[index]
             key(card.name) {
-                val y by animateDpAsState(PeekHeight * slot, spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow), label = "walletY")
+                // v2.5: kartu dompet membuka seperti kipas saat layar dibuka, lalu pindah urutan dengan pegas.
+                val slotAnim = remember { androidx.compose.animation.core.Animatable(if (Motion.infinite) 0f else slot.toFloat()) }
+                LaunchedEffect(slot) {
+                    slotAnim.animateTo(slot.toFloat(), spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))
+                }
                 val isFront = index == front
                 var dragX by remember { mutableStateOf(0f) }
+                var dragging by remember { mutableStateOf(false) }
+                val shownDrag by androidx.compose.animation.core.animateFloatAsState(
+                    dragX,
+                    if (dragging) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
+                    label = "walletDrag"
+                )
                 WalletCardView(
                     card = card,
                     modifier = Modifier
-                        .offset(y = y)
-                        .offset { androidx.compose.ui.unit.IntOffset(if (isFront) dragX.toInt() else 0, 0) }
+                        .offset { androidx.compose.ui.unit.IntOffset(if (isFront) shownDrag.toInt() else 0, (PeekHeight * slotAnim.value).roundToPx()) }
+                        .graphicsLayer { if (isFront) rotationZ = shownDrag / 60f }
                         .then(
                             if (isFront && cards.size > 1) Modifier.pointerInput(cards.size, front) {
                                 detectHorizontalDragGestures(
+                                    onDragStart = { dragging = true },
                                     onDragEnd = {
+                                        dragging = false
                                         val threshold = size.width * 0.22f
                                         if (abs(dragX) > threshold) {
                                             val next = if (dragX < 0) (front + 1) % cards.size else (front - 1 + cards.size) % cards.size
@@ -186,7 +200,7 @@ internal fun WalletStack(cards: List<WalletCard>, onOpen: (String) -> Unit, modi
                                         }
                                         dragX = 0f
                                     },
-                                    onDragCancel = { dragX = 0f }
+                                    onDragCancel = { dragging = false; dragX = 0f }
                                 ) { change, amount ->
                                     change.consume()
                                     dragX += amount
@@ -305,7 +319,7 @@ internal fun BalanceHeroCard(
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (hidden) AmountMask + AmountMask.take(2) else Money.format(balance),
+                if (hidden) AmountMask + AmountMask.take(2) else Money.format(animatedLong(balance)),
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (balance < 0 && !hidden) c.red else c.label,
@@ -335,15 +349,15 @@ internal fun BalanceHeroCard(
             )
             Spacer(Modifier.width(4.dp))
             Text(
-                fmtMoney(summary.net, withSign = true) + if (isCurrentMonth) " bulan ini" else " bulan itu",
+                fmtMoney(animatedLong(summary.net), withSign = true) + if (isCurrentMonth) " bulan ini" else " bulan itu",
                 fontSize = 14.sp,
                 color = if (summary.net >= 0) c.green else c.red
             )
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MiniStat("Masuk", fmtMoney(summary.income), c.green, Modifier.weight(1f))
-            MiniStat("Keluar", fmtMoney(summary.expense), c.red, Modifier.weight(1f))
+            MiniStat("Masuk", fmtMoney(animatedLong(summary.income)), c.green, Modifier.weight(1f))
+            MiniStat("Keluar", fmtMoney(animatedLong(summary.expense)), c.red, Modifier.weight(1f))
         }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -1,5 +1,14 @@
 package com.notara.app.ui
 
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.filled.WbTwilight
+import androidx.compose.material.icons.filled.Nightlight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -205,18 +214,43 @@ fun TodayScreen(
         item(key = "greeting") {
             val pending = agenda.count { it.reminder != null } + overdue.size
             val habitLeft = activeHabits.count { it.id !in doneToday }
-            val line = buildList {
-                add(if (agenda.none { it.event != null }) "Tidak ada acara" else "${agenda.count { it.event != null }} acara")
-                if (pending > 0) add("$pending pengingat")
-                if (activeHabits.isNotEmpty()) add(if (habitLeft == 0) "kebiasaan beres" else "$habitLeft kebiasaan lagi")
-            }.joinToString(" · ")
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.WbSunny, null, tint = c.orange, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("${Fmt.greeting()} · $line", fontSize = 14.sp, color = c.secondaryLabel, maxLines = 2)
+            val eventCount = agenda.count { it.event != null }
+            // v2.5: sapaan + ringkasan hari dalam chip kecil yang rapi (dulu satu baris panjang
+            // dengan titik pemisah yang sering terpotong jadi dua baris).
+            Column(Modifier.fillMaxWidth().entrance().padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Ikon mengikuti jam (matahari / senja / bulan), berputar & berdenyut pelan.
+                    val hourNow = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+                    val (gIcon, gTint) = when (hourNow) {
+                        in 4..15 -> Icons.Filled.WbSunny to c.orange
+                        in 16..18 -> Icons.Filled.WbTwilight to c.pink
+                        else -> Icons.Filled.Nightlight to c.indigo
+                    }
+                    val spin by rememberLoop(24_000)
+                    val glow by rememberPulse(2200)
+                    Icon(
+                        gIcon, null, tint = gTint,
+                        modifier = Modifier.size(20.dp).graphicsLayer {
+                            if (gIcon == Icons.Filled.WbSunny) rotationZ = spin * 360f
+                            scaleX = 1f + 0.08f * glow
+                            scaleY = 1f + 0.08f * glow
+                        }
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(Fmt.greeting(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DayChip(Icons.Filled.CalendarMonth, c.red, if (eventCount == 0) "Tanpa acara" else "${animatedInt(eventCount)} acara")
+                    if (pending > 0) DayChip(Icons.Filled.Alarm, c.orange, "${animatedInt(pending)} pengingat")
+                    if (activeHabits.isNotEmpty()) DayChip(
+                        Icons.Filled.TaskAlt, c.green,
+                        if (habitLeft == 0) "Kebiasaan beres" else "${animatedInt(habitLeft)} kebiasaan lagi"
+                    )
+                }
             }
         }
 
@@ -310,10 +344,20 @@ fun TodayScreen(
                     MoodFaces.forEachIndexed { i, face ->
                         val mood = i + 1
                         val selected = todayEntry?.mood == mood
+                        // v2.5: wajah terpilih membesar memantul, latarnya memudar masuk.
+                        val moodScale by animateFloatAsState(
+                            if (selected) 1.18f else 1f,
+                            spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium),
+                            label = "mood"
+                        )
+                        val moodBg by animateColorAsState(
+                            if (selected) c.accent.copy(alpha = 0.16f) else c.accent.copy(alpha = 0f),
+                            label = "moodBg"
+                        )
                         Column(
                             Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) c.accent.copy(alpha = 0.16f) else Color.Transparent)
+                                .background(moodBg)
                                 .bounceClick(pressedScale = 0.85f) {
                                     vm.setMood(if (selected) 0 else mood)
                                     haptics.tick()
@@ -321,7 +365,7 @@ fun TodayScreen(
                                 .padding(horizontal = 8.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(face, fontSize = if (selected) 32.sp else 28.sp)
+                            Text(face, fontSize = 28.sp, modifier = Modifier.graphicsLayer { scaleX = moodScale; scaleY = moodScale })
                             Text(MoodLabels[i], fontSize = 11.sp, color = if (selected) c.accent else c.secondaryLabel)
                         }
                     }
@@ -349,24 +393,24 @@ fun TodayScreen(
                         val left = limit - spent
                         Text(if (left >= 0) "Sisa anggaran" else "Lewat anggaran", fontSize = 13.sp, color = c.secondaryLabel)
                         Text(
-                            Money.format(kotlin.math.abs(left)),
+                            Money.format(animatedLong(kotlin.math.abs(left))),
                             fontSize = 28.sp, fontWeight = FontWeight.Bold,
                             color = if (left >= 0) c.label else c.red
                         )
                         Spacer(Modifier.height(8.dp))
                         val fraction = if (limit <= 0) 0f else (spent.toFloat() / limit).coerceIn(0f, 1f)
-                        LinearProgressIndicator(
-                            progress = { fraction },
-                            color = if (fraction >= 1f) c.red else if (fraction >= 0.8f) c.orange else c.green,
-                            trackColor = c.fill,
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                        AnimatedBar(
+                            fraction,
+                            if (fraction >= 1f) c.red else if (fraction >= 0.8f) c.orange else c.green,
+                            c.fill,
+                            height = 6.dp
                         )
                         Spacer(Modifier.height(6.dp))
                         Text("Terpakai ${Money.format(spent)} dari ${Money.format(limit)}", fontSize = 13.sp, color = c.secondaryLabel)
                     } else {
                         Text("Saldo bulan ini", fontSize = 13.sp, color = c.secondaryLabel)
                         Text(
-                            Money.format(monthSummary.net, withSign = true),
+                            Money.format(animatedLong(monthSummary.net), withSign = true),
                             fontSize = 28.sp, fontWeight = FontWeight.Bold,
                             color = if (monthSummary.net >= 0) c.label else c.red
                         )
@@ -752,5 +796,24 @@ private fun TodayStudyCard(vm: TodayViewModel, now: Long, onOpenStudy: (Int) -> 
                 onClick = { onOpenStudy(2) }
             )
         }
+    }
+}
+
+/** v2.5: chip ringkasan hari di bawah sapaan. */
+@Composable
+private fun DayChip(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, text: String) {
+    val c = Ios.colors
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(cellColor())
+            .padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(22.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(14.dp))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.label, maxLines = 1)
     }
 }

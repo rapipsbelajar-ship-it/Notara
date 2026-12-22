@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -70,25 +71,54 @@ fun BreathPanel(onFinished: () -> Unit, modifier: Modifier = Modifier) {
         phase = "Selesai. Lebih tenang?"
         onFinished()
     }
+    // v2.5: bunga napas: enam kelopak tembus yang mekar saat tarik napas dan menguncup saat buang,
+    // berputar pelan, dengan cincin sisa waktu di luarnya. Teks tahap berganti memudar.
+    val teal = c.teal
+    val green = c.green
+    val track = c.fill
+    val spin by rememberLoop(30_000)
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .size(240.dp)
-                    .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-                    .clip(CircleShape)
-                    .background(c.teal.copy(alpha = 0.35f))
-            )
-            Box(
-                Modifier
-                    .size(150.dp)
-                    .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-                    .clip(CircleShape)
-                    .background(c.teal.copy(alpha = 0.7f))
-            )
+        Box(Modifier.size(260.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                val r = size.minDimension / 2
+                val ring = r - 6.dp.toPx()
+                drawCircle(track, ring, style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx()))
+                drawArc(
+                    teal, -90f, 360f * (left / 60f), false,
+                    androidx.compose.ui.geometry.Offset(center.x - ring, center.y - ring),
+                    androidx.compose.ui.geometry.Size(ring * 2, ring * 2),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                )
+                val k = scale.value
+                val petalR = r * 0.34f * k
+                val dist = r * 0.3f * k
+                for (i in 0 until 6) {
+                    val a = Math.toRadians((spin * 360f + i * 60f).toDouble())
+                    val pc = androidx.compose.ui.geometry.Offset(
+                        center.x + (kotlin.math.cos(a) * dist).toFloat(),
+                        center.y + (kotlin.math.sin(a) * dist).toFloat()
+                    )
+                    drawCircle(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf((if (i % 2 == 0) teal else green).copy(alpha = 0.55f), teal.copy(alpha = 0.18f)), pc, petalR
+                        ),
+                        petalR, pc
+                    )
+                }
+                drawCircle(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f + 0.2f * k), r * 0.12f * k, center)
+            }
         }
         Spacer(Modifier.height(16.dp))
-        Text(phase, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+        androidx.compose.animation.AnimatedContent(
+            targetState = phase,
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(tween(400)) + androidx.compose.animation.slideInVertically(tween(400)) { it / 3 }) togetherWith
+                    androidx.compose.animation.fadeOut(tween(250))
+            },
+            label = "breathPhase"
+        ) { text ->
+            Text(text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+        }
         Text(if (left > 0) "$left detik lagi" else "", fontSize = 15.sp, color = c.secondaryLabel)
     }
 }

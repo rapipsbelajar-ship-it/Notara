@@ -134,14 +134,13 @@ fun SelfGuardSection(onOpenStudy: () -> Unit) {
                     modifier = Modifier.clip(CircleShape).bounceClick { pickStart = true }.padding(10.dp)
                 )
             } else {
-                Text("${status.days}", fontSize = 76.sp, fontWeight = FontWeight.Bold, color = c.green)
-                Text("hari bersih", fontSize = 17.sp, color = c.secondaryLabel)
-                Spacer(Modifier.height(14.dp))
+                // v2.5: cincin menuju target berikutnya, angka berhitung naik saat dibuka.
+                CleanRing(
+                    days = status.days,
+                    progress = if (status.nextMilestone != null) CleanMath.progress(status) else 1f
+                )
+                Spacer(Modifier.height(10.dp))
                 status.nextMilestone?.let { next ->
-                    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(c.fill)) {
-                        Box(Modifier.fillMaxWidth(CleanMath.progress(status)).height(8.dp).clip(CircleShape).background(c.green))
-                    }
-                    Spacer(Modifier.height(6.dp))
                     Text("Target berikutnya $next hari (${next - status.days} lagi)", fontSize = 13.sp, color = c.secondaryLabel)
                 }
                 Spacer(Modifier.height(14.dp))
@@ -377,7 +376,7 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
             GuardServiceRow("Pemblokir belum bisa bekerja tanpa izin ini")
         }
         SectionDivider(56.dp)
-        IosRow("Situs tambahan", value = if (sites.isEmpty()) "$listSize bawaan" else "${sites.size} + bawaan", icon = Icons.Filled.Language, iconColor = c.blue, chevron = true) { editList = 1 }
+        IosRow("Situs tambahan", value = if (sites.isEmpty()) "${compactCount(listSize)} bawaan" else "${sites.size} + bawaan", icon = Icons.Filled.Language, iconColor = c.blue, chevron = true) { editList = 1 }
         SectionDivider(56.dp)
         IosRow("Kata pencarian tambahan", value = "${words.size}", icon = Icons.Filled.TextFields, iconColor = c.teal, chevron = true) { editList = 2 }
         SectionDivider(56.dp)
@@ -597,4 +596,45 @@ private fun WordListSheet(
             }
         }
     }
+}
+
+/** v2.5: cincin hari bersih (busur hijau bergradasi yang mengisi dengan pegas + angka berhitung). */
+@Composable
+private fun CleanRing(days: Int, progress: Float) {
+    val c = Ios.colors
+    val p by androidx.compose.animation.core.animateFloatAsState(
+        progress.coerceIn(0f, 1f),
+        androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = androidx.compose.animation.core.Spring.StiffnessVeryLow),
+        label = "cleanRing"
+    )
+    val glow by rememberPulse(2600)
+    val track = c.fill
+    val green = c.green
+    val teal = c.teal
+    Box(Modifier.size(176.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val stroke = size.minDimension * 0.075f
+            val inset = stroke / 2 + size.minDimension * 0.04f
+            val arcSize = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
+            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+            drawCircle(green.copy(alpha = 0.10f + 0.08f * glow), radius = size.minDimension / 2 - inset + stroke * (1.2f + 0.4f * glow), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 0.5f))
+            drawArc(track, -90f, 360f, false, topLeft, arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            if (p > 0.001f) drawArc(
+                androidx.compose.ui.graphics.Brush.sweepGradient(listOf(teal, green, green, teal)),
+                -90f, 360f * p, false, topLeft, arcSize,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("${animatedInt(days)}", fontSize = 60.sp, fontWeight = FontWeight.Bold, color = c.green, lineHeight = 62.sp)
+            Text("hari bersih", fontSize = 15.sp, color = c.secondaryLabel)
+        }
+    }
+}
+
+/** v2.5: angka besar diringkas (1.154.563 -> "1,15 jt", 61.164 -> "61 rb") agar baris tidak sesak. */
+internal fun compactCount(n: Int): String = when {
+    n >= 1_000_000 -> String.format(java.util.Locale("id"), "%.2f jt", n / 1_000_000.0).replace(",00 jt", " jt")
+    n >= 10_000 -> "${n / 1000} rb"
+    else -> String.format(java.util.Locale("id"), "%,d", n)
 }

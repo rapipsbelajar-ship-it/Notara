@@ -70,6 +70,28 @@ class PlantScreenshotTest {
         settle()
         runCatching { main.get().window.decorView.captureRoboImage("build/screens/20-tanaman.png") }.onFailure { println("GAGAL tanaman: $it") }
 
+        // v2.5: tanaman dengan pemandangan di berbagai jam (pagi, siang, senja, malam) + satu layu.
+        val sceneCases = listOf(
+            Triple(0, 6, 6), Triple(1, 10, 6), Triple(2, 17, 6),
+            Triple(3, 21, 6), Triple(4, 12, 5), Triple(5, 7, 6),
+            Triple(2, 14, 4), Triple(3, 23, 3)
+        )
+        main.get().setContent {
+            Column(Modifier.fillMaxSize().background(Color(0xFF101114)).padding(4.dp)) {
+                sceneCases.chunked(2).forEachIndexed { row, pair ->
+                    Row {
+                        pair.forEachIndexed { col, (sp, hour, stage) ->
+                            val wilted = row == 3 && col == 1
+                            PlantCanvas(sp, if (stage >= 6) 0.95f else 0.5f + stage * 0.05f, stage, if (wilted) 3 else 0,
+                                Modifier.padding(3.dp).size(186.dp, 200.dp), animated = false, scene = true, hour = hour)
+                        }
+                    }
+                }
+            }
+        }
+        settle()
+        runCatching { main.get().window.decorView.captureRoboImage("build/screens/24-pemandangan.png") }.onFailure { println("GAGAL pemandangan: $it") }
+
         // Kartu "Tanamanku" dengan riwayat: sempat kambuh, lalu bersih lagi, satu tanaman di kebun.
         val now = System.currentTimeMillis()
         val day = 86_400_000L
@@ -81,12 +103,21 @@ class PlantScreenshotTest {
         main.get().setContent {
             com.notara.app.ui.NotaraTheme(themeMode = com.notara.app.data.ThemeMode.DARK, accentIndex = 0) {
                 Column(Modifier.fillMaxSize().background(com.notara.app.ui.Ios.colors.groupedBackground)) {
-                    com.notara.app.ui.PlantCard(PlantMath.garden(events, now))
+                    com.notara.app.ui.PlantCard(PlantMath.garden(events, now), hour = 10)
                 }
             }
         }
         settle()
         runCatching { main.get().window.decorView.captureRoboImage("build/screens/23-tanamanku.png") }.onFailure { println("GAGAL tanamanku: $it") }
+        main.get().setContent {
+            com.notara.app.ui.NotaraTheme(themeMode = com.notara.app.data.ThemeMode.LIGHT, accentIndex = 0) {
+                Column(Modifier.fillMaxSize().background(com.notara.app.ui.Ios.colors.groupedBackground)) {
+                    com.notara.app.ui.PlantCard(PlantMath.garden(events, now), hour = 21)
+                }
+            }
+        }
+        settle()
+        runCatching { main.get().window.decorView.captureRoboImage("build/screens/25-tanamanku-malam.png") }.onFailure { println("GAGAL tanamanku malam: $it") }
 
         val alarm = Robolectric.buildActivity(
             AlarmActivity::class.java,

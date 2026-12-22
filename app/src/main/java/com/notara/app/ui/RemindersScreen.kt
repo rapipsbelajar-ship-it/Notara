@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -300,8 +301,15 @@ private fun SmartTile(
 ) {
     val c = Ios.colors
     val border by animateColorAsState(if (selected) color else Color.Transparent, label = "tileBorder")
+    // v2.5: ikon tile terpilih memantul membesar.
+    val iconScale by androidx.compose.animation.core.animateFloatAsState(
+        if (selected) 1.15f else 1f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium),
+        label = "tileIcon"
+    )
     Column(
         modifier
+            .entrance()
             .clip(RoundedCornerShape(SectionRadius))
             .background(cellColor())
             .then(Modifier.background(border.copy(alpha = if (selected) 0.12f else 0f)))
@@ -309,11 +317,11 @@ private fun SmartTile(
             .padding(12.dp)
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(32.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(32.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale }.clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.weight(1f))
-            Text(count.toString(), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = c.label)
+            Text(animatedInt(count).toString(), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = c.label)
         }
         Spacer(Modifier.height(6.dp))
         Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)

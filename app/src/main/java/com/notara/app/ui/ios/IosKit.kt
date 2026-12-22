@@ -109,6 +109,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notara.app.ui.Ios
+import com.notara.app.ui.entrance
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -218,7 +219,8 @@ fun cellColor(): Color {
 
 @Composable
 fun InSheet(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalInSheet provides true, content = content)
+    // v2.5: isi lembar juga masuk bergiliran.
+    CompositionLocalProvider(LocalInSheet provides true) { com.notara.app.ui.EntranceScope(content) }
 }
 
 /** Header lembar: Batal | Judul | Simpan. */
@@ -371,6 +373,8 @@ fun LargeTitleScreen(
     val barAlpha by animateFloatAsState(if (collapsed) 1f else 0f, label = "barAlpha")
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
+    // v2.5: isi layar masuk bergiliran (kartu & baris naik pelan) tiap layar dibuka.
+    com.notara.app.ui.EntranceScope {
     Box(modifier.fillMaxSize().background(background)) {
         LazyColumn(
             state = listState,
@@ -443,6 +447,7 @@ fun LargeTitleScreen(
             }
             Hairline(Modifier.graphicsLayer { alpha = barAlpha })
         }
+    }
     }
 }
 
@@ -545,6 +550,7 @@ fun IosSection(
         if (header != null) SectionHeader(header) else Spacer(Modifier.height(20.dp))
         Column(
             Modifier
+                .entrance()
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(SectionRadius))
@@ -571,6 +577,7 @@ fun Modifier.groupedCell(index: Int, count: Int, dividerInset: Dp = 16.dp): Modi
     val sep = Ios.colors.separator
     val insetPx = with(LocalDensity.current) { dividerInset.toPx() }
     this
+        .entrance(12.dp)
         .padding(horizontal = 16.dp)
         .clip(shape)
         .background(bg)
@@ -698,8 +705,12 @@ fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boo
         if (checked) c.green else c.fill.copy(alpha = if (c.dark) 0.5f else 0.16f).compositeOverFill(c),
         label = "switchTrack"
     )
+    // v2.5: kenop melebar saat ditekan (seperti saklar iOS), lalu meluncur dengan pegas.
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val thumbW by animateDpAsState(if (pressed) 33.dp else 27.dp, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium), label = "switchW")
     val thumbX by animateDpAsState(
-        if (checked) 22.dp else 2.dp,
+        if (checked) 51.dp - 2.dp - thumbW else 2.dp,
         spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
         label = "switchThumb"
     )
@@ -711,7 +722,7 @@ fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boo
             .background(track)
             .clickable(
                 enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interaction,
                 indication = null
             ) {
                 haptics.tap()
@@ -721,7 +732,7 @@ fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boo
         Box(
             Modifier
                 .offset(x = thumbX, y = 2.dp)
-                .size(27.dp)
+                .size(width = thumbW, height = 27.dp)
                 .shadow(3.dp, CircleShape)
                 .clip(CircleShape)
                 .background(Color.White)
@@ -1135,7 +1146,21 @@ fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modi
         modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = null, tint = c.tertiaryLabel, modifier = Modifier.size(56.dp))
+        // v2.5: ikon muncul memantul lalu melayang pelan.
+        val appear = rememberAppear()
+        val float by com.notara.app.ui.rememberPulse(2600)
+        Icon(
+            icon, contentDescription = null, tint = c.tertiaryLabel,
+            modifier = Modifier
+                .size(56.dp)
+                .graphicsLayer {
+                    val a = appear()
+                    scaleX = 0.6f + 0.4f * a
+                    scaleY = 0.6f + 0.4f * a
+                    alpha = a.coerceIn(0f, 1f)
+                    translationY = -float * 6.dp.toPx()
+                }
+        )
         Spacer(Modifier.height(12.dp))
         Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.label, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))
@@ -1219,8 +1244,17 @@ fun CheckCircle(
         spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
         label = "check"
     )
+    // v2.5: ledakan kecil tiap kali dicentang.
+    var bursts by remember { mutableStateOf(0) }
+    var wasChecked by remember { mutableStateOf(checked) }
+    LaunchedEffect(checked) {
+        if (checked && !wasChecked) bursts++
+        wasChecked = checked
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+    com.notara.app.ui.BurstOverlay(bursts, color, Modifier.matchParentSize().graphicsLayer { scaleX = 1.9f; scaleY = 1.9f })
     Box(
-        modifier
+        Modifier
             .size(size + 8.dp)
             .clip(CircleShape)
             .clickable(
@@ -1264,4 +1298,5 @@ fun CheckCircle(
             }
         }
     }
+}
 }

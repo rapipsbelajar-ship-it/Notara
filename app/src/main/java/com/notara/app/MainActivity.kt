@@ -1139,11 +1139,45 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                             } else Modifier
                         )
                 ) {
+                // v2.5: pindah tab bergeser searah urutan tab (kiri/kanan) + memudar;
+                // Pengingat <-> Kalender cukup memudar. Saat lapisan (catatan, Diri, Pengaturan, ...)
+                // menutupi tab, isi tab bergeser sedikit ke kiri dan meredup seperti tumpukan halaman.
+                val overlayOn = noteRoute != null || selfOpen || settingsOpen || (studyOpen && studyOn) ||
+                    vaultOpen || (syncOpen && syncOn) || searchOpen
+                val pushed by animateFloatAsState(
+                    if (overlayOn) 1f else 0f,
+                    spring(dampingRatio = 0.95f, stiffness = Spring.StiffnessMediumLow),
+                    label = "pushed"
+                )
                 AnimatedContent(
                     targetState = tab,
-                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                    transitionSpec = {
+                        val from = tabIndexOf(initialState)
+                        val to = tabIndexOf(targetState)
+                        if (from == to || from < 0 || to < 0) {
+                            fadeIn(tween(200)) togetherWith fadeOut(tween(140))
+                        } else {
+                            val dir = if (to > from) 1 else -1
+                            (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it * dir / 5 } +
+                                fadeIn(tween(220))) togetherWith
+                                (slideOutHorizontally(tween(220)) { -it * dir / 7 } + fadeOut(tween(160)))
+                        }
+                    },
                     label = "tabs",
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            if (pushed > 0f) {
+                                translationX = -size.width * 0.16f * pushed
+                                val sc = 1f - 0.03f * pushed
+                                scaleX = sc
+                                scaleY = sc
+                            }
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            if (pushed > 0.01f) drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.22f * pushed))
+                        }
                 ) { current ->
                     holder.SaveableStateProvider(current) {
                         when (current) {

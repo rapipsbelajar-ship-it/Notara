@@ -774,3 +774,28 @@ lalu tiga fitur baru.
   tidak tersedia di http alamat lokal). Kode 6 angka tidak dikirim; laptop mengirim bukti HMAC.
   Halaman laptop lama (2.3) perlu dimuat ulang.
 - versionCode 18, versionName 2.4.
+
+## Catatan versi 2.5
+
+- Tanaman Jaga diri digambar ulang (desain asli Notara, Canvas tanpa aset luar):
+  - Daun bergradasi dengan tulang daun, batang meruncing yang melengkung tertiup angin,
+    bunga berlapis yang mekar perlahan, pot keramik berkilau dengan warna sendiri per jenis.
+  - Pemandangan di belakang pot mengikuti jam HP: pagi, siang (awan berarak), senja, malam
+    (bulan sabit, bintang berkelip, kunang-kunang).
+  - Disiram = gembor datang dan menuang air ke tanah (dengan cipratan); naik tahap = kilau dan
+    tanaman membesar sebentar; diketuk = bergoyang seperti per. Kelopak jatuh pelan saat berbunga.
+  - Kartu Tanamanku baru: nama di atas pemandangan, titik tahap tumbuh, bar poin yang mengisi,
+    angka hari/disiram/poin, kebun dengan kartu bergradasi.
+- Animasi di seluruh aplikasi (ui/Anim.kt):
+  - Kartu dan baris masuk bergiliran setiap layar atau lembar dibuka.
+  - Pindah tab bergeser searah urutan tab; saat catatan/Diri/Pengaturan dibuka, layar di
+    belakangnya bergeser sedikit dan meredup.
+  - Angka berhitung naik: saldo, masuk/keluar, saldo bulan ini, jumlah pengingat, hari bersih.
+  - Centang (pengingat, kebiasaan) memunculkan ledakan kecil; saklar melebar saat ditekan;
+    mood terpilih memantul; kartu dompet membuka seperti kipas dan miring saat digeser.
+  - Hari bersih jadi cincin menuju target berikutnya; latihan napas jadi bunga yang mekar-menguncup.
+  - Ikon sapaan Hari ini mengikuti jam (matahari berputar pelan, senja, bulan).
+- Rapi: ringkasan Hari ini jadi chip (acara, pengingat, kebiasaan), angka daftar blokir diringkas
+  ("1,15 jt bawaan"), keterangan Tanamanku muncul di dalam kartu.
+- Semua animasi berulang dan animasi masuk mati bila "Hapus animasi" / skala animasi 0 di HP.
+- Database, izin, dan format backup sama dengan 2.4.
