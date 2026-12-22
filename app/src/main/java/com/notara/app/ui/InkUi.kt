@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,13 +64,13 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -362,7 +364,7 @@ fun StickerLayer(
     state.ink.items.filterIsInstance<InkSticker>().forEachIndexed { index, s ->
         androidx.compose.runtime.key(index, s.key) {
             PlacedSticker(
-                s, frame, density, selected === s, s.key in animatedKeys, s.key in starred,
+                s, frame, density, { state.layoutTick }, selected === s, s.key in animatedKeys, s.key in starred,
                 onSelect = { onSelect(s) },
                 onChange = { x, y, size, rotation ->
                     val para = page.paraAt(y * density)
@@ -379,7 +381,7 @@ fun StickerLayer(
 
 @Composable
 private fun PlacedSticker(
-    s: InkSticker, frame: InkFrame, density: Float, selected: Boolean, animated: Boolean, starred: Boolean,
+    s: InkSticker, frame: InkFrame, density: Float, tick: () -> Int, selected: Boolean, animated: Boolean, starred: Boolean,
     onSelect: () -> Unit, onChange: (Float, Float, Float, Float) -> Unit, onDelete: () -> Unit, onStar: () -> Unit
 ) {
     val c = Ios.colors
@@ -389,8 +391,6 @@ private fun PlacedSticker(
     var zoom by remember(s) { mutableFloatStateOf(1f) }
     var turn by remember(s) { mutableFloatStateOf(0f) }
     val size = (s.size * k * zoom).coerceIn(MIN_STICKER, MAX_STICKER)
-    val cx = s.x * k + move.x
-    val cy = frame.topOf(s.para) + s.y * k + move.y
     val pad = 18f
     val outer = size + pad * 2
     // Membaca keadaan terakhir saat jari dilepas, bukan saat terakhir digambar.
@@ -402,14 +402,24 @@ private fun PlacedSticker(
     }
     Box(
         Modifier
-            .absoluteOffset { IntOffset(((cx - outer / 2) * density).roundToInt(), ((cy - outer / 2) * density).roundToInt()) }
+            // Letaknya dihitung saat penataan (setelah teks tertata) dan tanpa lapisan gambar sendiri,
+            // jadi stiker selalu tergambar bersama halamannya sejak catatan dibuka.
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                layout(placeable.width, placeable.height) {
+                    tick()
+                    val cx = s.x * k + move.x
+                    val cy = frame.topOf(s.para) + s.y * k + move.y
+                    placeable.place(((cx - outer / 2) * density).roundToInt(), ((cy - outer / 2) * density).roundToInt())
+                }
+            }
             .size(outer.dp)
     ) {
         Box(
             Modifier
                 .align(Alignment.Center)
                 .size(size.dp)
-                .graphicsLayer { rotationZ = s.rotation + turn }
+                .drawWithContent { rotate(s.rotation + turn) { this@drawWithContent.drawContent() } }
                 .then(if (selected) Modifier.border(1.5.dp, c.accent.copy(alpha = 0.75f), RoundedCornerShape(10.dp)) else Modifier)
         ) { StickerImage(s.key, animated, Modifier.fillMaxSize()) }
         // Sentuhan di atas gambar, tidak ikut berputar supaya arah gesernya wajar.

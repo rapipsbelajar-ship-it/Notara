@@ -4,8 +4,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import androidx.compose.ui.semantics.getAllSemanticsNodes
-import androidx.compose.ui.semantics.getOrNull
 import com.notara.app.MainActivity
 import com.notara.app.data.AppDatabase
 import com.notara.app.data.InkSticker
@@ -17,6 +15,7 @@ import com.notara.app.ui.AppViewModel
 import com.notara.app.ui.RichEditText
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -57,18 +56,15 @@ class NoteEditorTest : ScreenshotTest() {
         settle(10)
     }
 
-    /** Letak stiker di layar (untuk melacak bila tidak tampil). */
-    private fun lacakStiker(kapan: String) {
-        val roots = mutableListOf<androidx.compose.ui.node.RootForTest>()
-        fun walk(v: android.view.View) {
-            if (v is androidx.compose.ui.node.RootForTest) roots += v
-            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+    /** Stiker contoh (oranye) benar-benar tergambar di gambar layar [name]. */
+    private fun assertStikerTampil(name: String) {
+        val bmp = android.graphics.BitmapFactory.decodeFile("build/screens/$name.png")
+        var n = 0
+        for (y in 0 until bmp.height step 2) for (x in 0 until bmp.width step 2) {
+            val p = bmp.getPixel(x, y)
+            if (abs(android.graphics.Color.red(p) - 0xFF) < 12 && abs(android.graphics.Color.green(p) - 0x9F) < 12 && abs(android.graphics.Color.blue(p) - 0x5A) < 12) n++
         }
-        walk(activity.window.decorView)
-        val nodes = roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.filter { n ->
-            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith("Stiker") }
-        }
-        println("KETUK stiker $kapan: gambar=${runBlocking { db.stickerDao().getAll() }.map { it.key }.map { com.notara.app.media.StickerStore.cached(it) != null }} " + nodes.joinToString { "${it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)} ${it.boundsInRoot}" })
+        assertTrue("stiker tidak tampil di $name ($n titik)", n > 1500)
     }
 
     private fun note(id: Long): Note = runBlocking { db.noteDao().getById(id)!! }
@@ -86,6 +82,7 @@ class NoteEditorTest : ScreenshotTest() {
         assertNotNull(box())
         assertTrue("simbol mentah tampil", listOf("**", "~~", "- [", "# ").none { it in box()!!.text.toString() })
         shot("v28-10-halaman")
+        assertStikerTampil("v28-10-halaman")
         vm.setThemeMode(ThemeMode.LIGHT)
         shot("v28-11-halaman-terang")
         vm.setThemeMode(ThemeMode.DARK)
@@ -163,14 +160,14 @@ class NoteEditorTest : ScreenshotTest() {
         open(vm, rich.id)
         val page = box()!!
         shot("v28-14b-dibuka-lagi")
-        lacakStiker("dibuka lagi")
+        assertStikerTampil("v28-14b-dibuka-lagi")
         val paras = runBlocking { repo.inkOf(rich.id) }.items.map { it.para }
         val ic2 = page.apply { requestFocus(); setSelection(0) }.onCreateInputConnection(EditorInfo())!!
         ic2.commitText("\n", 1)
         settle(80)
         assertEquals(paras.map { it + 1 }, runBlocking { repo.inkOf(rich.id) }.items.map { it.para })
-        lacakStiker("sesudah enter")
         shot("v28-15-coretan-ikut-turun")
+        assertStikerTampil("v28-15-coretan-ikut-turun")
         tap(activity, "Urungkan")
         assertEquals(untouched, content(rich.id))
         assertEquals(paras, runBlocking { repo.inkOf(rich.id) }.items.map { it.para })
