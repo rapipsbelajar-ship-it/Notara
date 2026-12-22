@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -536,7 +537,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             val draft = ShareIntake.draft(subject, text, files.size)
             val result = runCatching {
-                val noteId = repo.insertNoteEvenIfEmpty(Note(title = draft.title, content = draft.content))
+                val noteId = repo.saveNote(Note(title = draft.title, content = draft.content))
                 var failed = 0
                 files.forEach { f ->
                     runCatching { repo.addAttachmentFromFile(noteId, f) }

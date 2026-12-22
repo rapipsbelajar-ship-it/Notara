@@ -229,6 +229,7 @@ fun BoxScope.InkLayer(state: NoteEditorState, page: PageGeometry, live: LiveStro
  * Menangkap jari saat mode coret: satu jari menggores, dua jari menggulir halaman. Bila stylus
  * pernah dipakai, jari hanya menggulir (telapak tangan tidak ikut mencoret).
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun Modifier.inkInput(state: NoteEditorState, page: PageGeometry, live: LiveStroke, brush: InkBrush, scroll: ScrollState, onFirstStroke: () -> Unit): Modifier =
     pointerInput(state, page) {
         var stylus = false
