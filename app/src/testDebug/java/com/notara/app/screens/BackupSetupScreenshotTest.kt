@@ -40,7 +40,7 @@ class BackupSetupScreenshotTest : ScreenshotTest() {
                 Column(Modifier.fillMaxSize().background(Ios.colors.groupedBackground)) {
                     BackupPromptCard(BackupPrompt.Kind.SETUP, null, {}, {})
                     BackupPromptCard(BackupPrompt.Kind.FAILED, "Folder backup tidak ditemukan. Pilih folder lagi.", {}, {})
-                    com.notara.app.ui.BackupSetupSheet(vm, {}, {})
+                    com.notara.app.ui.ios.InSheet { com.notara.app.ui.BackupSetupContent(vm, {}, {}) }
                 }
             }
         }

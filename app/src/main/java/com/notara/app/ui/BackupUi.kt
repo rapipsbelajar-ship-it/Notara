@@ -200,6 +200,20 @@ fun BackupPromptCard(kind: BackupPrompt.Kind, message: String?, onSetup: () -> U
 @Composable
 fun BackupSetupSheet(vm: AppViewModel, onPickFolder: () -> Unit, onDismiss: () -> Unit) {
     val c = Ios.colors
+    val busy by vm.backupBusy.collectAsStateWithLifecycle()
+    ModalBottomSheet(
+        onDismissRequest = { if (!busy) onDismiss() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = if (c.dark) c.cell else c.groupedBackground
+    ) {
+        InSheet { BackupSetupContent(vm, onPickFolder, onDismiss) }
+    }
+}
+
+/** Isi panduan (terpisah dari lembarnya supaya bisa digambar di tes). */
+@Composable
+internal fun BackupSetupContent(vm: AppViewModel, onPickFolder: () -> Unit, onDismiss: () -> Unit) {
+    val c = Ios.colors
     val context = LocalContext.current
     val state by vm.backupState.collectAsStateWithLifecycle()
     val busy by vm.backupBusy.collectAsStateWithLifecycle()
@@ -213,81 +227,73 @@ fun BackupSetupSheet(vm: AppViewModel, onPickFolder: () -> Unit, onDismiss: () -
     val hasFolder = state.treeUri != null
     val passwordOk = state.hasPassword || (first.length >= MIN_PASSWORD && first == second)
 
-    ModalBottomSheet(
-        onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)
     ) {
-        InSheet {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)
-            ) {
-                SheetHeader(
-                    title = "Backup Otomatis",
-                    confirmText = if (busy) "Membuat…" else "Nyalakan",
-                    confirmEnabled = hasFolder && passwordOk && !busy,
-                    onCancel = { if (!busy) onDismiss() },
-                    onConfirm = {
-                        error = null
-                        vm.finishBackupSetup(first.takeIf { !state.hasPassword }, frequency) { ok, message ->
-                            if (ok) {
-                                Toast.makeText(context, "Backup otomatis nyala. Backup pertama sudah tersimpan.", Toast.LENGTH_LONG).show()
-                                onDismiss()
-                            } else error = message
-                        }
-                    }
-                )
-                IosSection(
-                    header = "1. Pilih folder",
-                    footer = "Folder di HP ini aman kalau Notara terhapus, tapi ikut hilang kalau HP-nya hilang. Lebih aman pilih kartu SD, atau sesekali salin file backup terbaru ke Google Drive atau laptop."
-                ) {
-                    IosRow(
-                        title = if (hasFolder) state.folderName ?: "Folder terpilih" else "Pilih folder",
-                        icon = Icons.Filled.Folder,
-                        iconColor = if (hasFolder) c.green else c.blue,
-                        value = if (hasFolder) "Ganti" else null,
-                        chevron = true,
-                        enabled = !busy,
-                        onClick = onPickFolder
-                    )
-                }
-                IosSection(
-                    header = "2. Buat kata sandi",
-                    footer = if (state.hasPassword) "Mau ganti? Lewat Pengaturan, bagian Backup otomatis."
-                    else "Minimal $MIN_PASSWORD karakter. Simpan di tempat aman: tanpa kata sandi ini backup tidak bisa dibuka, dan kalau lupa tidak bisa dipulihkan."
-                ) {
-                    if (state.hasPassword) {
-                        IosRow(title = "Sudah diatur", icon = Icons.Filled.Key, iconColor = c.green)
-                    } else {
-                        PasswordField(first, { first = it.take(64) }, "Kata sandi baru")
-                        SectionDivider()
-                        PasswordField(second, { second = it.take(64) }, "Ulangi kata sandi")
-                    }
-                }
-                val hint = when {
-                    error != null -> error
-                    state.hasPassword -> null
-                    first.isNotEmpty() && first.length < MIN_PASSWORD -> "Kata sandi terlalu pendek."
-                    second.isNotEmpty() && first != second -> "Kata sandi tidak sama."
-                    else -> null
-                }
-                if (hint != null) {
-                    Text(hint, fontSize = 13.sp, color = c.red, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp))
-                }
-                IosSection(
-                    header = "3. Pilih jadwal",
-                    footer = "Setelah ini semuanya jalan sendiri. ${AutoBackup.KEEP_FILES} file terbaru disimpan."
-                ) {
-                    MenuPickerRow(
-                        title = "Jadwal",
-                        value = frequency.label,
-                        options = AutoBackup.Frequency.entries.filter { it != AutoBackup.Frequency.OFF }.map { it to it.label },
-                        onPick = { frequency = it },
-                        icon = Icons.Filled.Schedule,
-                        iconColor = c.purple
-                    )
+        SheetHeader(
+            title = "Backup Otomatis",
+            confirmText = if (busy) "Membuat…" else "Nyalakan",
+            confirmEnabled = hasFolder && passwordOk && !busy,
+            onCancel = { if (!busy) onDismiss() },
+            onConfirm = {
+                error = null
+                vm.finishBackupSetup(first.takeIf { !state.hasPassword }, frequency) { ok, message ->
+                    if (ok) {
+                        Toast.makeText(context, "Backup otomatis nyala. Backup pertama sudah tersimpan.", Toast.LENGTH_LONG).show()
+                        onDismiss()
+                    } else error = message
                 }
             }
+        )
+        IosSection(
+            header = "1. Pilih folder",
+            footer = "Folder di HP ini aman kalau Notara terhapus, tapi ikut hilang kalau HP-nya hilang. Lebih aman pilih kartu SD, atau sesekali salin file backup terbaru ke Google Drive atau laptop."
+        ) {
+            IosRow(
+                title = if (hasFolder) state.folderName ?: "Folder terpilih" else "Pilih folder",
+                icon = Icons.Filled.Folder,
+                iconColor = if (hasFolder) c.green else c.blue,
+                value = if (hasFolder) "Ganti" else null,
+                chevron = true,
+                enabled = !busy,
+                onClick = onPickFolder
+            )
+        }
+        IosSection(
+            header = "2. Buat kata sandi",
+            footer = if (state.hasPassword) "Mau ganti? Lewat Pengaturan, bagian Backup otomatis."
+            else "Minimal $MIN_PASSWORD karakter. Simpan di tempat aman: tanpa kata sandi ini backup tidak bisa dibuka, dan kalau lupa tidak bisa dipulihkan."
+        ) {
+            if (state.hasPassword) {
+                IosRow(title = "Sudah diatur", icon = Icons.Filled.Key, iconColor = c.green)
+            } else {
+                PasswordField(first, { first = it.take(64) }, "Kata sandi baru")
+                SectionDivider()
+                PasswordField(second, { second = it.take(64) }, "Ulangi kata sandi")
+            }
+        }
+        val hint = when {
+            error != null -> error
+            state.hasPassword -> null
+            first.isNotEmpty() && first.length < MIN_PASSWORD -> "Kata sandi terlalu pendek."
+            second.isNotEmpty() && first != second -> "Kata sandi tidak sama."
+            else -> null
+        }
+        if (hint != null) {
+            Text(hint, fontSize = 13.sp, color = c.red, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp))
+        }
+        IosSection(
+            header = "3. Pilih jadwal",
+            footer = "Setelah ini semuanya jalan sendiri. ${AutoBackup.KEEP_FILES} file terbaru disimpan."
+        ) {
+            MenuPickerRow(
+                title = "Jadwal",
+                value = frequency.label,
+                options = AutoBackup.Frequency.entries.filter { it != AutoBackup.Frequency.OFF }.map { it to it.label },
+                onPick = { frequency = it },
+                icon = Icons.Filled.Schedule,
+                iconColor = c.purple
+            )
         }
     }
 }
