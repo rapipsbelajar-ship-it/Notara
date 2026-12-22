@@ -468,7 +468,7 @@ fun FinanceScreen(
             }
             item(key = "pending-f") {
                 Text(
-                    "Dicatat dari notifikasi e-wallet. Ketuk untuk memeriksa, centang untuk menyimpan, geser kiri untuk membuang.",
+                    "Ketuk untuk memeriksa, centang untuk menyimpan.",
                     fontSize = 13.sp,
                     color = c.secondaryLabel,
                     modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
@@ -498,13 +498,13 @@ fun FinanceScreen(
         }
 
         if (walletCardList.isNotEmpty()) {
-            item(key = "wallet-stack-h") { SectionHeader("Dompet · ketuk kartu untuk aktivitasnya") }
+            item(key = "wallet-stack-h") { SectionHeader("Dompet") }
             item(key = "wallet-stack") {
                 WalletStack(walletCardList, onOpen = { haptics.tap(); walletDetail = it })
             }
             item(key = "wallet-stack-f") {
                 Text(
-                    "Geser kartu depan ke samping untuk ganti dompet. Saldo dihitung dari transaksi yang kamu catat; tambahkan \"Saldo awal\" sebagai pemasukan agar sama dengan saldo aslinya.",
+                    "Saldo beda dari aslinya? Tambahkan \"Saldo awal\" sebagai pemasukan.",
                     fontSize = 13.sp,
                     color = c.secondaryLabel,
                     modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp)

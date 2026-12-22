@@ -25,7 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Delete
@@ -126,7 +126,7 @@ fun NotesScreen(
                 BarIconButton(Icons.Filled.Lock, "Catatan rahasia", onClick = onOpenVault)
             }
             // v1.8: cari di semua data (catatan, pengingat, acara, transaksi).
-            BarIconButton(Icons.Filled.TravelExplore, "Cari di semua data", onClick = onSearchAll)
+            BarIconButton(Icons.Filled.Search, "Cari di semua data", onClick = onSearchAll)
             BarIconButton(Icons.Outlined.EditNote, "Catatan baru", onClick = onNewNote)
         }
     ) {

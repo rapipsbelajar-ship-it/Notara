@@ -19,6 +19,7 @@ import android.text.SpannableStringBuilder
 import android.text.TextPaint
 import android.text.TextWatcher
 import android.text.style.LeadingMarginSpan
+import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
 import android.view.Gravity
 import android.view.KeyEvent
@@ -74,7 +75,7 @@ private class RunSpan(private val bits: Int, private val look: RichLook) : Metri
 }
 
 /** Jenis baris: ukuran judul, titik daftar, lingkaran centang, dan garis kutipan. */
-private class BlockSpan(val attr: LineAttr, private val look: RichLook) : MetricAffectingSpan(), LeadingMarginSpan {
+private class BlockSpan(val attr: LineAttr, private val look: RichLook) : MetricAffectingSpan(), LeadingMarginSpan, LineHeightSpan {
     private fun dp(v: Float) = v * look.density
 
     private fun size(p: TextPaint) {
@@ -95,6 +96,23 @@ private class BlockSpan(val attr: LineAttr, private val look: RichLook) : Metric
             LineKind.DONE -> { p.color = look.muted; p.isStrikeThruText = true }
             LineKind.QUOTE -> p.color = look.muted
             else -> Unit
+        }
+    }
+
+    /** Sela kecil: judul terpisah dari paragraf di atasnya, isi daftar tidak berdempetan. */
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+        val s = text as? Spanned ?: return
+        val first = start <= s.getSpanStart(this)
+        val last = end >= s.getSpanEnd(this)
+        if (attr.kind.isHeading && first && start > 0) {
+            val up = dp(8f).toInt()
+            fm.ascent -= up
+            fm.top -= up
+        }
+        if (last) {
+            val down = dp(if (attr.kind == LineKind.QUOTE) 2f else 4f).toInt()
+            fm.descent += down
+            fm.bottom += down
         }
     }
 

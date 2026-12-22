@@ -12,7 +12,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -497,6 +496,7 @@ private fun NoteEditorContent(
                             modifier = Modifier.fillMaxWidth().focusRequester(titleFocus).onFocusChanged { titleFocused = it.isFocused }
                         )
                     }
+                    NoteMetaLine(category, folder, tags)
                     if (progress.second > 0) ChecklistProgress(progress.first, progress.second, Modifier.padding(top = 6.dp))
                     if (photos.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
@@ -533,7 +533,6 @@ private fun NoteEditorContent(
                         onSticker = { uri: Uri, release -> vm.importSticker(uri, release = release) { place(it, atCaret = true) } },
                         onCheckTap = { haptics.tap() }
                     )
-                    NoteMetaChips(category, folder, tags)
                     Spacer(Modifier.height(24.dp))
                 }
                 Box(Modifier.matchParentSize()) {
@@ -820,30 +819,20 @@ private fun ChecklistProgress(done: Int, total: Int, modifier: Modifier = Modifi
     }
 }
 
+/** Folder, kategori, dan tag dalam satu baris kecil di bawah judul (diubah lewat Info catatan). */
 @Composable
-private fun NoteMetaChips(category: String, folder: String, tags: String) {
-    val c = Ios.colors
-    val chips = listOfNotNull(
-        category.takeIf { it.isNotBlank() }?.let { "Kategori: $it" },
-        folder.takeIf { it.isNotBlank() }?.let { "Folder: $it" }
-    ) + tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { "#$it" }
-    if (chips.isEmpty()) return
-    Row(
-        Modifier.padding(top = 20.dp).horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        chips.forEach {
-            Text(
-                it,
-                fontSize = 13.sp,
-                color = c.accent,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(c.accent.copy(alpha = 0.12f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            )
-        }
-    }
+private fun NoteMetaLine(category: String, folder: String, tags: String) {
+    val parts = listOf(folder, category).map { it.trim() }.filter { it.isNotEmpty() } +
+        tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { "#$it" }
+    if (parts.isEmpty()) return
+    Text(
+        parts.joinToString("  ·  "),
+        fontSize = 14.sp,
+        color = Ios.colors.secondaryLabel,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 4.dp)
+    )
 }
 
 @Composable

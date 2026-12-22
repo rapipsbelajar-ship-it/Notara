@@ -268,8 +268,11 @@ private fun JournalSection(vm: SelfViewModel, todayKey: Int) {
     val avg = HabitMath.averageMood(week.map { it.second })
     val streak = remember(entries, todayKey) { HabitMath.journalStreak(entries, todayKey) }
     IosSection(header = "Mood 7 hari terakhir") {
-        MoodChart(week, todayKey, onPick = { dayKey = it })
-        SectionDivider()
+        // Grafik kosong tidak bercerita apa-apa; tampil setelah ada mood yang diisi.
+        if (avg != null) {
+            MoodChart(week, todayKey, onPick = { dayKey = it })
+            SectionDivider()
+        }
         IosRow(
             title = avg?.let { "Rata-rata ${MoodFaces[(Math.round(it).toInt() - 1).coerceIn(0, 4)]} " + String.format(java.util.Locale("id", "ID"), "%.1f", it) } ?: "Belum ada mood minggu ini",
             subtitle = if (streak > 0) "Jurnal $streak hari beruntun" else "Isi mood tiap hari untuk melihat polanya",

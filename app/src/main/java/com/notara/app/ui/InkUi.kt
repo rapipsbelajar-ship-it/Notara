@@ -65,6 +65,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -416,7 +417,10 @@ private fun PlacedSticker(
             Modifier
                 .align(Alignment.Center)
                 .size(size.dp)
-                .semantics { contentDescription = if (selected) "Stiker dipilih" else "Stiker, ketuk untuk mengatur" }
+                .semantics {
+                    contentDescription = if (selected) "Stiker dipilih" else "Stiker, ketuk untuk mengatur"
+                    if (!selected) onClick { onSelect(); true }
+                }
                 .then(
                     if (!selected) Modifier.pointerInput(s) { detectTapGestures { onSelect() } }
                     else Modifier

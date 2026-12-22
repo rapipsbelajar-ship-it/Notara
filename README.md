@@ -11,12 +11,15 @@ kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
 ### Catatan
 - Tambah, edit, hapus catatan dengan judul, isi, kategori, folder, tag, dan
   sematkan (catatan tersemat tampil paling atas).
-- Editor ala Notes iPhone: mode baca dengan checklist yang bisa diketuk,
-  ketuk isi untuk mengedit, simpan otomatis saat kembali, bar format di atas
-  keyboard (judul, tebal, miring, coret, daftar, checklist, kutipan, kode),
-  daftar otomatis berlanjut saat menekan Enter, dan lembar Info (kategori,
-  folder, tag, sematkan, tanggal, jumlah kata).
-- Isi mendukung markdown sederhana: `# judul`, `**tebal**`, `*miring*`,
+- Editor "langsung jadi" (2.8): tebal ya tebal, tanpa simbol markdown. Checklist
+  bisa diketuk langsung, urungkan/ulangi, simpan otomatis, daftar berlanjut saat
+  Enter, kerangka catatan (pelajaran, rapat, belanja), dan lembar Info.
+- Coret langsung di halaman (2.8): pena, spidol, stabilo, penghapus, 8 warna,
+  3 ketebalan; coretan ikut bergeser bersama barisnya.
+- Stiker (2.8) dari folder WhatsApp Stickers atau papan ketik, bisa digeser,
+  dibesarkan, diputar, dan diberi bintang.
+- Tempat sampah (2.8): catatan yang dihapus bisa dibalikin 30 hari.
+- Isi disimpan sebagai markdown sederhana: `# judul`, `**tebal**`, `*miring*`,
   `~~coret~~`, `` `kode` ``, daftar `- item`, kutipan `> teks`, dan checklist
   `- [ ] tugas` / `- [x] selesai`.
 - Pencarian ke judul, isi, kategori, folder, dan tag; chip filter
@@ -834,3 +837,25 @@ Tampilan saja, tanpa fitur baru. Database, izin, format backup, dan pengaturan s
   tombol + berbentuk daun, palet kehijauan di tema gelap dan terang. Pilihan warna aksen tetap
   berlaku, nadanya disesuaikan. Gambar di judul diam, jadi tidak menambah beban baterai.
 - versionCode 21, versionName 2.7.
+
+## Catatan versi 2.8
+
+- Editor baru: satu halaman untuk membaca dan menulis. Yang disunting teks polos + gaya
+  (`data/RichText.kt`), yang disimpan tetap markdown seperti sebelumnya, jadi catatan lama, backup,
+  dan sinkron laptop tetap cocok. Simbol yang memang diketik sebagai huruf (mis. 2*3*4) dilindungi
+  huruf tak terlihat U+2060 hanya bila perlu. Membuka catatan tanpa menyunting tidak mengubah isinya.
+  Tampilannya EditText asli (`ui/RichEditText.kt`) supaya papan ketik dan stiker Gboard bekerja penuh.
+  Mengetik "- ", "[] ", "# ", "> " di awal baris juga langsung jadi. Catatan rahasia ikut memakainya.
+- Urungkan & ulangi untuk ketikan, format, coretan, dan stiker (`data/EditHistory.kt`).
+- Coretan & letak stiker (`data/Ink.kt`, `ui/InkUi.kt`) ditambatkan ke baris catatan. Satu jari
+  mencoret, dua jari menggulir; kalau pernah pakai stylus, jari hanya menggulir.
+- Stiker (`media/StickerStore.kt`) disimpan terenkripsi seperti foto. Folder WhatsApp dipilih sendiri
+  lewat pemilih folder Android (izin baca folder itu saja). GIF tidak didukung.
+- Tempat sampah 30 hari untuk catatan (juga yang dihapus dari laptop atau dikosongkan) dan sampah
+  terpisah di dalam brankas rahasia.
+- Database versi 10 (kolom `deletedAt`, tabel `note_ink` dan `stickers`), migrasi 9 -> 10. Format
+  backup 9: + trash, inks, stickers. Backup lama tetap bisa diimport dan tidak menghapus isi sampah,
+  coretan, atau stiker yang ada di HP.
+- Halaman laptop menampilkan isi catatan apa adanya (markdown); coretan & stiker hanya tampil di HP.
+- Catatan yang hanya berisi rekaman suara tidak lagi terhapus sendiri saat ditutup.
+- versionCode 22, versionName 2.8. Izin sama dengan 2.7.

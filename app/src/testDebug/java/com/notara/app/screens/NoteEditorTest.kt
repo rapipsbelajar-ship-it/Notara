@@ -4,6 +4,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.compose.ui.semantics.getOrNull
 import com.notara.app.MainActivity
 import com.notara.app.data.AppDatabase
 import com.notara.app.data.InkSticker
@@ -53,6 +54,20 @@ class NoteEditorTest : ScreenshotTest() {
             e.recycle()
         }
         settle(10)
+    }
+
+    /** Letak stiker di layar (untuk melacak bila tidak tampil). */
+    private fun lacakStiker(kapan: String) {
+        val roots = mutableListOf<androidx.compose.ui.node.RootForTest>()
+        fun walk(v: android.view.View) {
+            if (v is androidx.compose.ui.node.RootForTest) roots += v
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(activity.window.decorView)
+        val nodes = roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.filter { n ->
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith("Stiker") }
+        }
+        println("KETUK stiker $kapan: " + nodes.joinToString { "${it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)} ${it.boundsInRoot}" })
     }
 
     private fun note(id: Long): Note = runBlocking { db.noteDao().getById(id)!! }
@@ -146,11 +161,14 @@ class NoteEditorTest : ScreenshotTest() {
         // 4. Checklist diketuk langsung, coretan ikut turun saat baris di atasnya bertambah.
         open(vm, rich.id)
         val page = box()!!
+        shot("v28-14b-dibuka-lagi")
+        lacakStiker("dibuka lagi")
         val paras = runBlocking { repo.inkOf(rich.id) }.items.map { it.para }
         val ic2 = page.apply { requestFocus(); setSelection(0) }.onCreateInputConnection(EditorInfo())!!
         ic2.commitText("\n", 1)
         settle(80)
         assertEquals(paras.map { it + 1 }, runBlocking { repo.inkOf(rich.id) }.items.map { it.para })
+        lacakStiker("sesudah enter")
         shot("v28-15-coretan-ikut-turun")
         tap(activity, "Urungkan")
         assertEquals(untouched, content(rich.id))
