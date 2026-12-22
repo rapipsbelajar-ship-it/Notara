@@ -4,6 +4,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import com.notara.app.MainActivity
 import com.notara.app.data.AppDatabase
@@ -67,7 +68,7 @@ class NoteEditorTest : ScreenshotTest() {
         val nodes = roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.filter { n ->
             n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith("Stiker") }
         }
-        println("KETUK stiker $kapan: " + nodes.joinToString { "${it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)} ${it.boundsInRoot}" })
+        println("KETUK stiker $kapan: gambar=${runBlocking { db.stickerDao().getAll() }.map { it.key }.map { com.notara.app.media.StickerStore.cached(it) != null }} " + nodes.joinToString { "${it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)} ${it.boundsInRoot}" })
     }
 
     private fun note(id: Long): Note = runBlocking { db.noteDao().getById(id)!! }
