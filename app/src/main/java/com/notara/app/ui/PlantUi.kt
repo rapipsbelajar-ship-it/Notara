@@ -342,7 +342,7 @@ private fun PlantStat(icon: ImageVector, tint: Color, value: String, label: Stri
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(c.fill.copy(alpha = if (c.dark) 0.22f else 0.45f))
+            .background(if (c.dark) c.fill.copy(alpha = 0.22f) else c.groupedBackground)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
