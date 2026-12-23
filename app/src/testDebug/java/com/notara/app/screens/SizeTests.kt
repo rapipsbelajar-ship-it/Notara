@@ -66,6 +66,22 @@ class TabletTest : ScreenshotTest() {
     }
 }
 
+/** v2.9: HP dimiringkan. Tinggi hanya 393 dp, jadi alat dan lembar tidak boleh menghabiskan layar. */
+@Config(sdk = [34], qualifiers = "w852dp-h393dp-land-xhdpi")
+class LandscapeTest : ScreenshotTest() {
+    override val prefix = "miring-"
+    override val lightToo = false
+    override fun extra(activity: MainActivity, vm: AppViewModel, shot: (String) -> Unit) {
+        openTab(MainActivity.SCREEN_NOTES)
+        assertEquals(1, hold(activity, "Catatan baru")); shot("miring-09-menu-cepat"); back(activity)
+        openTab(MainActivity.SCREEN_FINANCE)
+        tap(activity, "Transaksi baru"); shot("miring-10-transaksi"); closeSheet(activity)
+        vm.openNoteRequest.value = runBlocking { AppDatabase.get(app).noteDao().getAll().first { it.title == "Persiapan ujian" }.id }
+        settle(40); shot("miring-11-catatan")
+        tap(activity, "Coret dengan spidol"); shot("miring-12-coret")
+    }
+}
+
 /** v2.9: baru dipasang, belum ada data sama sekali. */
 class EmptyTest : ScreenshotTest() {
     override val prefix = "kosong-"

@@ -77,7 +77,7 @@ sama dengan 2.8, jadi APK-nya bisa dipasang menimpa 2.8.
 13. Catatan yang dikosongkan, ditinggal, lalu ditulis lagi ikut masuk Tempat sampah.
 14. Tombol format terpotong di layar selebar 360 dp.
 15. Telapak tangan bisa menghalangi goresan stylus.
-16. Coretan dan stabilo bergeser dari tulisannya setelah layar diputar atau ukuran huruf berubah.
+16. Coretan bergeser dari barisnya setelah layar diputar atau ukuran huruf berubah.
 17. Stiker bergerak di luar layar tetap berjalan.
 18. Pengingat harian menandai semua tanggal di kalender.
 19. Kolom hari di kalender memakai huruf yang sama untuk hari berbeda (S, S, R, K, J, S, M).

@@ -48,7 +48,7 @@ jobs:
           - nama: panjang
             tes: TallScreenshotTest DetailScreenshotTest
           - nama: ukuran
-            tes: BigTextTest SmallScreenTest TabletTest EmptyTest
+            tes: BigTextTest SmallScreenTest TabletTest LandscapeTest EmptyTest
           - nama: data
             tes: MigrationRealTest BackupRestoreTest Upgrade28Test ManyDataTest
     name: layar ${{ matrix.nama }}

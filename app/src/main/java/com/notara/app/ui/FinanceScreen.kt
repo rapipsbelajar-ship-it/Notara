@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -208,11 +209,13 @@ fun FinanceScreen(
                         }
                     }
                     item(key = "actions") {
+                        // Di layar sempit atau huruf besar ikonnya mengalah supaya kedua tulisan tetap utuh dan sama besar.
+                        val roomy = LocalConfiguration.current.let { it.screenWidthDp / it.fontScale >= 340f }
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = Nt.space.page).padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            NtFilledButton("Pindah saldo", Modifier.weight(1f), compact = true, quiet = true, icon = Icons.Rounded.SwapHoriz) { sheets.creating = TxType.TRANSFER }
-                            NtFilledButton("Scan struk", Modifier.weight(1f), compact = true, quiet = true, icon = Icons.Rounded.CameraAlt) { sheets.showReceiptSource = true }
+                            NtFilledButton("Pindah saldo", Modifier.weight(1f), compact = true, quiet = true, icon = Icons.Rounded.SwapHoriz.takeIf { roomy }) { sheets.creating = TxType.TRANSFER }
+                            NtFilledButton("Scan struk", Modifier.weight(1f), compact = true, quiet = true, icon = Icons.Rounded.CameraAlt.takeIf { roomy }) { sheets.showReceiptSource = true }
                         }
                     }
                     pendingItems(d.pending, sheets) { haptics.success(); vm.confirm(it) }
