@@ -118,6 +118,8 @@ private fun FocusSetup(vm: StudyViewModel, subjects: List<Subject>) {
     val serviceOn = rememberGuardServiceEnabled()
     var minutes by rememberSaveable { mutableIntStateOf(GuardPrefs.defaultFocusMinutes(context)) }
     var subjectId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val preset by vm.focusSubject.collectAsStateWithLifecycle()
+    LaunchedEffect(preset) { preset?.let { subjectId = it; vm.focusSubject.value = null } }
     var lockApps by rememberSaveable { mutableStateOf(GuardPrefs.defaultFocusLock(context)) }
     var strict by rememberSaveable { mutableStateOf(GuardPrefs.defaultFocusStrict(context)) }
     var chosenApps by remember { mutableStateOf(GuardPrefs.defaultFocusApps(context)) }

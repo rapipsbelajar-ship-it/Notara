@@ -10,7 +10,11 @@ import androidx.lifecycle.viewModelScope
 import com.notara.app.CrashReporter
 import com.notara.app.data.CleanEvent
 import com.notara.app.data.ClassSlot
+import com.notara.app.data.Exam
+import com.notara.app.data.ExamTopic
 import com.notara.app.data.FocusSession
+import com.notara.app.data.Grade
+import com.notara.app.data.GradePlan
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.SchoolTask
 import com.notara.app.data.SelfText
@@ -53,7 +57,23 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     val tasks: StateFlow<List<SchoolTask>> = state(repo.schoolTasks, emptyList())
     val sessions: StateFlow<List<FocusSession>> = state(repo.focusSessions, emptyList())
 
-    /** Bagian yang dibuka: 0 Fokus, 1 Jadwal, 2 Tugas, 3 Kartu, 4 PDF. */
+    // v3.2. Null = belum terbaca.
+    val grades: StateFlow<List<Grade>?> = state(repo.school.grades, null)
+    val gradePlans: StateFlow<Map<Long, GradePlan>> = state(repo.school.plans, emptyMap())
+    val exams: StateFlow<List<Exam>?> = state(repo.school.exams, null)
+    val examTopics: StateFlow<List<ExamTopic>> = state(repo.school.topics, emptyList())
+
+    fun saveGrade(grade: Grade) = launchSafe21(repo, "Nilai gagal disimpan") { repo.school.saveGrade(grade) }
+    fun deleteGrade(id: Long) = launchSafe21(repo, "Nilai gagal dihapus") { repo.school.deleteGrade(id) }
+    fun savePlan(plan: GradePlan) = launchSafe21(repo, "Target gagal disimpan") { repo.school.savePlan(plan) }
+    fun saveExam(exam: Exam, topics: List<String>) = launchSafe21(repo, "Ujian gagal disimpan") { repo.school.saveExam(exam, topics) }
+    fun replanExam(id: Long) = launchSafe21(repo, "Materi gagal disusun ulang") { repo.school.replan(id); repo.messages.tryEmit("Materi yang belum selesai dibagi lagi sampai hari ujian") }
+    fun deleteExam(id: Long) = launchSafe21(repo, "Ujian gagal dihapus") { repo.school.deleteExam(id) }
+
+    /** Pelajaran yang langsung terpilih saat timer fokus dibuka dari halaman ujian. */
+    val focusSubject = MutableStateFlow<Long?>(null)
+
+    /** Bagian yang dibuka, lihat [StudyTab]. */
     val section = MutableStateFlow(0)
 
     /** Naik setiap pengaturan penjaga berubah (status fokus). */

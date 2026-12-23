@@ -74,6 +74,7 @@ import com.notara.app.data.PlantMath
 import com.notara.app.data.Reminder
 import com.notara.app.data.RepeatType
 import com.notara.app.data.Smart
+import com.notara.app.data.ExamMath
 import com.notara.app.data.StudyMath
 import com.notara.app.data.TodayPart
 import com.notara.app.features.Extras
@@ -381,6 +382,13 @@ private fun StudyPart(vm: TodayViewModel, now: Long, dayStart: Long, onOpen: (In
     // Pelajaran: yang sedang berjalan dan berikutnya saja; sisanya di halaman Belajar.
     states.filter { it.second == StudyMath.SlotState.NOW || it.second == StudyMath.SlotState.NEXT }.forEach { (slot, state) ->
         SlotLine(slot, subjects.firstOrNull { it.id == slot.subjectId }, state) { onOpen(1) }
+    }
+    val exams by vm.exams.collectAsStateWithLifecycle()
+    val topics by vm.examTopics.collectAsStateWithLifecycle()
+    // Ujian terdekat, dua minggu sebelumnya sampai harinya.
+    exams.firstOrNull { it.at >= now && ExamMath.daysLeft(it.at, now) <= 14 }?.let { exam ->
+        val mine = remember(topics, tasks, exam.id) { topics.filter { it.examId == exam.id }.mapNotNull { t -> tasks.firstOrNull { it.id == t.taskId } } }
+        ExamLine(exam, subjects.firstOrNull { it.id == exam.subjectId }, mine, now, divided = false) { onOpen(StudyTab.EXAMS.id) }
     }
     due.take(3).forEach { t -> TaskLine(t, subjects.firstOrNull { it.id == t.subjectId }, now, onToggle = { haptics.success(); vm.completeTask(t) }) { onOpen(2) } }
     if (due.size > 3) MoreLink("${due.size - 3} tugas lagi", Modifier.padding(start = 12.dp)) { onOpen(2) }

@@ -213,9 +213,9 @@ class Editor30Test : ScreenshotTest() {
         // v3.2: mengetuk huruf baru mencoba: kelihatan di halaman, tapi belum tersimpan sampai Terapkan.
         fun saved() = settle(80).let { NoteFormat.decode(runBlocking { db.metaDao().get(fontNote)!!.format }, RichText.parse(runBlocking { db.noteDao().getById(fontNote)!! }.content)) }
         fun drawn(at: Int) = box().text.getSpans(at, at + 1, com.notara.app.ui.RunSpan::class.java).any { RichStyle.look(it.style).font == "lora" }
-        val before = saved()
+        val unsaved = saved()
         tap(activity, "Huruf Lora"); shot("e30-31-huruf-dicoba")
-        assertTrue("yang dicoba kelihatan", drawn(0)); assertEquals("yang dicoba belum tersimpan", before, saved())
+        assertTrue("yang dicoba kelihatan", drawn(0)); assertEquals("yang dicoba belum tersimpan", unsaved, saved())
         assertEquals(1, count(activity, "Terapkan"))
         tap(activity, "Batal"); assertTrue("batal mengembalikan huruf", !drawn(0)); assertEquals(0, count(activity, "Terapkan"))
         tap(activity, "Huruf Lora"); tap(activity, "Terapkan"); shot("e30-31-huruf-diterapkan")

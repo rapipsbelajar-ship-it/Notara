@@ -57,7 +57,7 @@ object Backup32 {
             plans = rows(root, "gradePlans") { o ->
                 GradePlan(
                     o.getLong("subjectId"), o.optDouble("target", GradePlan.DEFAULT_TARGET).coerceIn(0.0, 100.0), GradeMath.encode(GradeMath.decode(o.optString("weights"))),
-                    GradeMath.encode(GradeMath.decode(o.optString("upcoming"))), o.optLong("updatedAt", now)
+                    o.optString("upcoming").let { if (it == GradePlan.NONE_LEFT) it else GradeMath.encode(GradeMath.decode(it)) }, o.optLong("updatedAt", now)
                 )
             }
         )

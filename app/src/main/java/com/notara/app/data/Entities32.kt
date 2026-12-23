@@ -54,7 +54,11 @@ data class GradePlan(
     val upcoming: String = "",
     val updatedAt: Long = 0
 ) {
-    companion object { const val DEFAULT_TARGET = 80.0 }
+    companion object {
+        const val DEFAULT_TARGET = 80.0
+        /** Isi [upcoming] bila pengguna bilang tidak ada penilaian lagi. */
+        const val NONE_LEFT = "-"
+    }
 }
 
 /** Satu ujian. Materinya adalah tugas biasa ([ExamTopic]), jadi ikut Tugas, Hari ini, dan pengingatnya. */

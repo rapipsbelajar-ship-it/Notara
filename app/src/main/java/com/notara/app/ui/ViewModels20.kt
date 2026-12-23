@@ -73,6 +73,8 @@ class TodayViewModel(app: Application) : AndroidViewModel(app) {
     val subjects: StateFlow<List<com.notara.app.data.Subject>> = state(repo.subjects, emptyList())
     val classSlots: StateFlow<List<com.notara.app.data.ClassSlot>> = state(repo.classSlots, emptyList())
     val schoolTasks: StateFlow<List<com.notara.app.data.SchoolTask>> = state(repo.schoolTasks, emptyList())
+    val exams: StateFlow<List<com.notara.app.data.Exam>> = state(repo.school.exams, emptyList())
+    val examTopics: StateFlow<List<com.notara.app.data.ExamTopic>> = state(repo.school.topics, emptyList())
     val guardVersion: StateFlow<Int> = com.notara.app.guard.GuardPrefs.changes(app)
     /** v3.0: kapan tiap kartu hafalan ditanyakan lagi. */
     val cardsDue: StateFlow<List<Long>> = state(repo.book.cards.map { l -> l.map { it.dueAt } }, emptyList())
