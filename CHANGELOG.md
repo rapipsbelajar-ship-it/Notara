@@ -52,7 +52,11 @@ jadi APK-nya dipasang menimpa 3.0 tanpa menghapus apa pun.
 @@BUG@@
 
 ## Cara mengujinya
-@@TES@@
+- @@N@@ tes hitungan dan aturan, dan sepuluh kelompok tes layar di `app/src/testDebug`. Yang baru: menulis curhatan sampai prosesnya
+  dimatikan, jurnal terkunci, pindahan jurnal lama, dan backup dengan atau tanpa jurnal.
+- APK rilisnya dicoba di emulator Android 14 (`.github/workflows/emulator.yml`): dipasang menimpa 3.0 yang sudah berisi jurnal,
+  curhatan ditulis lalu prosesnya dimatikan paksa, jurnal dikunci dengan PIN, dan isi jurnal dicari di log dan berkas aplikasi.
+- Gambar layarnya diperiksa satu per satu di tema terang dan gelap, HP kecil, dan huruf besar.
 
 ## Yang perlu diketahui
 - Di Android 12 ke bawah, menyembunyikan jurnal di daftar aplikasi terakhir juga berarti layar jurnalnya tidak bisa difoto. Pilihannya

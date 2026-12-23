@@ -33,7 +33,7 @@ object JournalVoice {
             "Sepertinya hari ini cukup melelahkan." to "Apa yang paling menguras energimu?",
             "Ada yang kurang pas hari ini{n}?" to "Ceritakan bagian yang paling terasa.",
             "Hari yang seret juga bagian dari cerita." to "Apa yang membuatnya terasa begitu?",
-            "Tidak semua hari harus lancar." to "Apa yang ingin kamu lepaskan sebelum istirahat?",
+            "Tidak semua hari harus lancar." to "Apa yang ingin kamu lepaskan dulu?",
             "Hari ini agak mendung ya{n}." to "Ada yang ingin kamu tuliskan?",
             "Capek itu wajar." to "Bagian mana dari hari ini yang paling panjang?",
             "Kurang baik pun layak dicatat." to "Apa yang tidak berjalan seperti maumu?",
@@ -53,7 +53,7 @@ object JournalVoice {
             "Catat sebentar, sebelum lewat begitu saja." to "Apa yang kamu dengar, lihat, atau makan hari ini?",
             "Di antara hal-hal biasa, mungkin ada yang menarik." to "Apa yang sedikit berbeda dari kemarin?",
             "Hari yang tenang untuk menengok ke dalam." to "Apa yang sedang kamu pikirkan akhir-akhir ini?",
-            "Tidak perlu ada kejadian besar untuk menulis." to "Bagaimana pagimu tadi?",
+            "Tidak perlu ada kejadian besar untuk menulis." to "Apa yang tadi kamu lihat atau dengar?",
             "Lumayan{n}?" to "Kalau hari ini diberi judul, judulnya apa?",
             "Hari ini cukup." to "Apa yang ingin kamu coba besok?"
         ),
