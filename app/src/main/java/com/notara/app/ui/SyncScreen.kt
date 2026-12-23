@@ -19,11 +19,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Laptop
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Laptop
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -89,7 +89,7 @@ fun SyncScreen(onClose: () -> Unit) {
                 Modifier.clip(Nt.shape.small).bounceClick { onClose() }.padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
                 Text("Kembali", color = c.accent, fontSize = Nt.size.body)
             }
         }
@@ -108,8 +108,7 @@ fun SyncScreen(onClose: () -> Unit) {
                 NtRow(
                     title = "Nyalakan sinkron",
                     subtitle = if (state.running) "Menyala · berhenti sendiri setelah 10 menit tanpa aktivitas" else "Mati",
-                    icon = Icons.Filled.Laptop,
-                    iconColor = c.teal,
+                    icon = Icons.Rounded.Laptop,
                     trailing = {
                         NtSwitch(state.running, { on ->
                             if (on) LanSyncServer.start(context) else LanSyncServer.stop()
@@ -131,7 +130,7 @@ fun SyncScreen(onClose: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(url, fontSize = Nt.size.title, fontWeight = FontWeight.SemiBold, color = c.accent, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
-                        Icon(Icons.Filled.ContentCopy, "Salin", tint = c.secondaryLabel)
+                        Icon(Icons.Rounded.ContentCopy, "Salin", tint = c.secondaryLabel)
                     }
                 }
                 SectionFooter("Laptop harus tersambung ke Wi-Fi yang sama dengan HP.")
@@ -159,15 +158,14 @@ fun SyncScreen(onClose: () -> Unit) {
                 NtSection {
                     NtRow(
                         title = if (state.paired == 0) "Belum ada laptop tersambung" else "${state.paired} laptop tersambung",
-                        icon = Icons.Filled.Wifi,
+                        icon = Icons.Rounded.Wifi,
                         iconColor = if (state.paired > 0) c.green else c.gray
                     )
                     SectionDivider(56.dp)
                     val idleLeft = (LanSyncServer.IDLE_LIMIT_MS - (now - state.lastActivity)).coerceAtLeast(0L) / 60_000L + 1
                     NtRow(
                         title = "Berhenti sendiri ±$idleLeft menit lagi bila tidak dipakai",
-                        icon = Icons.Filled.Shield,
-                        iconColor = c.indigo
+                        icon = Icons.Rounded.Shield
                     )
                 }
             }

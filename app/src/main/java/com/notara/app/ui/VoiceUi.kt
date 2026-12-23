@@ -17,11 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -104,7 +104,7 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Jeda" else "Putar", tint = Nt.colors.onTint)
+                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Jeda" else "Putar", tint = Nt.colors.onTint)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -127,7 +127,7 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
                     Modifier.size(34.dp).clip(CircleShape).bounceClick(pressedScale = 0.85f) { pendingDelete = v },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Close, "Hapus rekaman", tint = c.tertiaryLabel, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Close, "Hapus rekaman", tint = c.tertiaryLabel, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -222,7 +222,7 @@ fun VoiceRecorderSheet(
                 Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(90.dp).scale(if (failed) 1f else pulse).clip(CircleShape).background(c.red.copy(alpha = 0.18f)))
                     Box(Modifier.size(70.dp).clip(CircleShape).background(if (failed) c.gray else c.red), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Mic, null, tint = Nt.colors.onTint, modifier = Modifier.size(34.dp))
+                        Icon(Icons.Rounded.Mic, null, tint = Nt.colors.onTint, modifier = Modifier.size(34.dp))
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -240,7 +240,7 @@ fun VoiceRecorderSheet(
                             Modifier.clip(Nt.shape.medium).background(c.accent).bounceClick { finish(true) }.padding(horizontal = 24.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Filled.Stop, null, tint = Nt.colors.onTint, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Stop, null, tint = Nt.colors.onTint, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Simpan", color = Nt.colors.onTint, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold)
                         }

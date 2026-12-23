@@ -20,14 +20,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.BatteryAlert
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DoNotDisturbOn
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
@@ -179,35 +179,35 @@ fun ReminderCheckSheet(onDismiss: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                 )
                 NtSection(header = "Izin & pengaturan HP") {
-                    CheckRow("Izin notifikasi", health.notifications, Icons.Filled.Notifications,
+                    CheckRow("Izin notifikasi", health.notifications, Icons.Rounded.Notifications,
                         if (health.notifications) "Nyala" else "Mati: pengingat tidak bisa tampil") {
                         open(context, notificationSettings(context))
                     }
                     SectionDivider(56.dp)
-                    CheckRow("Kategori notifikasi", health.channelOn, Icons.Filled.Notifications,
+                    CheckRow("Kategori notifikasi", health.channelOn, Icons.Rounded.Notifications,
                         if (health.channelOn) "Pengingat & Alarm nyala" else "Kategori Pengingat/Alarm dimatikan") {
                         open(context, notificationSettings(context))
                     }
                     SectionDivider(56.dp)
-                    CheckRow("Alarm tepat waktu", health.exact, Icons.Filled.Alarm,
+                    CheckRow("Alarm tepat waktu", health.exact, Icons.Rounded.Alarm,
                         if (health.exact) "Diizinkan" else "Belum diizinkan: bisa telat beberapa menit") {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             open(context, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")), appDetails(context))
                         }
                     }
                     SectionDivider(56.dp)
-                    CheckRow("Optimasi baterai", health.batteryFree, Icons.Filled.BatteryAlert,
+                    CheckRow("Optimasi baterai", health.batteryFree, Icons.Rounded.BatteryAlert,
                         if (health.batteryFree) "Notara tidak dibatasi" else "Dibatasi: pilih Notara › Jangan optimalkan") {
                         open(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails(context))
                     }
                     if (health.backgroundRestricted) {
                         SectionDivider(56.dp)
-                        CheckRow("Aktivitas latar", false, Icons.Filled.BatteryAlert, "Dibatasi: izinkan di Info aplikasi › Baterai") {
+                        CheckRow("Aktivitas latar", false, Icons.Rounded.BatteryAlert, "Dibatasi: izinkan di Info aplikasi › Baterai") {
                             open(context, appDetails(context))
                         }
                     }
                     SectionDivider(56.dp)
-                    CheckRow("Layar penuh untuk alarm", health.fullScreen, Icons.Filled.Fullscreen,
+                    CheckRow("Layar penuh untuk alarm", health.fullScreen, Icons.Rounded.Fullscreen,
                         if (health.fullScreen) "Diizinkan" else "Belum: alarm hanya muncul di atas layar") {
                         if (Build.VERSION.SDK_INT >= 34) {
                             open(context, Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")), appDetails(context))
@@ -218,14 +218,13 @@ fun ReminderCheckSheet(onDismiss: () -> Unit) {
                         NtRow(
                             title = "Jangan Ganggu sedang nyala",
                             subtitle = "Pengingat biasa bisa senyap. Mode alarm tetap berbunyi bila alarm diizinkan di Jangan Ganggu.",
-                            icon = Icons.Filled.DoNotDisturbOn,
-                            iconColor = c.indigo
+                            icon = Icons.Rounded.DoNotDisturbOn
                         )
                     }
                 }
                 brandTip()?.let { tip ->
                     NtSection(header = "Khusus merek HP ini", footer = tip) {
-                        NtRow(title = "Buka Info aplikasi Notara", icon = Icons.Filled.PhoneAndroid, iconColor = c.gray, chevron = true) {
+                        NtRow(title = "Buka Info aplikasi Notara", icon = Icons.Rounded.PhoneAndroid, chevron = true) {
                             open(context, appDetails(context))
                         }
                     }
@@ -276,10 +275,10 @@ private fun CheckRow(title: String, ok: Boolean, icon: ImageVector, subtitle: St
     NtRow(
         title = title,
         subtitle = subtitle,
-        icon = if (ok) Icons.Filled.CheckCircle else icon,
+        icon = if (ok) Icons.Rounded.CheckCircle else icon,
         iconColor = if (ok) c.green else c.orange,
         chevron = !ok,
         onClick = if (ok) null else onFix,
-        trailing = if (ok) null else ({ androidx.compose.material3.Icon(Icons.Filled.Warning, null, tint = c.orange) })
+        trailing = if (ok) null else ({ androidx.compose.material3.Icon(Icons.Rounded.Warning, null, tint = c.orange) })
     )
 }

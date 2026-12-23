@@ -35,31 +35,31 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material.icons.filled.CheckCircleOutline
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Draw
-import androidx.compose.material.icons.filled.EmojiEmotions
-import androidx.compose.material.icons.filled.FormatBold
-import androidx.compose.material.icons.filled.FormatItalic
-import androidx.compose.material.icons.filled.FormatQuote
-import androidx.compose.material.icons.filled.FormatStrikethrough
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.TextFormat
-import androidx.compose.material.icons.filled.Title
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.FormatBold
+import androidx.compose.material.icons.rounded.FormatItalic
+import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.FormatStrikethrough
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.TextFormat
+import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -405,32 +405,32 @@ private fun NoteEditorContent(
                     .padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
                 Text("Catatan", color = c.accent, fontSize = Nt.size.body)
             }
             Spacer(Modifier.weight(1f))
             UndoButtons(editor, visible = editing || brush.active || editor.canUndo || editor.canRedo) { selected = null; haptics.tick() }
             Box {
-                BarIconButton(Icons.Filled.MoreHoriz, "Lainnya") { menu = true }
+                BarIconButton(Icons.Rounded.MoreHoriz, "Lainnya") { menu = true }
                 NtContextMenu(
                     expanded = menu,
                     onDismiss = { menu = false },
                     actions = listOf(
-                        MenuAction("Bagikan", Icons.Filled.Share) { shareNote(context, draft()) },
-                        MenuAction("Info catatan", Icons.Filled.Info) { showInfo = true },
+                        MenuAction("Bagikan", Icons.Rounded.Share) { shareNote(context, draft()) },
+                        MenuAction("Info catatan", Icons.Rounded.Info) { showInfo = true },
                         MenuAction(
                             if (pinned) "Lepas sematan" else "Sematkan",
-                            if (pinned) Icons.Outlined.PushPin else Icons.Filled.PushPin
+                            if (pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin
                         ) {
                             pinned = !pinned
                             haptics.tap()
                             if (!editing) latestSave()
                         },
                     ) + (if (progress.second > 0) listOf(
-                        MenuAction("Hapus semua centang", Icons.Filled.CheckCircleOutline) { editor.uncheckAll(); haptics.tap() },
-                        MenuAction("Pindah yang selesai ke bawah", Icons.Filled.Checklist) { editor.checkedToBottom(); haptics.tap() }
+                        MenuAction("Hapus semua centang", Icons.Rounded.CheckCircleOutline) { editor.uncheckAll(); haptics.tap() },
+                        MenuAction("Pindah yang selesai ke bawah", Icons.Rounded.Checklist) { editor.checkedToBottom(); haptics.tap() }
                     ) else emptyList()) + listOf(
-                        MenuAction("Hapus", Icons.Filled.Delete, destructive = true) {
+                        MenuAction("Hapus", Icons.Rounded.Delete, destructive = true) {
                             // Langsung ke Tempat sampah; bisa diurungkan dari daftar.
                             closeKeyboard()
                             if (noteId != 0L) {
@@ -563,20 +563,20 @@ private fun NoteEditorContent(
                 onCommand = { haptics.tick() },
                 extras = {
                     Box {
-                        ToolIcon(Icons.Filled.AddPhotoAlternate, "Tambah foto") { photoMenu = true }
+                        ToolIcon(Icons.Rounded.AddPhotoAlternate, "Tambah foto") { photoMenu = true }
                         NtContextMenu(
                             expanded = photoMenu,
                             onDismiss = { photoMenu = false },
                             actions = listOf(
-                                MenuAction("Galeri HP", Icons.Filled.PhotoLibrary) { withNoteId(onPickPhoto) },
-                                MenuAction("Ambil foto", Icons.Filled.PhotoCamera) { withNoteId(onTakePhoto) },
-                                MenuAction("Pemilih foto sistem", Icons.Filled.Image) { withNoteId(onPickPhotoSystem) }
+                                MenuAction("Galeri HP", Icons.Rounded.PhotoLibrary) { withNoteId(onPickPhoto) },
+                                MenuAction("Ambil foto", Icons.Rounded.PhotoCamera) { withNoteId(onTakePhoto) },
+                                MenuAction("Pemilih foto sistem", Icons.Rounded.Image) { withNoteId(onPickPhotoSystem) }
                             )
                         )
                     }
-                    ToolIcon(Icons.Filled.Mic, "Rekam suara") { withNoteId(onRecordVoice) }
-                    ToolIcon(Icons.Filled.EmojiEmotions, "Stiker") { closeKeyboard(); stickerSheet = true }
-                    ToolIcon(Icons.Filled.Draw, "Coret dengan spidol", accent = true) { haptics.tap(); brush.active = true }
+                    ToolIcon(Icons.Rounded.Mic, "Rekam suara") { withNoteId(onRecordVoice) }
+                    ToolIcon(Icons.Rounded.EmojiEmotions, "Stiker") { closeKeyboard(); stickerSheet = true }
+                    ToolIcon(Icons.Rounded.Draw, "Coret dengan spidol", accent = true) { haptics.tap(); brush.active = true }
                 },
                 modifier = Modifier.navigationBarsPadding()
             )
@@ -636,8 +636,7 @@ private fun NoteEditorContent(
                     NtSection {
                         NtRow(
                             title = "Sematkan di atas",
-                            icon = Icons.Filled.PushPin,
-                            iconColor = c.orange,
+                            icon = Icons.Rounded.PushPin,
                             trailing = { NtSwitch(pinned, { pinned = it }) }
                         )
                     }
@@ -710,8 +709,8 @@ fun UndoButtons(editor: NoteEditorState, visible: Boolean, onUse: () -> Unit) {
     val c = Nt.colors
     AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
         Row {
-            BarIconButton(Icons.AutoMirrored.Filled.Undo, "Urungkan", tint = if (editor.canUndo) c.accent else c.tertiaryLabel) { onUse(); editor.undo() }
-            BarIconButton(Icons.AutoMirrored.Filled.Redo, "Ulangi", tint = if (editor.canRedo) c.accent else c.tertiaryLabel) { onUse(); editor.redo() }
+            BarIconButton(Icons.AutoMirrored.Rounded.Undo, "Urungkan", tint = if (editor.canUndo) c.accent else c.tertiaryLabel) { onUse(); editor.undo() }
+            BarIconButton(Icons.AutoMirrored.Rounded.Redo, "Ulangi", tint = if (editor.canRedo) c.accent else c.tertiaryLabel) { onUse(); editor.redo() }
         }
     }
 }
@@ -757,18 +756,18 @@ fun NoteToolbar(
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
             ) {
                 if (formatting) {
-                    if (!formatOnly) ToolIcon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Tutup format") { onCommand(); open = false }
-                    ToolIcon(Icons.Filled.FormatBold, "Tebal", style and RichStyle.BOLD != 0) { onCommand(); editor.toggleStyle(RichStyle.BOLD) }
-                    ToolIcon(Icons.Filled.FormatItalic, "Miring", style and RichStyle.ITALIC != 0) { onCommand(); editor.toggleStyle(RichStyle.ITALIC) }
-                    ToolIcon(Icons.Filled.FormatStrikethrough, "Coret teks", style and RichStyle.STRIKE != 0) { onCommand(); editor.toggleStyle(RichStyle.STRIKE) }
-                    ToolIcon(Icons.Filled.Title, "Judul", lit && kind.isHeading) { onCommand(); editor.cycleHeading() }
-                    ToolIcon(Icons.AutoMirrored.Filled.FormatListBulleted, "Daftar", lit && kind == LineKind.BULLET) { onCommand(); editor.toggleKind(LineKind.BULLET) }
-                    if (formatOnly) ToolIcon(Icons.Filled.CheckCircleOutline, "Checklist", lit && kind.isCheck) { onCommand(); editor.toggleKind(LineKind.CHECK) }
-                    ToolIcon(Icons.Filled.FormatQuote, "Kutipan", lit && kind == LineKind.QUOTE) { onCommand(); editor.toggleKind(LineKind.QUOTE) }
-                    ToolIcon(Icons.Filled.Code, "Kode", style and RichStyle.CODE != 0) { onCommand(); editor.toggleStyle(RichStyle.CODE) }
+                    if (!formatOnly) ToolIcon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Tutup format") { onCommand(); open = false }
+                    ToolIcon(Icons.Rounded.FormatBold, "Tebal", style and RichStyle.BOLD != 0) { onCommand(); editor.toggleStyle(RichStyle.BOLD) }
+                    ToolIcon(Icons.Rounded.FormatItalic, "Miring", style and RichStyle.ITALIC != 0) { onCommand(); editor.toggleStyle(RichStyle.ITALIC) }
+                    ToolIcon(Icons.Rounded.FormatStrikethrough, "Coret teks", style and RichStyle.STRIKE != 0) { onCommand(); editor.toggleStyle(RichStyle.STRIKE) }
+                    ToolIcon(Icons.Rounded.Title, "Judul", lit && kind.isHeading) { onCommand(); editor.cycleHeading() }
+                    ToolIcon(Icons.AutoMirrored.Rounded.FormatListBulleted, "Daftar", lit && kind == LineKind.BULLET) { onCommand(); editor.toggleKind(LineKind.BULLET) }
+                    if (formatOnly) ToolIcon(Icons.Rounded.CheckCircleOutline, "Checklist", lit && kind.isCheck) { onCommand(); editor.toggleKind(LineKind.CHECK) }
+                    ToolIcon(Icons.Rounded.FormatQuote, "Kutipan", lit && kind == LineKind.QUOTE) { onCommand(); editor.toggleKind(LineKind.QUOTE) }
+                    ToolIcon(Icons.Rounded.Code, "Kode", style and RichStyle.CODE != 0) { onCommand(); editor.toggleStyle(RichStyle.CODE) }
                 } else {
-                    ToolIcon(Icons.Filled.TextFormat, "Format teks") { onCommand(); open = true }
-                    ToolIcon(Icons.Filled.CheckCircleOutline, "Checklist", lit && kind.isCheck) {
+                    ToolIcon(Icons.Rounded.TextFormat, "Format teks") { onCommand(); open = true }
+                    ToolIcon(Icons.Rounded.CheckCircleOutline, "Checklist", lit && kind.isCheck) {
                         onCommand()
                         editor.toggleKind(LineKind.CHECK)
                         if (!editor.focused) editor.view?.openKeyboard()
@@ -787,7 +786,7 @@ private fun ChecklistProgress(done: Int, total: Int, modifier: Modifier = Modifi
     val fraction = if (total == 0) 0f else done.toFloat() / total
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            Icons.Filled.CheckCircleOutline,
+            Icons.Rounded.CheckCircleOutline,
             null,
             tint = if (done == total) c.green else c.secondaryLabel,
             modifier = Modifier.size(16.dp)

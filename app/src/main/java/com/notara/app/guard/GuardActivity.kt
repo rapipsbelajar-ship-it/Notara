@@ -27,12 +27,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -168,7 +168,7 @@ class GuardActivity : ComponentActivity() {
         val events by NotaraRepository.get(this).cleanEvents.collectAsStateWithLifecycle(initialValue = emptyList<CleanEvent>())
         val status = remember(events) { CleanMath.status(events, System.currentTimeMillis()) }
         Spacer(Modifier.height(24.dp))
-        Badge(Icons.Filled.Shield, c.indigo)
+        Badge(Icons.Rounded.Shield, c.indigo)
         Spacer(Modifier.height(16.dp))
         Title(
             if (app != null) "$app dikunci" else "Halaman ini diblokir",
@@ -194,13 +194,13 @@ class GuardActivity : ComponentActivity() {
             )
         }
         NtSection(header = "Lagi kepengen? Alihkan dulu") {
-            NtRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(this@GuardActivity)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Filled.FitnessCenter, iconColor = c.orange, chevron = true, onClick = onPushup)
+            NtRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(this@GuardActivity)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Rounded.FitnessCenter, iconColor = c.orange, chevron = true, onClick = onPushup)
             SectionDivider(56.dp)
-            NtRow("Tarik napas 1 menit", icon = Icons.Filled.Spa, iconColor = c.teal, chevron = true, onClick = onBreath)
+            NtRow("Tarik napas 1 menit", icon = Icons.Rounded.Spa, iconColor = c.teal, chevron = true, onClick = onBreath)
             SectionDivider(56.dp)
-            NtRow("Jalan kaki 10 menit", subtitle = "Notara kabari saat waktunya habis", icon = Icons.AutoMirrored.Filled.DirectionsWalk, iconColor = c.green, chevron = true, onClick = onWalk)
+            NtRow("Jalan kaki 10 menit", subtitle = "Notara kabari saat waktunya habis", icon = Icons.AutoMirrored.Rounded.DirectionsWalk, iconColor = c.green, chevron = true, onClick = onWalk)
             SectionDivider(56.dp)
-            NtRow("Baca alasanku", subtitle = "Buka bagian Jaga diri di Notara", icon = Icons.AutoMirrored.Filled.MenuBook, iconColor = c.blue, chevron = true) {
+            NtRow("Baca alasanku", subtitle = "Buka bagian Jaga diri di Notara", icon = Icons.AutoMirrored.Rounded.MenuBook, iconColor = c.blue, chevron = true) {
                 openMain(MainActivity.SCREEN_GUARD)
             }
         }
@@ -227,7 +227,7 @@ class GuardActivity : ComponentActivity() {
         }
         val left = ((end - now) / 1000L).coerceAtLeast(0)
         Spacer(Modifier.height(24.dp))
-        Badge(Icons.Filled.Timer, c.accent)
+        Badge(Icons.Rounded.Timer, c.accent)
         Spacer(Modifier.height(16.dp))
         Title("Lagi fokus belajar", if (app != null) "$app dikunci sampai fokus selesai." else "Aplikasi ini dikunci sampai fokus selesai.")
         Spacer(Modifier.height(12.dp))

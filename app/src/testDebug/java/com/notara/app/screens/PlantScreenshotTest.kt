@@ -55,8 +55,8 @@ class PlantScreenshotTest {
         com.notara.app.ui.Motion.infinite = false
         val main = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
         settle(40)
-        main.get().setContent {
-            Column(Modifier.fillMaxSize().background(Color(0xFFEAF4EA)).padding(4.dp)) {
+        main.get().setContent { com.notara.app.ui.NotaraTheme(com.notara.app.data.ThemeMode.LIGHT) {
+            Column(Modifier.fillMaxSize().background(Nt.colors.groupedBackground).padding(4.dp)) {
                 PlantMath.SpeciesNames.forEachIndexed { sp, name ->
                     Text(name, fontSize = Nt.size.tiny)
                     Row {
@@ -67,7 +67,7 @@ class PlantScreenshotTest {
                     }
                 }
             }
-        }
+        } }
         settle()
         runCatching { main.get().window.decorView.captureRoboImage("build/screens/20-tanaman.png") }.onFailure { println("GAGAL tanaman: $it") }
 
@@ -77,8 +77,8 @@ class PlantScreenshotTest {
             Triple(3, 21, 6), Triple(4, 12, 5), Triple(5, 7, 6),
             Triple(2, 14, 4), Triple(3, 23, 3)
         )
-        main.get().setContent {
-            Column(Modifier.fillMaxSize().background(Color(0xFF101114)).padding(4.dp)) {
+        main.get().setContent { com.notara.app.ui.NotaraTheme(com.notara.app.data.ThemeMode.DARK) {
+            Column(Modifier.fillMaxSize().background(Nt.colors.groupedBackground).padding(4.dp)) {
                 sceneCases.chunked(2).forEachIndexed { row, pair ->
                     Row {
                         pair.forEachIndexed { col, (sp, hour, stage) ->
@@ -89,7 +89,7 @@ class PlantScreenshotTest {
                     }
                 }
             }
-        }
+        } }
         settle()
         runCatching { main.get().window.decorView.captureRoboImage("build/screens/24-pemandangan.png") }.onFailure { println("GAGAL pemandangan: $it") }
 
@@ -105,7 +105,7 @@ class PlantScreenshotTest {
             com.notara.app.data.CleanEvent(3, now - 2 * 3_600_000L, com.notara.app.data.CleanEvent.URGE)
         )
         main.get().setContent {
-            com.notara.app.ui.NotaraTheme(themeMode = com.notara.app.data.ThemeMode.DARK, accentIndex = 0) {
+            com.notara.app.ui.NotaraTheme(themeMode = com.notara.app.data.ThemeMode.DARK, accentIndex = 7) {
                 Column(Modifier.fillMaxSize().background(com.notara.app.ui.kit.Nt.colors.groupedBackground)) {
                     com.notara.app.ui.PlantCard(PlantMath.garden(events, now), hour = 10)
                 }
@@ -114,7 +114,7 @@ class PlantScreenshotTest {
         settle()
         runCatching { main.get().window.decorView.captureRoboImage("build/screens/23-tanamanku.png") }.onFailure { println("GAGAL tanamanku: $it") }
         main.get().setContent {
-            com.notara.app.ui.NotaraTheme(themeMode = com.notara.app.data.ThemeMode.LIGHT, accentIndex = 0) {
+            com.notara.app.ui.NotaraTheme(themeMode = com.notara.app.data.ThemeMode.LIGHT, accentIndex = 7) {
                 Column(Modifier.fillMaxSize().background(com.notara.app.ui.kit.Nt.colors.groupedBackground)) {
                     com.notara.app.ui.PlantCard(PlantMath.garden(events, now), hour = 21)
                 }
@@ -151,9 +151,9 @@ class PlantScreenshotTest {
         ) {
             val phase = com.notara.app.ui.loopPhase(clock, 12_000)
             val frame = com.notara.app.ui.PlantFrame(
-                look = com.notara.app.ui.PlantLooks[species], growth = 0.95f, stage = 6, wilt = 0f,
-                wind = kotlin.math.sin(phase * 18f), phase = phase, slow = 0.1f, bloom = 1f, wobble = 0f,
-                water = 1f, celebrate = 1f, loops = true, scene = true, hour = 21
+                species = species, growth = 0.95f, stage = 6, wilt = 0f,
+                wind = kotlin.math.sin(phase * 18f), phase = phase, bloom = 1f, wobble = 0f,
+                water = 1f, celebrate = 1f, loops = true, scene = true, hour = 21, dark = false
             )
             com.notara.app.ui.PlantLayer.entries.forEach { drawPlantLayer(frame, it) }
         }

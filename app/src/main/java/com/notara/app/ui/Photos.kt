@@ -25,12 +25,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.BrokenImage
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.BrokenImage
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -101,7 +101,7 @@ fun AttachmentImage(
         Image(b, contentDescription = "Foto", contentScale = contentScale, modifier = modifier)
     } else {
         Box(modifier.background(Nt.colors.fill), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.BrokenImage, null, tint = Nt.colors.tertiaryLabel, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.BrokenImage, null, tint = Nt.colors.tertiaryLabel, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -137,8 +137,8 @@ fun AttachmentStrip(
                     expanded = menu,
                     onDismiss = { menu = false },
                     actions = listOf(
-                        MenuAction("Bagikan", Icons.Filled.Share) { onShare(a) },
-                        MenuAction("Hapus foto", Icons.Filled.Delete, destructive = true) { onDelete(a) }
+                        MenuAction("Bagikan", Icons.Rounded.Share) { onShare(a) },
+                        MenuAction("Hapus foto", Icons.Rounded.Delete, destructive = true) { onDelete(a) }
                     )
                 )
             }
@@ -211,15 +211,15 @@ fun PhotoViewerDialog(
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ViewerButton(Icons.Filled.Close, "Tutup", onDismiss)
+                ViewerButton(Icons.Rounded.Close, "Tutup", onDismiss)
                 Spacer(Modifier.weight(1f))
                 if (attachments.size > 1) {
                     Text("${index + 1} dari ${attachments.size}", color = Color.White, fontSize = Nt.size.callout)
                     Spacer(Modifier.weight(1f))
                 }
-                ViewerButton(Icons.Filled.Share, "Bagikan") { onShare(current) }
+                ViewerButton(Icons.Rounded.Share, "Bagikan") { onShare(current) }
                 Spacer(Modifier.width(4.dp))
-                ViewerButton(Icons.Filled.Delete, "Hapus") { confirmDelete = true }
+                ViewerButton(Icons.Rounded.Delete, "Hapus") { confirmDelete = true }
             }
 
             if (attachments.size > 1) {
@@ -230,10 +230,10 @@ fun PhotoViewerDialog(
                         .padding(bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    ViewerButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Sebelumnya") {
+                    ViewerButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Sebelumnya") {
                         index = (index - 1 + attachments.size) % attachments.size
                     }
-                    ViewerButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Berikutnya") {
+                    ViewerButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Berikutnya") {
                         index = (index + 1) % attachments.size
                     }
                 }
@@ -305,7 +305,7 @@ fun TagEditor(
                     ) {
                         Text("#$tag", fontSize = Nt.size.callout, color = c.accent)
                         Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Filled.Close, "Hapus tag $tag", tint = c.accent, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Rounded.Close, "Hapus tag $tag", tint = c.accent, modifier = Modifier.size(14.dp))
                     }
                 }
             }

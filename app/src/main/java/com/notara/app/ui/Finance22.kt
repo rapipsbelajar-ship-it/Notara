@@ -26,17 +26,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.NorthEast
-import androidx.compose.material.icons.filled.SouthWest
-import androidx.compose.material.icons.filled.Contactless
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material.icons.rounded.Contactless
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.notara.app.ui.kit.NtSheet
@@ -264,7 +264,7 @@ private fun WalletCardView(card: WalletCard, modifier: Modifier = Modifier) {
                 .background(Brush.linearGradient(listOf(Color(0xFFE9D38A), Color(0xFFB89637))))
         )
         Icon(
-            Icons.Filled.Contactless,
+            Icons.Rounded.Contactless,
             null,
             tint = Color.White.copy(alpha = 0.8f),
             modifier = Modifier.align(Alignment.CenterEnd).padding(top = 6.dp).size(26.dp)
@@ -329,7 +329,7 @@ internal fun BalanceHeroCard(
             )
             Spacer(Modifier.width(10.dp))
             Icon(
-                if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                if (hidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                 contentDescription = if (hidden) "Tampilkan saldo" else "Sembunyikan saldo",
                 tint = c.secondaryLabel,
                 modifier = Modifier
@@ -342,7 +342,7 @@ internal fun BalanceHeroCard(
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                if (summary.net >= 0) Icons.Filled.NorthEast else Icons.Filled.SouthWest,
+                if (summary.net >= 0) Icons.Rounded.NorthEast else Icons.Rounded.SouthWest,
                 null,
                 tint = if (summary.net >= 0) c.green else c.red,
                 modifier = Modifier.size(15.dp)
@@ -361,7 +361,7 @@ internal fun BalanceHeroCard(
         }
         Spacer(Modifier.height(14.dp))
         // v2.7: Catat dibuang, tombol + (menu bawah atau kanan atas) sudah melakukan hal yang sama.
-        PillAction("Transfer", Icons.Filled.SwapHoriz, primary = false, modifier = Modifier.fillMaxWidth(), onClick = onTransfer)
+        PillAction("Transfer", Icons.Rounded.SwapHoriz, primary = false, modifier = Modifier.fillMaxWidth(), onClick = onTransfer)
     }
 }
 
@@ -467,8 +467,8 @@ internal fun BalanceBreakdownCard(
         )
         Spacer(Modifier.height(8.dp))
         BreakdownLine("", "Saldo awal", null, fmtMoney(breakdown.opening), c.label)
-        BreakdownLine("+", "Uang masuk", Icons.Filled.SouthWest, fmtMoney(breakdown.income), c.green)
-        BreakdownLine("−", "Uang keluar", Icons.Filled.NorthEast, fmtMoney(breakdown.expense), c.orange)
+        BreakdownLine("+", "Uang masuk", Icons.Rounded.SouthWest, fmtMoney(breakdown.income), c.green)
+        BreakdownLine("−", "Uang keluar", Icons.Rounded.NorthEast, fmtMoney(breakdown.expense), c.orange)
         Hairline(Modifier.padding(vertical = 6.dp))
         BreakdownLine("=", "Saldo akhir", null, fmtMoney(breakdown.closing), if (breakdown.closing < 0 && !LocalHideAmounts.current) c.red else c.label, bold = true)
         Spacer(Modifier.height(6.dp))
@@ -536,7 +536,7 @@ internal fun RatesStrip(snapshot: RateSnapshot?, error: String?, loading: Boolea
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (error != null || stale) {
-                Icon(Icons.Filled.WifiOff, null, tint = c.orange, modifier = Modifier.size(13.dp))
+                Icon(Icons.Rounded.WifiOff, null, tint = c.orange, modifier = Modifier.size(13.dp))
                 Spacer(Modifier.width(4.dp))
             }
             Text(
@@ -553,7 +553,7 @@ internal fun RatesStrip(snapshot: RateSnapshot?, error: String?, loading: Boolea
                 maxLines = 2
             )
             Icon(
-                Icons.Filled.Refresh,
+                Icons.Rounded.Refresh,
                 contentDescription = "Ambil kurs lagi",
                 tint = if (loading) c.tertiaryLabel else c.accent,
                 modifier = Modifier
@@ -608,10 +608,10 @@ internal fun WalletDetailSheet(
                     WalletCardView(card, Modifier.padding(horizontal = 16.dp))
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        RoundAction("Catat", Icons.Filled.Add, primary = true, onClick = onRecord)
-                        RoundAction("Transfer", Icons.Filled.SwapHoriz, primary = false, onClick = onTransfer)
-                        RoundAction("Rutin", Icons.Filled.Repeat, primary = false, selected = tab == 1) { tab = if (tab == 1) 0 else 1 }
-                        RoundAction("Analitik", Icons.Filled.BarChart, primary = false, selected = tab == 2) { tab = if (tab == 2) 0 else 2 }
+                        RoundAction("Catat", Icons.Rounded.Add, primary = true, onClick = onRecord)
+                        RoundAction("Transfer", Icons.Rounded.SwapHoriz, primary = false, onClick = onTransfer)
+                        RoundAction("Rutin", Icons.Rounded.Repeat, primary = false, selected = tab == 1) { tab = if (tab == 1) 0 else 1 }
+                        RoundAction("Analitik", Icons.Rounded.BarChart, primary = false, selected = tab == 2) { tab = if (tab == 2) 0 else 2 }
                     }
                     Spacer(Modifier.height(16.dp))
                     when (tab) {

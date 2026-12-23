@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -110,8 +110,8 @@ fun TrashRow(title: String, preview: String, deletedAt: Long, modifier: Modifier
     val left = trashDaysLeft(deletedAt)
     Box(modifier) {
         SwipeRow(
-            startActions = listOf(SwipeAction("Pulihkan", Icons.Filled.Restore, c.green, onRestore)),
-            endActions = listOf(SwipeAction("Hapus", Icons.Filled.DeleteForever, c.red, onPurge))
+            startActions = listOf(SwipeAction("Pulihkan", Icons.Rounded.Restore, c.green, onRestore)),
+            endActions = listOf(SwipeAction("Hapus", Icons.Rounded.DeleteForever, c.red, onPurge))
         ) {
             Row(
                 Modifier.fillMaxWidth().background(cellColor()).rowClick(onLongClick = { menu = true }) { menu = true }
@@ -131,8 +131,8 @@ fun TrashRow(title: String, preview: String, deletedAt: Long, modifier: Modifier
         NtContextMenu(
             expanded = menu, onDismiss = { menu = false },
             actions = listOf(
-                MenuAction("Pulihkan", Icons.Filled.Restore, onClick = onRestore),
-                MenuAction("Hapus permanen", Icons.Filled.DeleteForever, destructive = true, onClick = onPurge)
+                MenuAction("Pulihkan", Icons.Rounded.Restore, onClick = onRestore),
+                MenuAction("Hapus permanen", Icons.Rounded.DeleteForever, destructive = true, onClick = onPurge)
             )
         )
     }

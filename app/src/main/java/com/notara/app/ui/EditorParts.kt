@@ -17,8 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -103,8 +103,8 @@ fun DateTimeRows(
     millis: Long,
     onChange: (Long) -> Unit,
     showTime: Boolean = true,
-    icon: ImageVector? = Icons.Filled.CalendarMonth,
-    iconColor: Color = Nt.colors.red
+    icon: ImageVector? = Icons.Rounded.CalendarMonth,
+    iconColor: Color = Nt.colors.secondaryLabel
 ) {
     val haptics = rememberHaptics()
     var open by remember { mutableStateOf(0) } // 0 tutup, 1 tanggal, 2 jam
@@ -148,7 +148,7 @@ fun <T> MenuPickerRow(
     options: List<Pair<T, String>>,
     onPick: (T) -> Unit,
     icon: ImageVector? = null,
-    iconColor: Color = Nt.colors.gray
+    iconColor: Color = Nt.colors.secondaryLabel
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -182,4 +182,4 @@ val RepeatOptions: List<Pair<RepeatType, String>> = listOf(
 
 fun repeatLabel(type: RepeatType): String = RepeatOptions.first { it.first == type }.second
 
-val TimeIcon = Icons.Filled.Schedule
+val TimeIcon = Icons.Rounded.Schedule

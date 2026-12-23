@@ -22,16 +22,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.notara.app.ui.kit.NtSheet
@@ -112,12 +112,12 @@ fun StudyScreen(vm: StudyViewModel, bottomPadding: Dp, onClose: () -> Unit) {
                 Modifier.clip(Nt.shape.small).bounceClick { onClose() }.padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
                 Text("Kembali", color = c.accent, fontSize = Nt.size.body)
             }
         },
         trailing = {
-            if (section == 2) BarIconButton(Icons.Filled.Add, "Tugas baru") { newTask++ }
+            if (section == 2) BarIconButton(Icons.Rounded.Add, "Tugas baru") { newTask++ }
         }
     ) {
         item(key = "segment") {
@@ -209,12 +209,12 @@ private fun FocusSection(vm: StudyViewModel) {
         NtSection {
             Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RoundIcon(Icons.Filled.Remove) { minutes = (minutes - 5).coerceAtLeast(5); haptics.tick() }
+                    RoundIcon(Icons.Rounded.Remove) { minutes = (minutes - 5).coerceAtLeast(5); haptics.tick() }
                     Column(Modifier.width(150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("$minutes", fontSize = 64.sp, fontWeight = FontWeight.Bold, color = c.label)
                         Text("menit", fontSize = Nt.size.callout, color = c.secondaryLabel)
                     }
-                    RoundIcon(Icons.Filled.Add) { minutes = (minutes + 5).coerceAtMost(240); haptics.tick() }
+                    RoundIcon(Icons.Rounded.Add) { minutes = (minutes + 5).coerceAtMost(240); haptics.tick() }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -231,23 +231,22 @@ private fun FocusSection(vm: StudyViewModel) {
                 value = subjects.firstOrNull { it.id == subjectId }?.name ?: "Bebas",
                 options = listOf<Pair<Long?, String>>(null to "Bebas") + subjects.map { it.id to it.name },
                 onPick = { subjectId = it },
-                icon = Icons.AutoMirrored.Filled.MenuBook,
-                iconColor = c.indigo
+                icon = Icons.AutoMirrored.Rounded.MenuBook
             )
             SectionDivider(56.dp)
-            NtRow("Kunci aplikasi", subtitle = "Ditutup bila dibuka selama fokus", icon = Icons.Filled.Lock, iconColor = c.red, trailing = {
+            NtRow("Kunci aplikasi", subtitle = "Ditutup bila dibuka selama fokus", icon = Icons.Rounded.Lock, trailing = {
                 NtSwitch(lockApps, { lockApps = it })
             })
             if (lockApps) {
                 SectionDivider(56.dp)
                 NtRow(
                     "Aplikasi yang dikunci",
-                    icon = Icons.Filled.Apps, iconColor = c.orange,
+                    icon = Icons.Rounded.Apps,
                     value = if (chosenApps.isEmpty()) "Pilih" else "${chosenApps.size} aplikasi",
                     chevron = true
                 ) { picking = true }
                 SectionDivider(56.dp)
-                NtRow("Mode ketat", subtitle = "Berhenti lebih cepat butuh push up atau PIN", icon = Icons.Filled.Timer, iconColor = c.purple, trailing = {
+                NtRow("Mode ketat", subtitle = "Berhenti lebih cepat butuh push up atau PIN", icon = Icons.Rounded.Timer, trailing = {
                     NtSwitch(strict, { strict = it })
                 })
             }
@@ -366,12 +365,12 @@ private fun ScheduleSection(vm: StudyViewModel) {
     }
     if (subjects.isEmpty()) {
         NtSection(footer = "Mulai dengan menambah mata pelajaranmu, lalu isi jam pelajarannya per hari.") {
-            NtRow("Tambah mata pelajaran", icon = Icons.Filled.School, iconColor = c.indigo, chevron = true) { managing = true }
+            NtRow("Tambah mata pelajaran", icon = Icons.Rounded.School, chevron = true) { managing = true }
         }
     } else {
         NtSection(header = StudyMath.DayNames[day - 1] + if (day == today) " (hari ini)" else "") {
             if (daySlots.isEmpty()) {
-                NtRow("Belum ada jam pelajaran", subtitle = "Libur? Atau tambah di bawah", icon = Icons.Filled.Today, iconColor = c.gray)
+                NtRow("Belum ada jam pelajaran", subtitle = "Libur? Atau tambah di bawah", icon = Icons.Rounded.Today)
             }
             val states = if (day == today) StudyMath.todayStates(daySlots, nowMinute).toMap() else emptyMap()
             daySlots.forEachIndexed { i, s ->
@@ -380,9 +379,9 @@ private fun ScheduleSection(vm: StudyViewModel) {
             }
         }
         NtSection {
-            NtRow("Tambah jam pelajaran", icon = Icons.Filled.Add, iconColor = c.green) { creating = true }
+            NtRow("Tambah jam pelajaran", icon = Icons.Rounded.Add) { creating = true }
             SectionDivider(56.dp)
-            NtRow("Mata pelajaran", value = "${subjects.size}", icon = Icons.Filled.School, iconColor = c.indigo, chevron = true) { managing = true }
+            NtRow("Mata pelajaran", value = "${subjects.size}", icon = Icons.Rounded.School, chevron = true) { managing = true }
         }
     }
     if (creating || editing != null) {
@@ -489,8 +488,7 @@ private fun SlotEditorSheet(
                         value = subjects.firstOrNull { it.id == subjectId }?.name ?: "Pilih",
                         options = subjects.map { it.id to it.name } + (-1L to "+ Mata pelajaran baru"),
                         onPick = { if (it == -1L) newSubject = true else subjectId = it },
-                        icon = Icons.Filled.School,
-                        iconColor = c.indigo
+                        icon = Icons.Rounded.School
                     )
                     SectionDivider()
                     CellTextField(room, { room = it.take(40) }, "Ruang (opsional)")
@@ -571,7 +569,7 @@ private fun SubjectsSheet(vm: StudyViewModel, subjects: List<Subject>, onDismiss
                         }
                     }
                     if (subjects.isNotEmpty()) SectionDivider(48.dp)
-                    NtRow("Tambah mata pelajaran", icon = Icons.Filled.Add, iconColor = c.green) { creating = true }
+                    NtRow("Tambah mata pelajaran", icon = Icons.Rounded.Add) { creating = true }
                 }
             }
         }
@@ -671,7 +669,7 @@ private fun TasksSection(vm: StudyViewModel, newTask: Int) {
     }
     if (groups.isEmpty()) {
         NtSection(footer = "Catat PR, tugas, dan ujian beserta tenggatnya. Notara bisa mengingatkan sebelum tenggat.") {
-            NtRow("Tambah tugas", icon = Icons.Filled.Add, iconColor = c.green) { creating = true }
+            NtRow("Tambah tugas", icon = Icons.Rounded.Add) { creating = true }
         }
     }
     groups.forEach { (group, list) ->
@@ -799,12 +797,11 @@ private fun TaskEditorSheet(
                         value = subjects.firstOrNull { it.id == subjectId }?.name ?: "Tidak ada",
                         options = listOf<Pair<Long?, String>>(null to "Tidak ada") + subjects.map { it.id to it.name },
                         onPick = { subjectId = it },
-                        icon = Icons.Filled.School,
-                        iconColor = c.indigo
+                        icon = Icons.Rounded.School
                     )
                 }
                 NtSection(footer = if (hasDue && remind >= 0 && due - remind * 60_000L < System.currentTimeMillis()) "Waktu pengingatnya sudah lewat, jadi tidak akan berbunyi." else null) {
-                    NtRow("Tenggat", icon = Icons.Filled.Today, iconColor = c.red, trailing = { NtSwitch(hasDue, { hasDue = it }) })
+                    NtRow("Tenggat", icon = Icons.Rounded.Today, trailing = { NtSwitch(hasDue, { hasDue = it }) })
                     if (hasDue) {
                         SectionDivider(56.dp)
                         DateTimeRows("Waktu", due, { due = it }, icon = null)
@@ -814,8 +811,7 @@ private fun TaskEditorSheet(
                             value = RemindOptions.firstOrNull { it.first == remind }?.second ?: "Tidak ada",
                             options = RemindOptions,
                             onPick = { remind = it },
-                            icon = Icons.Filled.Notifications,
-                            iconColor = c.orange
+                            icon = Icons.Rounded.Notifications
                         )
                     }
                 }

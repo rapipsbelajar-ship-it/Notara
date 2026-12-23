@@ -25,37 +25,37 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.MoveToInbox
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Outbox
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Redeem
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Savings
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.Work
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LocalHospital
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MoveToInbox
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Outbox
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Receipt
+import androidx.compose.material.icons.rounded.Redeem
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -99,11 +99,11 @@ import com.notara.app.data.FinanceCatalog
 import com.notara.app.data.FinanceMath
 import com.notara.app.data.FinanceTx
 import com.notara.app.data.ReceiptParser
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.rounded.Search
 import com.notara.app.data.RecurringMath
 import com.notara.app.data.RecurringTx
 import com.notara.app.data.RepeatType
-import androidx.compose.material.icons.filled.EventRepeat
+import androidx.compose.material.icons.rounded.EventRepeat
 import com.notara.app.data.Money
 import com.notara.app.data.TxType
 import com.notara.app.data.WalletNotificationParser
@@ -144,26 +144,26 @@ import com.notara.app.ui.kit.rowClick
 @Composable
 internal fun categoryStyle(category: String, type: TxType): Pair<ImageVector, Color> {
     val c = Nt.colors
-    if (type == TxType.TRANSFER) return Icons.Filled.SwapHoriz to c.teal
+    if (type == TxType.TRANSFER) return Icons.Rounded.SwapHoriz to c.teal
     return when (category) {
-        "Makan & minum" -> Icons.Filled.Restaurant to c.orange
-        "Transportasi" -> Icons.Filled.DirectionsCar to c.blue
-        "Belanja" -> Icons.Filled.ShoppingBag to c.pink
-        "Tagihan" -> Icons.Filled.Receipt to c.red
-        "Pulsa & data" -> Icons.Filled.PhoneAndroid to c.indigo
-        "Hiburan" -> Icons.Filled.SportsEsports to c.purple
-        "Kesehatan" -> Icons.Filled.LocalHospital to c.red
-        "Pendidikan" -> Icons.Filled.School to c.indigo
-        "Rumah" -> Icons.Filled.Home to c.teal
-        "Kirim uang" -> Icons.Filled.Outbox to c.orange
-        "Gaji" -> Icons.Filled.Work to c.green
-        "Bonus" -> Icons.Filled.CardGiftcard to c.green
-        "Terima uang" -> Icons.Filled.MoveToInbox to c.green
-        "Penjualan" -> Icons.Filled.Storefront to c.green
-        "Cashback" -> Icons.Filled.Redeem to c.green
-        "Refund" -> Icons.Filled.Replay to c.green
-        "Saldo awal" -> Icons.Filled.Savings to c.green
-        else -> Icons.Filled.MoreHoriz to (if (type == TxType.INCOME) c.green else c.gray)
+        "Makan & minum" -> Icons.Rounded.Restaurant to c.orange
+        "Transportasi" -> Icons.Rounded.DirectionsCar to c.blue
+        "Belanja" -> Icons.Rounded.ShoppingBag to c.pink
+        "Tagihan" -> Icons.Rounded.Receipt to c.red
+        "Pulsa & data" -> Icons.Rounded.PhoneAndroid to c.indigo
+        "Hiburan" -> Icons.Rounded.SportsEsports to c.purple
+        "Kesehatan" -> Icons.Rounded.LocalHospital to c.red
+        "Pendidikan" -> Icons.Rounded.School to c.indigo
+        "Rumah" -> Icons.Rounded.Home to c.teal
+        "Kirim uang" -> Icons.Rounded.Outbox to c.orange
+        "Gaji" -> Icons.Rounded.Work to c.green
+        "Bonus" -> Icons.Rounded.CardGiftcard to c.green
+        "Terima uang" -> Icons.Rounded.MoveToInbox to c.green
+        "Penjualan" -> Icons.Rounded.Storefront to c.green
+        "Cashback" -> Icons.Rounded.Redeem to c.green
+        "Refund" -> Icons.Rounded.Replay to c.green
+        "Saldo awal" -> Icons.Rounded.Savings to c.green
+        else -> Icons.Rounded.MoreHoriz to (if (type == TxType.INCOME) c.green else c.gray)
     }
 }
 
@@ -171,14 +171,14 @@ internal fun categoryStyle(category: String, type: TxType): Pair<ImageVector, Co
 internal fun walletIcon(wallet: String): Pair<ImageVector, Color> {
     val c = Nt.colors
     return when (wallet) {
-        "Tunai" -> Icons.Filled.Payments to c.green
-        "Bank" -> Icons.Filled.AccountBalance to c.blue
-        "GoPay" -> Icons.Filled.AccountBalanceWallet to c.green
-        "OVO" -> Icons.Filled.AccountBalanceWallet to c.purple
-        "DANA" -> Icons.Filled.AccountBalanceWallet to c.blue
-        "ShopeePay" -> Icons.Filled.AccountBalanceWallet to c.orange
-        "LinkAja" -> Icons.Filled.AccountBalanceWallet to c.red
-        else -> Icons.Filled.AccountBalanceWallet to c.gray
+        "Tunai" -> Icons.Rounded.Payments to c.green
+        "Bank" -> Icons.Rounded.AccountBalance to c.blue
+        "GoPay" -> Icons.Rounded.AccountBalanceWallet to c.green
+        "OVO" -> Icons.Rounded.AccountBalanceWallet to c.purple
+        "DANA" -> Icons.Rounded.AccountBalanceWallet to c.blue
+        "ShopeePay" -> Icons.Rounded.AccountBalanceWallet to c.orange
+        "LinkAja" -> Icons.Rounded.AccountBalanceWallet to c.red
+        else -> Icons.Rounded.AccountBalanceWallet to c.gray
     }
 }
 
@@ -396,13 +396,13 @@ fun FinanceScreen(
                 subtitle = if (pending.isNotEmpty()) "${pending.size} transaksi perlu dicek" else "Saldo ${if (hideAmounts) "Rp $AmountMask" else Money.format(balance)}",
         bottomPadding = bottomPadding + 56.dp,
         trailing = {
-            BarIconButton(Icons.Filled.Search, "Cari di semua data", onClick = onSearch)
+            BarIconButton(Icons.Rounded.Search, "Cari di semua data", onClick = onSearch)
             BarIconButton(
-                Icons.Filled.Bolt,
+                Icons.Rounded.Bolt,
                 "Catat otomatis",
                 tint = if (autoLog && access) c.accent else c.gray
             ) { showAutoLog = true }
-            if (plusHidden) BarIconButton(Icons.Filled.AddCircle, "Transaksi baru") { creating = TxType.EXPENSE }
+            if (plusHidden) BarIconButton(Icons.Rounded.AddCircle, "Transaksi baru") { creating = TxType.EXPENSE }
         }
     ) {
         if (onlineMode) {
@@ -415,7 +415,7 @@ fun FinanceScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                BarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Bulan sebelumnya") {
+                BarIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Bulan sebelumnya") {
                     haptics.tick(); vm.shiftMonth(-1)
                 }
                 Text(
@@ -430,7 +430,7 @@ fun FinanceScreen(
                         .padding(vertical = 6.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
-                BarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Bulan berikutnya") {
+                BarIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Bulan berikutnya") {
                     haptics.tick(); vm.shiftMonth(1)
                 }
             }
@@ -644,7 +644,7 @@ fun FinanceScreen(
                     .padding(vertical = 6.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.AddCircle, null, tint = c.accent, modifier = Modifier.size(26.dp))
+                Icon(Icons.Rounded.AddCircle, null, tint = c.accent, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Transaksi Baru", color = c.accent, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold)
             }
@@ -672,7 +672,7 @@ fun FinanceScreen(
                         title = if (autoLog) "Akses notifikasi belum aktif" else "Catat otomatis dari e-wallet",
                         subtitle = if (autoLog) "Ketuk untuk mengizinkan Notara membaca notifikasi e-wallet"
                         else "GoPay, OVO, DANA, ShopeePay, LinkAja. Dicek dulu sebelum masuk hitungan.",
-                        icon = Icons.Filled.NotificationsActive,
+                        icon = Icons.Rounded.NotificationsActive,
                         iconColor = if (autoLog) c.orange else c.accent,
                         chevron = true,
                         onClick = { showAutoLog = true }
@@ -1062,7 +1062,7 @@ private fun TxRow(
     var menu by remember { mutableStateOf(false) }
     val (icon, color) = categoryStyle(tx.category, tx.txType)
     Box(modifier) {
-        SwipeRow(endActions = listOf(SwipeAction("Hapus", Icons.Filled.Delete, c.red, onDelete))) {
+        SwipeRow(endActions = listOf(SwipeAction("Hapus", Icons.Rounded.Delete, c.red, onDelete))) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -1093,9 +1093,9 @@ private fun TxRow(
             expanded = menu,
             onDismiss = { menu = false },
             actions = listOf(
-                MenuAction("Edit", Icons.Filled.Edit, onClick = onOpen),
-                MenuAction("Jadikan transaksi rutin", Icons.Filled.EventRepeat, onClick = onMakeRecurring),
-                MenuAction("Hapus", Icons.Filled.Delete, destructive = true, onClick = onDelete)
+                MenuAction("Edit", Icons.Rounded.Edit, onClick = onOpen),
+                MenuAction("Jadikan transaksi rutin", Icons.Rounded.EventRepeat, onClick = onMakeRecurring),
+                MenuAction("Hapus", Icons.Rounded.Delete, destructive = true, onClick = onDelete)
             )
         )
     }
@@ -1113,8 +1113,8 @@ private fun PendingRow(
     val (icon, color) = walletIcon(if (tx.txType == TxType.TRANSFER) tx.toWallet else tx.wallet)
     Box(modifier) {
         SwipeRow(
-            endActions = listOf(SwipeAction("Buang", Icons.Filled.Delete, c.red, onDelete)),
-            startActions = listOf(SwipeAction("Simpan", Icons.Filled.CheckCircle, c.green, onConfirm))
+            endActions = listOf(SwipeAction("Buang", Icons.Rounded.Delete, c.red, onDelete)),
+            startActions = listOf(SwipeAction("Simpan", Icons.Rounded.CheckCircle, c.green, onConfirm))
         ) {
             Row(
                 Modifier
@@ -1149,7 +1149,7 @@ private fun PendingRow(
                         .bounceClick(pressedScale = 0.85f, onClick = onConfirm),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.CheckCircle, "Simpan", tint = c.green, modifier = Modifier.size(28.dp))
+                    Icon(Icons.Rounded.CheckCircle, "Simpan", tint = c.green, modifier = Modifier.size(28.dp))
                 }
             }
         }
@@ -1480,8 +1480,7 @@ private fun AutoLogSheet(
                 ) {
                     NtRow(
                         title = "Catat otomatis",
-                        icon = Icons.Filled.Bolt,
-                        iconColor = c.orange,
+                        icon = Icons.Rounded.Bolt,
                         trailing = { NtSwitch(enabled, onToggle) }
                     )
                 }
@@ -1494,7 +1493,7 @@ private fun AutoLogSheet(
                 ) {
                     NtRow(
                         title = "Akses notifikasi",
-                        icon = Icons.Filled.NotificationsActive,
+                        icon = Icons.Rounded.NotificationsActive,
                         iconColor = if (accessGranted) c.green else c.red,
                         value = if (accessGranted) "Aktif" else "Belum aktif",
                         chevron = true,
@@ -1503,8 +1502,7 @@ private fun AutoLogSheet(
                     SectionDivider(59.dp)
                     NtRow(
                         title = "Info aplikasi Notara",
-                        icon = Icons.Filled.Info,
-                        iconColor = c.gray,
+                        icon = Icons.Rounded.Info,
                         chevron = true,
                         onClick = onOpenAppInfo
                     )

@@ -28,9 +28,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -238,8 +238,8 @@ fun MonthDatePicker(
                 color = c.label,
                 modifier = Modifier.weight(1f)
             )
-            BarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Bulan sebelumnya") { haptics.tick(); shown-- }
-            BarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Bulan berikutnya") { haptics.tick(); shown++ }
+            BarIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Bulan sebelumnya") { haptics.tick(); shown-- }
+            BarIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Bulan berikutnya") { haptics.tick(); shown++ }
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             WeekdayInitials.forEach {
@@ -378,7 +378,7 @@ fun PinKeypad(
                 Text("0", fontSize = Nt.size.hero, color = c.label)
             }
             Box(Modifier.size(78.dp).clip(CircleShape).bounceClick(enabled = enabled) { haptics.tap(); onDelete() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "Hapus", tint = c.label, modifier = Modifier.size(26.dp))
+                Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = "Hapus", tint = c.label, modifier = Modifier.size(26.dp))
             }
         }
     }

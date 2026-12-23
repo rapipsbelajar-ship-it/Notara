@@ -26,12 +26,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Autorenew
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.EventRepeat
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.notara.app.ui.kit.NtSheet
@@ -169,8 +169,7 @@ internal fun BudgetSection(
             NtRow(
                 title = "Atur anggaran per kategori",
                 subtitle = "Dapat peringatan saat pengeluaran kategori hampir habis",
-                icon = Icons.Filled.PieChart,
-                iconColor = c.indigo,
+                icon = Icons.Rounded.PieChart,
                 chevron = true,
                 onClick = onManage
             )
@@ -602,8 +601,7 @@ internal fun RecurringSection(
             NtRow(
                 title = if (items.isEmpty()) "Tambah tagihan atau langganan" else "Semua transaksi rutin dijeda",
                 subtitle = if (items.isEmpty()) "Kos, pulsa, internet, langganan, gaji. Diingatkan sebelum jatuh tempo." else null,
-                icon = Icons.Filled.EventRepeat,
-                iconColor = c.teal,
+                icon = Icons.Rounded.EventRepeat,
                 chevron = true,
                 onClick = if (items.isEmpty()) onAdd else onShowAll
             )
@@ -918,8 +916,7 @@ internal fun RecurringEditorSheet(
                         value = RecurringRepeatOptions.first { it.first == repeat }.second,
                         options = RecurringRepeatOptions,
                         onPick = { repeat = it },
-                        icon = Icons.Filled.Autorenew,
-                        iconColor = c.gray
+                        icon = Icons.Rounded.Autorenew
                     )
                     SectionDivider(59.dp)
                     DateTimeRows("Jatuh tempo", due, { due = it })
@@ -929,8 +926,7 @@ internal fun RecurringEditorSheet(
                         value = RemindOptions.firstOrNull { it.first == remind }?.second ?: "${remind} hari sebelumnya",
                         options = RemindOptions,
                         onPick = { remind = it },
-                        icon = Icons.Filled.NotificationsActive,
-                        iconColor = c.red
+                        icon = Icons.Rounded.NotificationsActive
                     )
                 }
 
@@ -940,16 +936,14 @@ internal fun RecurringEditorSheet(
                 ) {
                     NtRow(
                         title = "Catat otomatis",
-                        icon = Icons.Filled.Bolt,
-                        iconColor = c.orange,
+                        icon = Icons.Rounded.Bolt,
                         trailing = { NtSwitch(autoLog, { autoLog = it }) }
                     )
                     if (!isNew) {
                         SectionDivider(59.dp)
                         NtRow(
                             title = "Aktif",
-                            icon = Icons.Filled.PowerSettingsNew,
-                            iconColor = c.green,
+                            icon = Icons.Rounded.PowerSettingsNew,
                             trailing = { NtSwitch(enabled, { enabled = it }) }
                         )
                     }

@@ -23,12 +23,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.CheckCircleOutline
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.EditNote
@@ -123,10 +123,10 @@ fun NotesScreen(
         onTitleLongClick = onOpenVault,
         trailing = {
             if (showVaultShortcut) {
-                BarIconButton(Icons.Filled.Lock, "Catatan rahasia", onClick = onOpenVault)
+                BarIconButton(Icons.Rounded.Lock, "Catatan rahasia", onClick = onOpenVault)
             }
             // v1.8: cari di semua data (catatan, pengingat, acara, transaksi).
-            BarIconButton(Icons.Filled.Search, "Cari di semua data", onClick = onSearchAll)
+            BarIconButton(Icons.Rounded.Search, "Cari di semua data", onClick = onSearchAll)
             BarIconButton(Icons.Outlined.EditNote, "Catatan baru", onClick = onNewNote)
         }
     ) {
@@ -280,14 +280,14 @@ private fun NoteRow(
             startActions = listOf(
                 SwipeAction(
                     if (note.pinned) "Lepas" else "Sematkan",
-                    Icons.Filled.PushPin,
+                    Icons.Rounded.PushPin,
                     c.orange,
                     onTogglePin
                 )
             ),
             endActions = listOf(
-                SwipeAction("Hapus", Icons.Filled.Delete, c.red, onDelete),
-                SwipeAction("Bagikan", Icons.Filled.Share, c.blue, onShare)
+                SwipeAction("Hapus", Icons.Rounded.Delete, c.red, onDelete),
+                SwipeAction("Bagikan", Icons.Rounded.Share, c.blue, onShare)
             )
         ) {
             Row(
@@ -302,7 +302,7 @@ private fun NoteRow(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (note.pinned) {
                             Icon(
-                                Icons.Filled.PushPin,
+                                Icons.Rounded.PushPin,
                                 contentDescription = "Disematkan",
                                 tint = c.orange,
                                 modifier = Modifier.size(14.dp)
@@ -357,11 +357,11 @@ private fun NoteRow(
             actions = listOf(
                 MenuAction(
                     if (note.pinned) "Lepas sematan" else "Sematkan",
-                    if (note.pinned) Icons.Outlined.PushPin else Icons.Filled.PushPin,
+                    if (note.pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin,
                     onClick = onTogglePin
                 ),
-                MenuAction("Bagikan", Icons.Filled.Share, onClick = onShare),
-                MenuAction("Hapus", Icons.Filled.Delete, destructive = true, onClick = onDelete)
+                MenuAction("Bagikan", Icons.Rounded.Share, onClick = onShare),
+                MenuAction("Hapus", Icons.Rounded.Delete, destructive = true, onClick = onDelete)
             )
         )
     }
@@ -377,7 +377,7 @@ private fun NoteBadges(done: Int, total: Int, photos: Int, ink: NoteInkInfo?) {
         if (text != null) Text(text, fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = 3.dp))
         Spacer(Modifier.width(10.dp))
     }
-    if (total > 0) badge(Icons.Filled.CheckCircleOutline, "$done/$total", "Checklist", if (done == total) c.green else c.secondaryLabel)
+    if (total > 0) badge(Icons.Rounded.CheckCircleOutline, "$done/$total", "Checklist", if (done == total) c.green else c.secondaryLabel)
     if (photos > 0) badge(Icons.Outlined.Image, photos.toString(), "Foto")
     if (ink != null && ink.strokes > 0) badge(Icons.Outlined.Draw, null, "Ada coretan")
     if (ink != null && ink.stickers > 0) badge(Icons.Outlined.EmojiEmotions, null, "Ada stiker")

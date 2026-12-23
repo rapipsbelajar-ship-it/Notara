@@ -24,12 +24,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -124,7 +124,7 @@ fun GlobalSearchScreen(
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Search, contentDescription = null, tint = c.secondaryLabel, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.Search, contentDescription = null, tint = c.secondaryLabel, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Box(Modifier.weight(1f)) {
                         if (query.isEmpty()) {
@@ -143,7 +143,7 @@ fun GlobalSearchScreen(
                     }
                     if (query.isNotEmpty()) {
                         Icon(
-                            Icons.Filled.Cancel,
+                            Icons.Rounded.Cancel,
                             contentDescription = "Hapus pencarian",
                             tint = c.tertiaryLabel,
                             modifier = Modifier
@@ -180,21 +180,21 @@ fun GlobalSearchScreen(
                     hits(
                         title = "Catatan",
                         items = results.notes,
-                        icon = Icons.Filled.EditNote,
+                        icon = Icons.Rounded.EditNote,
                         subtitle = { it.snippet.ifBlank { Fmt.noteDate(it.time) } },
                         onClick = { haptics.tick(); onOpenNote(it.id) }
                     )
                     hits(
                         title = "Pengingat",
                         items = results.reminders,
-                        icon = Icons.Filled.Checklist,
+                        icon = Icons.Rounded.Checklist,
                         subtitle = { listOf(Fmt.reminderTime(it.time), it.snippet).filter { s -> s.isNotBlank() }.joinToString(" · ") },
                         onClick = { hit -> reminders.orEmpty().firstOrNull { it.id == hit.id }?.let { haptics.tick(); onOpenReminder(it) } }
                     )
                     hits(
                         title = "Acara",
                         items = results.events,
-                        icon = Icons.Filled.CalendarMonth,
+                        icon = Icons.Rounded.CalendarMonth,
                         subtitle = { hit ->
                             val e = hit.event
                             val time = if (e?.allDay == true) Fmt.mediumDate(hit.time) else "${Fmt.mediumDate(hit.time)} · ${Fmt.time(hit.time)}"
@@ -205,7 +205,7 @@ fun GlobalSearchScreen(
                     hits(
                         title = "Transaksi",
                         items = results.transactions,
-                        icon = Icons.Filled.AccountBalanceWallet,
+                        icon = Icons.Rounded.AccountBalanceWallet,
                         subtitle = { hit ->
                             val tx = hit.tx
                             buildString {

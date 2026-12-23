@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -186,7 +186,7 @@ private fun AlarmScreen(title: String, description: String, onDismiss: () -> Uni
                 Modifier.size(96.dp).scale(scale).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Alarm, null, tint = Color.White, modifier = Modifier.size(52.dp))
+                Icon(Icons.Rounded.Alarm, null, tint = Color.White, modifier = Modifier.size(52.dp))
             }
             Spacer(Modifier.height(28.dp))
             Text(title, color = Color.White, fontSize = Nt.size.display, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)

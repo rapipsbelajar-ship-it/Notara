@@ -24,23 +24,23 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Autorenew
-import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Flight
-import androidx.compose.material.icons.filled.Handshake
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Laptop
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Savings
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.Handshake
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Laptop
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.TwoWheeler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -100,9 +100,9 @@ import com.notara.app.ui.kit.rowClick
 
 /** Ikon target tabungan; indeks disimpan di [SavingsGoal.iconIndex]. */
 internal val GoalIcons: List<ImageVector> = listOf(
-    Icons.Filled.Savings, Icons.Filled.PhoneAndroid, Icons.Filled.Laptop, Icons.Filled.TwoWheeler,
-    Icons.Filled.DirectionsCar, Icons.Filled.Home, Icons.Filled.Flight, Icons.Filled.School,
-    Icons.Filled.Favorite, Icons.Filled.CardGiftcard
+    Icons.Rounded.Savings, Icons.Rounded.PhoneAndroid, Icons.Rounded.Laptop, Icons.Rounded.TwoWheeler,
+    Icons.Rounded.DirectionsCar, Icons.Rounded.Home, Icons.Rounded.Flight, Icons.Rounded.School,
+    Icons.Rounded.Favorite, Icons.Rounded.CardGiftcard
 )
 
 @Composable
@@ -251,8 +251,7 @@ internal fun SavingsSection(
             NtRow(
                 title = if (items.isEmpty()) "Buat target tabungan" else "Semua target diarsipkan",
                 subtitle = if (items.isEmpty()) "Mis. HP baru atau liburan. Lihat progresnya dan dapat pengingat setor." else null,
-                icon = Icons.Filled.Savings,
-                iconColor = c.green,
+                icon = Icons.Rounded.Savings,
                 chevron = true,
                 onClick = if (items.isEmpty()) onAdd else onShowAll
             )
@@ -485,8 +484,7 @@ internal fun GoalEditorSheet(
                 ) {
                     NtRow(
                         title = "Punya tanggal target",
-                        icon = Icons.Filled.Event,
-                        iconColor = c.red,
+                        icon = Icons.Rounded.Event,
                         trailing = { NtSwitch(hasDeadline, { hasDeadline = it }) }
                     )
                     if (hasDeadline) {
@@ -502,8 +500,7 @@ internal fun GoalEditorSheet(
                 ) {
                     NtRow(
                         title = "Ingatkan untuk setor",
-                        icon = Icons.Filled.NotificationsActive,
-                        iconColor = c.orange,
+                        icon = Icons.Rounded.NotificationsActive,
                         trailing = { NtSwitch(remind, { remind = it }) }
                     )
                     if (remind) {
@@ -513,8 +510,7 @@ internal fun GoalEditorSheet(
                             value = GoalRepeatOptions.firstOrNull { it.first == repeat }?.second ?: "Setiap bulan",
                             options = GoalRepeatOptions,
                             onPick = { repeat = it },
-                            icon = Icons.Filled.Autorenew,
-                            iconColor = c.gray
+                            icon = Icons.Rounded.Autorenew
                         )
                         SectionDivider(59.dp)
                         DateTimeRows("Mulai", remindAt, { remindAt = it })
@@ -533,8 +529,7 @@ internal fun GoalEditorSheet(
                     NtSection(footer = "Target di arsip tidak tampil di tab Keuangan dan tidak diingatkan.") {
                         NtRow(
                             title = "Arsipkan",
-                            icon = Icons.Filled.Archive,
-                            iconColor = c.gray,
+                            icon = Icons.Rounded.Archive,
                             trailing = { NtSwitch(archived, { archived = it }) }
                         )
                     }
@@ -707,8 +702,7 @@ internal fun DebtSection(
             NtRow(
                 title = if (items.isEmpty()) "Catat utang atau piutang" else "Semua sudah lunas",
                 subtitle = if (items.isEmpty()) "Siapa pinjam berapa, cicilannya, dan pengingat jatuh tempo." else null,
-                icon = Icons.Filled.Handshake,
-                iconColor = c.purple,
+                icon = Icons.Rounded.Handshake,
                 chevron = true,
                 onClick = if (items.isEmpty()) onAdd else onShowAll
             )
@@ -745,7 +739,7 @@ private fun DebtRow(st: DebtMath.Status, onOpen: () -> Unit, onPay: (() -> Unit)
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconSquare(
-            if (owe) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
+            if (owe) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
             when {
                 st.settled -> c.gray
                 owe -> c.red
@@ -915,8 +909,7 @@ internal fun DebtEditorSheet(
                     SectionDivider(59.dp)
                     NtRow(
                         title = "Ada jatuh tempo",
-                        icon = Icons.Filled.Event,
-                        iconColor = c.orange,
+                        icon = Icons.Rounded.Event,
                         trailing = { NtSwitch(hasDue, { hasDue = it }) }
                     )
                     if (hasDue) {
@@ -928,8 +921,7 @@ internal fun DebtEditorSheet(
                             value = DebtRemindOptions.firstOrNull { it.first == remind }?.second ?: "$remind hari sebelumnya",
                             options = DebtRemindOptions,
                             onPick = { remind = it },
-                            icon = Icons.Filled.NotificationsActive,
-                            iconColor = c.red
+                            icon = Icons.Rounded.NotificationsActive
                         )
                     }
                 }

@@ -27,23 +27,23 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.notara.app.ui.kit.NtSheet
@@ -124,55 +124,37 @@ fun SelfGuardSection(onOpenStudy: () -> Unit, createRequest: Int = 0, onCreateHa
     var pickStart by remember { mutableStateOf(false) }
 
     // ---------------- Hari bersih
-    NtSection {
-        Column(Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (!status.started) {
-                Text("Hari bersih", fontSize = Nt.size.title, fontWeight = FontWeight.Bold, color = c.label)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Hitung berapa hari kamu bertahan. Rekor terpanjangmu ikut tersimpan.",
-                    fontSize = Nt.size.callout, color = c.secondaryLabel, textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(16.dp))
-                NtFilledButton("Mulai hari ini", Modifier.fillMaxWidth()) { haptics.success(); vm.start() }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Sudah bersih sejak beberapa hari lalu?",
-                    fontSize = Nt.size.callout, color = c.accent,
-                    modifier = Modifier.clip(CircleShape).bounceClick { pickStart = true }.padding(10.dp)
-                )
-            } else {
-                // v2.5: cincin menuju target berikutnya, angka berhitung naik saat dibuka.
-                CleanRing(
-                    days = status.days,
-                    progress = if (status.nextMilestone != null) CleanMath.progress(status) else 1f
-                )
-                Spacer(Modifier.height(10.dp))
-                status.nextMilestone?.let { next ->
-                    Text("Target berikutnya $next hari (${next - status.days} lagi)", fontSize = Nt.size.footnote, color = c.secondaryLabel)
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    MiniStat("${status.best}", "rekor hari")
-                    MiniStat("${status.urgesThisRun}", "kali menahan")
-                    MiniStat(Fmt.dayMonth(status.since), "mulai")
-                }
+    if (!status.started) Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page, vertical = 18.dp)) {
+        Text("Hari bersih", style = Nt.text.own, fontSize = Nt.size.title, color = c.label)
+        Text(
+            "Hitung berapa hari kamu bertahan. Tiap hari menumbuhkan tanamanmu, dan rekor terpanjangnya tersimpan.",
+            fontSize = Nt.size.callout, color = c.secondaryLabel, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
+        )
+        NtFilledButton("Mulai hari ini", Modifier.fillMaxWidth()) { haptics.success(); vm.start() }
+        com.notara.app.ui.kit.MoreLink("Sudah mulai beberapa hari lalu", Modifier.padding(top = 4.dp)) { pickStart = true }
+    } else {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page).padding(top = 10.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("${animatedInt(status.days)}", style = Nt.text.amount, fontSize = 64.sp, lineHeight = 68.sp, color = c.label)
+                Text("hari bersih", fontSize = Nt.size.heading, color = c.secondaryLabel, modifier = Modifier.padding(start = 10.dp, bottom = 13.dp))
             }
+            status.nextMilestone?.let { next ->
+                com.notara.app.ui.kit.StemProgress(CleanMath.progress(status), description = "Menuju $next hari")
+                Text("${next - status.days} hari lagi ke $next", fontSize = Nt.size.callout, color = c.secondaryLabel, modifier = Modifier.padding(top = 8.dp))
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 18.dp)) {
+                MiniStat("${status.best}", "rekor", Modifier.weight(1f))
+                MiniStat("${status.urgesThisRun}", "kali menahan", Modifier.weight(1f))
+                MiniStat(Fmt.dayMonth(status.since), "mulai", Modifier.weight(1f))
+            }
+            NtFilledButton("Lagi kepengen", Modifier.fillMaxWidth()) { haptics.tap(); urgeOpen = true }
+            Text(
+                if (status.urgesToday > 0) "Hari ini kamu sudah menahan ${status.urgesToday} kali." else "Biasanya reda dalam 10 sampai 15 menit kalau dialihkan.",
+                fontSize = Nt.size.callout, color = c.secondaryLabel, modifier = Modifier.padding(top = 8.dp, bottom = 22.dp)
+            )
         }
     }
-    if (status.started || events.isNotEmpty()) {
-        NtFilledButton(
-            "Lagi kepengen",
-            color = c.orange,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp).fillMaxWidth()
-        ) { haptics.tap(); urgeOpen = true }
-        SectionFooter(
-            if (status.urgesToday > 0) "Hari ini kamu sudah menahan ${status.urgesToday} kali. Itu kemenangan." else
-                "Biasanya reda dalam 10-15 menit kalau dialihkan."
-        )
-    }
 
-    // ---------------- Tanamanku (v2.4)
     PlantCard(garden)
 
     // ---------------- Alasan
@@ -225,11 +207,10 @@ fun SelfGuardSection(onOpenStudy: () -> Unit, createRequest: Int = 0, onCreateHa
 }
 
 @Composable
-private fun MiniStat(value: String, label: String) {
-    val c = Nt.colors
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = Nt.size.heading, fontWeight = FontWeight.SemiBold, color = c.label)
-        Text(label, fontSize = Nt.size.caption, color = c.secondaryLabel)
+private fun MiniStat(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(value, style = Nt.text.amount, fontSize = Nt.size.heading, color = Nt.colors.label)
+        Text(label, fontSize = Nt.size.footnote, color = Nt.colors.secondaryLabel)
     }
 }
 
@@ -279,18 +260,18 @@ private fun UrgeSheet(reasons: String, onDismiss: () -> Unit, onChoose: (String)
                     fontSize = Nt.size.body, color = c.label, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
                 )
                 NtSection {
-                    NtRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(LocalContext.current)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Filled.FitnessCenter, iconColor = c.orange, chevron = true) { onChoose("pushup") }
+                    NtRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(LocalContext.current)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Rounded.FitnessCenter, chevron = true) { onChoose("pushup") }
                     SectionDivider(56.dp)
-                    NtRow("Tarik napas 1 menit", icon = Icons.Filled.Spa, iconColor = c.teal, chevron = true) { onChoose("napas") }
+                    NtRow("Tarik napas 1 menit", icon = Icons.Rounded.Spa, chevron = true) { onChoose("napas") }
                     SectionDivider(56.dp)
-                    NtRow("Jalan kaki 10 menit", subtitle = "Notara kabari saat selesai", icon = Icons.AutoMirrored.Filled.DirectionsWalk, iconColor = c.green, chevron = true) { onChoose("jalan") }
+                    NtRow("Jalan kaki 10 menit", subtitle = "Notara kabari saat selesai", icon = Icons.AutoMirrored.Rounded.DirectionsWalk, chevron = true) { onChoose("jalan") }
                     // v2.3: hanya bila fitur tambahan "Belajar & fokus" menyala.
                     if (com.notara.app.features.Extras.study(LocalContext.current)) {
                         SectionDivider(56.dp)
-                        NtRow("Mulai fokus belajar", icon = Icons.Filled.Timer, iconColor = c.accent, chevron = true) { onChoose("fokus") }
+                        NtRow("Mulai fokus belajar", icon = Icons.Rounded.Timer, iconColor = c.accent, chevron = true) { onChoose("fokus") }
                     }
                     SectionDivider(56.dp)
-                    NtRow("Baca alasanku", icon = Icons.AutoMirrored.Filled.MenuBook, iconColor = c.blue) {
+                    NtRow("Baca alasanku", icon = Icons.AutoMirrored.Rounded.MenuBook) {
                         if (!showReasons) onChoose("alasan")
                         showReasons = true
                     }
@@ -370,7 +351,7 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
     ) {
         NtRow(
             "Pemblokir", subtitle = if (on) "Menyala · $blockedCount kali memblokir" else "Mati",
-            icon = Icons.Filled.Shield, iconColor = c.indigo,
+            icon = Icons.Rounded.Shield,
             trailing = {
                 NtSwitch(on, { want ->
                     if (want) {
@@ -390,13 +371,13 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
         NtRow(
             "Riwayat blokir",
             subtitle = lastBlocked?.let { "Terakhir: " + it.reason } ?: "Belum ada",
-            icon = Icons.Filled.History, iconColor = c.gray, chevron = true
+            icon = Icons.Rounded.History, chevron = true
         ) { showLog = true }
         SectionDivider(56.dp)
         NtRow(
             if (detail) "Tutup pengaturan" else "Atur pemblokir",
             subtitle = if (detail) null else "Daftar blokir, cara buka, DNS",
-            icon = Icons.Filled.Tune, iconColor = c.teal,
+            icon = Icons.Rounded.Tune,
             chevron = !detail
         ) { detail = !detail }
     }
@@ -407,18 +388,18 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
         Column {
             // ---------------- Daftar blokir
             NtSection(header = "Yang diblokir") {
-                NtRow("Situs tambahan", value = if (sites.isEmpty()) "${compactCount(listSize)} bawaan" else "${sites.size} + bawaan", icon = Icons.Filled.Language, iconColor = c.blue, chevron = true) { editList = 1 }
+                NtRow("Situs tambahan", value = if (sites.isEmpty()) "${compactCount(listSize)} bawaan" else "${sites.size} + bawaan", icon = Icons.Rounded.Language, chevron = true) { editList = 1 }
                 SectionDivider(56.dp)
-                NtRow("Kata pencarian tambahan", value = "${words.size}", icon = Icons.Filled.TextFields, iconColor = c.teal, chevron = true) { editList = 2 }
+                NtRow("Kata pencarian tambahan", value = "${words.size}", icon = Icons.Rounded.TextFields, chevron = true) { editList = 2 }
                 SectionDivider(56.dp)
-                NtRow("Aplikasi yang selalu dikunci", value = "${blockedApps.size}", icon = Icons.Filled.Apps, iconColor = c.orange, chevron = true) {
+                NtRow("Aplikasi yang selalu dikunci", value = "${blockedApps.size}", icon = Icons.Rounded.Apps, chevron = true) {
                     vm.loadApps(); pickApps = true
                 }
                 SectionDivider(56.dp)
                 NtRow(
                     "Cek isi layar",
                     subtitle = if (screenScan) "Judul & teks halaman ikut dicek" else "Hanya alamat dan kolom cari",
-                    icon = Icons.Filled.Visibility, iconColor = c.purple,
+                    icon = Icons.Rounded.Visibility,
                     trailing = {
                         NtSwitch(screenScan, { want ->
                             if (!want && on) {
@@ -428,7 +409,7 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
                     }
                 )
                 SectionDivider(56.dp)
-                NtRow("Cek situs atau kata", subtitle = "Kalau ada yang lolos", icon = Icons.Filled.Search, iconColor = c.green, chevron = true) {
+                NtRow("Cek situs atau kata", subtitle = "Kalau ada yang lolos", icon = Icons.Rounded.Search, chevron = true) {
                     showTester = true
                 }
             }
@@ -453,19 +434,19 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
                 }
                 SectionDivider()
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.FitnessCenter, null, tint = c.orange, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Rounded.FitnessCenter, null, tint = c.orange, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(12.dp))
                     Text("Jumlah push up", fontSize = Nt.size.body, color = c.label, modifier = Modifier.weight(1f))
-                    StepButton(Icons.Filled.Remove, enabled = !locked && target > 5) { GuardPrefs.setPushupTarget(context, target - 5) }
+                    StepButton(Icons.Rounded.Remove, enabled = !locked && target > 5) { GuardPrefs.setPushupTarget(context, target - 5) }
                     Text("$target", fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label, modifier = Modifier.width(44.dp), textAlign = TextAlign.Center)
-                    StepButton(Icons.Filled.Add, enabled = !locked) { GuardPrefs.setPushupTarget(context, target + 5) }
+                    StepButton(Icons.Rounded.Add, enabled = !locked) { GuardPrefs.setPushupTarget(context, target + 5) }
                 }
                 SectionDivider(56.dp)
-                NtRow(if (hasPin) "Ganti PIN kontrol" else "Atur PIN kontrol", icon = Icons.Filled.Key, iconColor = c.gray, chevron = true, enabled = !locked) {
+                NtRow(if (hasPin) "Ganti PIN kontrol" else "Atur PIN kontrol", icon = Icons.Rounded.Key, chevron = true, enabled = !locked) {
                     pinFlow = true
                 }
                 SectionDivider(56.dp)
-                NtRow("Coba hitung push up", subtitle = "Latihan 5 kali, tidak membuka apa pun", icon = Icons.Filled.FitnessCenter, iconColor = c.green, chevron = true) {
+                NtRow("Coba hitung push up", subtitle = "Latihan 5 kali, tidak membuka apa pun", icon = Icons.Rounded.FitnessCenter, chevron = true) {
                     context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_PUSHUP, target = 5))
                 }
             }
@@ -479,7 +460,7 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
                 NtRow(
                     SuggestedPrivateDns,
                     subtitle = "Ketuk untuk menyalin",
-                    icon = Icons.Filled.Dns, iconColor = c.blue, chevron = true
+                    icon = Icons.Rounded.Dns, chevron = true
                 ) { copyText(context, SuggestedPrivateDns) }
             }
         }
@@ -612,40 +593,6 @@ private fun WordListSheet(
                     }
                 }
             }
-        }
-    }
-}
-
-/** v2.5: cincin hari bersih (busur hijau bergradasi yang mengisi dengan pegas + angka berhitung). */
-@Composable
-private fun CleanRing(days: Int, progress: Float) {
-    val c = Nt.colors
-    val p by androidx.compose.animation.core.animateFloatAsState(
-        progress.coerceIn(0f, 1f),
-        androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = androidx.compose.animation.core.Spring.StiffnessVeryLow),
-        label = "cleanRing"
-    )
-    val glow by rememberPulse(2600)
-    val track = c.fill
-    val green = c.green
-    val teal = c.teal
-    Box(Modifier.size(176.dp), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
-            val stroke = size.minDimension * 0.075f
-            val inset = stroke / 2 + size.minDimension * 0.04f
-            val arcSize = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
-            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
-            drawCircle(green.copy(alpha = 0.10f + 0.08f * glow), radius = size.minDimension / 2 - inset + stroke * (1.2f + 0.4f * glow), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 0.5f))
-            drawArc(track, -90f, 360f, false, topLeft, arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            if (p > 0.001f) drawArc(
-                androidx.compose.ui.graphics.Brush.sweepGradient(listOf(teal, green, green, teal)),
-                -90f, 360f * p, false, topLeft, arcSize,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${animatedInt(days)}", fontSize = 60.sp, fontWeight = FontWeight.Bold, color = c.green, lineHeight = 62.sp)
-            Text("hari bersih", fontSize = Nt.size.callout, color = c.secondaryLabel)
         }
     }
 }

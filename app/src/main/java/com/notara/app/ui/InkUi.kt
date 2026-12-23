@@ -27,9 +27,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -454,9 +454,9 @@ private fun PlacedSticker(
                 )
         )
         if (selected) {
-            StickerButton(Icons.Filled.Close, "Hapus stiker", Modifier.align(Alignment.TopStart), c.red, onDelete)
+            StickerButton(Icons.Rounded.Close, "Hapus stiker", Modifier.align(Alignment.TopStart), c.red, onDelete)
             StickerButton(
-                if (starred) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                if (starred) Icons.Rounded.Star else Icons.Outlined.StarOutline,
                 if (starred) "Lepas bintang" else "Beri bintang", Modifier.align(Alignment.TopEnd), c.orange, onStar
             )
             Box(
@@ -487,7 +487,7 @@ private fun PlacedSticker(
                         }
                     },
                 contentAlignment = Alignment.Center
-            ) { Icon(Icons.Filled.OpenInFull, null, tint = Color.White, modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = 90f }) }
+            ) { Icon(Icons.Rounded.OpenInFull, null, tint = Color.White, modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = 90f }) }
         }
     }
 }

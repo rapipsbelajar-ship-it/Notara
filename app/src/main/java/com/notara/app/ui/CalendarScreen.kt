@@ -33,20 +33,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.notara.app.ui.kit.NtSheet
@@ -239,8 +239,8 @@ fun CalendarScreen(
             }
         },
         trailing = {
-            BarIconButton(Icons.Filled.Search, "Cari di semua data", onClick = onSearch)
-            BarIconButton(Icons.Filled.Add, "Acara baru") { draft = newEventFor(selectedDay) }
+            BarIconButton(Icons.Rounded.Search, "Cari di semua data", onClick = onSearch)
+            BarIconButton(Icons.Rounded.Add, "Acara baru") { draft = newEventFor(selectedDay) }
         }
     ) {
         item(key = "mode") {
@@ -273,10 +273,10 @@ fun CalendarScreen(
                                 color = c.red
                             )
                         }
-                        BarIconButton(Icons.Filled.ChevronLeft, "Bulan sebelumnya", tint = c.red) {
+                        BarIconButton(Icons.Rounded.ChevronLeft, "Bulan sebelumnya", tint = c.red) {
                             scope.launch { monthPager.animateScrollToPage(monthPager.currentPage - 1) }
                         }
-                        BarIconButton(Icons.Filled.ChevronRight, "Bulan berikutnya", tint = c.red) {
+                        BarIconButton(Icons.Rounded.ChevronRight, "Bulan berikutnya", tint = c.red) {
                             scope.launch { monthPager.animateScrollToPage(monthPager.currentPage + 1) }
                         }
                     }
@@ -665,26 +665,26 @@ private fun AgendaRow(
             }
             val alert = item.event?.alertMinutes ?: 0
             if (item.reminder != null || alert >= 0) {
-                Icon(Icons.Filled.Notifications, null, tint = c.tertiaryLabel, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Notifications, null, tint = c.tertiaryLabel, modifier = Modifier.size(16.dp))
             }
             if (item.event?.repeatType?.let { it != RepeatType.NONE } == true) {
                 Spacer(Modifier.width(4.dp))
-                Icon(Icons.Filled.Repeat, null, tint = c.tertiaryLabel, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Repeat, null, tint = c.tertiaryLabel, modifier = Modifier.size(16.dp))
             }
         }
     }
     Box(modifier) {
         if (onDelete != null) {
             SwipeRow(
-                endActions = listOf(SwipeAction("Hapus", Icons.Filled.Delete, c.red, onDelete))
+                endActions = listOf(SwipeAction("Hapus", Icons.Rounded.Delete, c.red, onDelete))
             ) { content() }
             NtContextMenu(
                 expanded = menu,
                 onDismiss = { menu = false },
                 actions = listOfNotNull(
-                    MenuAction("Edit", Icons.Filled.Edit, onClick = onOpen),
-                    onDuplicate?.let { MenuAction("Duplikat", Icons.Filled.ContentCopy, onClick = it) },
-                    MenuAction("Hapus", Icons.Filled.Delete, destructive = true, onClick = onDelete)
+                    MenuAction("Edit", Icons.Rounded.Edit, onClick = onOpen),
+                    onDuplicate?.let { MenuAction("Duplikat", Icons.Rounded.ContentCopy, onClick = it) },
+                    MenuAction("Hapus", Icons.Rounded.Delete, destructive = true, onClick = onDelete)
                 )
             )
         } else {
@@ -766,7 +766,7 @@ private fun AllDayChip(item: AgendaItem, onClick: () -> Unit) {
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Filled.WbSunny, null, tint = color, modifier = Modifier.size(14.dp))
+        Icon(Icons.Rounded.WbSunny, null, tint = color, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(6.dp))
         Text(item.title, fontSize = Nt.size.small, fontWeight = FontWeight.SemiBold, color = Nt.colors.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -981,15 +981,14 @@ private fun EventEditorSheet(
                     CellTextField(title, { title = it }, "Judul", big = true)
                     SectionDivider()
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
-                        Icon(Icons.Filled.LocationOn, null, tint = c.secondaryLabel, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.LocationOn, null, tint = c.secondaryLabel, modifier = Modifier.size(18.dp))
                         CellTextField(location, { location = it }, "Lokasi", modifier = Modifier.weight(1f))
                     }
                 }
                 NtSection(footer = if (!endValid) "Waktu selesai harus setelah waktu mulai." else null) {
                     NtRow(
                         title = "Sepanjang hari",
-                        icon = Icons.Filled.WbSunny,
-                        iconColor = c.orange,
+                        icon = Icons.Rounded.WbSunny,
                         trailing = {
                             NtSwitch(allDay, { on ->
                                 allDay = on
@@ -1010,8 +1009,7 @@ private fun EventEditorSheet(
                     SectionDivider(56.dp)
                     NtRow(
                         title = "Waktu selesai",
-                        icon = Icons.Filled.Schedule,
-                        iconColor = c.indigo,
+                        icon = Icons.Rounded.Schedule,
                         trailing = { NtSwitch(hasEnd, { hasEnd = it }) }
                     )
                     if (hasEnd) {
@@ -1022,11 +1020,10 @@ private fun EventEditorSheet(
                                 endAt - CalendarMath.DAY_MS,
                                 { d -> endAt = CalendarMath.startOfDay(d) + CalendarMath.DAY_MS },
                                 showTime = false,
-                                icon = Icons.Filled.EventAvailable,
-                                iconColor = c.indigo
+                                icon = Icons.Rounded.EventAvailable
                             )
                         } else {
-                            DateTimeRows("Selesai", endAt, { endAt = it }, icon = Icons.Filled.EventAvailable, iconColor = c.indigo)
+                            DateTimeRows("Selesai", endAt, { endAt = it }, icon = Icons.Rounded.EventAvailable)
                         }
                     }
                 }
@@ -1044,8 +1041,7 @@ private fun EventEditorSheet(
                         value = repeatLabel(repeat),
                         options = RepeatOptions,
                         onPick = { repeat = it },
-                        icon = Icons.Filled.Repeat,
-                        iconColor = c.gray
+                        icon = Icons.Rounded.Repeat
                     )
                     SectionDivider(56.dp)
                     MenuPickerRow(
@@ -1053,12 +1049,11 @@ private fun EventEditorSheet(
                         value = alertText(alert, allDay),
                         options = if (allDay) AllDayAlertOptions else TimedAlertOptions.map { it to Fmt.alertLabel(it) },
                         onPick = { alert = it },
-                        icon = Icons.Filled.Notifications,
-                        iconColor = c.red
+                        icon = Icons.Rounded.Notifications
                     )
                 }
                 NtSection {
-                    NtRow(title = "Warna", icon = Icons.Filled.Palette, iconColor = eventColor(color), value = EventColorNames[color.mod(EventColorNames.size)])
+                    NtRow(title = "Warna", icon = Icons.Rounded.Palette, iconColor = eventColor(color), value = EventColorNames[color.mod(EventColorNames.size)])
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween

@@ -15,11 +15,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -77,8 +77,7 @@ fun GuardServiceRow(purpose: String) {
     NtRow(
         title = "Nyalakan izin Aksesibilitas",
         subtitle = purpose,
-        icon = Icons.Filled.Apps,
-        iconColor = c.orange,
+        icon = Icons.Rounded.Apps,
         chevron = true,
         onClick = { runCatching { context.startActivity(GuardService.settingsIntent()) } }
     )
@@ -182,19 +181,19 @@ fun SoundPickerSheet(
             Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
                 SheetHeader(title = title, onCancel = onDismiss, onConfirm = null, cancelText = "Tutup")
                 NtSection(footer = "Sekarang: ${SoundStore.label(context, current)}. File lagu disalin ke Notara (maks 15 MB) dan dipakai sebagai $kindLabel.") {
-                    NtRow("Bawaan HP", icon = Icons.Filled.NotificationsActive, iconColor = c.gray, trailing = {
+                    NtRow("Bawaan HP", icon = Icons.Rounded.NotificationsActive, trailing = {
                         if (current == null) Text("✓", color = c.accent, fontSize = Nt.size.body)
                     }) { onPick(null) }
                     SectionDivider(56.dp)
-                    NtRow("Nada dari HP…", subtitle = "Nada dering & notifikasi bawaan", icon = Icons.Filled.MusicNote, iconColor = c.pink, chevron = true) {
+                    NtRow("Nada dari HP…", subtitle = "Nada dering & notifikasi bawaan", icon = Icons.Rounded.MusicNote, chevron = true) {
                         activity?.launchRingtonePicker(target, current)
                     }
                     SectionDivider(56.dp)
-                    NtRow("File lagu sendiri…", subtitle = "MP3, M4A, OGG, WAV", icon = Icons.Filled.LibraryMusic, iconColor = c.purple, chevron = true) {
+                    NtRow("File lagu sendiri…", subtitle = "MP3, M4A, OGG, WAV", icon = Icons.Rounded.LibraryMusic, chevron = true) {
                         activity?.launchAudioFilePicker(target)
                     }
                     SectionDivider(56.dp)
-                    NtRow("Coba putar", icon = Icons.Filled.PlayArrow, iconColor = c.green) { SoundStore.play(context, current) }
+                    NtRow("Coba putar", icon = Icons.Rounded.PlayArrow) { SoundStore.play(context, current) }
                 }
                 SectionFooter("Di Android 8 ke atas, suara juga bisa diubah dari Pengaturan HP › Notifikasi Notara.")
             }

@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -196,7 +196,7 @@ fun WalletReturnCard(wallet: String, onLog: () -> Unit, onDismiss: () -> Unit) {
                 .bounceClick(onClick = onDismiss),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Close, contentDescription = "Tutup", tint = c.tertiaryLabel, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = c.tertiaryLabel, modifier = Modifier.size(18.dp))
         }
     }
 }

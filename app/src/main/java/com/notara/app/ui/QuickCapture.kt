@@ -26,10 +26,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -216,8 +216,7 @@ fun QuickPreviewSheet(
                         if (kind == QuickParser.Kind.EVENT) {
                             NtRow(
                                 title = "Sepanjang hari",
-                                icon = Icons.Filled.Today,
-                                iconColor = c.red,
+                                icon = Icons.Rounded.Today,
                                 trailing = { NtSwitch(allDay, { allDay = it }) }
                             )
                             SectionDivider(56.dp)
@@ -227,7 +226,7 @@ fun QuickPreviewSheet(
                             millis = at,
                             onChange = { at = it },
                             showTime = !(kind == QuickParser.Kind.EVENT && allDay),
-                            icon = Icons.Filled.CalendarMonth
+                            icon = Icons.Rounded.CalendarMonth
                         )
                         if (!isMoney) {
                             SectionDivider(56.dp)
@@ -236,8 +235,7 @@ fun QuickPreviewSheet(
                                 value = repeatLabel(repeat),
                                 options = RepeatOptions,
                                 onPick = { repeat = it },
-                                icon = Icons.Filled.Repeat,
-                                iconColor = c.gray
+                                icon = Icons.Rounded.Repeat
                             )
                         } else {
                             SectionDivider(56.dp)
@@ -246,8 +244,7 @@ fun QuickPreviewSheet(
                                 value = validCategory,
                                 options = categories.map { it to it },
                                 onPick = { category = it },
-                                icon = Icons.Filled.Category,
-                                iconColor = c.orange
+                                icon = Icons.Rounded.Category
                             )
                         }
                     }

@@ -26,12 +26,12 @@ class BackupSetupScreenshotTest : ScreenshotTest() {
         // v2.7: + bawah dimatikan, jadi + pindah ke kanan atas Keuangan; bila menyala, tidak ada di atas.
         openTab(MainActivity.SCREEN_FINANCE)
         val doubled = tap(activity, "Transaksi baru")
-        com.notara.app.finance.FinanceUiPrefs.setCenterAdd(app, false)
+        com.notara.app.finance.FinanceUiPrefs.setPlusMode(app, com.notara.app.finance.PlusMode.HIDDEN)
         openTab(MainActivity.SCREEN_TODAY)
         openTab(MainActivity.SCREEN_FINANCE)
         shot("v27-keuangan-tanpa-plus")
         val single = tap(activity, "Transaksi baru")
-        com.notara.app.finance.FinanceUiPrefs.setCenterAdd(app, true)
+        com.notara.app.finance.FinanceUiPrefs.setPlusMode(app, com.notara.app.finance.PlusMode.CONTEXT)
         org.junit.Assert.assertEquals("+ atas saat + bawah menyala/mati", 0 to 1, doubled to single)
         // v2.7: isi yang tergulir tidak boleh tembus di belakang judul atas & menu bawah.
         listOf(
@@ -42,12 +42,14 @@ class BackupSetupScreenshotTest : ScreenshotTest() {
             scrollUp(activity, 1, 0.22f)
             shot("v27-gulir-$name")
         }
+        val backup = androidx.lifecycle.ViewModelProvider(activity)[com.notara.app.ui.BackupViewModel::class.java]
         activity.setContent {
-            NotaraTheme(themeMode = ThemeMode.DARK, accentIndex = 0) {
+            NotaraTheme(themeMode = ThemeMode.DARK) {
                 Column(Modifier.fillMaxSize().background(Nt.colors.groupedBackground)) {
                     BackupPromptCard(BackupPrompt.Kind.SETUP, null, {}, {})
                     BackupPromptCard(BackupPrompt.Kind.FAILED, "Folder backup tidak ditemukan. Pilih folder lagi.", {}, {})
-                    com.notara.app.ui.kit.InSheet { com.notara.app.ui.BackupSetupContent(vm, {}, {}) }
+                    BackupPromptCard(BackupPrompt.Kind.PARTIAL, "2 foto", {}, {})
+                    com.notara.app.ui.kit.InSheet { com.notara.app.ui.BackupSetupContent(backup, {}, {}) }
                 }
             }
         }

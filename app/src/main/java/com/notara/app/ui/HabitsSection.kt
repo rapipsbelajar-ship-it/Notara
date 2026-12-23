@@ -17,20 +17,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.LocalDrink
-import androidx.compose.material.icons.filled.Medication
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Savings
-import androidx.compose.material.icons.filled.SelfImprovement
-import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.LocalDrink
+import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -80,18 +80,18 @@ import java.util.Calendar
 
 /** Ikon kebiasaan: (ikon, nomor warna). */
 val HabitIcons: List<Pair<ImageVector, Int>> = listOf(
-    Icons.Filled.WaterDrop to 0,
-    Icons.Filled.FitnessCenter to 1,
-    Icons.AutoMirrored.Filled.DirectionsRun to 2,
-    Icons.AutoMirrored.Filled.MenuBook to 3,
-    Icons.Filled.SelfImprovement to 4,
-    Icons.Filled.Bedtime to 5,
-    Icons.Filled.Medication to 6,
-    Icons.Filled.Savings to 7,
-    Icons.Filled.Spa to 8,
-    Icons.Filled.LocalDrink to 9,
-    Icons.Filled.Brush to 10,
-    Icons.Filled.Star to 11
+    Icons.Rounded.WaterDrop to 0,
+    Icons.Rounded.FitnessCenter to 1,
+    Icons.AutoMirrored.Rounded.DirectionsRun to 2,
+    Icons.AutoMirrored.Rounded.MenuBook to 3,
+    Icons.Rounded.SelfImprovement to 4,
+    Icons.Rounded.Bedtime to 5,
+    Icons.Rounded.Medication to 6,
+    Icons.Rounded.Savings to 7,
+    Icons.Rounded.Spa to 8,
+    Icons.Rounded.LocalDrink to 9,
+    Icons.Rounded.Brush to 10,
+    Icons.Rounded.Star to 11
 )
 
 fun habitIcon(index: Int): ImageVector = HabitIcons[index.mod(HabitIcons.size)].first
@@ -254,8 +254,7 @@ private fun HabitEditorSheet(
                 NtSection(footer = if (remind) "Berbunyi setiap hari, kecuali sudah dicentang." else null) {
                     NtRow(
                         title = "Pengingat harian",
-                        icon = Icons.Filled.Notifications,
-                        iconColor = c.red,
+                        icon = Icons.Rounded.Notifications,
                         trailing = { NtSwitch(remind, { remind = it }) }
                     )
                     if (remind) {
@@ -276,8 +275,7 @@ private fun HabitEditorSheet(
                         NtRow(
                             title = "Arsipkan",
                             subtitle = "Disembunyikan dari beranda, riwayat tetap ada",
-                            icon = Icons.Filled.Archive,
-                            iconColor = c.gray,
+                            icon = Icons.Rounded.Archive,
                             trailing = { NtSwitch(archived, { archived = it }) }
                         )
                     }

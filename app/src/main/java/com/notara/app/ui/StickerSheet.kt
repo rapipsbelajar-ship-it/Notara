@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -167,7 +167,7 @@ private fun StickerCell(onClick: () -> Unit, starred: Boolean, onStar: () -> Uni
         Box(Modifier.fillMaxSize().padding(10.dp)) { image() }
         Box(Modifier.align(Alignment.TopEnd).size(30.dp).bounceClick(pressedScale = 0.8f, onClick = onStar), contentAlignment = Alignment.Center) {
             Icon(
-                if (starred) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                if (starred) Icons.Rounded.Star else Icons.Outlined.StarOutline,
                 if (starred) "Berbintang" else "Beri bintang",
                 tint = if (starred) c.yellow else c.tertiaryLabel, modifier = Modifier.size(17.dp)
             )

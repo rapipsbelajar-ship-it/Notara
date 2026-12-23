@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -265,7 +265,7 @@ fun LockScreen(vm: AppViewModel) {
                     .background(Brush.linearGradient(listOf(c.accent, c.indigo))),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Lock, null, tint = Nt.colors.onTint, modifier = Modifier.size(30.dp))
+                Icon(Icons.Rounded.Lock, null, tint = Nt.colors.onTint, modifier = Modifier.size(30.dp))
             }
             Spacer(Modifier.height(16.dp))
             PinEntryPage(
@@ -295,7 +295,7 @@ fun LockScreen(vm: AppViewModel) {
                         }
                     }
                 },
-                extraIcon = if (canBiometric) Icons.Filled.Fingerprint else null,
+                extraIcon = if (canBiometric) Icons.Rounded.Fingerprint else null,
                 extraDescription = "Buka dengan sidik jari / wajah",
                 onExtra = if (canBiometric) ({ biometric() }) else null
             )

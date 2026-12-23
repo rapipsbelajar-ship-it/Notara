@@ -17,13 +17,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.GridOn
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.notara.app.ui.kit.NtSheet
@@ -117,7 +117,7 @@ fun ReceiptSourceSheet(
                     NtRow(
                         title = "Ambil foto struk",
                         subtitle = "Letakkan struk di tempat terang dan foto tegak lurus",
-                        icon = Icons.Filled.CameraAlt,
+                        icon = Icons.Rounded.CameraAlt,
                         iconColor = c.accent,
                         chevron = true,
                         onClick = { onPick(ReceiptSource.CAMERA) }
@@ -125,16 +125,14 @@ fun ReceiptSourceSheet(
                     SectionDivider(59.dp)
                     NtRow(
                         title = "Pilih dari Galeri HP",
-                        icon = Icons.Filled.PhotoLibrary,
-                        iconColor = c.green,
+                        icon = Icons.Rounded.PhotoLibrary,
                         chevron = true,
                         onClick = { onPick(ReceiptSource.GALLERY) }
                     )
                     SectionDivider(59.dp)
                     NtRow(
                         title = "Pemilih foto sistem",
-                        icon = Icons.Filled.Collections,
-                        iconColor = c.gray,
+                        icon = Icons.Rounded.Collections,
                         chevron = true,
                         onClick = { onPick(ReceiptSource.SYSTEM_PICKER) }
                     )
@@ -201,7 +199,7 @@ fun ReportSheet(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    BarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Bulan sebelumnya") {
+                    BarIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Bulan sebelumnya") {
                         haptics.tick(); month = FinanceMath.addMonths(month, -1)
                     }
                     Text(
@@ -212,7 +210,7 @@ fun ReportSheet(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f)
                     )
-                    BarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Bulan berikutnya") {
+                    BarIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Bulan berikutnya") {
                         haptics.tick(); month = FinanceMath.addMonths(month, 1)
                     }
                 }
@@ -242,8 +240,7 @@ fun ReportSheet(
                     NtRow(
                         title = "PDF",
                         subtitle = "Siap dibaca atau dicetak",
-                        icon = Icons.Filled.PictureAsPdf,
-                        iconColor = c.red,
+                        icon = Icons.Rounded.PictureAsPdf,
                         chevron = true,
                         onClick = { onExport(month, ReportFormat.PDF) }
                     )
@@ -251,8 +248,7 @@ fun ReportSheet(
                     NtRow(
                         title = "Excel (.xlsx)",
                         subtitle = "Dua lembar: Ringkasan dan Transaksi",
-                        icon = Icons.Filled.GridOn,
-                        iconColor = c.green,
+                        icon = Icons.Rounded.GridOn,
                         chevron = true,
                         onClick = { onExport(month, ReportFormat.EXCEL) }
                     )
@@ -284,7 +280,7 @@ fun FinanceToolsCard(monthLabel: String, onScan: () -> Unit, onReport: () -> Uni
         NtRow(
             title = "Scan struk",
             subtitle = "Foto struk, nominal dan toko terisi otomatis",
-            icon = Icons.Filled.CameraAlt,
+            icon = Icons.Rounded.CameraAlt,
             iconColor = c.accent,
             chevron = true,
             onClick = onScan
@@ -293,8 +289,7 @@ fun FinanceToolsCard(monthLabel: String, onScan: () -> Unit, onReport: () -> Uni
         NtRow(
             title = "Laporan bulanan",
             subtitle = "Simpan $monthLabel ke PDF atau Excel",
-            icon = Icons.Filled.PictureAsPdf,
-            iconColor = c.red,
+            icon = Icons.Rounded.PictureAsPdf,
             chevron = true,
             onClick = onReport
         )

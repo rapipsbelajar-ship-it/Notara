@@ -22,22 +22,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.NoteAlt
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Snooze
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.NoteAlt
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Snooze
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.notara.app.ui.kit.NtSheet
@@ -154,8 +154,8 @@ fun RemindersScreen(
         subtitle = if (active.isEmpty()) "Semua beres" else "${active.size} aktif",
         bottomPadding = bottomPadding + 56.dp,
         trailing = {
-            BarIconButton(Icons.Filled.Search, "Cari di semua data", onClick = onSearch)
-            BarIconButton(Icons.Filled.AddCircle, "Pengingat baru") { creating = true }
+            BarIconButton(Icons.Rounded.Search, "Cari di semua data", onClick = onSearch)
+            BarIconButton(Icons.Rounded.AddCircle, "Pengingat baru") { creating = true }
         }
     ) {
         item(key = "smart") {
@@ -164,12 +164,12 @@ fun RemindersScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SmartTile("Hari ini", today.size, Icons.Filled.CalendarToday, c.blue, list == SmartList.TODAY, Modifier.weight(1f)) { list = SmartList.TODAY }
-                    SmartTile("Terjadwal", scheduled.size, Icons.Filled.CalendarMonth, c.red, list == SmartList.SCHEDULED, Modifier.weight(1f)) { list = SmartList.SCHEDULED }
+                    SmartTile("Hari ini", today.size, Icons.Rounded.CalendarToday, c.blue, list == SmartList.TODAY, Modifier.weight(1f)) { list = SmartList.TODAY }
+                    SmartTile("Terjadwal", scheduled.size, Icons.Rounded.CalendarMonth, c.red, list == SmartList.SCHEDULED, Modifier.weight(1f)) { list = SmartList.SCHEDULED }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SmartTile("Semua", reminders.size, Icons.Filled.Inbox, c.gray, list == SmartList.ALL, Modifier.weight(1f)) { list = SmartList.ALL }
-                    SmartTile("Selesai", done.size, Icons.Filled.CheckCircle, c.green, list == SmartList.DONE, Modifier.weight(1f)) { list = SmartList.DONE }
+                    SmartTile("Semua", reminders.size, Icons.Rounded.Inbox, c.gray, list == SmartList.ALL, Modifier.weight(1f)) { list = SmartList.ALL }
+                    SmartTile("Selesai", done.size, Icons.Rounded.CheckCircle, c.green, list == SmartList.DONE, Modifier.weight(1f)) { list = SmartList.DONE }
                 }
             }
         }
@@ -250,7 +250,7 @@ fun RemindersScreen(
                     .padding(vertical = 6.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.AddCircle, null, tint = c.accent, modifier = Modifier.size(26.dp))
+                Icon(Icons.Rounded.AddCircle, null, tint = c.accent, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Pengingat Baru", color = c.accent, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold)
             }
@@ -345,11 +345,11 @@ private fun ReminderRow(
     Box(modifier) {
         SwipeRow(
             endActions = listOf(
-                SwipeAction("Hapus", Icons.Filled.Delete, c.red, onDelete),
-                SwipeAction("Tunda", Icons.Filled.Snooze, c.orange) { onPostpone(60) }
+                SwipeAction("Hapus", Icons.Rounded.Delete, c.red, onDelete),
+                SwipeAction("Tunda", Icons.Rounded.Snooze, c.orange) { onPostpone(60) }
             ),
             startActions = listOf(
-                SwipeAction(if (reminder.enabled) "Selesai" else "Aktifkan", Icons.Filled.CheckCircle, c.green, onToggleDone)
+                SwipeAction(if (reminder.enabled) "Selesai" else "Aktifkan", Icons.Rounded.CheckCircle, c.green, onToggleDone)
             )
         ) {
             Row(
@@ -393,12 +393,12 @@ private fun ReminderRow(
                         )
                         if (reminder.repeatType != RepeatType.NONE) {
                             Spacer(Modifier.width(6.dp))
-                            Icon(Icons.Filled.Repeat, null, tint = c.secondaryLabel, modifier = Modifier.size(13.dp))
+                            Icon(Icons.Rounded.Repeat, null, tint = c.secondaryLabel, modifier = Modifier.size(13.dp))
                             Text(" " + reminder.repeatType.label, fontSize = Nt.size.small, color = c.secondaryLabel)
                         }
                         if (reminder.alarm) {
                             Spacer(Modifier.width(6.dp))
-                            Icon(Icons.Filled.Alarm, null, tint = c.orange, modifier = Modifier.size(13.dp))
+                            Icon(Icons.Rounded.Alarm, null, tint = c.orange, modifier = Modifier.size(13.dp))
                             Text(" Alarm", fontSize = Nt.size.small, color = c.orange)
                         }
                     }
@@ -406,9 +406,9 @@ private fun ReminderRow(
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
                             Icon(
                                 when {
-                                    isEvent -> Icons.Filled.Event
-                                    isFinance -> Icons.Filled.AccountBalanceWallet
-                                    else -> Icons.Filled.NoteAlt
+                                    isEvent -> Icons.Rounded.Event
+                                    isFinance -> Icons.Rounded.AccountBalanceWallet
+                                    else -> Icons.Rounded.NoteAlt
                                 },
                                 null,
                                 tint = c.accent,
@@ -441,13 +441,13 @@ private fun ReminderRow(
                         isFinance -> "Buka di Keuangan"
                         else -> "Edit"
                     },
-                    if (isEvent) Icons.Filled.Event else Icons.Filled.Edit,
+                    if (isEvent) Icons.Rounded.Event else Icons.Rounded.Edit,
                     onClick = onOpen
                 ),
-                MenuAction(if (reminder.enabled) "Tandai selesai" else "Aktifkan lagi", Icons.Filled.CheckCircle, onClick = onToggleDone),
-                MenuAction("Tunda 10 menit", Icons.Filled.Snooze) { onPostpone(10) },
-                MenuAction("Tunda 1 jam", Icons.Filled.Alarm) { onPostpone(60) },
-                MenuAction("Hapus", Icons.Filled.Delete, destructive = true, onClick = onDelete)
+                MenuAction(if (reminder.enabled) "Tandai selesai" else "Aktifkan lagi", Icons.Rounded.CheckCircle, onClick = onToggleDone),
+                MenuAction("Tunda 10 menit", Icons.Rounded.Snooze) { onPostpone(10) },
+                MenuAction("Tunda 1 jam", Icons.Rounded.Alarm) { onPostpone(60) },
+                MenuAction("Hapus", Icons.Rounded.Delete, destructive = true, onClick = onDelete)
             )
         )
     }
@@ -539,8 +539,7 @@ private fun ReminderEditorSheet(
                         value = repeatLabel(repeat),
                         options = RepeatOptions,
                         onPick = { repeat = it },
-                        icon = Icons.Filled.Repeat,
-                        iconColor = c.gray
+                        icon = Icons.Rounded.Repeat
                     )
                 }
                 NtSection {
@@ -550,30 +549,26 @@ private fun ReminderEditorSheet(
                         options = listOf<Pair<Long?, String>>(null to "Tidak ada") +
                             notes.map { it.id to it.title.ifBlank { "Tanpa judul" } },
                         onPick = { noteId = it },
-                        icon = Icons.Filled.NoteAlt,
-                        iconColor = c.orange
+                        icon = Icons.Rounded.NoteAlt
                     )
                     SectionDivider(56.dp)
                     NtRow(
                         title = "Aktif",
-                        icon = Icons.Filled.Notifications,
-                        iconColor = c.red,
+                        icon = Icons.Rounded.Notifications,
                         trailing = { NtSwitch(enabled, { enabled = it }) }
                     )
                     SectionDivider(56.dp)
                     NtRow(
                         title = "Bunyi seperti alarm",
                         subtitle = if (alarm) "Layar penuh, nada dering terus sampai kamu matikan" else "Mati: notifikasi biasa",
-                        icon = Icons.Filled.Alarm,
-                        iconColor = c.orange,
+                        icon = Icons.Rounded.Alarm,
                         trailing = { NtSwitch(alarm, { alarm = it }) }
                     )
                     SectionDivider(56.dp)
                     NtRow(
                         title = "Suara",
                         value = if (soundUri == null) (if (alarm) "Nada alarm HP" else "Bawaan") else com.notara.app.sound.SoundStore.label(context, soundUri),
-                        icon = Icons.Filled.MusicNote,
-                        iconColor = c.pink,
+                        icon = Icons.Rounded.MusicNote,
                         chevron = true,
                         onClick = { pickSound = true }
                     )

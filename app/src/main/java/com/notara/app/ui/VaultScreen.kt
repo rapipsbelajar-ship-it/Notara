@@ -24,15 +24,15 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockReset
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Password
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockReset
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Password
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -114,7 +114,7 @@ private fun VaultTopBar(title: String, onBack: () -> Unit, trailing: @Composable
             Modifier.clip(Nt.shape.small).bounceClick { onBack() }.padding(end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
             Text(title, color = c.accent, fontSize = Nt.size.body)
         }
         Spacer(Modifier.weight(1f))
@@ -143,7 +143,7 @@ private fun VaultSetup(vm: VaultViewModel, onClose: () -> Unit) {
             busy = busy,
             enabled = true,
             message = message,
-            topIcon = Icons.Filled.Lock,
+            topIcon = Icons.Rounded.Lock,
             onComplete = { pin ->
                 val f = first
                 if (f == null) {
@@ -191,7 +191,7 @@ private fun VaultUnlock(vm: VaultViewModel, onClose: () -> Unit) {
             busy = busy,
             enabled = true,
             message = message,
-            topIcon = Icons.Filled.Lock,
+            topIcon = Icons.Rounded.Lock,
             onComplete = { pin ->
                 vm.unlock(pin) { ok ->
                     if (ok) {
@@ -292,20 +292,20 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
     BackHandler { onClose() }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         VaultTopBar("Tutup", onClose) {
-            BarIconButton(Icons.Filled.Add, "Catatan rahasia baru") { editingId = 0L }
+            BarIconButton(Icons.Rounded.Add, "Catatan rahasia baru") { editingId = 0L }
             Box {
-                BarIconButton(Icons.Filled.MoreHoriz, "Lainnya") { menu = true }
+                BarIconButton(Icons.Rounded.MoreHoriz, "Lainnya") { menu = true }
                 NtContextMenu(
                     expanded = menu,
                     onDismiss = { menu = false },
                     actions = listOf(
                         MenuAction(
                             if (shortcut) "Sembunyikan pintasan di Catatan" else "Tampilkan pintasan di Catatan",
-                            if (shortcut) Icons.Filled.VisibilityOff else Icons.Filled.Visibility
+                            if (shortcut) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility
                         ) { vm.setShortcut(!shortcut) },
-                        MenuAction("Sampah brankas (${trashed.size})", Icons.Filled.Delete) { trashOpen = true },
-                        MenuAction("Ganti PIN rahasia", Icons.Filled.Password) { changePin = true },
-                        MenuAction("Kunci brankas", Icons.Filled.Lock) { vm.close() }
+                        MenuAction("Sampah brankas (${trashed.size})", Icons.Rounded.Delete) { trashOpen = true },
+                        MenuAction("Ganti PIN rahasia", Icons.Rounded.Password) { changePin = true },
+                        MenuAction("Kunci brankas", Icons.Rounded.Lock) { vm.close() }
                     )
                 )
             }
@@ -378,7 +378,7 @@ private fun SecretEditor(
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().imePadding()) {
         VaultTopBar("Rahasia", { finish() }) {
             UndoButtons(editor, visible = editor.canUndo || editor.canRedo) { }
-            if (existing != null) BarIconButton(Icons.Filled.Delete, "Hapus", tint = c.red) { confirmDelete = true }
+            if (existing != null) BarIconButton(Icons.Rounded.Delete, "Hapus", tint = c.red) { confirmDelete = true }
             BarTextButton("Selesai", bold = true) { finish() }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
@@ -431,7 +431,7 @@ private fun ChangeSecretPin(vm: VaultViewModel, onDone: (Boolean) -> Unit) {
             busy = busy,
             enabled = true,
             message = message,
-            topIcon = Icons.Filled.LockReset,
+            topIcon = Icons.Rounded.LockReset,
             onComplete = { pin ->
                 val f = first
                 if (f == null) {
