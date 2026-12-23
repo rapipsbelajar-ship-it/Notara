@@ -352,7 +352,7 @@ def journal() -> None:
     time.sleep(1.5)
     check("prosesnya benar-benar mati", sh(f"pidof {PKG}").strip() == "")
     sh(f"am start {ICON}")
-    time.sleep(5)
+    time.sleep(10)  # emulator tanpa kartu grafis butuh beberapa detik untuk membangun halamannya lagi
     shot("54-setelah-dimatikan")
     check("tulisan selamat setelah proses dimatikan", find("Lalu proses dimatikan", exact=False) is not None and find("Kalimat pertama yang harus selamat", exact=False) is not None)
     # Mati mendadak di tengah mengetik: yang sudah tersimpan otomatis tidak boleh hilang.
@@ -448,7 +448,7 @@ def journal() -> None:
     time.sleep(1.5)
     check("prosesnya mati lagi", sh(f"pidof {PKG}").strip() == "")
     sh(f"am start {ICON}")
-    time.sleep(5)
+    time.sleep(10)  # emulator tanpa kartu grafis butuh beberapa detik untuk membangun halamannya lagi
     shot("64c-dibangun-lagi")
     check("halaman tulis kembali walau dulu dibuka dari notifikasi", find("Ditulis dari notifikasi", exact=False) is not None and find("Isi curhatan") is not None)
     tap("Pilihan curhatan")
