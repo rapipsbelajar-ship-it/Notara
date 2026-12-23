@@ -5,13 +5,13 @@ import org.json.JSONObject
 
 /**
  * v2.8: bagian backup baru (format 9): "trash" (isi Tempat sampah), "inks" (coretan & letak
- * stiker), dan "stickers" (gambar stiker, base64, ditulis bertahap di [Backup.write]).
+ * stiker), dan "stickers" (gambar stiker, base64, ditulis bertahap di [Backup.writeMedia]).
  * Tempat sampah ditulis terpisah dari "notes" supaya Notara lama tidak memunculkannya lagi
  * sebagai catatan aktif. Backup lama tanpa bagian ini tidak menghapus data sejenis di HP.
  */
 object Backup28 {
     data class Ink(val noteId: Long, val data: String)
-    data class BackupSticker(val meta: Sticker, val dataBase64: String)
+    data class BackupSticker(val meta: Sticker, val data: String)
 
     data class Data(
         val trash: List<Note> = emptyList(),
@@ -21,9 +21,9 @@ object Backup28 {
         val hasInks: Boolean = false
     )
 
-    fun put(root: JSONObject, data: Data) {
-        root.put("trash", JSONArray().apply { data.trash.forEach { put(Backup.noteJson(it).put("deletedAt", it.deletedAt)) } })
-        root.put("inks", JSONArray().apply { data.inks.forEach { put(JSONObject().put("noteId", it.noteId).put("data", it.data)) } })
+    fun write(s: Backup.Sections, trash: Iterable<Note>?, inks: Iterable<Ink>) {
+        if (trash != null) s.array("trash", trash) { Backup.noteJson(it).put("deletedAt", it.deletedAt) }
+        s.array("inks", inks) { JSONObject().put("noteId", it.noteId).put("data", it.data) }
     }
 
     fun stickerMeta(s: Sticker): JSONObject = JSONObject()

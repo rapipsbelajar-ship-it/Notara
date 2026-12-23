@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -36,19 +37,19 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Note
 import com.notara.app.data.NotaraRepository
-import com.notara.app.ui.ios.BackButton
-import com.notara.app.ui.ios.BarTextButton
-import com.notara.app.ui.ios.EmptyState
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.IosContextMenu
-import com.notara.app.ui.ios.LargeTitleScreen
-import com.notara.app.ui.ios.MenuAction
-import com.notara.app.ui.ios.SwipeAction
-import com.notara.app.ui.ios.SwipeRow
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.groupedCell
-import com.notara.app.ui.ios.rowClick
+import com.notara.app.ui.kit.BackButton
+import com.notara.app.ui.kit.BarTextButton
+import com.notara.app.ui.kit.EmptyState
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtContextMenu
+import com.notara.app.ui.kit.LargeTitleScreen
+import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.SwipeAction
+import com.notara.app.ui.kit.SwipeRow
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.groupedCell
+import com.notara.app.ui.kit.rowClick
 import kotlinx.coroutines.delay
 
 /** Sisa hari sebelum catatan di sampah dihapus permanen. */
@@ -60,7 +61,7 @@ fun trashDaysLeft(deletedAt: Long, now: Long = System.currentTimeMillis()): Int 
 /** v2.8: Tempat sampah catatan. Ketuk untuk memulihkan atau menghapus permanen. */
 @Composable
 fun TrashScreen(vm: NotesViewModel, bottomPadding: Dp, onClose: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val notes by vm.trash.collectAsStateWithLifecycle()
     var purge by remember { mutableStateOf<Note?>(null) }
     var emptyAll by remember { mutableStateOf(false) }
@@ -85,7 +86,7 @@ fun TrashScreen(vm: NotesViewModel, bottomPadding: Dp, onClose: () -> Unit) {
         }
     }
     purge?.let { n ->
-        IosAlert(
+        NtAlert(
             title = "Hapus permanen?",
             message = "\"${n.title.ifBlank { "Tanpa judul" }}\" beserta foto, rekaman, dan coretannya tidak bisa dibalikin lagi.",
             confirmText = "Hapus", destructive = true,
@@ -93,7 +94,7 @@ fun TrashScreen(vm: NotesViewModel, bottomPadding: Dp, onClose: () -> Unit) {
         )
     }
     if (emptyAll) {
-        IosAlert(
+        NtAlert(
             title = "Kosongkan Tempat sampah?",
             message = "${notes.size} catatan dihapus permanen dan tidak bisa dibalikin lagi.",
             confirmText = "Kosongkan", destructive = true,
@@ -105,7 +106,7 @@ fun TrashScreen(vm: NotesViewModel, bottomPadding: Dp, onClose: () -> Unit) {
 /** Satu catatan di sampah (juga dipakai sampah brankas). */
 @Composable
 fun TrashRow(title: String, preview: String, deletedAt: Long, modifier: Modifier, onRestore: () -> Unit, onPurge: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     var menu by remember { mutableStateOf(false) }
     val left = trashDaysLeft(deletedAt)
     Box(modifier) {
@@ -119,16 +120,16 @@ fun TrashRow(title: String, preview: String, deletedAt: Long, modifier: Modifier
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(preview, fontSize = 15.sp, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                    Text(title, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(preview, fontSize = Nt.size.callout, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 }
                 Text(
-                    if (left <= 0) "Hari ini" else "$left hari", fontSize = 13.sp,
+                    if (left <= 0) "Hari ini" else "$left hari", fontSize = Nt.size.footnote,
                     color = if (left <= 3) c.orange else c.secondaryLabel, modifier = Modifier.padding(start = 12.dp)
                 )
             }
         }
-        IosContextMenu(
+        NtContextMenu(
             expanded = menu, onDismiss = { menu = false },
             actions = listOf(
                 MenuAction("Pulihkan", Icons.Filled.Restore, onClick = onRestore),
@@ -141,7 +142,7 @@ fun TrashRow(title: String, preview: String, deletedAt: Long, modifier: Modifier
 /** Pil "Dipindah ke Tempat sampah · Urungkan" di atas menu bawah, hilang sendiri. */
 @Composable
 fun UndoTrashPill(vm: NotesViewModel, modifier: Modifier = Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     val note by vm.justTrashed.collectAsStateWithLifecycle()
     // Isi pil dipertahankan selama animasi menghilang.
     var last by remember { mutableStateOf<Note?>(null) }
@@ -156,9 +157,9 @@ fun UndoTrashPill(vm: NotesViewModel, modifier: Modifier = Modifier) {
             Modifier.shadow(10.dp, CircleShape).clip(CircleShape).background(c.elevated).padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Dipindah ke Tempat sampah", fontSize = 15.sp, color = c.label)
+            Text("Dipindah ke Tempat sampah", fontSize = Nt.size.callout, color = c.label)
             Text(
-                "Urungkan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.accent,
+                "Urungkan", fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.accent,
                 modifier = Modifier.clip(CircleShape).bounceClick { last?.let { vm.restore(it) } }.padding(horizontal = 14.dp, vertical = 9.dp)
             )
         }

@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -114,20 +115,20 @@ import com.notara.app.data.NoteTemplate
 import com.notara.app.data.NoteText
 import com.notara.app.data.RichStyle
 import com.notara.app.data.Sticker
-import com.notara.app.ui.ios.BarIconButton
-import com.notara.app.ui.ios.BarTextButton
-import com.notara.app.ui.ios.Hairline
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.IosContextMenu
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.IosSwitch
-import com.notara.app.ui.ios.MenuAction
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.BarIconButton
+import com.notara.app.ui.kit.BarTextButton
+import com.notara.app.ui.kit.Hairline
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtContextMenu
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSwitch
+import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.rememberHaptics
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -162,7 +163,7 @@ fun NoteScreen(
 
     // Catatan lama yang belum termuat: tunggu sebentar.
     if (ink == null || (currentId != 0L && stored == null && allNotes == null)) {
-        Box(Modifier.fillMaxSize().background(Ios.colors.background))
+        Box(Modifier.fillMaxSize().background(Nt.colors.background))
         return
     }
     NoteEditorContent(
@@ -211,7 +212,7 @@ private fun NoteEditorContent(
     onRecordVoice: (Long) -> Unit,
     onPickStickerFolder: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val density = LocalDensity.current
     val haptics = rememberHaptics()
@@ -399,19 +400,19 @@ private fun NoteEditorContent(
         ) {
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(Nt.shape.small)
                     .bounceClick { leave() }
                     .padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
-                Text("Catatan", color = c.accent, fontSize = 17.sp)
+                Text("Catatan", color = c.accent, fontSize = Nt.size.body)
             }
             Spacer(Modifier.weight(1f))
             UndoButtons(editor, visible = editing || brush.active || editor.canUndo || editor.canRedo) { selected = null; haptics.tick() }
             Box {
                 BarIconButton(Icons.Filled.MoreHoriz, "Lainnya") { menu = true }
-                IosContextMenu(
+                NtContextMenu(
                     expanded = menu,
                     onDismiss = { menu = false },
                     actions = listOf(
@@ -472,14 +473,14 @@ private fun NoteEditorContent(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                     Text(
                         Fmt.capitalized(Fmt.fullDate(initial.updatedAt)) + " pukul " + Fmt.time(initial.updatedAt),
-                        fontSize = 13.sp,
+                        fontSize = Nt.size.footnote,
                         color = c.secondaryLabel,
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Box {
                         if (title.text.isEmpty()) {
-                            Text("Judul", fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = c.tertiaryLabel)
+                            Text("Judul", fontSize = Nt.size.display, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = c.tertiaryLabel)
                         }
                         BasicTextField(
                             value = title,
@@ -490,7 +491,7 @@ private fun NoteEditorContent(
                                     editor.view?.openKeyboard()
                                 } else title = it
                             },
-                            textStyle = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = c.label),
+                            textStyle = TextStyle(fontSize = Nt.size.display, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = c.label),
                             cursorBrush = SolidColor(c.accent),
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
                             modifier = Modifier.fillMaxWidth().focusRequester(titleFocus).onFocusChanged { titleFocused = it.isFocused }
@@ -563,7 +564,7 @@ private fun NoteEditorContent(
                 extras = {
                     Box {
                         ToolIcon(Icons.Filled.AddPhotoAlternate, "Tambah foto") { photoMenu = true }
-                        IosContextMenu(
+                        NtContextMenu(
                             expanded = photoMenu,
                             onDismiss = { photoMenu = false },
                             actions = listOf(
@@ -618,12 +619,12 @@ private fun NoteEditorContent(
                             if (!editing) save()
                         }
                     )
-                    IosSection(header = "Pengelompokan") {
+                    NtSection(header = "Pengelompokan") {
                         SheetTextRow("Kategori", category, "mis. Pribadi") { category = it }
                         SectionDivider()
                         SheetTextRow("Folder", folder, "mis. Kerja") { folder = it }
                     }
-                    IosSection(
+                    NtSection(
                         header = "Tag",
                         footer = "Ketik lalu tekan Enter atau koma. Ketuk tag untuk menghapus. Tag bisa dipakai sebagai filter di daftar catatan."
                     ) {
@@ -633,27 +634,27 @@ private fun NoteEditorContent(
                             onChange = { tags = NoteText.joinTags(it) }
                         )
                     }
-                    IosSection {
-                        IosRow(
+                    NtSection {
+                        NtRow(
                             title = "Sematkan di atas",
                             icon = Icons.Filled.PushPin,
                             iconColor = c.orange,
-                            trailing = { IosSwitch(pinned, { pinned = it }) }
+                            trailing = { NtSwitch(pinned, { pinned = it }) }
                         )
                     }
-                    IosSection(header = "Detail") {
-                        IosRow("Dibuat", value = Fmt.mediumDate(initial.createdAt) + " " + Fmt.time(initial.createdAt))
+                    NtSection(header = "Detail") {
+                        NtRow("Dibuat", value = Fmt.mediumDate(initial.createdAt) + " " + Fmt.time(initial.createdAt))
                         SectionDivider()
-                        IosRow("Diubah", value = Fmt.mediumDate(initial.updatedAt) + " " + Fmt.time(initial.updatedAt))
+                        NtRow("Diubah", value = Fmt.mediumDate(initial.updatedAt) + " " + Fmt.time(initial.updatedAt))
                         SectionDivider()
-                        IosRow("Jumlah kata", value = editor.rich.text.split(Regex("\\s+")).count { it.isNotBlank() }.toString())
+                        NtRow("Jumlah kata", value = editor.rich.text.split(Regex("\\s+")).count { it.isNotBlank() }.toString())
                         if (photos.isNotEmpty()) {
                             SectionDivider()
-                            IosRow("Foto", value = photos.size.toString())
+                            NtRow("Foto", value = photos.size.toString())
                         }
                         if (progress.second > 0) {
                             SectionDivider()
-                            IosRow("Checklist", value = "${progress.first} dari ${progress.second} selesai")
+                            NtRow("Checklist", value = "${progress.first} dari ${progress.second} selesai")
                         }
                     }
                 }
@@ -672,7 +673,7 @@ private fun NoteEditorContent(
     }
 
     pendingPhotoDelete?.let { a ->
-        IosAlert(
+        NtAlert(
             title = "Hapus foto ini?",
             message = "Foto dihapus permanen dari catatan.",
             confirmText = "Hapus",
@@ -693,11 +694,11 @@ private object InkHint {
 /** Kerangka siap isi, hanya tampil selama catatan baru masih kosong. */
 @Composable
 private fun TemplateChips(onPick: (NoteTemplate) -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         NoteTemplate.entries.forEach { t ->
             Text(
-                t.label, fontSize = 15.sp, color = c.accent,
+                t.label, fontSize = Nt.size.callout, color = c.accent,
                 modifier = Modifier.clip(CircleShape).background(c.accent.copy(alpha = 0.12f)).bounceClick { onPick(t) }
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             )
@@ -707,7 +708,7 @@ private fun TemplateChips(onPick: (NoteTemplate) -> Unit) {
 
 @Composable
 fun UndoButtons(editor: NoteEditorState, visible: Boolean, onUse: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
         Row {
             BarIconButton(Icons.AutoMirrored.Filled.Undo, "Urungkan", tint = if (editor.canUndo) c.accent else c.tertiaryLabel) { onUse(); editor.undo() }
@@ -720,11 +721,11 @@ fun UndoButtons(editor: NoteEditorState, visible: Boolean, onUse: () -> Unit) {
 
 @Composable
 fun ToolIcon(icon: ImageVector, label: String, on: Boolean = false, accent: Boolean = false, onClick: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Box(
         Modifier
             .size(42.dp)
-            .clip(RoundedCornerShape(11.dp))
+            .clip(Nt.shape.small)
             .background(if (on) c.accent.copy(alpha = 0.2f) else if (accent) c.accent.copy(alpha = 0.13f) else Color.Transparent)
             .bounceClick(pressedScale = 0.85f, onClick = onClick),
         contentAlignment = Alignment.Center
@@ -740,7 +741,7 @@ fun NoteToolbar(
     editor: NoteEditorState, formatOnly: Boolean, onCommand: () -> Unit, modifier: Modifier = Modifier,
     extras: @Composable () -> Unit = {}
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var open by rememberSaveable { mutableStateOf(formatOnly) }
     val selecting = editor.selStart != editor.selEnd
     LaunchedEffect(selecting) { if (selecting) open = true }
@@ -783,7 +784,7 @@ fun NoteToolbar(
 /** Progres checklist: "3 dari 5 selesai" + batang kecil. */
 @Composable
 private fun ChecklistProgress(done: Int, total: Int, modifier: Modifier = Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     val fraction = if (total == 0) 0f else done.toFloat() / total
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Icon(
@@ -795,7 +796,7 @@ private fun ChecklistProgress(done: Int, total: Int, modifier: Modifier = Modifi
         Spacer(Modifier.width(6.dp))
         Text(
             if (done == total) "Semua selesai ($total)" else "$done dari $total selesai",
-            fontSize = 14.sp,
+            fontSize = Nt.size.small,
             color = if (done == total) c.green else c.secondaryLabel
         )
         Spacer(Modifier.width(10.dp))
@@ -827,8 +828,8 @@ private fun NoteMetaLine(category: String, folder: String, tags: String) {
     if (parts.isEmpty()) return
     Text(
         parts.joinToString("  ·  "),
-        fontSize = 14.sp,
-        color = Ios.colors.secondaryLabel,
+        fontSize = Nt.size.small,
+        color = Nt.colors.secondaryLabel,
         maxLines = 1,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = Modifier.padding(top = 4.dp)
@@ -837,19 +838,19 @@ private fun NoteMetaLine(category: String, folder: String, tags: String) {
 
 @Composable
 fun SheetTextRow(label: String, value: String, placeholder: String, onChange: (String) -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, fontSize = 17.sp, color = c.label, modifier = Modifier.width(96.dp))
+        Text(label, fontSize = Nt.size.body, color = c.label, modifier = Modifier.width(96.dp))
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(placeholder, fontSize = 17.sp, color = c.tertiaryLabel)
+            if (value.isEmpty()) Text(placeholder, fontSize = Nt.size.body, color = c.tertiaryLabel)
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(fontSize = 17.sp, color = c.label),
+                textStyle = TextStyle(fontSize = Nt.size.body, color = c.label),
                 cursorBrush = SolidColor(c.accent),
                 modifier = Modifier.fillMaxWidth()
             )

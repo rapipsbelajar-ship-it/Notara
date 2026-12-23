@@ -116,7 +116,7 @@ import com.notara.app.ui.CalendarViewModel
 import com.notara.app.ui.FinanceScreen
 import com.notara.app.ui.FinanceViewModel
 import com.notara.app.finance.NotificationAccess
-import com.notara.app.ui.Ios
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.LockScreen
 import com.notara.app.ui.NoteScreen
 import com.notara.app.ui.NotesScreen
@@ -151,10 +151,10 @@ import com.notara.app.data.Event
 import com.notara.app.data.FinanceTx
 import com.notara.app.data.Reminder
 import com.notara.app.data.TxType
-import com.notara.app.ui.ios.Hairline
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.Hairline
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.rememberHaptics
 import com.notara.app.ui.resolveDark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -215,7 +215,7 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(hasPin) { applySecureFlag(hasPin) }
 
             NotaraTheme(themeMode = themeMode, accentIndex = accent) {
-                CompositionLocalProvider(LocalContentColor provides Ios.colors.label) {
+                CompositionLocalProvider(LocalContentColor provides Nt.colors.label) {
                     NotaraRoot(vm = vm, activity = this@MainActivity)
                 }
             }
@@ -948,7 +948,7 @@ private fun tabIndexOf(screen: Int): Int = when (screen) {
 
 @Composable
 private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val focusManager = LocalFocusManager.current
@@ -1231,7 +1231,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onOpenTrash = { trashOpen = true }
                             )
                             1 -> RemindersScreen(
-                                titleTabs = com.notara.app.ui.ios.TitleTabs(listOf("Pengingat", "Kalender"), 0) { tab = MainActivity.SCREEN_CALENDAR },
+                                titleTabs = com.notara.app.ui.kit.TitleTabs(listOf("Pengingat", "Kalender"), 0) { tab = MainActivity.SCREEN_CALENDAR },
                                 vm = remindersVm,
                                 bottomPadding = contentBottom,
                                 createRequest = reminderCreate,
@@ -1246,7 +1246,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                                 onOpenFinance = { tab = 3 }
                             )
                             2 -> CalendarScreen(
-                                titleTabs = com.notara.app.ui.ios.TitleTabs(listOf("Pengingat", "Kalender"), 1) { tab = MainActivity.SCREEN_REMINDERS },
+                                titleTabs = com.notara.app.ui.kit.TitleTabs(listOf("Pengingat", "Kalender"), 1) { tab = MainActivity.SCREEN_REMINDERS },
                                 vm = calendarVm,
                                 bottomPadding = contentBottom,
                                 createRequest = eventCreate,
@@ -1554,7 +1554,7 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
         }
 
         dbError?.let { message ->
-            IosAlert(
+            NtAlert(
                 title = "Database bermasalah",
                 message = "$message\n\nDetailnya tercatat di Pengaturan › Tentang › Log diagnostik. Datamu tidak dihapus.",
                 confirmText = "Mengerti",
@@ -1571,13 +1571,13 @@ private fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
                     lastCrash = null
                 },
                 containerColor = c.elevated,
-                shape = RoundedCornerShape(16.dp),
+                shape = Nt.shape.large,
                 title = { Text("Error pada sesi sebelumnya", color = c.label, fontWeight = FontWeight.SemiBold) },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         Text("Notara sempat force close. Salin laporan ini dan kirim ke pengembang:", color = c.label)
                         SelectionContainer {
-                            Text(trace, fontSize = 11.sp, color = c.secondaryLabel, modifier = Modifier.padding(top = 8.dp))
+                            Text(trace, fontSize = Nt.size.tiny, color = c.secondaryLabel, modifier = Modifier.padding(top = 8.dp))
                         }
                     }
                 },

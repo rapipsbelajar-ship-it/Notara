@@ -81,7 +81,13 @@ interface InkDao {
     suspend fun get(noteId: Long): NoteInk?
 
     @Query("SELECT noteId FROM note_ink")
-    suspend fun noteIds(): List<Long>
+    fun noteIdsBlocking(): List<Long>
+
+    @Query("SELECT * FROM note_ink WHERE noteId = :noteId")
+    fun getBlocking(noteId: Long): NoteInk?
+
+    @Query("SELECT COALESCE(SUM(LENGTH(data)), 0) FROM note_ink")
+    suspend fun dataSize(): Long
 
     @Query("SELECT stickerKeys FROM note_ink")
     suspend fun usedKeys(): List<String>

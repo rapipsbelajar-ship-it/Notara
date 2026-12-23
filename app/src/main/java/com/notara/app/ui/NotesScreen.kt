@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -57,22 +58,22 @@ import com.notara.app.data.Note
 import com.notara.app.data.NoteInkInfo
 import com.notara.app.data.NoteText
 import com.notara.app.data.RichText
-import com.notara.app.ui.ios.SectionRadius
-import com.notara.app.ui.ios.BarIconButton
-import com.notara.app.ui.ios.BoldSectionHeader
-import com.notara.app.ui.ios.EmptyState
-import com.notara.app.ui.ios.IosChip
-import com.notara.app.ui.ios.IosContextMenu
-import com.notara.app.ui.ios.IosSearchField
-import com.notara.app.ui.ios.LargeTitleScreen
-import com.notara.app.ui.ios.MenuAction
-import com.notara.app.ui.ios.SectionHeader
-import com.notara.app.ui.ios.SwipeAction
-import com.notara.app.ui.ios.SwipeRow
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.groupedCell
-import com.notara.app.ui.ios.rowClick
+import com.notara.app.ui.kit.SectionRadius
+import com.notara.app.ui.kit.BarIconButton
+import com.notara.app.ui.kit.BoldSectionHeader
+import com.notara.app.ui.kit.EmptyState
+import com.notara.app.ui.kit.NtChip
+import com.notara.app.ui.kit.NtContextMenu
+import com.notara.app.ui.kit.NtSearchField
+import com.notara.app.ui.kit.LargeTitleScreen
+import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.SectionHeader
+import com.notara.app.ui.kit.SwipeAction
+import com.notara.app.ui.kit.SwipeRow
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.groupedCell
+import com.notara.app.ui.kit.rowClick
 
 /**
  * Tab "Catatan" v1.4, bergaya aplikasi Catatan/Pengingat iOS:
@@ -97,7 +98,7 @@ fun NotesScreen(
     // v2.8: Tempat sampah.
     onOpenTrash: () -> Unit = {}
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val query by vm.query.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
@@ -131,7 +132,7 @@ fun NotesScreen(
         }
     ) {
         item(key = "search") {
-            IosSearchField(
+            NtSearchField(
                 query = query,
                 onQueryChange = { vm.query.value = it },
                 placeholder = "Cari catatan",
@@ -147,12 +148,12 @@ fun NotesScreen(
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IosChip("Semua", filter == null, { vm.filter.value = null })
-                IosChip("Disematkan", filter == FILTER_PINNED, {
+                NtChip("Semua", filter == null, { vm.filter.value = null })
+                NtChip("Disematkan", filter == FILTER_PINNED, {
                     vm.filter.value = if (filter == FILTER_PINNED) null else FILTER_PINNED
                 })
                 filterOptions.forEach { f ->
-                    IosChip(f.substringAfter(": "), filter == f, {
+                    NtChip(f.substringAfter(": "), filter == f, {
                         vm.filter.value = if (filter == f) null else f
                     })
                 }
@@ -233,8 +234,8 @@ fun NotesScreen(
             ) {
                 Icon(Icons.Outlined.Delete, null, tint = c.secondaryLabel, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(12.dp))
-                Text("Tempat sampah", fontSize = 17.sp, color = c.label, modifier = Modifier.weight(1f))
-                Text(trash.size.toString(), fontSize = 17.sp, color = c.secondaryLabel)
+                Text("Tempat sampah", fontSize = Nt.size.body, color = c.label, modifier = Modifier.weight(1f))
+                Text(trash.size.toString(), fontSize = Nt.size.body, color = c.secondaryLabel)
             }
         }
     }
@@ -270,7 +271,7 @@ private fun NoteRow(
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var menu by remember { mutableStateOf(false) }
     // v1.9: pratinjau & progres checklist dihitung sekali per isi catatan.
     val preview = remember(note.title, note.content) { notePreview(note) }
@@ -311,7 +312,7 @@ private fun NoteRow(
                         }
                         Text(
                             note.title.ifBlank { "Tanpa judul" },
-                            fontSize = 17.sp,
+                            fontSize = Nt.size.body,
                             fontWeight = FontWeight.SemiBold,
                             color = c.label,
                             maxLines = 1,
@@ -321,13 +322,13 @@ private fun NoteRow(
                     Row(Modifier.padding(top = 2.dp)) {
                         Text(
                             Fmt.noteDate(note.updatedAt),
-                            fontSize = 15.sp,
+                            fontSize = Nt.size.callout,
                             color = c.label.copy(alpha = 0.85f)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             preview,
-                            fontSize = 15.sp,
+                            fontSize = Nt.size.callout,
                             color = c.secondaryLabel,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -341,7 +342,7 @@ private fun NoteRow(
                             NoteBadges(done, total, photoCount, ink)
                             if (place.isNotEmpty()) Text(
                                 place.joinToString("  ·  "),
-                                fontSize = 13.sp,
+                                fontSize = Nt.size.footnote,
                                 color = c.secondaryLabel,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -351,7 +352,7 @@ private fun NoteRow(
                 }
             }
         }
-        IosContextMenu(
+        NtContextMenu(
             expanded = menu,
             onDismiss = { menu = false },
             actions = listOf(
@@ -370,11 +371,11 @@ private fun NoteRow(
 /** Ikon kecil isi catatan: centang, foto, coretan, stiker. */
 @Composable
 private fun NoteBadges(done: Int, total: Int, photos: Int, ink: NoteInkInfo?) {
-    val c = Ios.colors
+    val c = Nt.colors
     @Composable
     fun badge(icon: ImageVector, text: String?, label: String, tint: Color = c.secondaryLabel) {
         Icon(icon, label, tint = tint, modifier = Modifier.size(14.dp))
-        if (text != null) Text(text, fontSize = 13.sp, color = c.secondaryLabel, modifier = Modifier.padding(start = 3.dp))
+        if (text != null) Text(text, fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = 3.dp))
         Spacer(Modifier.width(10.dp))
     }
     if (total > 0) badge(Icons.Filled.CheckCircleOutline, "$done/$total", "Checklist", if (done == total) c.green else c.secondaryLabel)
@@ -386,20 +387,20 @@ private fun NoteBadges(done: Int, total: Int, photos: Int, ink: NoteInkInfo?) {
 /** Kartu catatan terbaru (gulir horizontal) dengan pratinjau isi yang sudah jadi. */
 @Composable
 private fun RecentCard(note: Note, photos: Int, ink: NoteInkInfo?, onClick: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val preview = remember(note.content, c) { previewText(note.content, c.label, c.tertiaryLabel) }
     Column(
         Modifier
             .width(158.dp)
             .height(164.dp)
-            .clip(RoundedCornerShape(SectionRadius))
+            .clip(Nt.shape.large)
             .background(cellColor())
             .bounceClick(onClick = onClick)
             .padding(14.dp)
     ) {
         Text(
             note.title.ifBlank { "Tanpa judul" },
-            fontSize = 15.sp,
+            fontSize = Nt.size.callout,
             fontWeight = FontWeight.SemiBold,
             color = c.label,
             maxLines = 1,
@@ -408,7 +409,7 @@ private fun RecentCard(note: Note, photos: Int, ink: NoteInkInfo?, onClick: () -
         Box(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) {
             if (preview.isNotEmpty()) Text(
                 preview,
-                fontSize = 12.sp,
+                fontSize = Nt.size.caption,
                 lineHeight = 17.sp,
                 color = c.secondaryLabel,
                 maxLines = 5,
@@ -417,7 +418,7 @@ private fun RecentCard(note: Note, photos: Int, ink: NoteInkInfo?, onClick: () -
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             NoteBadges(0, 0, photos, ink)
-            Text(Fmt.noteDate(note.updatedAt), fontSize = 12.sp, color = c.tertiaryLabel, maxLines = 1)
+            Text(Fmt.noteDate(note.updatedAt), fontSize = Nt.size.caption, color = c.tertiaryLabel, maxLines = 1)
         }
     }
 }

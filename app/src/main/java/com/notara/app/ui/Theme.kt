@@ -7,140 +7,105 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 import com.notara.app.data.ThemeMode
+import com.notara.app.ui.kit.LocalNotaraColors
+import com.notara.app.ui.kit.NotaraColors
+import com.notara.app.ui.kit.Nt
 
-/**
- * Tema Notara v1.4 bergaya iOS: latar abu "grouped", sel putih (terang) atau
- * hitam pekat + sel abu gelap (gelap), garis pemisah tipis, satu warna aksen
- * yang bisa dipilih, dan skala huruf mirip iOS (judul besar 34, isi 17).
- *
- * Semua warna dibuat sendiri; tidak ada aset/ikon Apple yang dipakai.
- * Sengaja tanpa blur RenderEffect (pelajaran v1.1: berat di GPU tertentu);
- * bar "transparan" memakai warna semi-transparan saja.
- * v1.7: pengecualian satu-satunya: menu bawah kaca (GlassTabBar) memakai blur
- * di Android 12+, hanya seluas bar, dan bisa dimatikan di Pengaturan.
- */
-@Immutable
-data class NotaraColors(
-    val dark: Boolean,
-    /** Latar layar daftar berkelompok. */
-    val groupedBackground: Color,
-    /** Latar sel/kartu di atas [groupedBackground]. */
-    val cell: Color,
-    /** Sel yang ditumpuk di atas sel (lembar, menu). */
-    val elevated: Color,
-    /** Latar polos (layar editor). */
-    val background: Color,
-    val separator: Color,
-    val label: Color,
-    val secondaryLabel: Color,
-    val tertiaryLabel: Color,
-    /** Isian abu (kolom cari, segmented control, tombol sekunder). */
-    val fill: Color,
-    val accent: Color,
-    val red: Color,
-    val orange: Color,
-    val yellow: Color,
-    val green: Color,
-    val teal: Color,
-    val blue: Color,
-    val indigo: Color,
-    val purple: Color,
-    val pink: Color,
-    val gray: Color,
-    /** Latar bar atas/bawah (v2.7: padat, tulisan di belakangnya tidak terlihat). */
-    val bar: Color
-)
-
-/** Pilihan warna aksen (nama ditampilkan di Pengaturan). */
+/** Pilihan warna aksen. Urutan 0-6 sama sejak v1.4 karena nomornya tersimpan di pengaturan. */
 data class AccentChoice(val name: String, val light: Color, val dark: Color)
 
 val AccentChoices = listOf(
-    AccentChoice("Biru", Color(0xFF2A6FD6), Color(0xFF3D86E8)),
-    AccentChoice("Indigo", Color(0xFF5457C4), Color(0xFF6C6FDB)),
-    AccentChoice("Ungu", Color(0xFF9549BE), Color(0xFFA866D0)),
-    AccentChoice("Merah muda", Color(0xFFD33F6B), Color(0xFFE0567F)),
-    AccentChoice("Oranye", Color(0xFFD97A1C), Color(0xFFE8943A)),
-    AccentChoice("Hijau", Color(0xFF2B9A52), Color(0xFF3FB267)),
-    AccentChoice("Toska", Color(0xFF1F9191), Color(0xFF35A9A6))
+    AccentChoice("Biru", Color(0xFF3A6491), Color(0xFF92B8DC)),
+    AccentChoice("Indigo", Color(0xFF555A94), Color(0xFFA9AEDF)),
+    AccentChoice("Ungu", Color(0xFF7A5673), Color(0xFFCBA2C4)),
+    AccentChoice("Merah muda", Color(0xFFA34C66), Color(0xFFE29BB0)),
+    AccentChoice("Oranye", Color(0xFF9E541F), Color(0xFFE3A06C)),
+    AccentChoice("Hijau", Color(0xFF47703A), Color(0xFFA3C68A)),
+    AccentChoice("Toska", Color(0xFF2E6E6C), Color(0xFF84C2BD)),
+    AccentChoice("Hutan", Color(0xFF2C5A41), Color(0xFF9CC2A0))
 )
 
-// v2.7: abu-abunya condong hijau daun dan warna fitur memakai pigmen tanaman Notara. Bar
-// atas sekarang padat: isi yang digulir di belakang judul tidak lagi tembus.
+/** Urutan tampil di Pengaturan: warna khas Notara di depan. */
+val AccentOrder = listOf(7, 5, 6, 0, 1, 2, 3, 4)
+
+private val Paper = Color(0xFFF3F2EA)
+private val Ink = Color(0xFF20261F)
+private val Night = Color(0xFF141713)
+
+// Semua pigmen lolos kontras 4,5:1 terhadap kertas dan terhadap tulisan di atasnya.
 private fun lightPalette(accent: Color) = NotaraColors(
     dark = false,
-    groupedBackground = Color(0xFFEEF3EE),
-    cell = Color(0xFFFFFFFF),
-    elevated = Color(0xFFFFFFFF),
-    background = Color(0xFFFAFCFA),
-    separator = Color(0xFFD2DAD3),
-    label = Color(0xFF16201A),
-    secondaryLabel = Color(0xFF5C6A61),
-    tertiaryLabel = Color(0xFF9BA79F),
-    fill = Color(0x1F5F7867),
+    groupedBackground = Paper,
+    cell = Color(0xFFFBFAF5),
+    elevated = Color(0xFFFDFCF8),
+    background = Color(0xFFFBFAF5),
+    separator = Color(0xFFDDDCCF),
+    label = Ink,
+    secondaryLabel = Color(0xFF565E52),
+    tertiaryLabel = Color(0xFF757C6E),
+    fill = Color(0xFFE8E7DB),
     accent = accent,
-    red = Color(0xFFD94335),
-    orange = Color(0xFFD97A1C),
-    yellow = Color(0xFFD9A514),
-    green = Color(0xFF2B9A52),
-    teal = Color(0xFF1F9191),
-    blue = Color(0xFF2A6FD6),
-    indigo = Color(0xFF5457C4),
-    purple = Color(0xFF9549BE),
-    pink = Color(0xFFD33F6B),
-    gray = Color(0xFF7F8A83),
-    bar = Color(0xFFF7FAF7)
+    accentWash = accent.copy(alpha = 0.13f).compositeOver(Paper),
+    onTint = Color(0xFFF8F6EE),
+    red = Color(0xFFA34B35),
+    orange = Color(0xFF9E541F),
+    yellow = Color(0xFF826610),
+    green = Color(0xFF2C5A41),
+    teal = Color(0xFF2E6E6C),
+    blue = Color(0xFF3A6491),
+    indigo = Color(0xFF555A94),
+    purple = Color(0xFF7A5673),
+    pink = Color(0xFFA34C66),
+    gray = Color(0xFF666E62),
+    bar = Paper,
+    stem = Color(0xFF7D9A79),
+    leaf = Color(0xFF5F8566),
+    leafYoung = Color(0xFF93AD8B)
 )
 
-// v1.7: gelap ala referensi: latar hitam kebiruan yang lembut (bukan hitam
-// pekat), kartu abu gelap membulat, garis pemisah lebih samar.
 private fun darkPalette(accent: Color) = NotaraColors(
     dark = true,
-    groupedBackground = Color(0xFF0B100D),
-    cell = Color(0xFF151C18),
-    elevated = Color(0xFF1F2823),
-    background = Color(0xFF0B100D),
-    separator = Color(0xFF29332D),
-    label = Color(0xFFF3F7F3),
-    secondaryLabel = Color(0xFF9FABA3),
-    tertiaryLabel = Color(0xFF66726A),
-    fill = Color(0x3D6F8577),
+    groupedBackground = Night,
+    cell = Color(0xFF1C201B),
+    elevated = Color(0xFF262B24),
+    background = Color(0xFF171A16),
+    separator = Color(0xFF30362D),
+    label = Color(0xFFECE9DF),
+    secondaryLabel = Color(0xFFABB2A5),
+    tertiaryLabel = Color(0xFF838B7D),
+    fill = Color(0xFF2A3028),
     accent = accent,
-    red = Color(0xFFEF5B4C),
-    orange = Color(0xFFE8943A),
-    yellow = Color(0xFFE9C046),
-    green = Color(0xFF3FB267),
-    teal = Color(0xFF35A9A6),
-    blue = Color(0xFF3D86E8),
-    indigo = Color(0xFF6C6FDB),
-    purple = Color(0xFFA866D0),
-    pink = Color(0xFFE0567F),
-    gray = Color(0xFF85918A),
-    bar = Color(0xFF101612)
+    accentWash = accent.copy(alpha = 0.18f).compositeOver(Night),
+    onTint = Night,
+    red = Color(0xFFE08E77),
+    orange = Color(0xFFE3A06C),
+    yellow = Color(0xFFDDBF5E),
+    green = Color(0xFF9CC2A0),
+    teal = Color(0xFF84C2BD),
+    blue = Color(0xFF92B8DC),
+    indigo = Color(0xFFA9AEDF),
+    purple = Color(0xFFCBA2C4),
+    pink = Color(0xFFE29BB0),
+    gray = Color(0xFF98A092),
+    bar = Night,
+    stem = Color(0xFF6E8E6E),
+    leaf = Color(0xFF7FA585),
+    leafYoung = Color(0xFFA9C4A0)
 )
-
-val LocalNotaraColors = staticCompositionLocalOf { darkPalette(AccentChoices[0].dark) }
-
-/** Akses singkat palet aktif: `Ios.colors.accent`. */
-object Ios {
-    val colors: NotaraColors
-        @Composable get() = LocalNotaraColors.current
-}
 
 /** Warna acara kalender (indeks disimpan di Event.colorIndex). */
 val EventColorNames = listOf("Merah", "Oranye", "Kuning", "Hijau", "Biru", "Ungu", "Cokelat")
 
 @Composable
 fun eventColor(index: Int): Color {
-    val c = Ios.colors
+    val c = Nt.colors
     return when (index.mod(EventColorNames.size)) {
         0 -> c.red
         1 -> c.orange
@@ -148,27 +113,28 @@ fun eventColor(index: Int): Color {
         3 -> c.green
         4 -> c.blue
         5 -> c.purple
-        else -> Color(0xFFA2845E)
+        else -> if (c.dark) Color(0xFFC4A98A) else Color(0xFF7D6243)
     }
 }
 
-// Skala huruf mirip iOS (Large Title 34, Title 28/22/20, Headline 17
-// semibold, Body 17, Subheadline 15, Footnote 13, Caption 12).
-private val Sans = FontFamily.SansSerif
-val IosTypography = Typography(
-    displaySmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 34.sp, lineHeight = 41.sp),
-    headlineLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp),
-    headlineMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp),
-    headlineSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 25.sp),
-    titleLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 25.sp),
-    titleMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp),
-    titleSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontFamily = Sans, fontSize = 17.sp, lineHeight = 23.sp),
-    bodyMedium = TextStyle(fontFamily = Sans, fontSize = 15.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontFamily = Sans, fontSize = 13.sp, lineHeight = 18.sp),
-    labelLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp),
-    labelSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 13.sp)
+// Tinggi baris ikut ukuran huruf (em), jadi teks kecil tidak lagi berjarak sebesar teks isi.
+private fun sans(size: androidx.compose.ui.unit.TextUnit, weight: FontWeight = FontWeight.Normal, line: Float = 1.4f) =
+    TextStyle(fontFamily = Nt.font.sans, fontWeight = weight, fontSize = size, lineHeight = line.em)
+
+val NtTypography = Typography(
+    displaySmall = Nt.text.page,
+    headlineLarge = Nt.text.page.copy(fontSize = Nt.size.display),
+    headlineMedium = Nt.text.own.copy(fontSize = Nt.size.title),
+    headlineSmall = Nt.text.own,
+    titleLarge = sans(Nt.size.heading, FontWeight.SemiBold, 1.3f),
+    titleMedium = sans(Nt.size.body, FontWeight.SemiBold, 1.35f),
+    titleSmall = sans(Nt.size.callout, FontWeight.SemiBold, 1.35f),
+    bodyLarge = sans(Nt.size.body),
+    bodyMedium = sans(Nt.size.callout),
+    bodySmall = sans(Nt.size.footnote),
+    labelLarge = sans(Nt.size.callout, FontWeight.SemiBold),
+    labelMedium = sans(Nt.size.footnote, FontWeight.Medium),
+    labelSmall = sans(Nt.size.tiny, FontWeight.Medium, 1.2f)
 )
 
 /** True bila tema gelap yang dipakai, sesuai pilihan pengguna. */
@@ -179,57 +145,36 @@ fun resolveDark(themeMode: ThemeMode): Boolean = when (themeMode) {
     ThemeMode.DARK -> true
 }
 
-/** True bila tema yang sedang aktif adalah tema gelap. */
 @Composable
-fun isDarkThemeActive(): Boolean = Ios.colors.dark
+fun isDarkThemeActive(): Boolean = Nt.colors.dark
 
-/**
- * Tema Notara. Mode mengikuti pilihan pengguna (sistem/terang/gelap);
- * bawaan aplikasi tetap gelap seperti v1.3.
- */
 @Composable
 fun NotaraTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
-    accentIndex: Int = 0,
+    accentIndex: Int = AccentOrder.first(),
     content: @Composable () -> Unit
 ) {
     val dark = resolveDark(themeMode)
-    val choice = AccentChoices[accentIndex.coerceIn(0, AccentChoices.lastIndex)]
-    val palette = remember(dark, choice) {
-        if (dark) darkPalette(choice.dark) else lightPalette(choice.light)
-    }
+    val choice = AccentChoices.getOrElse(accentIndex) { AccentChoices[AccentOrder.first()] }
+    val palette = remember(dark, choice) { if (dark) darkPalette(choice.dark) else lightPalette(choice.light) }
     val scheme = remember(palette) {
-        if (dark) {
-            darkColorScheme(
-                primary = palette.accent, onPrimary = Color.White,
-                secondary = palette.accent, onSecondary = Color.White,
-                tertiary = palette.orange,
-                background = palette.groupedBackground, onBackground = palette.label,
-                surface = palette.cell, onSurface = palette.label,
-                surfaceVariant = palette.elevated, onSurfaceVariant = palette.secondaryLabel,
-                surfaceContainer = palette.cell, surfaceContainerHigh = palette.elevated,
-                surfaceContainerLow = palette.cell, surfaceContainerHighest = palette.elevated,
-                surfaceContainerLowest = palette.groupedBackground,
-                outline = palette.separator, outlineVariant = palette.separator,
-                error = palette.red, onError = Color.White
-            )
-        } else {
-            lightColorScheme(
-                primary = palette.accent, onPrimary = Color.White,
-                secondary = palette.accent, onSecondary = Color.White,
-                tertiary = palette.orange,
-                background = palette.groupedBackground, onBackground = palette.label,
-                surface = palette.cell, onSurface = palette.label,
-                surfaceVariant = Color(0xFFE1E9E2), onSurfaceVariant = palette.secondaryLabel,
-                surfaceContainer = palette.cell, surfaceContainerHigh = palette.cell,
-                surfaceContainerLow = palette.cell, surfaceContainerHighest = Color(0xFFE1E9E2),
-                surfaceContainerLowest = palette.groupedBackground,
-                outline = palette.separator, outlineVariant = palette.separator,
-                error = palette.red, onError = Color.White
-            )
-        }
+        val base = if (dark) darkColorScheme() else lightColorScheme()
+        base.copy(
+            primary = palette.accent, onPrimary = palette.onTint,
+            primaryContainer = palette.accentWash, onPrimaryContainer = palette.label,
+            secondary = palette.accent, onSecondary = palette.onTint,
+            tertiary = palette.orange,
+            background = palette.groupedBackground, onBackground = palette.label,
+            surface = palette.cell, onSurface = palette.label,
+            surfaceVariant = palette.fill, onSurfaceVariant = palette.secondaryLabel,
+            surfaceContainer = palette.cell, surfaceContainerHigh = palette.elevated,
+            surfaceContainerLow = palette.cell, surfaceContainerHighest = palette.fill,
+            surfaceContainerLowest = palette.groupedBackground,
+            outline = palette.separator, outlineVariant = palette.separator,
+            error = palette.red, onError = palette.onTint
+        )
     }
     CompositionLocalProvider(LocalNotaraColors provides palette) {
-        MaterialTheme(colorScheme = scheme, typography = IosTypography, content = content)
+        MaterialTheme(colorScheme = scheme, typography = NtTypography, content = content)
     }
 }

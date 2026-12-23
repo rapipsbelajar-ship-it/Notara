@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,13 +38,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.notara.app.data.WalletSource
 import com.notara.app.finance.WalletApps
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.SectionFooter
-import com.notara.app.ui.ios.SectionHeader
-import com.notara.app.ui.ios.SectionRadius
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.SectionFooter
+import com.notara.app.ui.kit.SectionHeader
+import com.notara.app.ui.kit.SectionRadius
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.rememberHaptics
 
 /**
  * v1.7: deretan tombol untuk membuka aplikasi e-wallet yang terpasang.
@@ -55,7 +56,7 @@ fun WalletLaunchSection(
     onOpened: (wallet: String) -> Unit,
     onLog: (wallet: String) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val haptics = rememberHaptics()
     var installed by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
@@ -72,7 +73,7 @@ fun WalletLaunchSection(
             Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(SectionRadius))
+                .clip(Nt.shape.large)
                 .background(cellColor())
                 .padding(horizontal = 4.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
@@ -83,7 +84,7 @@ fun WalletLaunchSection(
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(Nt.shape.medium)
                         .bounceClick(
                             pressedScale = 0.9f,
                             onLongClick = { onLog(source.wallet) },
@@ -122,7 +123,7 @@ fun WalletLaunchSection(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         source.wallet,
-                        fontSize = 12.sp,
+                        fontSize = Nt.size.caption,
                         color = if (ready) c.label else c.tertiaryLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -134,7 +135,7 @@ fun WalletLaunchSection(
     }
 
     missing?.let { source ->
-        IosAlert(
+        NtAlert(
             title = "${source.wallet} belum terpasang",
             message = "Aplikasi ${source.wallet} tidak ditemukan di HP ini. Mau buka halamannya di Play Store?",
             confirmText = "Buka Play Store",
@@ -154,13 +155,13 @@ fun WalletLaunchSection(
  */
 @Composable
 fun WalletReturnCard(wallet: String, onLog: () -> Unit, onDismiss: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val color = walletIcon(wallet).second
     Row(
         Modifier
             .padding(start = 16.dp, end = 16.dp, top = 16.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(SectionRadius))
+            .clip(Nt.shape.large)
             .background(cellColor())
             .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -169,17 +170,17 @@ fun WalletReturnCard(wallet: String, onLog: () -> Unit, onDismiss: () -> Unit) {
             Modifier.size(36.dp).clip(CircleShape).background(color),
             contentAlignment = Alignment.Center
         ) {
-            Text(wallet.take(1), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(wallet.take(1), color = Color.White, fontWeight = FontWeight.Bold, fontSize = Nt.size.callout)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Habis buka $wallet?", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.label)
-            Text("Catat transaksinya biar saldo tetap rapi.", fontSize = 13.sp, color = c.secondaryLabel)
+            Text("Habis buka $wallet?", fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label)
+            Text("Catat transaksinya biar saldo tetap rapi.", fontSize = Nt.size.footnote, color = c.secondaryLabel)
         }
         Text(
             "Catat",
             color = Color.White,
-            fontSize = 15.sp,
+            fontSize = Nt.size.callout,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .clip(CircleShape)

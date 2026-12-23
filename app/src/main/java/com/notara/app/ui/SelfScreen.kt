@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -76,24 +77,24 @@ import com.notara.app.data.CalendarMath
 import com.notara.app.data.Habit
 import com.notara.app.data.HabitMath
 import com.notara.app.data.JournalEntry
-import com.notara.app.ui.ios.BarIconButton
-import com.notara.app.ui.ios.CheckCircle
-import com.notara.app.ui.ios.IosActionRow
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.IosFilledButton
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.IosSegmented
-import com.notara.app.ui.ios.IosSwitch
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.LargeTitleScreen
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SectionFooter
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.TimeWheels
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.BarIconButton
+import com.notara.app.ui.kit.CheckCircle
+import com.notara.app.ui.kit.NtActionRow
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtFilledButton
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.NtSwitch
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.LargeTitleScreen
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SectionFooter
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.TimeWheels
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.rememberHaptics
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
@@ -117,7 +118,7 @@ fun habitIcon(index: Int): ImageVector = HabitIcons[index.mod(HabitIcons.size)].
 
 @Composable
 fun habitColor(index: Int): Color {
-    val c = Ios.colors
+    val c = Nt.colors
     val palette = listOf(c.blue, c.orange, c.green, c.indigo, c.purple, c.teal, c.red, c.yellow, c.pink, c.teal, c.orange, c.accent)
     return palette[HabitIcons[index.mod(HabitIcons.size)].second % palette.size]
 }
@@ -146,11 +147,11 @@ fun SelfScreen(
         modifier = Modifier.imePadding(),
         subtitle = when (section) { 0 -> "Jurnal & mood"; 1 -> "Kebiasaan harian"; else -> "Hari bersih & pemblokir" },
         bottomPadding = bottomPadding,
-        leading = { if (onBack != null) com.notara.app.ui.ios.BackButton(onClick = onBack) },
+        leading = { if (onBack != null) com.notara.app.ui.kit.BackButton(onClick = onBack) },
         trailing = { BarIconButton(Icons.Filled.Settings, "Pengaturan") { onOpenSettings() } }
     ) {
         item(key = "segment") {
-            IosSegmented(
+            NtSegmented(
                 options = listOf("Jurnal", "Kebiasaan", "Jaga diri"),
                 selected = section,
                 onSelect = { vm.section.value = it },
@@ -173,7 +174,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.journalItems(vm: Self
 
 @Composable
 private fun JournalSection(vm: SelfViewModel, todayKey: Int) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     val entriesOrNull by vm.journal.collectAsStateWithLifecycle()
     val entries = entriesOrNull.orEmpty()
@@ -208,7 +209,7 @@ private fun JournalSection(vm: SelfViewModel, todayKey: Int) {
                 val start = HabitMath.startOfDayKey(dayKey)
                 Text(
                     if (dayKey == todayKey) "Hari ini" else Fmt.capitalized(Fmt.mediumDate(start)),
-                    fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label,
+                    fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f).bounceClick(pressedScale = 0.95f) { save(); dayKey = todayKey }
                 )
@@ -219,7 +220,7 @@ private fun JournalSection(vm: SelfViewModel, todayKey: Int) {
                     if (dayKey < todayKey) { save(); dayKey = HabitMath.addDays(dayKey, 1) }
                 }
             }
-            IosSection(header = "Bagaimana harimu?") {
+            NtSection(header = "Bagaimana harimu?") {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
@@ -229,7 +230,7 @@ private fun JournalSection(vm: SelfViewModel, todayKey: Int) {
                         val selected = mood == value
                         Column(
                             Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(Nt.shape.medium)
                                 .background(if (selected) c.accent.copy(alpha = 0.16f) else Color.Transparent)
                                 .bounceClick(pressedScale = 0.85f) {
                                     mood = if (selected) 0 else value
@@ -240,19 +241,19 @@ private fun JournalSection(vm: SelfViewModel, todayKey: Int) {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(face, fontSize = if (selected) 32.sp else 28.sp)
-                            Text(MoodLabels[i], fontSize = 11.sp, color = if (selected) c.accent else c.secondaryLabel)
+                            Text(MoodLabels[i], fontSize = Nt.size.tiny, color = if (selected) c.accent else c.secondaryLabel)
                         }
                     }
                 }
                 SectionDivider()
                 Box(Modifier.fillMaxWidth().heightIn(min = 150.dp).padding(16.dp)) {
                     if (text.isEmpty()) {
-                        Text("Tulis apa saja: yang terjadi, yang disyukuri, yang mau diperbaiki besok…", fontSize = 17.sp, color = c.tertiaryLabel)
+                        Text("Tulis apa saja: yang terjadi, yang disyukuri, yang mau diperbaiki besok…", fontSize = Nt.size.body, color = c.tertiaryLabel)
                     }
                     BasicTextField(
                         value = text,
                         onValueChange = { text = it.take(20_000); dirty = true },
-                        textStyle = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, color = c.label),
+                        textStyle = TextStyle(fontSize = Nt.size.body, lineHeight = 24.sp, color = c.label),
                         cursorBrush = SolidColor(c.accent),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth()
@@ -267,13 +268,13 @@ private fun JournalSection(vm: SelfViewModel, todayKey: Int) {
     val week = remember(entries, todayKey) { HabitMath.moodWeek(entries, todayKey) }
     val avg = HabitMath.averageMood(week.map { it.second })
     val streak = remember(entries, todayKey) { HabitMath.journalStreak(entries, todayKey) }
-    IosSection(header = "Mood 7 hari terakhir") {
+    NtSection(header = "Mood 7 hari terakhir") {
         // Grafik kosong tidak bercerita apa-apa; tampil setelah ada mood yang diisi.
         if (avg != null) {
             MoodChart(week, todayKey, onPick = { dayKey = it })
             SectionDivider()
         }
-        IosRow(
+        NtRow(
             title = avg?.let { "Rata-rata ${MoodFaces[(Math.round(it).toInt() - 1).coerceIn(0, 4)]} " + String.format(java.util.Locale("id", "ID"), "%.1f", it) } ?: "Belum ada mood minggu ini",
             subtitle = if (streak > 0) "Jurnal $streak hari beruntun" else "Isi mood tiap hari untuk melihat polanya",
             icon = Icons.Filled.SelfImprovement,
@@ -284,7 +285,7 @@ private fun JournalSection(vm: SelfViewModel, todayKey: Int) {
     // Entri sebelumnya.
     val past = remember(entries, todayKey) { entries.filter { it.dayKey != todayKey }.take(30) }
     if (past.isNotEmpty()) {
-        IosSection(header = "Sebelumnya") {
+        NtSection(header = "Sebelumnya") {
             past.forEachIndexed { i, e ->
                 if (i > 0) SectionDivider(56.dp)
                 JournalRow(e) { dayKey = e.dayKey }
@@ -295,16 +296,16 @@ private fun JournalSection(vm: SelfViewModel, todayKey: Int) {
 
 @Composable
 private fun JournalRow(e: JournalEntry, onClick: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(
         Modifier.fillMaxWidth().bounceClick(pressedScale = 0.98f) { onClick() }.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(if (e.mood in 1..5) MoodFaces[e.mood - 1] else "📝", fontSize = 26.sp, modifier = Modifier.width(40.dp))
+        Text(if (e.mood in 1..5) MoodFaces[e.mood - 1] else "📝", fontSize = Nt.size.display, modifier = Modifier.width(40.dp))
         Column(Modifier.weight(1f)) {
-            Text(Fmt.capitalized(Fmt.mediumDate(HabitMath.startOfDayKey(e.dayKey))), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+            Text(Fmt.capitalized(Fmt.mediumDate(HabitMath.startOfDayKey(e.dayKey))), fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.label)
             if (e.text.isNotBlank()) {
-                Text(e.text.trim().replace('\n', ' '), fontSize = 14.sp, color = c.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(e.text.trim().replace('\n', ' '), fontSize = Nt.size.small, color = c.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -312,7 +313,7 @@ private fun JournalRow(e: JournalEntry, onClick: () -> Unit) {
 
 @Composable
 private fun MoodChart(week: List<Pair<Int, Int>>, todayKey: Int, onPick: (Int) -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(
         Modifier.fillMaxWidth().height(170.dp).padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -324,7 +325,7 @@ private fun MoodChart(week: List<Pair<Int, Int>>, todayKey: Int, onPick: (Int) -
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Bottom
             ) {
-                Text(if (mood in 1..5) MoodFaces[mood - 1] else "·", fontSize = 16.sp, color = c.tertiaryLabel)
+                Text(if (mood in 1..5) MoodFaces[mood - 1] else "·", fontSize = Nt.size.body, color = c.tertiaryLabel)
                 Spacer(Modifier.height(4.dp))
                 val fraction = if (mood in 1..5) mood / 5f else 0.04f
                 val color = when (mood) {
@@ -334,13 +335,13 @@ private fun MoodChart(week: List<Pair<Int, Int>>, todayKey: Int, onPick: (Int) -
                     Modifier
                         .width(22.dp)
                         .height((96f * fraction.coerceIn(0.04f, 1f)).dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(Nt.shape.small)
                         .background(color)
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     Fmt.weekdayShort(HabitMath.startOfDayKey(day)).take(3),
-                    fontSize = 11.sp,
+                    fontSize = Nt.size.tiny,
                     color = if (day == todayKey) c.accent else c.secondaryLabel,
                     fontWeight = if (day == todayKey) FontWeight.SemiBold else FontWeight.Normal
                 )
@@ -357,7 +358,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.habitItems(vm: SelfVi
 
 @Composable
 private fun HabitsSection(vm: SelfViewModel, todayKey: Int) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     val habitsOrNull by vm.habits.collectAsStateWithLifecycle()
     val habits = habitsOrNull.orEmpty()
@@ -371,8 +372,8 @@ private fun HabitsSection(vm: SelfViewModel, todayKey: Int) {
 
     Column {
         if (habitsOrNull != null && active.isEmpty()) {
-            IosSection {
-                IosRow(
+            NtSection {
+                NtRow(
                     title = "Belum ada kebiasaan",
                     subtitle = "Contoh: minum air 8 gelas, olahraga 15 menit, baca 10 halaman",
                     icon = Icons.Filled.WaterDrop,
@@ -392,15 +393,15 @@ private fun HabitsSection(vm: SelfViewModel, todayKey: Int) {
             )
         }
         Spacer(Modifier.height(16.dp))
-        IosFilledButton(
+        NtFilledButton(
             "Tambah kebiasaan",
             modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
         ) { creating = true }
         if (archived.isNotEmpty()) {
-            IosSection(header = "Diarsipkan") {
+            NtSection(header = "Diarsipkan") {
                 archived.forEachIndexed { i, h ->
                     if (i > 0) SectionDivider(56.dp)
-                    IosRow(
+                    NtRow(
                         title = h.name,
                         subtitle = "Rekor ${HabitMath.bestStreak(days[h.id].orEmpty())} hari",
                         icon = habitIcon(h.iconIndex),
@@ -432,7 +433,7 @@ private fun HabitCard(
     onToggle: (Int, Boolean) -> Unit,
     onEdit: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val color = habitColor(habit.iconIndex)
     val doneToday = todayKey in days
     val streak = HabitMath.streak(days, todayKey)
@@ -441,7 +442,7 @@ private fun HabitCard(
         Modifier
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(Nt.shape.large)
             .background(cellColor())
             .padding(14.dp)
     ) {
@@ -452,11 +453,11 @@ private fun HabitCard(
             ) { Icon(habitIcon(habit.iconIndex), null, tint = color, modifier = Modifier.size(22.dp)) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f).bounceClick(pressedScale = 0.98f) { onEdit() }) {
-                Text(habit.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(habit.name, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val reminder = if (habit.hasReminder) " · 🔔 " + "%02d.%02d".format(habit.remindMinutes / 60, habit.remindMinutes % 60) else ""
                 Text(
                     (if (streak > 0) "🔥 $streak hari" else "Mulai hari ini") + " · rekor $best" + reminder,
-                    fontSize = 13.sp, color = c.secondaryLabel
+                    fontSize = Nt.size.footnote, color = c.secondaryLabel
                 )
             }
             CheckCircle(doneToday, onToggle = { onToggle(todayKey, !doneToday) }, color = color, size = 30.dp)
@@ -468,7 +469,7 @@ private fun HabitCard(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         Fmt.weekdayShort(HabitMath.startOfDayKey(day)).take(3),
-                        fontSize = 11.sp,
+                        fontSize = Nt.size.tiny,
                         color = if (day == todayKey) c.accent else c.secondaryLabel
                     )
                     Spacer(Modifier.height(4.dp))
@@ -482,8 +483,8 @@ private fun HabitCard(
                     ) {
                         Text(
                             (day % 100).toString(),
-                            fontSize = 12.sp,
-                            color = if (done) Color.White else c.secondaryLabel,
+                            fontSize = Nt.size.caption,
+                            color = if (done) Nt.colors.onTint else c.secondaryLabel,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -501,7 +502,7 @@ private fun HabitEditorSheet(
     onSave: (Habit) -> Unit,
     onDelete: (Habit) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
     var icon by rememberSaveable { mutableIntStateOf(initial?.iconIndex ?: 0) }
     var remind by rememberSaveable { mutableStateOf(initial?.hasReminder ?: false) }
@@ -534,10 +535,10 @@ private fun HabitEditorSheet(
                         )
                     }
                 )
-                IosSection {
+                NtSection {
                     CellTextField(name, { name = it.take(80) }, "Nama kebiasaan", big = true)
                 }
-                IosSection(header = "Ikon") {
+                NtSection(header = "Ikon") {
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -553,17 +554,17 @@ private fun HabitEditorSheet(
                                     .bounceClick(pressedScale = 0.85f) { icon = i },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(habitIcon(i), null, tint = if (selected) Color.White else color, modifier = Modifier.size(22.dp))
+                                Icon(habitIcon(i), null, tint = if (selected) Nt.colors.onTint else color, modifier = Modifier.size(22.dp))
                             }
                         }
                     }
                 }
-                IosSection(footer = if (remind) "Berbunyi setiap hari, kecuali sudah dicentang." else null) {
-                    IosRow(
+                NtSection(footer = if (remind) "Berbunyi setiap hari, kecuali sudah dicentang." else null) {
+                    NtRow(
                         title = "Pengingat harian",
                         icon = Icons.Filled.Notifications,
                         iconColor = c.red,
-                        trailing = { IosSwitch(remind, { remind = it }) }
+                        trailing = { NtSwitch(remind, { remind = it }) }
                     )
                     if (remind) {
                         SectionDivider()
@@ -579,24 +580,24 @@ private fun HabitEditorSheet(
                     }
                 }
                 if (initial != null) {
-                    IosSection {
-                        IosRow(
+                    NtSection {
+                        NtRow(
                             title = "Arsipkan",
                             subtitle = "Disembunyikan dari beranda, riwayat tetap ada",
                             icon = Icons.Filled.Archive,
                             iconColor = c.gray,
-                            trailing = { IosSwitch(archived, { archived = it }) }
+                            trailing = { NtSwitch(archived, { archived = it }) }
                         )
                     }
-                    IosSection {
-                        IosActionRow("Hapus Kebiasaan", color = c.red, centered = true) { confirmDelete = true }
+                    NtSection {
+                        NtActionRow("Hapus Kebiasaan", color = c.red, centered = true) { confirmDelete = true }
                     }
                 }
             }
         }
     }
     if (confirmDelete && initial != null) {
-        IosAlert(
+        NtAlert(
             title = "Hapus kebiasaan ini?",
             message = "Riwayat centangnya ikut terhapus.",
             confirmText = "Hapus",

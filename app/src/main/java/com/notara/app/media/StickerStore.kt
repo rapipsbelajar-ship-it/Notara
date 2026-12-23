@@ -31,7 +31,7 @@ object StickerStore {
     val MIME_TYPES = arrayOf("image/webp.wasticker", "image/webp", "image/png")
 
     private fun dir(context: Context) = File(context.applicationContext.filesDir, DIR).apply { mkdirs() }
-    private fun file(context: Context, key: String) = File(dir(context), "$key.enc")
+    fun file(context: Context, key: String) = File(dir(context), "$key.enc")
 
     fun exists(context: Context, key: String): Boolean = file(context, key).exists()
 
@@ -62,18 +62,9 @@ object StickerStore {
         return Sticker(key = key, mimeType = mime, width = width, height = height, sizeBytes = bytes.size.toLong(), animated = moving)
     }
 
-    /** Dari backup: kuncinya harus cocok dengan isinya. */
-    fun restore(context: Context, key: String, bytes: ByteArray) {
-        require(keyOf(bytes) == key) { "Isi stiker tidak cocok" }
-        write(context, key, bytes)
-    }
-
     private fun write(context: Context, key: String, bytes: ByteArray) {
         val target = file(context, key)
-        if (target.exists()) return
-        val tmp = File(target.parentFile, "$key.tmp")
-        tmp.writeBytes(AttachmentStore.encrypt(context, bytes))
-        check(tmp.renameTo(target)) { "Gagal menyimpan stiker" }
+        if (!target.exists()) MediaFiles.write(context, target) { it.write(bytes) }
     }
 
     fun read(context: Context, key: String): ByteArray = AttachmentStore.decrypt(context, file(context, key).readBytes())
@@ -87,8 +78,10 @@ object StickerStore {
         dir(context).listFiles()?.forEach { if (it.name.removeSuffix(".enc") !in keys) runCatching { it.delete() } }
     }
 
-    fun keyOf(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).take(16).joinToString("") { "%02x".format(it) }
+    fun keyOf(bytes: ByteArray): String = keyOfDigest(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+    /** Kunci stiker = 16 byte pertama SHA-256 isinya. */
+    fun keyOfDigest(sha256: ByteArray): String = sha256.take(16).joinToString("") { "%02x".format(it) }
 
     /** WebP bergerak: penanda animasi di kepala VP8X. */
     fun isAnimatedWebp(b: ByteArray): Boolean =

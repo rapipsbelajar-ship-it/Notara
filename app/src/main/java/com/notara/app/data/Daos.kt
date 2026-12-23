@@ -36,6 +36,16 @@ interface NoteDao {
     @Query("SELECT * FROM notes")
     suspend fun getAll(): List<Note>
 
+    // v2.9: untuk backup, isi catatan dibaca satu per satu supaya tidak menumpuk di memori.
+    @Query("SELECT id FROM notes WHERE (deletedAt > 0) = :trashed ORDER BY id")
+    fun idsBlocking(trashed: Boolean): List<Long>
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    fun getBlocking(id: Long): Note?
+
+    @Query("SELECT COALESCE(SUM(LENGTH(title) + LENGTH(content)), 0) FROM notes")
+    suspend fun textSize(): Long
+
     /** v2.8: isi Tempat sampah, yang terakhir dihapus di atas. */
     @Query("SELECT * FROM notes WHERE deletedAt > 0 ORDER BY deletedAt DESC")
     fun observeTrash(): Flow<List<Note>>

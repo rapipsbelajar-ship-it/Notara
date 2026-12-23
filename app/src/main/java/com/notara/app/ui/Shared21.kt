@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,15 +45,15 @@ import androidx.compose.ui.unit.sp
 import com.notara.app.MainActivity
 import com.notara.app.guard.GuardService
 import com.notara.app.sound.SoundStore
-import com.notara.app.ui.ios.CheckCircle
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSearchField
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SectionFooter
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.groupedCell
+import com.notara.app.ui.kit.CheckCircle
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSearchField
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SectionFooter
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.groupedCell
 import kotlinx.coroutines.delay
 
 /** v2.1: status izin Aksesibilitas Notara, dicek ulang tiap 1,5 detik selama tampil. */
@@ -71,9 +72,9 @@ fun rememberGuardServiceEnabled(): Boolean {
 /** v2.1: baris peringatan + tombol ke Pengaturan Aksesibilitas. */
 @Composable
 fun GuardServiceRow(purpose: String) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
-    IosRow(
+    NtRow(
         title = "Nyalakan izin Aksesibilitas",
         subtitle = purpose,
         icon = Icons.Filled.Apps,
@@ -95,7 +96,7 @@ fun AppPickerSheet(
     onDone: (Set<String>) -> Unit,
     footer: String? = null
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var selected by remember { mutableStateOf(initial) }
     var query by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { onLoad() }
@@ -110,10 +111,10 @@ fun AppPickerSheet(
         InSheet {
             Column(Modifier.fillMaxWidth()) {
                 SheetHeader(title = title, confirmText = "Selesai", onCancel = onDismiss, onConfirm = { onDone(selected) })
-                IosSearchField(query = query, onQueryChange = { query = it }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                NtSearchField(query = query, onQueryChange = { query = it }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 Text(
                     "${selected.size} dipilih" + (footer?.let { " · $it" } ?: ""),
-                    fontSize = 13.sp, color = c.secondaryLabel,
+                    fontSize = Nt.size.footnote, color = c.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 32.dp, vertical = 6.dp)
                 )
                 if (apps == null) {
@@ -131,12 +132,12 @@ fun AppPickerSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (a.icon != null) {
-                                    Image(a.icon.asImageBitmap(), null, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)))
+                                    Image(a.icon.asImageBitmap(), null, modifier = Modifier.size(36.dp).clip(Nt.shape.small))
                                 } else {
                                     Spacer(Modifier.size(36.dp))
                                 }
                                 Spacer(Modifier.width(14.dp))
-                                Text(a.label, fontSize = 17.sp, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(a.label, fontSize = Nt.size.body, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 CheckCircle(on, onToggle = {
                                     selected = if (on) selected - a.packageName else selected + a.packageName
                                 })
@@ -164,7 +165,7 @@ fun SoundPickerSheet(
     onDismiss: () -> Unit,
     onPick: (String?) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val activity = context as? MainActivity
     DisposableEffect(Unit) { onDispose { SoundStore.stop() } }
@@ -184,20 +185,20 @@ fun SoundPickerSheet(
         InSheet {
             Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
                 SheetHeader(title = title, onCancel = onDismiss, onConfirm = null, cancelText = "Tutup")
-                IosSection(footer = "Sekarang: ${SoundStore.label(context, current)}. File lagu disalin ke Notara (maks 15 MB) dan dipakai sebagai $kindLabel.") {
-                    IosRow("Bawaan HP", icon = Icons.Filled.NotificationsActive, iconColor = c.gray, trailing = {
-                        if (current == null) Text("✓", color = c.accent, fontSize = 17.sp)
+                NtSection(footer = "Sekarang: ${SoundStore.label(context, current)}. File lagu disalin ke Notara (maks 15 MB) dan dipakai sebagai $kindLabel.") {
+                    NtRow("Bawaan HP", icon = Icons.Filled.NotificationsActive, iconColor = c.gray, trailing = {
+                        if (current == null) Text("✓", color = c.accent, fontSize = Nt.size.body)
                     }) { onPick(null) }
                     SectionDivider(56.dp)
-                    IosRow("Nada dari HP…", subtitle = "Nada dering & notifikasi bawaan", icon = Icons.Filled.MusicNote, iconColor = c.pink, chevron = true) {
+                    NtRow("Nada dari HP…", subtitle = "Nada dering & notifikasi bawaan", icon = Icons.Filled.MusicNote, iconColor = c.pink, chevron = true) {
                         activity?.launchRingtonePicker(target, current)
                     }
                     SectionDivider(56.dp)
-                    IosRow("File lagu sendiri…", subtitle = "MP3, M4A, OGG, WAV", icon = Icons.Filled.LibraryMusic, iconColor = c.purple, chevron = true) {
+                    NtRow("File lagu sendiri…", subtitle = "MP3, M4A, OGG, WAV", icon = Icons.Filled.LibraryMusic, iconColor = c.purple, chevron = true) {
                         activity?.launchAudioFilePicker(target)
                     }
                     SectionDivider(56.dp)
-                    IosRow("Coba putar", icon = Icons.Filled.PlayArrow, iconColor = c.green) { SoundStore.play(context, current) }
+                    NtRow("Coba putar", icon = Icons.Filled.PlayArrow, iconColor = c.green) { SoundStore.play(context, current) }
                 }
                 SectionFooter("Di Android 8 ke atas, suara juga bisa diubah dari Pengaturan HP › Notifikasi Notara.")
             }

@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -80,33 +81,33 @@ import com.notara.app.data.CalendarMath
 import com.notara.app.data.Event
 import com.notara.app.data.Reminder
 import com.notara.app.data.RepeatType
-import com.notara.app.ui.ios.BarIconButton
-import com.notara.app.ui.ios.BarTextButton
-import com.notara.app.ui.ios.ColorDotChoice
-import com.notara.app.ui.ios.EmptyState
-import com.notara.app.ui.ios.Hairline
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosActionRow
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.IosContextMenu
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.IosSegmented
-import com.notara.app.ui.ios.IosSwitch
-import com.notara.app.ui.ios.LargeTitleScreen
-import com.notara.app.ui.ios.MenuAction
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SectionHeader
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.SwipeAction
-import com.notara.app.ui.ios.SwipeRow
-import com.notara.app.ui.ios.WeekdayInitials
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.groupedCell
-import com.notara.app.ui.ios.rememberHaptics
-import com.notara.app.ui.ios.rowClick
-import com.notara.app.ui.ios.withTime
+import com.notara.app.ui.kit.BarIconButton
+import com.notara.app.ui.kit.BarTextButton
+import com.notara.app.ui.kit.ColorDotChoice
+import com.notara.app.ui.kit.EmptyState
+import com.notara.app.ui.kit.Hairline
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtActionRow
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtContextMenu
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.NtSwitch
+import com.notara.app.ui.kit.LargeTitleScreen
+import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SectionHeader
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.SwipeAction
+import com.notara.app.ui.kit.SwipeRow
+import com.notara.app.ui.kit.WeekdayInitials
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.groupedCell
+import com.notara.app.ui.kit.rememberHaptics
+import com.notara.app.ui.kit.rowClick
+import com.notara.app.ui.kit.withTime
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -136,9 +137,9 @@ fun CalendarScreen(
     openRequest: Event? = null,
     onOpenHandled: () -> Unit = {},
     // v2.3: tab Jadwal (Pengingat · Kalender) memakai judul berupa pilihan.
-    titleTabs: com.notara.app.ui.ios.TitleTabs? = null
+    titleTabs: com.notara.app.ui.kit.TitleTabs? = null
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     val events by vm.events.collectAsStateWithLifecycle()
     val reminders by vm.reminders.collectAsStateWithLifecycle()
@@ -244,7 +245,7 @@ fun CalendarScreen(
         }
     ) {
         item(key = "mode") {
-            IosSegmented(
+            NtSegmented(
                 options = listOf("Bulan", "Minggu", "Daftar"),
                 selected = mode,
                 onSelect = { vm.mode.value = it },
@@ -268,7 +269,7 @@ fun CalendarScreen(
                         ) { m ->
                             Text(
                                 Fmt.capitalized(Fmt.monthYear(CalendarMath.startOfMonth(m / 12, m % 12))),
-                                fontSize = 22.sp,
+                                fontSize = Nt.size.title,
                                 fontWeight = FontWeight.Bold,
                                 color = c.red
                             )
@@ -324,7 +325,7 @@ fun CalendarScreen(
                         }
                         Text(
                             Fmt.capitalized(Fmt.fullDate(selectedDay)),
-                            fontSize = 15.sp,
+                            fontSize = Nt.size.callout,
                             fontWeight = FontWeight.SemiBold,
                             color = c.label,
                             textAlign = TextAlign.Center,
@@ -403,7 +404,7 @@ fun CalendarScreen(
     }
 
     pendingDelete?.let { e ->
-        IosAlert(
+        NtAlert(
             title = "Hapus acara?",
             message = if (e.repeatType != RepeatType.NONE)
                 "\"${e.title.ifBlank { "Acara" }}\" berulang. Semua kemunculannya dan peringatannya akan dihapus."
@@ -457,18 +458,18 @@ private fun timeRange(item: AgendaItem): String = when {
 
 @Composable
 private fun agendaColor(item: AgendaItem): Color =
-    if (item.colorIndex < 0) Ios.colors.gray else eventColor(item.colorIndex)
+    if (item.colorIndex < 0) Nt.colors.gray else eventColor(item.colorIndex)
 
 // ------------------------------------------------------------ Bulan
 
 @Composable
 private fun WeekdayHeader() {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         WeekdayInitials.forEachIndexed { i, label ->
             Text(
                 label,
-                fontSize = 12.sp,
+                fontSize = Nt.size.caption,
                 fontWeight = FontWeight.SemiBold,
                 color = if (i >= 5) c.secondaryLabel else c.label,
                 textAlign = TextAlign.Center,
@@ -530,7 +531,7 @@ private fun DayCell(
     onClick: () -> Unit,
     onDoubleClick: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val scale by animateFloatAsState(if (selected) 1f else 0.6f, label = "daySel")
     Column(
         modifier
@@ -551,10 +552,10 @@ private fun DayCell(
             }
             Text(
                 number.toString(),
-                fontSize = 18.sp,
+                fontSize = Nt.size.heading,
                 fontWeight = if (today || selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = when {
-                    selected -> if (today) Color.White else c.groupedBackground
+                    selected -> if (today) Nt.colors.onTint else c.groupedBackground
                     today -> c.red
                     !inMonth -> c.tertiaryLabel
                     else -> c.label
@@ -603,13 +604,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.agendaSection(
             Column(Modifier.animateItem().groupedCell(0, 1)) {
                 Text(
                     "Tidak ada acara",
-                    fontSize = 16.sp,
-                    color = Ios.colors.secondaryLabel,
+                    fontSize = Nt.size.body,
+                    color = Nt.colors.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
                 )
                 if (onAdd != null) {
                     SectionDivider()
-                    IosActionRow("Tambah Acara") { onAdd() }
+                    NtActionRow("Tambah Acara") { onAdd() }
                 }
             }
         }
@@ -634,7 +635,7 @@ private fun AgendaRow(
     onDuplicate: (() -> Unit)?,
     onDelete: (() -> Unit)?
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var menu by remember { mutableStateOf(false) }
     val color = agendaColor(item)
     val content: @Composable () -> Unit = {
@@ -656,12 +657,12 @@ private fun AgendaRow(
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(item.title, fontSize = 17.sp, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.title, fontSize = Nt.size.body, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val sub = listOfNotNull(
                     timeRange(item),
                     item.subtitle.takeIf { it.isNotBlank() && item.event != null }
                 ).joinToString(" · ")
-                Text(sub, fontSize = 14.sp, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub, fontSize = Nt.size.small, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val alert = item.event?.alertMinutes ?: 0
             if (item.reminder != null || alert >= 0) {
@@ -678,7 +679,7 @@ private fun AgendaRow(
             SwipeRow(
                 endActions = listOf(SwipeAction("Hapus", Icons.Filled.Delete, c.red, onDelete))
             ) { content() }
-            IosContextMenu(
+            NtContextMenu(
                 expanded = menu,
                 onDismiss = { menu = false },
                 actions = listOfNotNull(
@@ -703,7 +704,7 @@ private fun WeekStrip(
     selectedDay: Long,
     onSelect: (Long) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val days = remember(weekStart) { CalendarMath.weekDays(weekStart) }
     val busy = remember(events, reminders, weekStart) {
         CalendarViewModel.agenda(events, reminders, days.first(), CalendarMath.addDays(days.last(), 1))
@@ -717,12 +718,12 @@ private fun WeekStrip(
             Column(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(Nt.shape.small)
                     .bounceClick(pressedScale = 0.9f) { onSelect(day) }
                     .padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(WeekdayInitials[i], fontSize = 12.sp, color = c.secondaryLabel)
+                Text(WeekdayInitials[i], fontSize = Nt.size.caption, color = c.secondaryLabel)
                 Spacer(Modifier.height(4.dp))
                 Box(
                     Modifier
@@ -733,10 +734,10 @@ private fun WeekStrip(
                 ) {
                     Text(
                         Calendar.getInstance().apply { timeInMillis = day }.get(Calendar.DAY_OF_MONTH).toString(),
-                        fontSize = 18.sp,
+                        fontSize = Nt.size.heading,
                         fontWeight = if (selected || today) FontWeight.SemiBold else FontWeight.Normal,
                         color = when {
-                            selected -> if (today) Color.White else c.groupedBackground
+                            selected -> if (today) Nt.colors.onTint else c.groupedBackground
                             today -> c.red
                             else -> c.label
                         }
@@ -760,7 +761,7 @@ private fun AllDayChip(item: AgendaItem, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
+            .clip(Nt.shape.small)
             .background(color.copy(alpha = 0.2f))
             .bounceClick(pressedScale = 0.97f, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -768,7 +769,7 @@ private fun AllDayChip(item: AgendaItem, onClick: () -> Unit) {
     ) {
         Icon(Icons.Filled.WbSunny, null, tint = color, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(6.dp))
-        Text(item.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ios.colors.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(item.title, fontSize = Nt.size.small, fontWeight = FontWeight.SemiBold, color = Nt.colors.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -780,7 +781,7 @@ private fun DayTimeline(
     onCreateAt: (Long) -> Unit,
     onOpen: (AgendaItem) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val density = LocalDensity.current
     val hourPx = with(density) { HourHeight.toPx() }
     val labelWidth = 52.dp
@@ -829,7 +830,7 @@ private fun DayTimeline(
                 ) {
                     Text(
                         if (h == 0) "" else String.format("%02d.00", h),
-                        fontSize = 11.sp,
+                        fontSize = Nt.size.tiny,
                         color = c.secondaryLabel,
                         textAlign = TextAlign.End,
                         modifier = Modifier.width(labelWidth - 8.dp).offset(y = (-7).dp)
@@ -854,16 +855,16 @@ private fun DayTimeline(
                     .width(laneWidth - 2.dp)
                     .height(HourHeight * (minutes / 60f))
                     .padding(vertical = 1.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(Nt.shape.small)
                     .background(color.copy(alpha = 0.22f))
                     .bounceClick(pressedScale = 0.97f) { onOpen(item) }
             ) {
                 Row(Modifier.fillMaxSize()) {
                     Box(Modifier.width(3.dp).fillMaxHeight().background(color))
                     Column(Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
-                        Text(item.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(item.title, fontSize = Nt.size.footnote, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (minutes >= 45) {
-                            Text(timeRange(item), fontSize = 12.sp, color = c.secondaryLabel, maxLines = 1)
+                            Text(timeRange(item), fontSize = Nt.size.caption, color = c.secondaryLabel, maxLines = 1)
                         }
                     }
                 }
@@ -878,7 +879,7 @@ private fun DayTimeline(
             ) {
                 Text(
                     Fmt.time(nowTick),
-                    fontSize = 11.sp,
+                    fontSize = Nt.size.tiny,
                     fontWeight = FontWeight.Bold,
                     color = c.red,
                     textAlign = TextAlign.End,
@@ -920,7 +921,7 @@ private fun EventEditorSheet(
     onSave: (Event) -> Unit,
     onDelete: (Event) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val isNew = initial.id == 0L
     var title by rememberSaveable { mutableStateOf(initial.title) }
     var location by rememberSaveable { mutableStateOf(initial.location) }
@@ -978,7 +979,7 @@ private fun EventEditorSheet(
                         )
                     }
                 )
-                IosSection {
+                NtSection {
                     CellTextField(title, { title = it }, "Judul", big = true)
                     SectionDivider()
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
@@ -986,13 +987,13 @@ private fun EventEditorSheet(
                         CellTextField(location, { location = it }, "Lokasi", modifier = Modifier.weight(1f))
                     }
                 }
-                IosSection(footer = if (!endValid) "Waktu selesai harus setelah waktu mulai." else null) {
-                    IosRow(
+                NtSection(footer = if (!endValid) "Waktu selesai harus setelah waktu mulai." else null) {
+                    NtRow(
                         title = "Sepanjang hari",
                         icon = Icons.Filled.WbSunny,
                         iconColor = c.orange,
                         trailing = {
-                            IosSwitch(allDay, { on ->
+                            NtSwitch(allDay, { on ->
                                 allDay = on
                                 if (on) {
                                     startAt = CalendarMath.startOfDay(startAt)
@@ -1009,11 +1010,11 @@ private fun EventEditorSheet(
                     SectionDivider(56.dp)
                     DateTimeRows("Mulai", startAt, { changeStart(it) }, showTime = !allDay)
                     SectionDivider(56.dp)
-                    IosRow(
+                    NtRow(
                         title = "Waktu selesai",
                         icon = Icons.Filled.Schedule,
                         iconColor = c.indigo,
-                        trailing = { IosSwitch(hasEnd, { hasEnd = it }) }
+                        trailing = { NtSwitch(hasEnd, { hasEnd = it }) }
                     )
                     if (hasEnd) {
                         SectionDivider(56.dp)
@@ -1031,7 +1032,7 @@ private fun EventEditorSheet(
                         }
                     }
                 }
-                IosSection(
+                NtSection(
                     footer = buildString {
                         if (alert >= 0) append("Peringatan muncul sebagai notifikasi dan bisa ditunda, sama seperti pengingat.")
                         if (!isNew && repeat != RepeatType.NONE) {
@@ -1058,8 +1059,8 @@ private fun EventEditorSheet(
                         iconColor = c.red
                     )
                 }
-                IosSection {
-                    IosRow(title = "Warna", icon = Icons.Filled.Palette, iconColor = eventColor(color), value = EventColorNames[color.mod(EventColorNames.size)])
+                NtSection {
+                    NtRow(title = "Warna", icon = Icons.Filled.Palette, iconColor = eventColor(color), value = EventColorNames[color.mod(EventColorNames.size)])
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -1069,12 +1070,12 @@ private fun EventEditorSheet(
                         }
                     }
                 }
-                IosSection {
+                NtSection {
                     CellTextField(notes, { notes = it }, "Catatan", singleLine = false, minHeight = 90)
                 }
                 if (!isNew) {
-                    IosSection {
-                        IosActionRow("Hapus Acara", color = c.red, centered = true) { onDelete(initial) }
+                    NtSection {
+                        NtActionRow("Hapus Acara", color = c.red, centered = true) { onDelete(initial) }
                     }
                 }
             }

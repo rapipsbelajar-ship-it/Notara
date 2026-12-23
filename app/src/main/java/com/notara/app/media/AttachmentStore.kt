@@ -171,23 +171,13 @@ object AttachmentStore {
         throw IllegalArgumentException(err?.message ?: "Foto tidak bisa dibaca")
     }
 
-    /** Simpan isi JPEG yang sudah jadi (dipakai saat import backup). */
-    fun saveJpeg(context: Context, jpeg: ByteArray, width: Int = 0, height: Int = 0): Saved {
-        var w = width
-        var h = height
-        if (w <= 0 || h <= 0) {
-            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, o)
-            w = o.outWidth.coerceAtLeast(0)
-            h = o.outHeight.coerceAtLeast(0)
-        }
-        val name = UUID.randomUUID().toString() + ".enc"
-        val target = file(context, name)
-        val tmp = File(target.parentFile, "$name.tmp")
-        tmp.writeBytes(encrypt(context, jpeg))
-        check(tmp.renameTo(target)) { "Gagal menyimpan foto" }
-        return Saved(name, w, h, jpeg.size.toLong())
+    private fun saveJpeg(context: Context, jpeg: ByteArray, width: Int, height: Int): Saved {
+        val name = newName()
+        MediaFiles.write(context, file(context, name)) { it.write(jpeg) }
+        return Saved(name, width, height, jpeg.size.toLong())
     }
+
+    fun newName(): String = UUID.randomUUID().toString() + ".enc"
 
     /** Isi JPEG asli (terdekripsi) sebuah lampiran. Berat: thread latar. */
     fun readJpeg(context: Context, fileName: String): ByteArray = decrypt(context, file(context, fileName).readBytes())

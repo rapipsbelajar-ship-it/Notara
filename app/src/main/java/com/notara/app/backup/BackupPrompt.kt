@@ -6,7 +6,7 @@ package com.notara.app.backup
  * banyak yang tidak sadar datanya belum pernah dicadangkan.
  */
 object BackupPrompt {
-    enum class Kind { SETUP, FAILED }
+    enum class Kind { SETUP, FAILED, PARTIAL }
 
     private const val DAY = 24L * 60 * 60 * 1000
     const val SNOOZE_LATER = 3 * DAY
@@ -20,6 +20,7 @@ object BackupPrompt {
         val configured = state.treeUri != null && state.hasPassword
         return when {
             configured && state.lastAt > 0L && !state.lastOk -> Kind.FAILED
+            configured && state.lastMissing != null && !state.missingSeen -> Kind.PARTIAL
             configured && state.frequency != AutoBackup.Frequency.OFF -> null
             configured && state.lastAt > 0L && now - state.lastAt < MANUAL_FRESH -> null
             else -> Kind.SETUP

@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -47,13 +48,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.backup.AutoBackup
 import com.notara.app.backup.BackupPrompt
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosActionRow
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SheetHeader
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtActionRow
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SheetHeader
 
 /*
  * v1.6: tampilan backup otomatis terenkripsi (Pengaturan › Backup otomatis)
@@ -64,7 +65,7 @@ private const val MIN_PASSWORD = 6
 
 @Composable
 fun AutoBackupSection(vm: AppViewModel, onPickFolder: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val state by vm.backupState.collectAsStateWithLifecycle()
     val busy by vm.backupBusy.collectAsStateWithLifecycle()
@@ -89,9 +90,9 @@ fun AutoBackupSection(vm: AppViewModel, onPickFolder: () -> Unit) {
         "(HP, kartu SD, atau penyimpanan lain yang muncul di pemilih folder). ${AutoBackup.KEEP_FILES} file terbaru disimpan. " +
         "Untuk memulihkan, pakai Import backup lalu masukkan kata sandinya."
 
-    IosSection(header = "Backup otomatis", footer = footer, info = info) {
+    NtSection(header = "Backup otomatis", footer = footer, info = info) {
         if (!ready || state.frequency == AutoBackup.Frequency.OFF) {
-            IosRow(
+            NtRow(
                 title = "Nyalakan backup otomatis",
                 subtitle = "Belum jalan. Dipandu langkah demi langkah",
                 icon = Icons.Filled.Backup,
@@ -101,7 +102,7 @@ fun AutoBackupSection(vm: AppViewModel, onPickFolder: () -> Unit) {
             )
             SectionDivider(56.dp)
         }
-        IosRow(
+        NtRow(
             title = "Folder",
             icon = Icons.Filled.Folder,
             iconColor = c.blue,
@@ -110,7 +111,7 @@ fun AutoBackupSection(vm: AppViewModel, onPickFolder: () -> Unit) {
             onClick = onPickFolder
         )
         SectionDivider(56.dp)
-        IosRow(
+        NtRow(
             title = "Kata sandi backup",
             icon = Icons.Filled.Key,
             iconColor = c.orange,
@@ -128,7 +129,7 @@ fun AutoBackupSection(vm: AppViewModel, onPickFolder: () -> Unit) {
             iconColor = c.purple
         )
         SectionDivider(56.dp)
-        IosRow(
+        NtRow(
             title = if (busy) "Membuat backup…" else "Backup sekarang",
             icon = Icons.Filled.Backup,
             iconColor = c.green,
@@ -140,7 +141,7 @@ fun AutoBackupSection(vm: AppViewModel, onPickFolder: () -> Unit) {
         )
         if (state.treeUri != null || state.hasPassword) {
             SectionDivider()
-            IosActionRow("Matikan & lupakan pengaturan backup", color = c.red) { confirmReset = true }
+            NtActionRow("Matikan & lupakan pengaturan backup", color = c.red) { confirmReset = true }
         }
     }
 
@@ -161,7 +162,7 @@ fun AutoBackupSection(vm: AppViewModel, onPickFolder: () -> Unit) {
     }
 
     if (confirmReset) {
-        IosAlert(
+        NtAlert(
             title = "Matikan backup otomatis?",
             message = "Jadwal, folder, dan kata sandi backup dilupakan. File backup yang sudah ada di folder tidak dihapus.",
             confirmText = "Matikan",
@@ -175,10 +176,10 @@ fun AutoBackupSection(vm: AppViewModel, onPickFolder: () -> Unit) {
 /** v2.6: ajakan di Hari ini selama data belum punya backup, atau saat backup terakhir gagal. */
 @Composable
 fun BackupPromptCard(kind: BackupPrompt.Kind, message: String?, onSetup: () -> Unit, onLater: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val failed = kind == BackupPrompt.Kind.FAILED
-    IosSection {
-        IosRow(
+    NtSection {
+        NtRow(
             title = if (failed) "Backup terakhir gagal" else "Datamu belum punya backup",
             subtitle = if (failed) message ?: "Cek folder dan kata sandinya"
             else "Kalau HP hilang atau rusak, isi Notara ikut hilang",
@@ -188,8 +189,8 @@ fun BackupPromptCard(kind: BackupPrompt.Kind, message: String?, onSetup: () -> U
         )
         SectionDivider()
         Row(Modifier.fillMaxWidth()) {
-            Box(Modifier.weight(1f)) { IosActionRow("Nanti", color = c.secondaryLabel, centered = true) { onLater() } }
-            Box(Modifier.weight(1f)) { IosActionRow(if (failed) "Perbaiki" else "Atur sekarang", color = c.accent, centered = true) { onSetup() } }
+            Box(Modifier.weight(1f)) { NtActionRow("Nanti", color = c.secondaryLabel, centered = true) { onLater() } }
+            Box(Modifier.weight(1f)) { NtActionRow(if (failed) "Perbaiki" else "Atur sekarang", color = c.accent, centered = true) { onSetup() } }
         }
     }
 }
@@ -201,7 +202,7 @@ fun BackupPromptCard(kind: BackupPrompt.Kind, message: String?, onSetup: () -> U
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupSetupSheet(vm: AppViewModel, onPickFolder: () -> Unit, onDismiss: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val busy by vm.backupBusy.collectAsStateWithLifecycle()
     ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -215,7 +216,7 @@ fun BackupSetupSheet(vm: AppViewModel, onPickFolder: () -> Unit, onDismiss: () -
 /** Isi panduan (terpisah dari lembarnya supaya bisa digambar di tes). */
 @Composable
 internal fun BackupSetupContent(vm: AppViewModel, onPickFolder: () -> Unit, onDismiss: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val state by vm.backupState.collectAsStateWithLifecycle()
     val busy by vm.backupBusy.collectAsStateWithLifecycle()
@@ -247,11 +248,11 @@ internal fun BackupSetupContent(vm: AppViewModel, onPickFolder: () -> Unit, onDi
                 }
             }
         )
-        IosSection(
+        NtSection(
             header = "1. Pilih folder",
             footer = "Folder di HP ini aman kalau Notara terhapus, tapi ikut hilang kalau HP-nya hilang. Lebih aman pilih kartu SD, atau sesekali salin file backup terbaru ke Google Drive atau laptop."
         ) {
-            IosRow(
+            NtRow(
                 title = if (hasFolder) state.folderName ?: "Folder terpilih" else "Pilih folder",
                 icon = Icons.Filled.Folder,
                 iconColor = if (hasFolder) c.green else c.blue,
@@ -261,13 +262,13 @@ internal fun BackupSetupContent(vm: AppViewModel, onPickFolder: () -> Unit, onDi
                 onClick = onPickFolder
             )
         }
-        IosSection(
+        NtSection(
             header = "2. Buat kata sandi",
             footer = if (state.hasPassword) "Mau ganti? Lewat Pengaturan, bagian Backup otomatis."
             else "Minimal $MIN_PASSWORD karakter. Simpan di tempat aman: tanpa kata sandi ini backup tidak bisa dibuka, dan kalau lupa tidak bisa dipulihkan."
         ) {
             if (state.hasPassword) {
-                IosRow(title = "Sudah diatur", icon = Icons.Filled.Key, iconColor = c.green)
+                NtRow(title = "Sudah diatur", icon = Icons.Filled.Key, iconColor = c.green)
             } else {
                 PasswordField(first, { first = it.take(64) }, "Kata sandi baru")
                 SectionDivider()
@@ -282,9 +283,9 @@ internal fun BackupSetupContent(vm: AppViewModel, onPickFolder: () -> Unit, onDi
             else -> null
         }
         if (hint != null) {
-            Text(hint, fontSize = 13.sp, color = c.red, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp))
+            Text(hint, fontSize = Nt.size.footnote, color = c.red, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp))
         }
-        IosSection(
+        NtSection(
             header = "3. Pilih jadwal",
             footer = "Setelah ini semuanya jalan sendiri. ${AutoBackup.KEEP_FILES} file terbaru disimpan."
         ) {
@@ -308,7 +309,7 @@ private fun BackupPasswordSheet(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var first by rememberSaveable { mutableStateOf("") }
     var second by rememberSaveable { mutableStateOf("") }
     val longEnough = first.length >= MIN_PASSWORD
@@ -335,7 +336,7 @@ private fun BackupPasswordSheet(
                     onCancel = onDismiss,
                     onConfirm = { onSave(first) }
                 )
-                IosSection(
+                NtSection(
                     footer = buildString {
                         append("Minimal $MIN_PASSWORD karakter. Kata sandi ini dibutuhkan untuk memulihkan backup di HP ini atau HP baru, dan tidak bisa dipulihkan kalau lupa. ")
                         if (hasPassword) append("Backup lama tetap memakai kata sandi lamanya.")
@@ -351,7 +352,7 @@ private fun BackupPasswordSheet(
                     else -> null
                 }
                 if (hint != null) {
-                    Text(hint, fontSize = 13.sp, color = c.red, modifier = Modifier.padding(start = 32.dp, top = 8.dp))
+                    Text(hint, fontSize = Nt.size.footnote, color = c.red, modifier = Modifier.padding(start = 32.dp, top = 8.dp))
                 }
             }
         }
@@ -360,14 +361,14 @@ private fun BackupPasswordSheet(
 
 @Composable
 private fun PasswordField(value: String, onChange: (String) -> Unit, placeholder: String) {
-    val c = Ios.colors
+    val c = Nt.colors
     Box(Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        if (value.isEmpty()) Text(placeholder, fontSize = 17.sp, color = c.tertiaryLabel)
+        if (value.isEmpty()) Text(placeholder, fontSize = Nt.size.body, color = c.tertiaryLabel)
         BasicTextField(
             value = value,
             onValueChange = onChange,
             singleLine = true,
-            textStyle = TextStyle(fontSize = 17.sp, color = c.label),
+            textStyle = TextStyle(fontSize = Nt.size.body, color = c.label),
             cursorBrush = SolidColor(c.accent),
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -382,7 +383,7 @@ private fun PasswordField(value: String, onChange: (String) -> Unit, placeholder
  */
 @Composable
 fun EncryptedImportDialog(vm: AppViewModel) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val busy by vm.importBusy.collectAsStateWithLifecycle()
     var password by remember { mutableStateOf("") }
@@ -406,24 +407,24 @@ fun EncryptedImportDialog(vm: AppViewModel) {
     AlertDialog(
         onDismissRequest = { if (!busy) vm.cancelEncryptedImport() },
         containerColor = c.elevated,
-        shape = RoundedCornerShape(16.dp),
+        shape = Nt.shape.large,
         title = { Text("Backup terenkripsi", color = c.label, fontWeight = FontWeight.SemiBold) },
         text = {
             Column {
                 Text(
                     "Masukkan kata sandi backup. Semua data saat ini akan diganti isi backup.",
-                    fontSize = 14.sp,
+                    fontSize = Nt.size.small,
                     color = c.label
                 )
                 Spacer(Modifier.height(12.dp))
-                Box(Modifier.clip(RoundedCornerShape(10.dp)).background(c.fill)) {
+                Box(Modifier.clip(Nt.shape.small).background(c.fill)) {
                     PasswordField(password, { password = it.take(64); wrong = false }, "Kata sandi")
                 }
                 if (wrong) {
-                    Text("Kata sandi salah.", fontSize = 13.sp, color = c.red, modifier = Modifier.padding(top = 6.dp))
+                    Text("Kata sandi salah.", fontSize = Nt.size.footnote, color = c.red, modifier = Modifier.padding(top = 6.dp))
                 }
                 if (busy) {
-                    Text("Membuka backup…", fontSize = 13.sp, color = c.secondaryLabel, modifier = Modifier.padding(top = 6.dp))
+                    Text("Membuka backup…", fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         },

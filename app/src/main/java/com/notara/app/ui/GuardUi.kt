@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -33,9 +34,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notara.app.guard.GuardPrefs
-import com.notara.app.ui.ios.PinDots
-import com.notara.app.ui.ios.PinKeypad
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.PinDots
+import com.notara.app.ui.kit.PinKeypad
+import com.notara.app.ui.kit.rememberHaptics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -47,7 +48,7 @@ const val CONTROL_PIN_LENGTH = 4
 /** v2.1: latihan napas 1 menit (tarik 4 dtk, tahan 4, buang 6). */
 @Composable
 fun BreathPanel(onFinished: () -> Unit, modifier: Modifier = Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     val scale = remember { Animatable(0.55f) }
     var phase by remember { mutableStateOf("Siap…") }
     var left by remember { mutableIntStateOf(60) }
@@ -117,9 +118,9 @@ fun BreathPanel(onFinished: () -> Unit, modifier: Modifier = Modifier) {
             },
             label = "breathPhase"
         ) { text ->
-            Text(text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+            Text(text, fontSize = Nt.size.title, fontWeight = FontWeight.SemiBold, color = c.label)
         }
-        Text(if (left > 0) "$left detik lagi" else "", fontSize = 15.sp, color = c.secondaryLabel)
+        Text(if (left > 0) "$left detik lagi" else "", fontSize = Nt.size.callout, color = c.secondaryLabel)
     }
 }
 
@@ -129,7 +130,7 @@ fun BreathPanel(onFinished: () -> Unit, modifier: Modifier = Modifier) {
  */
 @Composable
 fun ControlPinEntry(title: String, onResult: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
@@ -147,11 +148,11 @@ fun ControlPinEntry(title: String, onResult: (Boolean) -> Unit, modifier: Modifi
     }
     val locked = lockedUntil > now
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.label, textAlign = TextAlign.Center)
+        Text(title, fontSize = Nt.size.heading, fontWeight = FontWeight.SemiBold, color = c.label, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text(
             if (locked) "Terlalu sering salah. Coba lagi ${((lockedUntil - now) / 1000 + 1)} detik lagi." else "Masukkan PIN kontrol",
-            fontSize = 15.sp, color = if (locked) c.red else c.secondaryLabel, textAlign = TextAlign.Center
+            fontSize = Nt.size.callout, color = if (locked) c.red else c.secondaryLabel, textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(20.dp))
         PinDots(pin.length, CONTROL_PIN_LENGTH, shake)
@@ -188,16 +189,16 @@ fun ControlPinEntry(title: String, onResult: (Boolean) -> Unit, modifier: Modifi
 /** v2.1: buat/ganti PIN kontrol: ketik dua kali. [onDone] menerima PIN baru. */
 @Composable
 fun ControlPinCreate(onDone: (String) -> Unit, modifier: Modifier = Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     var first by remember { mutableStateOf<String?>(null) }
     var pin by remember { mutableStateOf("") }
     var shake by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("Pilih $CONTROL_PIN_LENGTH angka. Bisa juga minta orang tua atau teman yang mengetikkannya.") }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(if (first == null) "PIN kontrol baru" else "Ketik sekali lagi", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+        Text(if (first == null) "PIN kontrol baru" else "Ketik sekali lagi", fontSize = Nt.size.heading, fontWeight = FontWeight.SemiBold, color = c.label)
         Spacer(Modifier.height(6.dp))
-        Text(message, fontSize = 15.sp, color = c.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+        Text(message, fontSize = Nt.size.callout, color = c.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
         Spacer(Modifier.height(20.dp))
         PinDots(pin.length, CONTROL_PIN_LENGTH, shake)
         Spacer(Modifier.height(28.dp))

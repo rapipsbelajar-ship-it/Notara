@@ -1,5 +1,6 @@
 package com.notara.app.data
 
+import com.notara.app.backup.MediaKind
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -25,10 +26,15 @@ import org.json.JSONObject
  *   (lihat [Backup21]) dan soundUri di pengingat.
  * - 8 (Notara 2.4): + alarm di pengingat (hanya ditulis bila true; file lama = pengingat biasa).
  * - 9 (Notara 2.8): + trash (Tempat sampah), inks (coretan), stickers (lihat [Backup28]).
+ * - 10 (Notara 2.9): isi sama, tapi di file .ntbak media jadi file tersendiri (kunci "file"
+ *   menggantikan "data", lihat BackupArchive). Export JSON tetap format 9 supaya terbaca Notara 2.8.
  */
 object Backup {
 
+    /** Format export JSON (media base64 di dalam teks). */
     const val FORMAT_VERSION = 9
+    /** Format terbaru yang dikenal; angka lebih besar berarti file dari Notara yang lebih baru. */
+    const val NEWEST_VERSION = 10
 
     internal fun noteJson(n: Note): JSONObject = JSONObject()
         .put("id", n.id)
@@ -53,304 +59,259 @@ object Backup {
         updatedAt = o.optLong("updatedAt", now)
     )
 
-    /** Ubah semua data menjadi teks JSON. */
-    fun toJson(
-        notes: List<Note>,
-        reminders: List<Reminder>,
-        events: List<Event> = emptyList(),
-        finance: List<FinanceTx> = emptyList(),
-        budgets: List<Budget> = emptyList(),
-        recurring: List<RecurringTx> = emptyList(),
-        attachments: List<BackupAttachment> = emptyList(),
-        /** False = foto sengaja tidak diikutkan; bagian "attachments" tidak ditulis. */
-        includeAttachments: Boolean = true,
-        goals: List<SavingsGoal> = emptyList(),
-        deposits: List<SavingsDeposit> = emptyList(),
-        debts: List<Debt> = emptyList(),
-        payments: List<DebtPayment> = emptyList(),
-        extras: Backup20.Extras = Backup20.Extras(),
-        v28: Backup28.Data = Backup28.Data()
-    ): String {
-        val root = JSONObject()
-        root.put("app", "Notara")
-        root.put("version", FORMAT_VERSION)
-        root.put("exportedAt", System.currentTimeMillis())
+    /** Semua baris yang masuk backup. Isi catatan boleh dibaca malas supaya tidak menumpuk di memori. */
+    class Content(
+        val notes: Iterable<Note> = emptyList(),
+        val reminders: List<Reminder> = emptyList(),
+        val events: List<Event> = emptyList(),
+        val finance: List<FinanceTx> = emptyList(),
+        val budgets: List<Budget> = emptyList(),
+        val recurring: List<RecurringTx> = emptyList(),
+        val goals: List<SavingsGoal> = emptyList(),
+        val deposits: List<SavingsDeposit> = emptyList(),
+        val debts: List<Debt> = emptyList(),
+        val payments: List<DebtPayment> = emptyList(),
+        val extras: Backup20.Extras = Backup20.Extras(),
+        /** Null = Tempat sampah sengaja tidak disertakan (bagiannya tidak ditulis). */
+        val trash: Iterable<Note>? = emptyList(),
+        val inks: Iterable<Backup28.Ink> = emptyList(),
+        /** Null = bagian itu tidak ditulis, dan saat dipulihkan data sejenis di HP dipertahankan. */
+        val photos: List<NoteAttachment>? = null,
+        val voices: List<VoiceNote>? = null,
+        val stickers: List<Sticker>? = null
+    )
 
-        val notesArray = JSONArray()
-        notes.forEach { n ->
-            notesArray.put(noteJson(n))
+    /** Penulis JSON bagian demi bagian: satu baris data jadi teks lalu langsung ditulis. */
+    class Sections(private val out: java.io.Writer, version: Int) {
+        private var first = true
+
+        init {
+            out.write("{")
+            value("app", "Notara")
+            value("version", version)
+            value("exportedAt", System.currentTimeMillis())
         }
-        root.put("notes", notesArray)
 
-        val remindersArray = JSONArray()
-        reminders.forEach { r ->
-            remindersArray.put(
-                JSONObject()
-                    .put("id", r.id)
-                    .put("title", r.title)
-                    .put("description", r.description)
-                    .put("triggerAt", r.triggerAt)
-                    .put("repeat", r.repeat)
-                    .put("noteId", r.noteId ?: JSONObject.NULL)
-                    .put("enabled", r.enabled)
-                    .put("createdAt", r.createdAt)
-                    .apply { r.soundUri?.let { put("soundUri", it) } }
-                    .apply { if (r.alarm) put("alarm", true) }
-                    // v2.6: titik awal pengulangan (tanggal 29-31).
-                    .apply { if (r.anchorAt > 0L) put("anchorAt", r.anchorAt) }
-            )
+        private fun key(name: String) {
+            out.write(if (first) "\n" else ",\n")
+            first = false
+            out.write(JSONObject.quote(name))
+            out.write(":")
         }
-        root.put("reminders", remindersArray)
 
-        val eventsArray = JSONArray()
-        events.forEach { e ->
-            eventsArray.put(
-                JSONObject()
-                    .put("id", e.id)
-                    .put("title", e.title)
-                    .put("notes", e.notes)
-                    .put("location", e.location)
-                    .put("startAt", e.startAt)
-                    .put("endAt", e.endAt ?: JSONObject.NULL)
-                    .put("allDay", e.allDay)
-                    .put("repeat", e.repeat)
-                    .put("alertMinutes", e.alertMinutes)
-                    .put("colorIndex", e.colorIndex)
-                    .put("reminderId", e.reminderId ?: JSONObject.NULL)
-                    .put("createdAt", e.createdAt)
-                    .put("updatedAt", e.updatedAt)
-            )
+        fun value(name: String, v: Any) {
+            key(name)
+            out.write(if (v is String) JSONObject.quote(v) else v.toString())
         }
-        root.put("events", eventsArray)
 
-        val financeArray = JSONArray()
-        finance.forEach { t ->
-            financeArray.put(
-                JSONObject()
-                    .put("id", t.id)
-                    .put("type", t.type)
-                    .put("amount", t.amount)
-                    .put("category", t.category)
-                    .put("wallet", t.wallet)
-                    .put("toWallet", t.toWallet)
-                    .put("note", t.note)
-                    .put("occurredAt", t.occurredAt)
-                    .put("source", t.source)
-                    .put("pending", t.pending)
-                    .put("rawText", t.rawText)
-                    .put("dedupKey", t.dedupKey)
-                    .put("createdAt", t.createdAt)
-                    .put("updatedAt", t.updatedAt)
-            )
+        fun <T> array(name: String, items: Iterable<T>, map: (T) -> JSONObject) =
+            rows(name, items, map) {}
+
+        /** Baris yang [map]-nya null dilewati. [more] boleh menambah isi sebelum kurung penutup baris. */
+        fun <T> rows(name: String, items: Iterable<T>, map: (T) -> JSONObject?, more: () -> Unit) {
+            key(name)
+            out.write("[")
+            var any = false
+            items.forEach { item ->
+                val text = map(item)?.toString() ?: return@forEach
+                out.write(if (any) ",\n" else "\n")
+                any = true
+                out.write(text, 0, text.length - 1)
+                more()
+                out.write("}")
+            }
+            out.write("]")
         }
-        root.put("finance", financeArray)
 
-        val budgetsArray = JSONArray()
-        budgets.forEach { b ->
-            budgetsArray.put(
-                JSONObject()
-                    .put("id", b.id)
-                    .put("category", b.category)
-                    .put("monthlyLimit", b.monthlyLimit)
-                    .put("createdAt", b.createdAt)
-                    .put("updatedAt", b.updatedAt)
-            )
+        fun end() {
+            out.write("\n}")
+            out.flush()
         }
-        root.put("budgets", budgetsArray)
+    }
 
-        val recurringArray = JSONArray()
-        recurring.forEach { r ->
-            recurringArray.put(
-                JSONObject()
-                    .put("id", r.id)
-                    .put("name", r.name)
-                    .put("type", r.type)
-                    .put("amount", r.amount)
-                    .put("category", r.category)
-                    .put("wallet", r.wallet)
-                    .put("toWallet", r.toWallet)
-                    .put("repeat", r.repeat)
-                    .put("anchorAt", r.anchorAt)
-                    .put("nextDueAt", r.nextDueAt)
-                    .put("remindDaysBefore", r.remindDaysBefore)
-                    .put("remindedForDue", r.remindedForDue)
-                    .put("dueNotifiedFor", r.dueNotifiedFor)
-                    .put("autoLog", r.autoLog)
-                    .put("enabled", r.enabled)
-                    .put("lastLoggedAt", r.lastLoggedAt)
-                    .put("createdAt", r.createdAt)
-                    .put("updatedAt", r.updatedAt)
-            )
+    /** Semua bagian teks (tanpa media). */
+    fun writeRows(s: Sections, c: Content) {
+        s.array("notes", c.notes, ::noteJson)
+        s.array("reminders", c.reminders) { r ->
+            JSONObject()
+            .put("id", r.id)
+            .put("title", r.title)
+            .put("description", r.description)
+            .put("triggerAt", r.triggerAt)
+            .put("repeat", r.repeat)
+            .put("noteId", r.noteId ?: JSONObject.NULL)
+            .put("enabled", r.enabled)
+            .put("createdAt", r.createdAt)
+            .apply { r.soundUri?.let { put("soundUri", it) } }
+            .apply { if (r.alarm) put("alarm", true) }
+            // v2.6: titik awal pengulangan (tanggal 29-31).
+            .apply { if (r.anchorAt > 0L) put("anchorAt", r.anchorAt) }
         }
-        root.put("recurring", recurringArray)
-
+        s.array("events", c.events) { e ->
+            JSONObject()
+            .put("id", e.id)
+            .put("title", e.title)
+            .put("notes", e.notes)
+            .put("location", e.location)
+            .put("startAt", e.startAt)
+            .put("endAt", e.endAt ?: JSONObject.NULL)
+            .put("allDay", e.allDay)
+            .put("repeat", e.repeat)
+            .put("alertMinutes", e.alertMinutes)
+            .put("colorIndex", e.colorIndex)
+            .put("reminderId", e.reminderId ?: JSONObject.NULL)
+            .put("createdAt", e.createdAt)
+            .put("updatedAt", e.updatedAt)
+        }
+        s.array("finance", c.finance) { t ->
+            JSONObject()
+            .put("id", t.id)
+            .put("type", t.type)
+            .put("amount", t.amount)
+            .put("category", t.category)
+            .put("wallet", t.wallet)
+            .put("toWallet", t.toWallet)
+            .put("note", t.note)
+            .put("occurredAt", t.occurredAt)
+            .put("source", t.source)
+            .put("pending", t.pending)
+            .put("rawText", t.rawText)
+            .put("dedupKey", t.dedupKey)
+            .put("createdAt", t.createdAt)
+            .put("updatedAt", t.updatedAt)
+        }
+        s.array("budgets", c.budgets) { b ->
+            JSONObject()
+            .put("id", b.id)
+            .put("category", b.category)
+            .put("monthlyLimit", b.monthlyLimit)
+            .put("createdAt", b.createdAt)
+            .put("updatedAt", b.updatedAt)
+        }
+        s.array("recurring", c.recurring) { r ->
+            JSONObject()
+            .put("id", r.id)
+            .put("name", r.name)
+            .put("type", r.type)
+            .put("amount", r.amount)
+            .put("category", r.category)
+            .put("wallet", r.wallet)
+            .put("toWallet", r.toWallet)
+            .put("repeat", r.repeat)
+            .put("anchorAt", r.anchorAt)
+            .put("nextDueAt", r.nextDueAt)
+            .put("remindDaysBefore", r.remindDaysBefore)
+            .put("remindedForDue", r.remindedForDue)
+            .put("dueNotifiedFor", r.dueNotifiedFor)
+            .put("autoLog", r.autoLog)
+            .put("enabled", r.enabled)
+            .put("lastLoggedAt", r.lastLoggedAt)
+            .put("createdAt", r.createdAt)
+            .put("updatedAt", r.updatedAt)
+        }
         // v1.9: target tabungan & utang piutang.
-        root.put("savingsGoals", JSONArray().apply {
-            goals.forEach { g ->
-                put(
-                    JSONObject()
-                        .put("id", g.id)
-                        .put("name", g.name)
-                        .put("targetAmount", g.targetAmount)
-                        .put("deadline", g.deadline)
-                        .put("iconIndex", g.iconIndex)
-                        .put("remindRepeat", g.remindRepeat)
-                        .put("remindAt", g.remindAt)
-                        .put("remindAmount", g.remindAmount)
-                        .put("archived", g.archived)
-                        .put("createdAt", g.createdAt)
-                        .put("updatedAt", g.updatedAt)
-                )
-            }
-        })
-        root.put("savingsDeposits", JSONArray().apply {
-            deposits.forEach { d ->
-                put(
-                    JSONObject()
-                        .put("id", d.id)
-                        .put("goalId", d.goalId)
-                        .put("amount", d.amount)
-                        .put("note", d.note)
-                        .put("occurredAt", d.occurredAt)
-                        .put("createdAt", d.createdAt)
-                )
-            }
-        })
-        root.put("debts", JSONArray().apply {
-            debts.forEach { d ->
-                put(
-                    JSONObject()
-                        .put("id", d.id)
-                        .put("direction", d.direction)
-                        .put("person", d.person)
-                        .put("amount", d.amount)
-                        .put("note", d.note)
-                        .put("startedAt", d.startedAt)
-                        .put("dueAt", d.dueAt)
-                        .put("remindDaysBefore", d.remindDaysBefore)
-                        .put("settledAt", d.settledAt)
-                        .put("createdAt", d.createdAt)
-                        .put("updatedAt", d.updatedAt)
-                )
-            }
-        })
-        root.put("debtPayments", JSONArray().apply {
-            payments.forEach { p ->
-                put(
-                    JSONObject()
-                        .put("id", p.id)
-                        .put("debtId", p.debtId)
-                        .put("amount", p.amount)
-                        .put("note", p.note)
-                        .put("paidAt", p.paidAt)
-                        .put("createdAt", p.createdAt)
-                )
-            }
-        })
-
-        // v2.0
-        Backup20.put(root, extras)
-        Backup28.put(root, v28)
-
-        val attachmentsArray = JSONArray()
-        attachments.forEach { a ->
-            attachmentsArray.put(attachmentMeta(a.meta).put("data", a.dataBase64))
+        s.array("savingsGoals", c.goals) { g ->
+            JSONObject()
+            .put("id", g.id)
+            .put("name", g.name)
+            .put("targetAmount", g.targetAmount)
+            .put("deadline", g.deadline)
+            .put("iconIndex", g.iconIndex)
+            .put("remindRepeat", g.remindRepeat)
+            .put("remindAt", g.remindAt)
+            .put("remindAmount", g.remindAmount)
+            .put("archived", g.archived)
+            .put("createdAt", g.createdAt)
+            .put("updatedAt", g.updatedAt)
         }
-        if (includeAttachments) root.put("attachments", attachmentsArray)
-        // Backup berisi foto bisa besar: tanpa indentasi agar hemat memori.
-        return if (attachments.isEmpty()) root.toString(2) else root.toString()
+        s.array("savingsDeposits", c.deposits) { d ->
+            JSONObject()
+            .put("id", d.id)
+            .put("goalId", d.goalId)
+            .put("amount", d.amount)
+            .put("note", d.note)
+            .put("occurredAt", d.occurredAt)
+            .put("createdAt", d.createdAt)
+        }
+        s.array("debts", c.debts) { d ->
+            JSONObject()
+            .put("id", d.id)
+            .put("direction", d.direction)
+            .put("person", d.person)
+            .put("amount", d.amount)
+            .put("note", d.note)
+            .put("startedAt", d.startedAt)
+            .put("dueAt", d.dueAt)
+            .put("remindDaysBefore", d.remindDaysBefore)
+            .put("settledAt", d.settledAt)
+            .put("createdAt", d.createdAt)
+            .put("updatedAt", d.updatedAt)
+        }
+        s.array("debtPayments", c.payments) { p ->
+            JSONObject()
+            .put("id", p.id)
+            .put("debtId", p.debtId)
+            .put("amount", p.amount)
+            .put("note", p.note)
+            .put("paidAt", p.paidAt)
+            .put("createdAt", p.createdAt)
+        }
+        Backup20.write(s, c.extras)
+        Backup28.write(s, c.trash, c.inks)
     }
 
     /**
-     * v1.9: tulis backup langsung ke [out]. Foto ditulis satu per satu ([photoData]
-     * mengembalikan base64 satu foto, atau null bila foto itu tidak terbaca), jadi
-     * backup dengan banyak foto tidak lagi membuat HP kehabisan memori.
-     * [photos] null = bagian foto tidak ditulis (sama seperti includeAttachments=false).
+     * Export JSON lengkap ke [out]: media ditulis satu per satu sebagai base64. [open] membuka isi
+     * asli satu media (sudah dipastikan utuh), atau null bila tidak terbaca: baris itu dilewati.
      */
-    fun write(
-        out: java.io.Writer,
-        notes: List<Note>,
-        reminders: List<Reminder>,
-        events: List<Event>,
-        finance: List<FinanceTx>,
-        budgets: List<Budget>,
-        recurring: List<RecurringTx>,
-        goals: List<SavingsGoal>,
-        deposits: List<SavingsDeposit>,
-        debts: List<Debt>,
-        payments: List<DebtPayment>,
-        photos: List<NoteAttachment>?,
-        extras: Backup20.Extras = Backup20.Extras(),
-        voices: List<VoiceNote>? = null,
-        voiceData: (VoiceNote) -> String? = { null },
-        v28: Backup28.Data = Backup28.Data(),
-        /** Null = gambar stiker tidak ikut. */
-        stickers: List<Sticker>? = null,
-        stickerData: (Sticker) -> String? = { null },
-        photoData: (NoteAttachment) -> String?
-    ) {
-        val head = toJson(
-            notes, reminders, events, finance, budgets, recurring,
-            includeAttachments = false,
-            goals = goals, deposits = deposits, debts = debts, payments = payments,
-            extras = extras,
-            v28 = v28
-        ).trimEnd()
-        if (photos == null && voices == null && stickers == null) {
-            out.write(head)
-            return
-        }
-        check(head.endsWith("}"))
-        out.write(head, 0, head.length - 1)
-        if (photos != null) {
-            out.write(",\n\"attachments\":[")
-            var first = true
-            photos.forEach { a ->
-                val data = photoData(a) ?: return@forEach
-                val meta = attachmentMeta(a).toString()
-                if (!first) out.write(",")
-                first = false
-                // Isi foto (base64, tanpa karakter khusus) disisipkan langsung tanpa disalin ke JSONObject.
-                out.write(meta, 0, meta.length - 1)
+    fun writeJson(out: java.io.Writer, c: Content, open: (kind: MediaKind, id: String) -> java.io.InputStream?) {
+        val s = Sections(out, FORMAT_VERSION)
+        writeRows(s, c)
+        writeMedia(s, c) { kind, id, meta ->
+            val input = open(kind, id) ?: return@writeMedia null
+            meta to {
                 out.write(",\"data\":\"")
-                out.write(data)
-                out.write("\"}")
+                input.use { base64(it, out) }
+                out.write("\"")
             }
-            out.write("]")
         }
-        // v2.0: rekaman suara, satu per satu (seperti foto).
-        if (voices != null) {
-            out.write(",\n\"voiceNotes\":[")
-            var first = true
-            voices.forEach { v ->
-                val data = voiceData(v) ?: return@forEach
-                val meta = Backup20.voiceMeta(v).toString()
-                if (!first) out.write(",")
-                first = false
-                out.write(meta, 0, meta.length - 1)
-                out.write(",\"data\":\"")
-                out.write(data)
-                out.write("\"}")
+        s.end()
+    }
+
+    /** [each] mengembalikan data baris + penulis isinya, atau null untuk melewati media itu. */
+    fun writeMedia(s: Sections, c: Content, each: (MediaKind, String, JSONObject) -> Pair<JSONObject, () -> Unit>?) {
+        fun <T> section(kind: MediaKind, items: List<T>?, id: (T) -> String, meta: (T) -> JSONObject) {
+            if (items == null) return
+            var body: () -> Unit = {}
+            s.rows(kind.section, items, { each(kind, id(it), meta(it))?.also { r -> body = r.second }?.first }) { body() }
+        }
+        section(MediaKind.PHOTO, c.photos, { it.id.toString() }, ::attachmentMeta)
+        section(MediaKind.VOICE, c.voices, { it.id.toString() }, Backup20::voiceMeta)
+        section(MediaKind.STICKER, c.stickers, { it.key }, Backup28::stickerMeta)
+    }
+
+    private const val B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+    /** Base64 bertahap (java.util.Base64 baru ada di Android 8). */
+    private fun base64(input: java.io.InputStream, out: java.io.Writer) {
+        val raw = ByteArray(3 * 8 * 1024)
+        val text = CharArray(4 * 8 * 1024)
+        while (true) {
+            val n = StreamGcm.readFully(input, raw, raw.size)
+            if (n == 0) return
+            var t = 0
+            for (i in 0 until n step 3) {
+                val b0 = raw[i].toInt() and 0xFF
+                val b1 = if (i + 1 < n) raw[i + 1].toInt() and 0xFF else 0
+                val b2 = if (i + 2 < n) raw[i + 2].toInt() and 0xFF else 0
+                text[t++] = B64[b0 shr 2]
+                text[t++] = B64[(b0 and 3 shl 4) or (b1 shr 4)]
+                text[t++] = if (i + 1 < n) B64[(b1 and 15 shl 2) or (b2 shr 6)] else '='
+                text[t++] = if (i + 2 < n) B64[b2 and 63] else '='
             }
-            out.write("]")
+            out.write(text, 0, t)
+            if (n < raw.size) return
         }
-        // v2.8: gambar stiker, satu per satu.
-        if (stickers != null) {
-            out.write(",\n\"stickers\":[")
-            var first = true
-            stickers.forEach { s ->
-                val data = stickerData(s) ?: return@forEach
-                val meta = Backup28.stickerMeta(s).toString()
-                if (!first) out.write(",")
-                first = false
-                out.write(meta, 0, meta.length - 1)
-                out.write(",\"data\":\"")
-                out.write(data)
-                out.write("\"}")
-            }
-            out.write("]")
-        }
-        out.write("}")
     }
 
     private fun attachmentMeta(a: NoteAttachment): JSONObject = JSONObject()
@@ -361,8 +322,8 @@ object Backup {
         .put("height", a.height)
         .put("createdAt", a.createdAt)
 
-    /** Foto catatan di dalam backup: data baris + isi foto (JPEG) dalam base64. */
-    data class BackupAttachment(val meta: NoteAttachment, val dataBase64: String)
+    /** Foto catatan di dalam backup: data baris + nama isi fotonya di tempat singgah pemulihan. */
+    data class BackupAttachment(val meta: NoteAttachment, val data: String)
 
     /** Hasil parse backup. */
     data class Parsed(
@@ -393,13 +354,14 @@ object Backup {
         val v28: Backup28.Data = Backup28.Data()
     )
 
+    /** Untuk teks kecil yang sudah ada di memori. File backup dibaca lewat BackupReader. */
+    fun fromJson(text: String): Parsed = parse(JSONObject(text))
+
     /**
-     * Parse teks JSON backup. Melempar [org.json.JSONException] bila format salah.
-     * ID dipertahankan agar kaitan pengingat -> catatan dan acara -> pengingat
-     * tetap nyambung.
+     * Ubah isi backup jadi baris data. ID dipertahankan agar kaitan pengingat -> catatan dan
+     * acara -> pengingat tetap nyambung.
      */
-    fun fromJson(text: String): Parsed {
-        val root = JSONObject(text)
+    fun parse(root: JSONObject): Parsed {
         val now = System.currentTimeMillis()
         val notes = mutableListOf<Note>()
         val notesArray = root.optJSONArray("notes") ?: JSONArray()

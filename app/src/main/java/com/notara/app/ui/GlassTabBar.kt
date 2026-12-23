@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -73,7 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.rememberHaptics
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -126,7 +127,7 @@ fun GlassTabBar(
     onSelect: (Int) -> Unit,
     onLongPress: (Int) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val count = tabs.size
@@ -434,7 +435,7 @@ fun GlassTabBar(
 /** v2.2: tombol + bulat di tengah menu bawah (catat transaksi dari tab mana pun). */
 @Composable
 private fun CenterAddButton(modifier: Modifier, action: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Box(
         modifier
             .fillMaxHeight()

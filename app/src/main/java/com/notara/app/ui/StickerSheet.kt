@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,12 +47,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Sticker
 import com.notara.app.media.StickerFolder
-import com.notara.app.ui.ios.BarTextButton
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosFilledButton
-import com.notara.app.ui.ios.IosSegmented
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.kit.BarTextButton
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtFilledButton
+import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.bounceClick
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -67,7 +68,7 @@ fun StickerSheet(
     onStarFile: (Uri) -> Unit,
     onPickFolder: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = if (c.dark) c.cell else c.groupedBackground) {
         InSheet { StickerSheetContent(stickers, onDismiss, onPick, onPickFile, onStar, onStarFile, onPickFolder) }
@@ -87,7 +88,7 @@ fun StickerSheetContent(
     var tab by rememberSaveable { mutableIntStateOf(if (stickers.isEmpty()) 1 else 0) }
     Column(Modifier.fillMaxWidth().height(520.dp)) {
         SheetHeader(title = "Stiker", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
-        IosSegmented(listOf("Punyaku", "WhatsApp"), tab, { tab = it }, Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp))
+        NtSegmented(listOf("Punyaku", "WhatsApp"), tab, { tab = it }, Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp))
         if (tab == 0) OwnStickers(stickers, onPick, onStar) else WhatsAppStickers(onPickFile, onStarFile, onPickFolder)
     }
 }
@@ -142,7 +143,7 @@ private fun WhatsAppStickers(onPick: (Uri) -> Unit, onStar: (Uri) -> Unit, onPic
                         }) { FolderThumb(item.uri) }
                     }
                 }
-                BarTextButton("Ganti folder", Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp), color = Ios.colors.secondaryLabel, onClick = onPickFolder)
+                BarTextButton("Ganti folder", Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp), color = Nt.colors.secondaryLabel, onClick = onPickFolder)
             }
         }
     }
@@ -156,12 +157,12 @@ private fun FolderThumb(uri: Uri) {
     }
     val b = bitmap
     if (b != null) Image(b, "Stiker WhatsApp", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-    else Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Ios.colors.fill))
+    else Box(Modifier.fillMaxSize().clip(Nt.shape.medium).background(Nt.colors.fill))
 }
 
 @Composable
 private fun StickerCell(onClick: () -> Unit, starred: Boolean, onStar: () -> Unit, image: @Composable () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Box(Modifier.aspectRatio(1f).bounceClick(pressedScale = 0.9f, onLongClick = onStar, onClick = onClick)) {
         Box(Modifier.fillMaxSize().padding(10.dp)) { image() }
         Box(Modifier.align(Alignment.TopEnd).size(30.dp).bounceClick(pressedScale = 0.8f, onClick = onStar), contentAlignment = Alignment.Center) {
@@ -176,13 +177,13 @@ private fun StickerCell(onClick: () -> Unit, starred: Boolean, onStar: () -> Uni
 
 @Composable
 private fun SheetMessage(title: String, message: String, button: String? = null, onClick: () -> Unit = {}) {
-    val c = Ios.colors
+    val c = Nt.colors
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.label, textAlign = TextAlign.Center)
-        if (message.isNotEmpty()) Text(message, fontSize = 15.sp, lineHeight = 21.sp, color = c.secondaryLabel, textAlign = TextAlign.Center)
-        if (button != null) IosFilledButton(button, onClick = onClick, modifier = Modifier.padding(top = 8.dp))
+        Text(title, fontSize = Nt.size.heading, fontWeight = FontWeight.SemiBold, color = c.label, textAlign = TextAlign.Center)
+        if (message.isNotEmpty()) Text(message, fontSize = Nt.size.callout, lineHeight = 21.sp, color = c.secondaryLabel, textAlign = TextAlign.Center)
+        if (button != null) NtFilledButton(button, onClick = onClick, modifier = Modifier.padding(top = 8.dp))
     }
 }

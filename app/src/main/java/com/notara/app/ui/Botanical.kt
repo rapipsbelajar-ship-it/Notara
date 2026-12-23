@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -49,7 +50,7 @@ val LocalSectionPlant = compositionLocalOf { SectionPlant.SELF }
 
 /** Bukit landai di belakang judul besar, memudar ke latar layar di bawahnya. */
 fun Modifier.headerHills(): Modifier = composed {
-    val c = Ios.colors
+    val c = Nt.colors
     val far = c.green.copy(alpha = if (c.dark) 0.10f else 0.12f)
     val near = c.green.copy(alpha = if (c.dark) 0.14f else 0.17f)
     drawBehind {
@@ -95,7 +96,7 @@ internal fun DrawScope.sprigLeaf(at: Offset, length: Float, angle: Float, color:
  */
 @Composable
 fun GrowthStem(stage: Int, progress: Float, stages: Int, description: String, modifier: Modifier = Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     val pulse by rememberPulse(1600)
     val reach by animateFloatAsState(
         (stage + progress.coerceIn(0f, 1f)).coerceIn(0f, stages.toFloat()),

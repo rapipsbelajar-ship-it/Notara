@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,13 +51,13 @@ import com.notara.app.data.FinanceTx
 import com.notara.app.data.Money
 import com.notara.app.data.ReceiptParser
 import com.notara.app.data.TxType
-import com.notara.app.ui.ios.BarIconButton
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.BarIconButton
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.rememberHaptics
 
 /*
  * v1.8: scan struk dan laporan keuangan bulanan di tab Keuangan.
@@ -100,7 +101,7 @@ fun ReceiptSourceSheet(
     onPick: (ReceiptSource) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -110,11 +111,11 @@ fun ReceiptSourceSheet(
         InSheet {
             Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
                 SheetHeader(title = "Scan Struk", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
-                IosSection(
+                NtSection(
                     footer = "Teks struk dibaca di HP ini tanpa internet. Nominal, nama toko, dan tanggal terisi otomatis, " +
                         "lalu kamu periksa sebelum disimpan. Fotonya tidak disimpan."
                 ) {
-                    IosRow(
+                    NtRow(
                         title = "Ambil foto struk",
                         subtitle = "Letakkan struk di tempat terang dan foto tegak lurus",
                         icon = Icons.Filled.CameraAlt,
@@ -123,7 +124,7 @@ fun ReceiptSourceSheet(
                         onClick = { onPick(ReceiptSource.CAMERA) }
                     )
                     SectionDivider(59.dp)
-                    IosRow(
+                    NtRow(
                         title = "Pilih dari Galeri HP",
                         icon = Icons.Filled.PhotoLibrary,
                         iconColor = c.green,
@@ -131,7 +132,7 @@ fun ReceiptSourceSheet(
                         onClick = { onPick(ReceiptSource.GALLERY) }
                     )
                     SectionDivider(59.dp)
-                    IosRow(
+                    NtRow(
                         title = "Pemilih foto sistem",
                         icon = Icons.Filled.Collections,
                         iconColor = c.gray,
@@ -147,7 +148,7 @@ fun ReceiptSourceSheet(
 /** Lapisan "Membaca struk…" selama teks dikenali. Menelan sentuhan. */
 @Composable
 fun ReceiptReadingOverlay() {
-    val c = Ios.colors
+    val c = Nt.colors
     Box(
         Modifier
             .fillMaxSize()
@@ -157,14 +158,14 @@ fun ReceiptReadingOverlay() {
     ) {
         Column(
             Modifier
-                .clip(RoundedCornerShape(18.dp))
+                .clip(Nt.shape.large)
                 .background(c.elevated)
                 .padding(horizontal = 28.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             CircularProgressIndicator(color = c.accent, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
             Spacer(Modifier.height(14.dp))
-            Text("Membaca struk…", color = c.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("Membaca struk…", color = c.label, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -178,7 +179,7 @@ fun ReportSheet(
     onExport: (monthStart: Long, format: ReportFormat) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     var month by rememberSaveable { mutableLongStateOf(FinanceMath.monthStart(initialMonth)) }
     val report = remember(month, transactions, budgets) { FinanceReport.build(transactions, budgets, month) }
@@ -207,7 +208,7 @@ fun ReportSheet(
                     }
                     Text(
                         FinanceReport.monthLabel(month),
-                        fontSize = 17.sp,
+                        fontSize = Nt.size.body,
                         fontWeight = FontWeight.SemiBold,
                         color = c.label,
                         textAlign = TextAlign.Center,
@@ -218,7 +219,7 @@ fun ReportSheet(
                     }
                 }
 
-                IosSection {
+                NtSection {
                     ReportLine("Pemasukan", Money.format(report.income), c.green)
                     SectionDivider()
                     ReportLine("Pengeluaran", Money.format(report.expense), c.label)
@@ -230,17 +231,17 @@ fun ReportSheet(
                 if (report.pendingCount > 0) {
                     Text(
                         "${report.pendingCount} transaksi otomatis bulan ini belum dicek dan tidak ikut dihitung.",
-                        fontSize = 13.sp,
+                        fontSize = Nt.size.footnote,
                         color = c.orange,
                         modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
                     )
                 }
 
-                IosSection(
+                NtSection(
                     header = "Simpan sebagai",
                     footer = "Kamu memilih folder tujuan di penyimpanan HP. Isinya: ringkasan, per kategori, anggaran, dan daftar transaksi."
                 ) {
-                    IosRow(
+                    NtRow(
                         title = "PDF",
                         subtitle = "Siap dibaca atau dicetak",
                         icon = Icons.Filled.PictureAsPdf,
@@ -249,7 +250,7 @@ fun ReportSheet(
                         onClick = { onExport(month, ReportFormat.PDF) }
                     )
                     SectionDivider(59.dp)
-                    IosRow(
+                    NtRow(
                         title = "Excel (.xlsx)",
                         subtitle = "Dua lembar: Ringkasan dan Transaksi",
                         icon = Icons.Filled.GridOn,
@@ -265,24 +266,24 @@ fun ReportSheet(
 
 @Composable
 private fun ReportLine(label: String, value: String, color: Color) {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, fontSize = 17.sp, color = c.label)
+        Text(label, fontSize = Nt.size.body, color = c.label)
         Spacer(Modifier.width(12.dp))
-        Text(value, fontSize = 17.sp, color = color, fontWeight = FontWeight.Medium)
+        Text(value, fontSize = Nt.size.body, color = color, fontWeight = FontWeight.Medium)
     }
 }
 
 /** Kartu alat di tab Keuangan: scan struk dan laporan. */
 @Composable
 fun FinanceToolsCard(monthLabel: String, onScan: () -> Unit, onReport: () -> Unit) {
-    val c = Ios.colors
-    IosSection {
-        IosRow(
+    val c = Nt.colors
+    NtSection {
+        NtRow(
             title = "Scan struk",
             subtitle = "Foto struk, nominal dan toko terisi otomatis",
             icon = Icons.Filled.CameraAlt,
@@ -291,7 +292,7 @@ fun FinanceToolsCard(monthLabel: String, onScan: () -> Unit, onReport: () -> Uni
             onClick = onScan
         )
         SectionDivider(59.dp)
-        IosRow(
+        NtRow(
             title = "Laporan bulanan",
             subtitle = "Simpan $monthLabel ke PDF atau Excel",
             icon = Icons.Filled.PictureAsPdf,

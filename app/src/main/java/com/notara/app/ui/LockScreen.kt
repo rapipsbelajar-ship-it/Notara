@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.biometric.BiometricManager
@@ -47,10 +48,10 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.CrashReporter
-import com.notara.app.ui.ios.BarTextButton
-import com.notara.app.ui.ios.PinDots
-import com.notara.app.ui.ios.PinKeypad
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.BarTextButton
+import com.notara.app.ui.kit.PinDots
+import com.notara.app.ui.kit.PinKeypad
+import com.notara.app.ui.kit.rememberHaptics
 import kotlinx.coroutines.delay
 
 // ------------------------------------------------------------ Biometrik
@@ -132,7 +133,7 @@ fun PinEntryPage(
     onExtra: (() -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var pin by remember(resetKey) { mutableStateOf("") }
     val maxLen = if (length > 0) length else 12
 
@@ -144,10 +145,10 @@ fun PinEntryPage(
             Icon(topIcon, null, tint = c.label, modifier = Modifier.size(30.dp))
             Spacer(Modifier.height(14.dp))
         }
-        Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = c.label, textAlign = TextAlign.Center)
+        Text(title, fontSize = Nt.size.title, fontWeight = FontWeight.SemiBold, color = c.label, textAlign = TextAlign.Center)
         if (subtitle != null) {
             Spacer(Modifier.height(6.dp))
-            Text(subtitle, fontSize = 15.sp, color = c.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+            Text(subtitle, fontSize = Nt.size.callout, color = c.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
         }
         Spacer(Modifier.height(24.dp))
         Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
@@ -161,7 +162,7 @@ fun PinEntryPage(
             if (message != null) {
                 Text(
                     message,
-                    fontSize = 14.sp,
+                    fontSize = Nt.size.small,
                     color = if (messageIsError) c.red else c.secondaryLabel,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 24.dp)
@@ -200,7 +201,7 @@ fun PinEntryPage(
  */
 @Composable
 fun LockScreen(vm: AppViewModel) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val biometricEnabled by vm.biometricEnabled.collectAsStateWithLifecycle()
@@ -260,11 +261,11 @@ fun LockScreen(vm: AppViewModel) {
             Box(
                 Modifier
                     .size(64.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(Nt.shape.large)
                     .background(Brush.linearGradient(listOf(c.accent, c.indigo))),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Lock, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                Icon(Icons.Filled.Lock, null, tint = Nt.colors.onTint, modifier = Modifier.size(30.dp))
             }
             Spacer(Modifier.height(16.dp))
             PinEntryPage(

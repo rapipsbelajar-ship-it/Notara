@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.widget.ImageView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -81,8 +82,8 @@ import com.notara.app.data.InkSticker
 import com.notara.app.data.InkStroke
 import com.notara.app.data.InkTool
 import com.notara.app.media.StickerStore
-import com.notara.app.ui.ios.Hairline
-import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.kit.Hairline
+import com.notara.app.ui.kit.bounceClick
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.IdentityHashMap
@@ -197,7 +198,7 @@ class LiveStroke {
 /** Satu lapis coretan: stabilo ([highlight]) atau pena & spidol. */
 @Composable
 fun BoxScope.InkLayer(state: NoteEditorState, page: PageGeometry, live: LiveStroke, brush: InkBrush, highlight: Boolean, scroll: ScrollState) {
-    val c = Ios.colors
+    val c = Nt.colors
     val paths = remember(LocalDensity.current.density) { IdentityHashMap<InkStroke, Path>() }
     Canvas(Modifier.matchParentSize()) {
         state.layoutTick
@@ -386,7 +387,7 @@ private fun PlacedSticker(
     s: InkSticker, frame: InkFrame, density: Float, tick: () -> Int, selected: Boolean, animated: Boolean, starred: Boolean,
     onSelect: () -> Unit, onChange: (Float, Float, Float, Float) -> Unit, onDelete: () -> Unit, onStar: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val k = frame.scale(s)
     // Perubahan sementara selama jari bergerak; disimpan saat dilepas.
     var move by remember(s) { mutableStateOf(Offset.Zero) }
@@ -422,7 +423,7 @@ private fun PlacedSticker(
                 .align(Alignment.Center)
                 .size(size.dp)
                 .drawWithContent { rotate(s.rotation + turn) { this@drawWithContent.drawContent() } }
-                .then(if (selected) Modifier.border(1.5.dp, c.accent.copy(alpha = 0.75f), RoundedCornerShape(10.dp)) else Modifier)
+                .then(if (selected) Modifier.border(1.5.dp, c.accent.copy(alpha = 0.75f), Nt.shape.small) else Modifier)
         ) { StickerImage(s.key, animated, Modifier.fillMaxSize()) }
         // Sentuhan di atas gambar, tidak ikut berputar supaya arah gesernya wajar.
         Box(
@@ -497,7 +498,7 @@ const val MAX_STICKER = 320f
 @Composable
 private fun StickerButton(icon: ImageVector, label: String, modifier: Modifier, color: Color, onClick: () -> Unit) {
     Box(
-        modifier.size(30.dp).clip(CircleShape).background(Ios.colors.elevated).border(1.dp, Ios.colors.separator, CircleShape)
+        modifier.size(30.dp).clip(CircleShape).background(Nt.colors.elevated).border(1.dp, Nt.colors.separator, CircleShape)
             .bounceClick(pressedScale = 0.85f, onClick = onClick),
         contentAlignment = Alignment.Center
     ) { Icon(icon, label, tint = color, modifier = Modifier.size(17.dp)) }
@@ -508,12 +509,12 @@ private fun StickerButton(icon: ImageVector, label: String, modifier: Modifier, 
 /** Bilah alat saat mencoret: alat bergambar, tebal, lalu warna. */
 @Composable
 fun InkToolbar(brush: InkBrush, hint: Boolean, modifier: Modifier = Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     Column(Modifier.fillMaxWidth().background(c.bar).then(modifier)) {
         Hairline()
         if (hint) {
             Text(
-                "Satu jari mencoret, dua jari menggulir", fontSize = 13.sp, color = c.secondaryLabel,
+                "Satu jari mencoret, dua jari menggulir", fontSize = Nt.size.footnote, color = c.secondaryLabel,
                 modifier = Modifier.padding(start = 16.dp, top = 8.dp)
             )
         }

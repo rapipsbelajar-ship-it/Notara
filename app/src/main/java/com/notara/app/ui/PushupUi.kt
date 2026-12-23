@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -80,8 +81,8 @@ import com.notara.app.data.PoseFrame
 import com.notara.app.data.PoseRepCounter
 import com.notara.app.data.ProximityRepCounter
 import com.notara.app.guard.GuardPrefs
-import com.notara.app.ui.ios.IosSegmented
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.rememberHaptics
 import java.util.concurrent.Executors
 
 /**
@@ -98,7 +99,7 @@ fun PushupPanel(
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val hasProximity = remember { (context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager)?.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null }
@@ -147,7 +148,7 @@ fun PushupPanel(
 
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (hasProximity && cameraFeature) {
-            IosSegmented(
+            NtSegmented(
                 options = listOf("Kamera", "Sensor jarak"),
                 selected = if (mode == GuardPrefs.MODE_CAMERA) 0 else 1,
                 onSelect = { i ->
@@ -165,9 +166,9 @@ fun PushupPanel(
                     .padding(horizontal = 18.dp, vertical = 6.dp)
                     .fillMaxWidth()
                     .aspectRatio(3f / 4f)
-                    .clip(RoundedCornerShape(28.dp))
+                    .clip(Nt.shape.large)
                     .background(Color.Black)
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), Nt.shape.large)
             ) {
                 PoseCamera(
                     sensitivity = PoseRepCounter.Sensitivity.fromIndex(sensitivity),
@@ -207,20 +208,20 @@ fun PushupPanel(
                 Text(
                     if (done) "Beres! Mantap." else hint.ifEmpty { "Taruh HP berdiri di lantai, 1-2 meter di sampingmu. Bahu, siku, dan tangan harus kelihatan." },
                     color = Color.White,
-                    fontSize = 15.sp,
+                    fontSize = Nt.size.callout,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(14.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(Nt.shape.large)
                         .background(Color.White.copy(alpha = 0.14f))
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Text("Ketelitian hitung", fontSize = 13.sp, color = c.secondaryLabel)
-            IosSegmented(
+            Text("Ketelitian hitung", fontSize = Nt.size.footnote, color = c.secondaryLabel)
+            NtSegmented(
                 options = PoseRepCounter.Sensitivity.entries.map { it.label },
                 selected = sensitivity,
                 onSelect = { i ->
@@ -235,7 +236,7 @@ fun PushupPanel(
                     2 -> "Ketat: dada harus turun dalam dan siku menekuk penuh."
                     else -> "Normal: siku menekuk jelas dan badan ikut turun."
                 },
-                fontSize = 13.sp,
+                fontSize = Nt.size.footnote,
                 color = c.secondaryLabel,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 32.dp)
@@ -257,7 +258,7 @@ fun PushupPanel(
                 Text(
                     if (!cameraAllowed) "Izin kamera dibutuhkan untuk menghitung. Gambar kamera hanya dibaca di HP, tidak disimpan."
                     else cameraError.orEmpty(),
-                    fontSize = 15.sp,
+                    fontSize = Nt.size.callout,
                     color = if (cameraError != null) c.red else c.secondaryLabel,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 32.dp)
@@ -266,7 +267,7 @@ fun PushupPanel(
                 ProximityCounter(onRep = onRep)
                 Text(
                     "Taruh HP telentang di lantai, tepat di bawah dada atau dagu. Tiap turun sampai dekat layar lalu naik lagi dihitung satu.",
-                    fontSize = 15.sp, color = c.secondaryLabel, textAlign = TextAlign.Center,
+                    fontSize = Nt.size.callout, color = c.secondaryLabel, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 32.dp)
                 )
             }
@@ -297,8 +298,8 @@ private fun CountRing(
         label = "pop"
     )
     val color by animateColorAsState(if (done) success else accent, tween(300), label = "ringColor")
-    val textColor = if (onDark) Color.White else Ios.colors.label
-    val track = if (onDark) Color.White.copy(alpha = 0.18f) else Ios.colors.fill
+    val textColor = if (onDark) Color.White else Nt.colors.label
+    val track = if (onDark) Color.White.copy(alpha = 0.18f) else Nt.colors.fill
     Box(modifier.size(ringSize), contentAlignment = Alignment.Center) {
         Canvas(
             Modifier
@@ -430,7 +431,7 @@ private fun PhaseChip(state: PoseOverlayState, done: Boolean, accent: Color, suc
                 .background(color)
         )
         Spacer(Modifier.width(7.dp))
-        Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(text, color = Color.White, fontSize = Nt.size.footnote, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     }
 }
 
@@ -442,7 +443,7 @@ private fun DepthMeter(state: PoseOverlayState, accent: Color, success: Color, m
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.width(14.dp).height(150.dp)) { drawMeter(depth, color) }
         Spacer(Modifier.height(4.dp))
-        Text("dalam", color = Color.White.copy(alpha = 0.75f), fontSize = 10.sp)
+        Text("dalam", color = Color.White.copy(alpha = 0.75f), fontSize = Nt.size.tiny)
     }
 }
 

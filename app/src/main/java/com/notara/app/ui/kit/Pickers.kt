@@ -1,4 +1,4 @@
-package com.notara.app.ui.ios
+package com.notara.app.ui.kit
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notara.app.data.CalendarMath
 import com.notara.app.ui.Fmt
-import com.notara.app.ui.Ios
+import com.notara.app.ui.kit.Nt
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.util.Calendar
 import kotlin.math.abs
@@ -77,7 +77,7 @@ fun WheelPicker(
     itemHeight: Dp = 36.dp,
     visibleCount: Int = 5
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     val state = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)))
     val fling = rememberSnapFlingBehavior(lazyListState = state)
@@ -119,7 +119,7 @@ fun WheelPicker(
             Modifier
                 .fillMaxWidth()
                 .height(itemHeight)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(Nt.shape.small)
                 .background(c.fill)
         )
         LazyColumn(
@@ -144,7 +144,7 @@ fun WheelPicker(
                 ) {
                     Text(
                         label,
-                        fontSize = 21.sp,
+                        fontSize = Nt.size.title,
                         fontWeight = if (distance == 0) FontWeight.Medium else FontWeight.Normal,
                         color = c.label
                     )
@@ -174,7 +174,7 @@ fun TimeWheels(millis: Long, onChange: (Long) -> Unit, modifier: Modifier = Modi
             onSelected = { h -> if (h != hour) onChange(withTime(millis, h, minute)) },
             modifier = Modifier.weight(1f)
         )
-        Text(".", fontSize = 22.sp, color = Ios.colors.label, modifier = Modifier.padding(horizontal = 6.dp))
+        Text(".", fontSize = Nt.size.title, color = Nt.colors.label, modifier = Modifier.padding(horizontal = 6.dp))
         WheelPicker(
             items = Minutes,
             selectedIndex = minute,
@@ -219,7 +219,7 @@ fun MonthDatePicker(
     onSelect: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     val start = remember { Calendar.getInstance().apply { timeInMillis = selectedDay } }
     var shown by remember { mutableIntStateOf(start.get(Calendar.YEAR) * 12 + start.get(Calendar.MONTH)) }
@@ -233,7 +233,7 @@ fun MonthDatePicker(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp)) {
             Text(
                 Fmt.capitalized(Fmt.monthYear(CalendarMath.startOfMonth(year, month))),
-                fontSize = 17.sp,
+                fontSize = Nt.size.body,
                 fontWeight = FontWeight.SemiBold,
                 color = c.label,
                 modifier = Modifier.weight(1f)
@@ -245,7 +245,7 @@ fun MonthDatePicker(
             WeekdayInitials.forEach {
                 Text(
                     it.uppercase(),
-                    fontSize = 13.sp,
+                    fontSize = Nt.size.footnote,
                     fontWeight = FontWeight.SemiBold,
                     color = c.tertiaryLabel,
                     modifier = Modifier.weight(1f),
@@ -277,10 +277,10 @@ fun MonthDatePicker(
                         if (inMonth) {
                             Text(
                                 Calendar.getInstance().apply { timeInMillis = day }.get(Calendar.DAY_OF_MONTH).toString(),
-                                fontSize = 19.sp,
+                                fontSize = Nt.size.heading,
                                 fontWeight = if (selected || key == todayKey) FontWeight.SemiBold else FontWeight.Normal,
                                 color = when {
-                                    selected -> Color.White
+                                    selected -> Nt.colors.onTint
                                     key == todayKey -> c.accent
                                     else -> c.label
                                 }
@@ -301,7 +301,7 @@ private fun inMonth(day: Long, month: Int): Boolean =
 /** Titik indikator PIN; [shake] bergoyang saat PIN salah. */
 @Composable
 fun PinDots(filled: Int, total: Int, shakeKey: Int, modifier: Modifier = Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     val shake = remember { Animatable(0f) }
     LaunchedEffect(shakeKey) {
         if (shakeKey > 0) {
@@ -351,7 +351,7 @@ fun PinKeypad(
     onExtra: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9)).forEach { row ->
@@ -359,8 +359,8 @@ fun PinKeypad(
                 row.forEach { n ->
                     KeyButton(enabled = enabled, onClick = { haptics.tap(); onDigit('0' + n) }) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(n.toString(), fontSize = 32.sp, color = c.label, fontWeight = FontWeight.Normal)
-                            Text(KeyLetters[n] ?: " ", fontSize = 10.sp, letterSpacing = 2.sp, color = c.label, fontWeight = FontWeight.SemiBold)
+                            Text(n.toString(), fontSize = Nt.size.hero, color = c.label, fontWeight = FontWeight.Normal)
+                            Text(KeyLetters[n] ?: " ", fontSize = Nt.size.tiny, letterSpacing = 2.sp, color = c.label, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -375,7 +375,7 @@ fun PinKeypad(
                 Spacer(Modifier.size(78.dp))
             }
             KeyButton(enabled = enabled, onClick = { haptics.tap(); onDigit('0') }) {
-                Text("0", fontSize = 32.sp, color = c.label)
+                Text("0", fontSize = Nt.size.hero, color = c.label)
             }
             Box(Modifier.size(78.dp).clip(CircleShape).bounceClick(enabled = enabled) { haptics.tap(); onDelete() }, contentAlignment = Alignment.Center) {
                 Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "Hapus", tint = c.label, modifier = Modifier.size(26.dp))
@@ -386,7 +386,7 @@ fun PinKeypad(
 
 @Composable
 private fun KeyButton(enabled: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Box(
         Modifier
             .size(78.dp)
@@ -407,7 +407,7 @@ fun ColorDotChoice(color: Color, selected: Boolean, onClick: () -> Unit) {
             .size(36.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
-            .border(if (selected) 3.dp else 0.dp, if (selected) Ios.colors.label.copy(alpha = 0.35f) else Color.Transparent, CircleShape)
+            .border(if (selected) 3.dp else 0.dp, if (selected) Nt.colors.label.copy(alpha = 0.35f) else Color.Transparent, CircleShape)
             .padding(4.dp)
             .clip(CircleShape)
             .background(color)

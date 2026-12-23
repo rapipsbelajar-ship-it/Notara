@@ -40,6 +40,9 @@ class NotaraApp : Application() {
                 }.onFailure { CrashReporter.logError(this, "Jadwal ulang pengingat saat start gagal", it) }
                 runCatching { AutoBackup.reschedule(this) }
                 runCatching { AttachmentStore.cleanupTemp(this) }
+                // v2.9: pemulihan backup yang terputus karena aplikasi mati.
+                runCatching { kotlinx.coroutines.runBlocking { com.notara.app.backup.RestoreEngine.recover(this@NotaraApp) } }
+                    .onFailure { CrashReporter.logError(this, "Pemulihan terputus gagal dibereskan", it) }
                 // v2.8: isi Tempat sampah yang lewat 30 hari & stiker yang tidak terpakai.
                 runCatching {
                     kotlinx.coroutines.runBlocking {

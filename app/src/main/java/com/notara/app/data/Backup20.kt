@@ -6,7 +6,7 @@ import org.json.JSONObject
 /**
  * v2.0: bagian backup baru (format 6): jurnal, kebiasaan, catatan rahasia
  * (tetap terenkripsi PIN rahasia), dan data brankas. Rekaman suara ditulis
- * bertahap di [Backup.write] seperti foto.
+ * bertahap di [Backup.writeMedia] seperti foto.
  * Backup lama tanpa bagian ini tidak menghapus data sejenis saat diimport.
  */
 object Backup20 {
@@ -27,53 +27,41 @@ object Backup20 {
         val v21: Backup21.Data = Backup21.Data()
     )
 
-    /** Rekaman suara di backup: data baris + isi audio (base64). */
-    data class BackupVoice(val meta: VoiceNote, val dataBase64: String)
+    /** Rekaman suara di backup: data baris + nama isi audionya di tempat singgah pemulihan. */
+    data class BackupVoice(val meta: VoiceNote, val data: String)
 
-    fun put(root: JSONObject, extras: Extras) {
-        root.put("journal", JSONArray().apply {
-            extras.journal.forEach { e ->
-                put(
-                    JSONObject()
-                        .put("id", e.id)
-                        .put("dayKey", e.dayKey)
-                        .put("mood", e.mood)
-                        .put("text", e.text)
-                        .put("createdAt", e.createdAt)
-                        .put("updatedAt", e.updatedAt)
-                )
-            }
-        })
-        root.put("habits", JSONArray().apply {
-            extras.habits.forEach { h ->
-                put(
-                    JSONObject()
-                        .put("id", h.id)
-                        .put("name", h.name)
-                        .put("iconIndex", h.iconIndex)
-                        .put("remindMinutes", h.remindMinutes)
-                        .put("archived", h.archived)
-                        .put("sortOrder", h.sortOrder)
-                        .put("createdAt", h.createdAt)
-                        .put("updatedAt", h.updatedAt)
-                )
-            }
-        })
-        root.put("habitChecks", JSONArray().apply {
-            extras.habitChecks.forEach { c ->
-                put(JSONObject().put("habitId", c.habitId).put("dayKey", c.dayKey).put("createdAt", c.createdAt))
-            }
-        })
-        root.put("secretNotes", JSONArray().apply {
-            extras.secretNotes.forEach { n ->
-                put(JSONObject().put("id", n.id).put("payload", n.payload).put("createdAt", n.createdAt).put("updatedAt", n.updatedAt)
-                    .apply { if (n.deletedAt > 0L) put("deletedAt", n.deletedAt) })
-            }
-        })
-        extras.vault?.let { v ->
-            root.put("secretVault", JSONObject().put("salt", v.saltHex).put("verifier", v.verifier).put("iterations", v.iterations))
+    fun write(s: Backup.Sections, extras: Extras) {
+        s.array("journal", extras.journal) { e ->
+            JSONObject()
+                .put("id", e.id)
+                .put("dayKey", e.dayKey)
+                .put("mood", e.mood)
+                .put("text", e.text)
+                .put("createdAt", e.createdAt)
+                .put("updatedAt", e.updatedAt)
         }
-        Backup21.put(root, extras.v21)
+        s.array("habits", extras.habits) { h ->
+            JSONObject()
+                .put("id", h.id)
+                .put("name", h.name)
+                .put("iconIndex", h.iconIndex)
+                .put("remindMinutes", h.remindMinutes)
+                .put("archived", h.archived)
+                .put("sortOrder", h.sortOrder)
+                .put("createdAt", h.createdAt)
+                .put("updatedAt", h.updatedAt)
+        }
+        s.array("habitChecks", extras.habitChecks) { c ->
+            JSONObject().put("habitId", c.habitId).put("dayKey", c.dayKey).put("createdAt", c.createdAt)
+        }
+        s.array("secretNotes", extras.secretNotes) { n ->
+            JSONObject().put("id", n.id).put("payload", n.payload).put("createdAt", n.createdAt).put("updatedAt", n.updatedAt)
+                .apply { if (n.deletedAt > 0L) put("deletedAt", n.deletedAt) }
+        }
+        extras.vault?.let { v ->
+            s.value("secretVault", JSONObject().put("salt", v.saltHex).put("verifier", v.verifier).put("iterations", v.iterations))
+        }
+        Backup21.write(s, extras.v21)
     }
 
     fun voiceMeta(v: VoiceNote): JSONObject = JSONObject()

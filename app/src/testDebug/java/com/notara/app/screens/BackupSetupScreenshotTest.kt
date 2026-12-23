@@ -10,7 +10,7 @@ import com.notara.app.data.ThemeMode
 import com.notara.app.backup.BackupPrompt
 import com.notara.app.ui.AppViewModel
 import com.notara.app.ui.BackupPromptCard
-import com.notara.app.ui.Ios
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.NotaraTheme
 
 /** v2.6: Hari ini digulir sampai bawah, dan kartu ajakan backup saat gagal. */
@@ -44,10 +44,10 @@ class BackupSetupScreenshotTest : ScreenshotTest() {
         }
         activity.setContent {
             NotaraTheme(themeMode = ThemeMode.DARK, accentIndex = 0) {
-                Column(Modifier.fillMaxSize().background(Ios.colors.groupedBackground)) {
+                Column(Modifier.fillMaxSize().background(Nt.colors.groupedBackground)) {
                     BackupPromptCard(BackupPrompt.Kind.SETUP, null, {}, {})
                     BackupPromptCard(BackupPrompt.Kind.FAILED, "Folder backup tidak ditemukan. Pilih folder lagi.", {}, {})
-                    com.notara.app.ui.ios.InSheet { com.notara.app.ui.BackupSetupContent(vm, {}, {}) }
+                    com.notara.app.ui.kit.InSheet { com.notara.app.ui.BackupSetupContent(vm, {}, {}) }
                 }
             }
         }

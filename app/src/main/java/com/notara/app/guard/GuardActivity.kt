@@ -60,15 +60,15 @@ import com.notara.app.data.Preferences
 import com.notara.app.finance.FinanceNotifications
 import com.notara.app.ui.BreathPanel
 import com.notara.app.ui.ControlPinEntry
-import com.notara.app.ui.Ios
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.NotaraTheme
 import com.notara.app.ui.PushupPanel
-import com.notara.app.ui.ios.IosFilledButton
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.IosSegmented
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.kit.NtFilledButton
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.bounceClick
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -93,7 +93,7 @@ class GuardActivity : ComponentActivity() {
         val prefs = Preferences(this)
         setContent {
             NotaraTheme(themeMode = prefs.themeMode, accentIndex = prefs.accentIndex) {
-                Box(Modifier.fillMaxSize().background(Ios.colors.groupedBackground)) {
+                Box(Modifier.fillMaxSize().background(Nt.colors.groupedBackground)) {
                     GuardContent(mode, action, label, target, reason)
                 }
             }
@@ -164,7 +164,7 @@ class GuardActivity : ComponentActivity() {
 
     @Composable
     private fun Blocked(app: String?, source: String?, reason: String?, onPushup: () -> Unit, onBreath: () -> Unit, onWalk: () -> Unit) {
-        val c = Ios.colors
+        val c = Nt.colors
         val events by NotaraRepository.get(this).cleanEvents.collectAsStateWithLifecycle(initialValue = emptyList<CleanEvent>())
         val status = remember(events) { CleanMath.status(events, System.currentTimeMillis()) }
         Spacer(Modifier.height(24.dp))
@@ -181,7 +181,7 @@ class GuardActivity : ComponentActivity() {
             Spacer(Modifier.height(4.dp))
             Text(
                 "Alasan: $reason" + (if (app == null && !source.isNullOrBlank()) " · di $source" else ""),
-                fontSize = 14.sp, color = c.secondaryLabel, textAlign = TextAlign.Center,
+                fontSize = Nt.size.small, color = c.secondaryLabel, textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 32.dp)
             )
         }
@@ -189,30 +189,30 @@ class GuardActivity : ComponentActivity() {
             Spacer(Modifier.height(8.dp))
             Text(
                 "Kamu sudah ${status.days} hari bersih. Sayang kalau putus sekarang.",
-                fontSize = 17.sp, fontWeight = FontWeight.Medium, color = c.green, textAlign = TextAlign.Center,
+                fontSize = Nt.size.body, fontWeight = FontWeight.Medium, color = c.green, textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 32.dp)
             )
         }
-        IosSection(header = "Lagi kepengen? Alihkan dulu") {
-            IosRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(this@GuardActivity)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Filled.FitnessCenter, iconColor = c.orange, chevron = true, onClick = onPushup)
+        NtSection(header = "Lagi kepengen? Alihkan dulu") {
+            NtRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(this@GuardActivity)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Filled.FitnessCenter, iconColor = c.orange, chevron = true, onClick = onPushup)
             SectionDivider(56.dp)
-            IosRow("Tarik napas 1 menit", icon = Icons.Filled.Spa, iconColor = c.teal, chevron = true, onClick = onBreath)
+            NtRow("Tarik napas 1 menit", icon = Icons.Filled.Spa, iconColor = c.teal, chevron = true, onClick = onBreath)
             SectionDivider(56.dp)
-            IosRow("Jalan kaki 10 menit", subtitle = "Notara kabari saat waktunya habis", icon = Icons.AutoMirrored.Filled.DirectionsWalk, iconColor = c.green, chevron = true, onClick = onWalk)
+            NtRow("Jalan kaki 10 menit", subtitle = "Notara kabari saat waktunya habis", icon = Icons.AutoMirrored.Filled.DirectionsWalk, iconColor = c.green, chevron = true, onClick = onWalk)
             SectionDivider(56.dp)
-            IosRow("Baca alasanku", subtitle = "Buka bagian Jaga diri di Notara", icon = Icons.AutoMirrored.Filled.MenuBook, iconColor = c.blue, chevron = true) {
+            NtRow("Baca alasanku", subtitle = "Buka bagian Jaga diri di Notara", icon = Icons.AutoMirrored.Filled.MenuBook, iconColor = c.blue, chevron = true) {
                 openMain(MainActivity.SCREEN_GUARD)
             }
         }
         Spacer(Modifier.height(24.dp))
-        IosFilledButton("Tutup", modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()) { finish() }
+        NtFilledButton("Tutup", modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()) { finish() }
     }
 
     // ------------------------------------------------------------ Fokus
 
     @Composable
     private fun FocusBlocked(app: String?, onUnlock: () -> Unit) {
-        val c = Ios.colors
+        val c = Nt.colors
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
         val end = GuardPrefs.focusEndAt(this)
         LaunchedEffect(Unit) {
@@ -235,9 +235,9 @@ class GuardActivity : ComponentActivity() {
             "%02d:%02d".format(left / 60, left % 60),
             fontSize = 64.sp, fontWeight = FontWeight.Bold, color = c.label
         )
-        Text("lagi", fontSize = 17.sp, color = c.secondaryLabel)
+        Text("lagi", fontSize = Nt.size.body, color = c.secondaryLabel)
         Spacer(Modifier.height(28.dp))
-        IosFilledButton("Kembali belajar", modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()) {
+        NtFilledButton("Kembali belajar", modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()) {
             openMain(MainActivity.SCREEN_STUDY)
         }
         Spacer(Modifier.height(14.dp))
@@ -283,7 +283,7 @@ class GuardActivity : ComponentActivity() {
             }
         }
         if (options.size > 1) {
-            IosSegmented(
+            NtSegmented(
                 options = listOf("Push up", "PIN kontrol"),
                 selected = options.indexOf(chosen),
                 onSelect = { chosen = options[it] },
@@ -305,10 +305,10 @@ class GuardActivity : ComponentActivity() {
 
     @Composable
     private fun Title(title: String, sub: String) {
-        val c = Ios.colors
-        Text(title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = c.label, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+        val c = Nt.colors
+        Text(title, fontSize = Nt.size.display, fontWeight = FontWeight.Bold, color = c.label, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
         Spacer(Modifier.height(6.dp))
-        Text(sub, fontSize = 16.sp, color = c.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+        Text(sub, fontSize = Nt.size.body, color = c.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
         Spacer(Modifier.height(12.dp))
     }
 
@@ -322,7 +322,7 @@ class GuardActivity : ComponentActivity() {
     @Composable
     private fun TextLink(text: String, onClick: () -> Unit) {
         Text(
-            text, fontSize = 17.sp, color = Ios.colors.accent,
+            text, fontSize = Nt.size.body, color = Nt.colors.accent,
             modifier = Modifier.clip(CircleShape).bounceClick(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)
         )
     }

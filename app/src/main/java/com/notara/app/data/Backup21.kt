@@ -22,53 +22,35 @@ object Backup21 {
         val hasClean: Boolean = false
     )
 
-    fun put(root: JSONObject, data: Data) {
-        root.put("subjects", JSONArray().apply {
-            data.subjects.forEach { s ->
-                put(
-                    JSONObject().put("id", s.id).put("name", s.name).put("colorIndex", s.colorIndex)
-                        .put("teacher", s.teacher).put("sortOrder", s.sortOrder)
-                        .put("createdAt", s.createdAt).put("updatedAt", s.updatedAt)
-                )
-            }
-        })
-        root.put("classSlots", JSONArray().apply {
-            data.slots.forEach { s ->
-                put(
-                    JSONObject().put("id", s.id).put("subjectId", s.subjectId).put("dayOfWeek", s.dayOfWeek)
-                        .put("startMinute", s.startMinute).put("endMinute", s.endMinute)
-                        .put("room", s.room).put("createdAt", s.createdAt)
-                )
-            }
-        })
-        root.put("schoolTasks", JSONArray().apply {
-            data.tasks.forEach { t ->
-                put(
-                    JSONObject().put("id", t.id).put("subjectId", t.subjectId ?: JSONObject.NULL)
-                        .put("title", t.title).put("notes", t.notes).put("dueAt", t.dueAt)
-                        .put("remindBefore", t.remindBefore).put("done", t.done).put("doneAt", t.doneAt)
-                        .put("createdAt", t.createdAt).put("updatedAt", t.updatedAt)
-                )
-            }
-        })
-        root.put("focusSessions", JSONArray().apply {
-            data.sessions.forEach { f ->
-                put(
-                    JSONObject().put("id", f.id).put("subjectId", f.subjectId ?: JSONObject.NULL)
-                        .put("startedAt", f.startedAt).put("plannedMinutes", f.plannedMinutes)
-                        .put("endedAt", f.endedAt).put("actualMinutes", f.actualMinutes)
-                        .put("completed", f.completed).put("endedBy", f.endedBy)
-                )
-            }
-        })
-        root.put("cleanEvents", JSONArray().apply {
-            data.cleanEvents.forEach { e ->
-                put(JSONObject().put("id", e.id).put("at", e.at).put("kind", e.kind).put("note", e.note))
-            }
-        })
-        root.put("selfTexts", JSONArray().apply {
-            data.texts.forEach { t -> put(JSONObject().put("key", t.key).put("text", t.text).put("updatedAt", t.updatedAt)) }
-        })
+    fun write(out: Backup.Sections, data: Data) {
+        out.array("subjects", data.subjects) { s ->
+            JSONObject().put("id", s.id).put("name", s.name).put("colorIndex", s.colorIndex)
+                .put("teacher", s.teacher).put("sortOrder", s.sortOrder)
+                .put("createdAt", s.createdAt).put("updatedAt", s.updatedAt)
+        }
+        out.array("classSlots", data.slots) { s ->
+            JSONObject().put("id", s.id).put("subjectId", s.subjectId).put("dayOfWeek", s.dayOfWeek)
+                .put("startMinute", s.startMinute).put("endMinute", s.endMinute)
+                .put("room", s.room).put("createdAt", s.createdAt)
+        }
+        out.array("schoolTasks", data.tasks) { t ->
+            JSONObject().put("id", t.id).put("subjectId", t.subjectId ?: JSONObject.NULL)
+                .put("title", t.title).put("notes", t.notes).put("dueAt", t.dueAt)
+                .put("remindBefore", t.remindBefore).put("done", t.done).put("doneAt", t.doneAt)
+                .put("createdAt", t.createdAt).put("updatedAt", t.updatedAt)
+        }
+        out.array("focusSessions", data.sessions) { f ->
+            JSONObject().put("id", f.id).put("subjectId", f.subjectId ?: JSONObject.NULL)
+                .put("startedAt", f.startedAt).put("plannedMinutes", f.plannedMinutes)
+                .put("endedAt", f.endedAt).put("actualMinutes", f.actualMinutes)
+                .put("completed", f.completed).put("endedBy", f.endedBy)
+        }
+        out.array("cleanEvents", data.cleanEvents) { e ->
+            JSONObject().put("id", e.id).put("at", e.at).put("kind", e.kind).put("note", e.note)
+        }
+        out.array("selfTexts", data.texts) { t ->
+            JSONObject().put("key", t.key).put("text", t.text).put("updatedAt", t.updatedAt)
+        }
     }
 
     private fun JSONObject.optLongOrNull(name: String): Long? = if (!has(name) || isNull(name)) null else optLong(name)

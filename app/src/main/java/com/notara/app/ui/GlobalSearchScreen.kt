@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,14 +59,14 @@ import com.notara.app.data.GlobalSearch
 import com.notara.app.data.Money
 import com.notara.app.data.Reminder
 import com.notara.app.data.TxType
-import com.notara.app.ui.ios.BarTextButton
-import com.notara.app.ui.ios.EmptyState
-import com.notara.app.ui.ios.Hairline
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.SectionHeader
-import com.notara.app.ui.ios.groupedCell
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.BarTextButton
+import com.notara.app.ui.kit.EmptyState
+import com.notara.app.ui.kit.Hairline
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.SectionHeader
+import com.notara.app.ui.kit.groupedCell
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.rememberHaptics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -86,7 +87,7 @@ fun GlobalSearchScreen(
     onOpenEvent: (Event) -> Unit,
     onOpenTx: (FinanceTx) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     val focusManager = LocalFocusManager.current
     val notes by notesVm.allNotes.collectAsStateWithLifecycle()
@@ -118,7 +119,7 @@ fun GlobalSearchScreen(
                     Modifier
                         .weight(1f)
                         .height(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(Nt.shape.small)
                         .background(c.fill)
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -127,13 +128,13 @@ fun GlobalSearchScreen(
                     Spacer(Modifier.width(6.dp))
                     Box(Modifier.weight(1f)) {
                         if (query.isEmpty()) {
-                            Text("Cari catatan, acara, transaksi", color = c.secondaryLabel, fontSize = 17.sp, maxLines = 1)
+                            Text("Cari catatan, acara, transaksi", color = c.secondaryLabel, fontSize = Nt.size.body, maxLines = 1)
                         }
                         BasicTextField(
                             value = query,
                             onValueChange = { query = it },
                             singleLine = true,
-                            textStyle = TextStyle(color = c.label, fontSize = 17.sp),
+                            textStyle = TextStyle(color = c.label, fontSize = Nt.size.body),
                             cursorBrush = SolidColor(c.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
@@ -147,7 +148,7 @@ fun GlobalSearchScreen(
                             tint = c.tertiaryLabel,
                             modifier = Modifier
                                 .size(20.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(Nt.shape.small)
                                 .bounceClick { query = "" }
                         )
                     }
@@ -233,7 +234,7 @@ private fun LazyListScope.hits(
     if (items.isEmpty()) return
     item(key = "h-$title") { SectionHeader("$title · ${items.size}") }
     itemsIndexed(items, key = { _, hit -> "${hit.kind}-${hit.id}" }) { index, hit ->
-        val c = Ios.colors
+        val c = Nt.colors
         val iconColor = when (hit.kind) {
             GlobalSearch.Kind.NOTE -> c.orange
             GlobalSearch.Kind.REMINDER -> c.blue
@@ -249,12 +250,12 @@ private fun LazyListScope.hits(
                         TxType.EXPENSE -> "-" + Money.format(tx.amount)
                         TxType.TRANSFER -> Money.format(tx.amount)
                     },
-                    fontSize = 16.sp,
+                    fontSize = Nt.size.body,
                     color = if (tx.txType == TxType.INCOME) c.green else c.label
                 )
             }
         }
-        IosRow(
+        NtRow(
             title = hit.title,
             subtitle = subtitle(hit),
             icon = icon,

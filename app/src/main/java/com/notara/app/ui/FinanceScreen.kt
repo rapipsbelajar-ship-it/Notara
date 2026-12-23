@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,31 +107,31 @@ import androidx.compose.material.icons.filled.EventRepeat
 import com.notara.app.data.Money
 import com.notara.app.data.TxType
 import com.notara.app.data.WalletNotificationParser
-import com.notara.app.ui.ios.SectionRadius
-import com.notara.app.ui.ios.BarIconButton
-import com.notara.app.ui.ios.EmptyState
-import com.notara.app.ui.ios.IconSquare
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosActionRow
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.IosChip
-import com.notara.app.ui.ios.IosContextMenu
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.IosSegmented
-import com.notara.app.ui.ios.IosSwitch
-import com.notara.app.ui.ios.LargeTitleScreen
-import com.notara.app.ui.ios.MenuAction
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SectionHeader
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.SwipeAction
-import com.notara.app.ui.ios.SwipeRow
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.groupedCell
-import com.notara.app.ui.ios.rememberHaptics
-import com.notara.app.ui.ios.rowClick
+import com.notara.app.ui.kit.SectionRadius
+import com.notara.app.ui.kit.BarIconButton
+import com.notara.app.ui.kit.EmptyState
+import com.notara.app.ui.kit.IconSquare
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtActionRow
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtChip
+import com.notara.app.ui.kit.NtContextMenu
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.NtSwitch
+import com.notara.app.ui.kit.LargeTitleScreen
+import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SectionHeader
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.SwipeAction
+import com.notara.app.ui.kit.SwipeRow
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.groupedCell
+import com.notara.app.ui.kit.rememberHaptics
+import com.notara.app.ui.kit.rowClick
 
 /*
  * Tab "Keuangan" (v1.5): catatan pemasukan & pengeluaran pribadi.
@@ -142,7 +143,7 @@ import com.notara.app.ui.ios.rowClick
 /** Ikon & warna per kategori/dompet (kategori buatan sendiri memakai ikon umum). */
 @Composable
 internal fun categoryStyle(category: String, type: TxType): Pair<ImageVector, Color> {
-    val c = Ios.colors
+    val c = Nt.colors
     if (type == TxType.TRANSFER) return Icons.Filled.SwapHoriz to c.teal
     return when (category) {
         "Makan & minum" -> Icons.Filled.Restaurant to c.orange
@@ -168,7 +169,7 @@ internal fun categoryStyle(category: String, type: TxType): Pair<ImageVector, Co
 
 @Composable
 internal fun walletIcon(wallet: String): Pair<ImageVector, Color> {
-    val c = Ios.colors
+    val c = Nt.colors
     return when (wallet) {
         "Tunai" -> Icons.Filled.Payments to c.green
         "Bank" -> Icons.Filled.AccountBalance to c.blue
@@ -183,9 +184,9 @@ internal fun walletIcon(wallet: String): Pair<ImageVector, Color> {
 
 @Composable
 internal fun amountColor(type: TxType): Color = when (type) {
-    TxType.INCOME -> Ios.colors.green
-    TxType.EXPENSE -> Ios.colors.label
-    TxType.TRANSFER -> Ios.colors.secondaryLabel
+    TxType.INCOME -> Nt.colors.green
+    TxType.EXPENSE -> Nt.colors.label
+    TxType.TRANSFER -> Nt.colors.secondaryLabel
 }
 
 private fun signedLabel(tx: FinanceTx): String = when (tx.txType) {
@@ -226,7 +227,7 @@ fun FinanceScreen(
     openTxRequest: FinanceTx? = null,
     onOpenTxHandled: () -> Unit = {}
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     val txsOrNull by vm.transactions.collectAsStateWithLifecycle()
     val month by vm.month.collectAsStateWithLifecycle()
@@ -420,12 +421,12 @@ fun FinanceScreen(
                 }
                 Text(
                     Fmt.capitalized(Fmt.monthYear(month)),
-                    fontSize = 17.sp,
+                    fontSize = Nt.size.body,
                     fontWeight = FontWeight.SemiBold,
                     color = c.label,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(Nt.shape.small)
                         .bounceClick { vm.showMonthOf(System.currentTimeMillis()) }
                         .padding(vertical = 6.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -469,7 +470,7 @@ fun FinanceScreen(
             item(key = "pending-f") {
                 Text(
                     "Ketuk untuk memeriksa, centang untuk menyimpan.",
-                    fontSize = 13.sp,
+                    fontSize = Nt.size.footnote,
                     color = c.secondaryLabel,
                     modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
                 )
@@ -505,7 +506,7 @@ fun FinanceScreen(
             item(key = "wallet-stack-f") {
                 Text(
                     "Saldo beda dari aslinya? Tambahkan \"Saldo awal\" sebagai pemasukan.",
-                    fontSize = 13.sp,
+                    fontSize = Nt.size.footnote,
                     color = c.secondaryLabel,
                     modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp)
                 )
@@ -567,7 +568,7 @@ fun FinanceScreen(
         }
 
         item(key = "filter") {
-            IosSegmented(
+            NtSegmented(
                 options = listOf("Semua", "Pengeluaran", "Pemasukan"),
                 selected = filter,
                 onSelect = { filter = it },
@@ -606,7 +607,7 @@ fun FinanceScreen(
                 SectionHeader(day, Modifier.animateItem()) {
                     val net = FinanceMath.dayNet(items)
                     if (net != 0L) {
-                        Text(fmtMoney(net, withSign = true), fontSize = 13.sp, color = c.secondaryLabel)
+                        Text(fmtMoney(net, withSign = true), fontSize = Nt.size.footnote, color = c.secondaryLabel)
                     }
                 }
             }
@@ -639,14 +640,14 @@ fun FinanceScreen(
             Row(
                 Modifier
                     .padding(horizontal = 20.dp, vertical = 18.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(Nt.shape.small)
                     .bounceClick { creating = TxType.EXPENSE }
                     .padding(vertical = 6.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Filled.AddCircle, null, tint = c.accent, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Transaksi Baru", color = c.accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Transaksi Baru", color = c.accent, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -667,8 +668,8 @@ fun FinanceScreen(
 
         if (!autoLog || !access) {
             item(key = "autolog-card") {
-                IosSection {
-                    IosRow(
+                NtSection {
+                    NtRow(
                         title = if (autoLog) "Akses notifikasi belum aktif" else "Catat otomatis dari e-wallet",
                         subtitle = if (autoLog) "Ketuk untuk mengizinkan Notara membaca notifikasi e-wallet"
                         else "GoPay, OVO, DANA, ShopeePay, LinkAja. Dicek dulu sebelum masuk hitungan.",
@@ -902,7 +903,7 @@ fun FinanceScreen(
         )
     }
     pendingGoalDelete?.let { g ->
-        IosAlert(
+        NtAlert(
             title = "Hapus target?",
             message = "${g.name.ifBlank { "Target" }} beserta riwayat setorannya dihapus. Pilih Arsipkan di Edit bila ingin menyimpannya.",
             confirmText = "Hapus",
@@ -970,7 +971,7 @@ fun FinanceScreen(
         )
     }
     pendingDebtDelete?.let { d ->
-        IosAlert(
+        NtAlert(
             title = "Hapus catatan ini?",
             message = "${if (d.directionType == DebtDirection.OWE) "Utang ke" else "Piutang dari"} ${d.person.ifBlank { "seseorang" }} ${Money.format(d.amount)} beserta riwayat pembayarannya dihapus.",
             confirmText = "Hapus",
@@ -981,7 +982,7 @@ fun FinanceScreen(
     }
 
     pendingRecurringDelete?.let { item ->
-        IosAlert(
+        NtAlert(
             title = "Hapus transaksi rutin?",
             message = "${item.name.ifBlank { "Transaksi rutin" }} tidak lagi dicatat atau diingatkan. Transaksi yang sudah tercatat tetap ada.",
             confirmText = "Hapus",
@@ -992,7 +993,7 @@ fun FinanceScreen(
     }
 
     pendingDelete?.let { tx ->
-        IosAlert(
+        NtAlert(
             title = "Hapus transaksi?",
             message = "${txTitle(tx)} ${Money.format(tx.amount)} akan dihapus dari catatan.",
             confirmText = "Hapus",
@@ -1005,7 +1006,7 @@ fun FinanceScreen(
 
 @Composable
 private fun CategoryRow(name: String, type: TxType, amount: Long, fraction: Float, modifier: Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     val (icon, color) = categoryStyle(name, type)
     Row(
         modifier
@@ -1018,8 +1019,8 @@ private fun CategoryRow(name: String, type: TxType, amount: Long, fraction: Floa
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, fontSize = 16.sp, color = c.label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(fmtMoney(amount), fontSize = 16.sp, color = c.label)
+                Text(name, fontSize = Nt.size.body, color = c.label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(fmtMoney(amount), fontSize = Nt.size.body, color = c.label)
             }
             Spacer(Modifier.height(5.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1040,7 +1041,7 @@ private fun CategoryRow(name: String, type: TxType, amount: Long, fraction: Floa
                 }
                 Text(
                     "${(fraction * 100).toInt()}%",
-                    fontSize = 12.sp,
+                    fontSize = Nt.size.caption,
                     color = c.secondaryLabel,
                     modifier = Modifier.padding(start = 8.dp).width(36.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.End
@@ -1058,7 +1059,7 @@ private fun TxRow(
     onDelete: () -> Unit,
     onMakeRecurring: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var menu by remember { mutableStateOf(false) }
     val (icon, color) = categoryStyle(tx.category, tx.txType)
     Box(modifier) {
@@ -1075,21 +1076,21 @@ private fun TxRow(
                 IconSquare(icon, color)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(txTitle(tx), fontSize = 17.sp, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(txSubtitle(tx), fontSize = 13.sp, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(txTitle(tx), fontSize = Nt.size.body, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(txSubtitle(tx), fontSize = Nt.size.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(maskOr(signedLabel(tx)), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = amountColor(tx.txType))
+                    Text(maskOr(signedLabel(tx)), fontSize = Nt.size.body, fontWeight = FontWeight.Medium, color = amountColor(tx.txType))
                     if (tx.isAuto) {
-                        Text("otomatis", fontSize = 11.sp, color = c.tertiaryLabel)
+                        Text("otomatis", fontSize = Nt.size.tiny, color = c.tertiaryLabel)
                     } else if (tx.isRecurring) {
-                        Text("rutin", fontSize = 11.sp, color = c.tertiaryLabel)
+                        Text("rutin", fontSize = Nt.size.tiny, color = c.tertiaryLabel)
                     }
                 }
             }
         }
-        IosContextMenu(
+        NtContextMenu(
             expanded = menu,
             onDismiss = { menu = false },
             actions = listOf(
@@ -1109,7 +1110,7 @@ private fun PendingRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val (icon, color) = walletIcon(if (tx.txType == TxType.TRANSFER) tx.toWallet else tx.wallet)
     Box(modifier) {
         SwipeRow(
@@ -1130,13 +1131,13 @@ private fun PendingRow(
                 Column(Modifier.weight(1f)) {
                     Text(
                         maskOr(signedLabel(tx)),
-                        fontSize = 17.sp,
+                        fontSize = Nt.size.body,
                         fontWeight = FontWeight.SemiBold,
                         color = amountColor(tx.txType)
                     )
                     Text(
                         "${txTitle(tx)} · ${Fmt.relativeDay(tx.occurredAt)} ${Fmt.time(tx.occurredAt)}",
-                        fontSize = 13.sp,
+                        fontSize = Nt.size.footnote,
                         color = c.secondaryLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1198,7 +1199,7 @@ private fun TxEditorSheet(
     onSave: (FinanceTx) -> Unit,
     onDelete: (FinanceTx) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val seed = initial ?: prefill
     var type by rememberSaveable { mutableStateOf(seed?.txType ?: initialType) }
     var amountField by rememberSaveable(stateSaver = TextFieldValue.Saver) {
@@ -1256,7 +1257,7 @@ private fun TxEditorSheet(
                     }
                 )
 
-                IosSegmented(
+                NtSegmented(
                     options = listOf("Pengeluaran", "Pemasukan", "Transfer"),
                     selected = TxType.entries.indexOf(type),
                     onSelect = { index ->
@@ -1269,23 +1270,23 @@ private fun TxEditorSheet(
                     modifier = Modifier.padding(horizontal = 16.dp).padding(top = 4.dp)
                 )
 
-                IosSection {
+                NtSection {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Rp", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)
+                        Text("Rp", fontSize = Nt.size.display, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)
                         Spacer(Modifier.width(8.dp))
                         Box(Modifier.weight(1f)) {
                             if (amountField.text.isEmpty()) {
-                                Text("0", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = c.tertiaryLabel)
+                                Text("0", fontSize = Nt.size.display, fontWeight = FontWeight.SemiBold, color = c.tertiaryLabel)
                             }
                             BasicTextField(
                                 value = amountField,
                                 onValueChange = { amountField = formatAmountField(it.text, amountField) },
                                 singleLine = true,
                                 textStyle = TextStyle(
-                                    fontSize = 28.sp,
+                                    fontSize = Nt.size.display,
                                     fontWeight = FontWeight.SemiBold,
                                     color = amountColor(type).takeIf { type != TxType.EXPENSE } ?: c.label
                                 ),
@@ -1314,14 +1315,14 @@ private fun TxEditorSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(options, key = { it }) { name ->
-                        IosChip(name, selected = name == category, onClick = { category = name })
+                        NtChip(name, selected = name == category, onClick = { category = name })
                     }
                     item(key = NEW_ITEM) {
-                        IosChip("+ Kategori", selected = false, onClick = { prompt = "category" })
+                        NtChip("+ Kategori", selected = false, onClick = { prompt = "category" })
                     }
                 }
 
-                IosSection {
+                NtSection {
                     val walletOptions = (wallets + listOf(wallet, toWallet)).filter { it.isNotBlank() }.distinct()
                         .map { it to it } + (NEW_ITEM to "Dompet baru…")
                     MenuPickerRow(
@@ -1349,17 +1350,17 @@ private fun TxEditorSheet(
                 if (type == TxType.TRANSFER && !valid && amount > 0L) {
                     Text(
                         "Dompet asal dan tujuan harus berbeda.",
-                        fontSize = 13.sp,
+                        fontSize = Nt.size.footnote,
                         color = c.red,
                         modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
                     )
                 }
 
                 if (initial == null && scan != null) {
-                    IosSection(header = "Teks dari struk", footer = receiptSummary(scan)) {
+                    NtSection(header = "Teks dari struk", footer = receiptSummary(scan)) {
                         Text(
                             scan.rows.take(40).joinToString("\n").ifBlank { "Tidak ada teks yang terbaca." },
-                            fontSize = 13.sp,
+                            fontSize = Nt.size.footnote,
                             color = c.secondaryLabel,
                             modifier = Modifier.padding(16.dp)
                         )
@@ -1367,13 +1368,13 @@ private fun TxEditorSheet(
                 }
 
                 if (initial?.isAuto == true && initial.rawText.isNotBlank()) {
-                    IosSection(
+                    NtSection(
                         header = "Teks notifikasi asli",
                         footer = if (isPending) "Notara menebak nominal, jenis, dan kategori dari notifikasi ini. Periksa lalu ketuk Simpan." else null
                     ) {
                         Text(
                             initial.rawText,
-                            fontSize = 14.sp,
+                            fontSize = Nt.size.small,
                             color = c.secondaryLabel,
                             modifier = Modifier.padding(16.dp)
                         )
@@ -1381,8 +1382,8 @@ private fun TxEditorSheet(
                 }
 
                 if (initial != null) {
-                    IosSection {
-                        IosActionRow(
+                    NtSection {
+                        NtActionRow(
                             if (isPending) "Buang Transaksi" else "Hapus Transaksi",
                             color = c.red,
                             centered = true
@@ -1417,15 +1418,15 @@ internal fun TextPromptDialog(
     onDismiss: () -> Unit,
     onDone: (String) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var text by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.elevated,
-        shape = RoundedCornerShape(16.dp),
+        shape = Nt.shape.large,
         title = { Text(title, color = c.label, fontWeight = FontWeight.SemiBold) },
         text = {
-            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(c.fill)) {
+            Box(Modifier.clip(Nt.shape.small).background(c.fill)) {
                 CellTextField(text, { text = it.take(30) }, placeholder)
             }
         },
@@ -1452,7 +1453,7 @@ private fun AutoLogSheet(
     onOpenAppInfo: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var sample by rememberSaveable { mutableStateOf("") }
 
@@ -1475,26 +1476,26 @@ private fun AutoLogSheet(
                     onCancel = onDismiss,
                     onConfirm = null
                 )
-                IosSection(
+                NtSection(
                     footer = "Notara membaca notifikasi transaksi dari aplikasi e-wallet yang kamu pilih, lalu mencatatnya sebagai \"perlu dicek\". " +
                         "Notifikasi aplikasi lain diabaikan, notifikasi berisi kode OTP/PIN tidak pernah disimpan, dan Notara tidak punya izin internet: " +
                         "semua tetap di HP ini. E-wallet tidak menyediakan sambungan resmi, jadi hanya transaksi yang muncul sebagai notifikasi yang bisa tercatat."
                 ) {
-                    IosRow(
+                    NtRow(
                         title = "Catat otomatis",
                         icon = Icons.Filled.Bolt,
                         iconColor = c.orange,
-                        trailing = { IosSwitch(enabled, onToggle) }
+                        trailing = { NtSwitch(enabled, onToggle) }
                     )
                 }
 
-                IosSection(
+                NtSection(
                     header = "Izin Android",
                     footer = "Android 13 ke atas: kalau tombol Notara di halaman akses notifikasi abu-abu atau muncul \"Setelan terbatas\", " +
                         "buka Info aplikasi, ketuk menu ⋮ di kanan atas, pilih \"Izinkan setelan terbatas\", lalu coba lagi. " +
                         "Matikan juga penghemat baterai untuk Notara kalau transaksi sering tidak tercatat."
                 ) {
-                    IosRow(
+                    NtRow(
                         title = "Akses notifikasi",
                         icon = Icons.Filled.NotificationsActive,
                         iconColor = if (accessGranted) c.green else c.red,
@@ -1503,7 +1504,7 @@ private fun AutoLogSheet(
                         onClick = onOpenAccess
                     )
                     SectionDivider(59.dp)
-                    IosRow(
+                    NtRow(
                         title = "Info aplikasi Notara",
                         icon = Icons.Filled.Info,
                         iconColor = c.gray,
@@ -1512,11 +1513,11 @@ private fun AutoLogSheet(
                     )
                 }
 
-                IosSection(header = "Aplikasi yang dibaca") {
+                NtSection(header = "Aplikasi yang dibaca") {
                     WalletNotificationParser.SOURCES.forEachIndexed { index, source ->
                         if (index > 0) SectionDivider(59.dp)
                         val (icon, color) = walletIcon(source.wallet)
-                        IosRow(
+                        NtRow(
                             title = source.wallet,
                             subtitle = if (source.id == "gopay") "Aplikasi GoPay & Gojek"
                             else if (source.id == "shopeepay") "Lewat aplikasi Shopee" else null,
@@ -1524,7 +1525,7 @@ private fun AutoLogSheet(
                             iconColor = color,
                             enabled = enabled,
                             trailing = {
-                                IosSwitch(source.id in sources, { onToggleSource(source.id, it) }, enabled = enabled)
+                                NtSwitch(source.id in sources, { onToggleSource(source.id, it) }, enabled = enabled)
                             }
                         )
                     }
@@ -1535,7 +1536,7 @@ private fun AutoLogSheet(
                     Modifier
                         .padding(horizontal = 16.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(SectionRadius))
+                        .clip(Nt.shape.large)
                         .background(cellColor())
                 ) {
                     CellTextField(
@@ -1552,7 +1553,7 @@ private fun AutoLogSheet(
                             if (parsed == null) "Tidak dikenali sebagai transaksi (promo, OTP, gagal, atau tanpa nominal)."
                             else "${parsed.type.label} ${Money.format(parsed.amount)} · ${parsed.category}" +
                                 (if (parsed.counterpart.isNotBlank()) " · ${parsed.counterpart}" else ""),
-                            fontSize = 15.sp,
+                            fontSize = Nt.size.callout,
                             color = if (parsed == null) c.secondaryLabel else c.label,
                             modifier = Modifier.padding(16.dp)
                         )
@@ -1560,7 +1561,7 @@ private fun AutoLogSheet(
                 }
                 Text(
                     "Untuk mengecek apakah format notifikasi bisa dibaca. Teks ini tidak disimpan.",
-                    fontSize = 13.sp,
+                    fontSize = Nt.size.footnote,
                     color = c.secondaryLabel,
                     modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
                 )

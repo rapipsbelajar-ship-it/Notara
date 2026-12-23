@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.app.AlarmManager
 import android.content.Intent
 import android.net.Uri
@@ -43,7 +44,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Laptop
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.kit.bounceClick
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Shield
@@ -79,19 +80,19 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.BuildConfig
 import com.notara.app.data.ThemeMode
-import com.notara.app.ui.ios.BarTextButton
-import com.notara.app.ui.ios.ColorDotChoice
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosActionRow
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.IosSegmented
-import com.notara.app.ui.ios.IosSwitch
-import com.notara.app.ui.ios.LargeTitleScreen
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.BarTextButton
+import com.notara.app.ui.kit.ColorDotChoice
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtActionRow
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.NtSwitch
+import com.notara.app.ui.kit.LargeTitleScreen
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.rememberHaptics
 import kotlinx.coroutines.delay
 
 private enum class PinFlow { SET, CHANGE, REMOVE }
@@ -116,7 +117,7 @@ fun SettingsScreen(
     onOpenSync: () -> Unit = {},
     onOpenTrash: () -> Unit = {}
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
@@ -164,11 +165,11 @@ fun SettingsScreen(
         leading = {
             if (onBack != null) {
                 Row(
-                    Modifier.clip(RoundedCornerShape(8.dp)).bounceClick { onBack() }.padding(end = 8.dp),
+                    Modifier.clip(Nt.shape.small).bounceClick { onBack() }.padding(end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
-                    Text("Kembali", color = c.accent, fontSize = 17.sp)
+                    Text("Kembali", color = c.accent, fontSize = Nt.size.body)
                 }
             }
         }
@@ -176,14 +177,14 @@ fun SettingsScreen(
         // v2.3: urutan baru: keamanan & privasi, tampilan, notifikasi & suara,
         // keuangan, fitur tambahan, lalu data.
         item(key = "security") {
-            IosSection(
+            NtSection(
                 header = "Keamanan & privasi",
                 info = if (hasPin)
                     "Saat PIN aktif, isi Notara disembunyikan dari tangkapan layar dan daftar aplikasi terbaru, dan aplikasi terkunci lagi setelah 1 menit di latar. Catatan rahasia juga bisa dibuka dengan menekan lama judul \"Catatan\"."
                 else "PIN mengunci Notara saat dibuka. Setelah 5 kali salah, ada jeda sebelum bisa mencoba lagi. Catatan rahasia juga bisa dibuka dengan menekan lama judul \"Catatan\"."
             ) {
                 if (!hasPin) {
-                    IosRow(
+                    NtRow(
                         title = "Aktifkan PIN",
                         icon = Icons.Filled.Lock,
                         iconColor = c.green,
@@ -191,7 +192,7 @@ fun SettingsScreen(
                         onClick = { pinFlow = PinFlow.SET }
                     )
                 } else {
-                    IosRow(
+                    NtRow(
                         title = "Ganti PIN",
                         icon = Icons.Filled.Key,
                         iconColor = c.green,
@@ -199,7 +200,7 @@ fun SettingsScreen(
                         onClick = { pinFlow = PinFlow.CHANGE }
                     )
                     SectionDivider(56.dp)
-                    IosRow(
+                    NtRow(
                         title = "Matikan PIN",
                         icon = Icons.Filled.LockOpen,
                         iconColor = c.red,
@@ -208,7 +209,7 @@ fun SettingsScreen(
                     )
                 }
                 SectionDivider(56.dp)
-                IosRow(
+                NtRow(
                     title = "Sidik jari / wajah",
                     subtitle = when {
                         !biometricAvailable -> "Tidak tersedia di perangkat ini"
@@ -219,7 +220,7 @@ fun SettingsScreen(
                     iconColor = c.pink,
                     enabled = hasPin && biometricAvailable,
                     trailing = {
-                        IosSwitch(
+                        NtSwitch(
                             checked = biometricEnabled && hasPin,
                             onCheckedChange = { vm.setBiometric(it) },
                             enabled = hasPin && biometricAvailable
@@ -227,7 +228,7 @@ fun SettingsScreen(
                     }
                 )
                 SectionDivider(56.dp)
-                IosRow(
+                NtRow(
                     title = "Catatan rahasia",
                     subtitle = "Brankas dengan PIN sendiri",
                     icon = Icons.Filled.Shield,
@@ -239,9 +240,9 @@ fun SettingsScreen(
         }
 
         item(key = "appearance") {
-            IosSection(header = "Tampilan") {
+            NtSection(header = "Tampilan") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    IosSegmented(
+                    NtSegmented(
                         options = listOf("Sistem", "Terang", "Gelap"),
                         selected = when (themeMode) {
                             ThemeMode.SYSTEM -> 0
@@ -254,7 +255,7 @@ fun SettingsScreen(
                     )
                 }
                 SectionDivider()
-                IosRow(title = "Warna aksen", value = AccentChoices[accent.mod(AccentChoices.size)].name)
+                NtRow(title = "Warna aksen", value = AccentChoices[accent.mod(AccentChoices.size)].name)
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -271,12 +272,12 @@ fun SettingsScreen(
                 }
                 SectionDivider()
                 // v1.7: blur di menu bawah kaca (RenderEffect, Android 12+).
-                IosRow(
+                NtRow(
                     title = "Efek kaca",
                     subtitle = if (GlassBar.blurSupported) null else "Butuh Android 12 ke atas",
                     enabled = GlassBar.blurSupported,
                     trailing = {
-                        IosSwitch(
+                        NtSwitch(
                             checked = glassBlur && GlassBar.blurSupported,
                             onCheckedChange = { vm.setGlassBlur(it) },
                             enabled = GlassBar.blurSupported
@@ -292,12 +293,12 @@ fun SettingsScreen(
             val reminderSound = remember(guardVersion) { com.notara.app.guard.GuardPrefs.reminderSound(context) }
             val timerSound = remember(guardVersion) { com.notara.app.guard.GuardPrefs.timerSound(context) }
             var soundTarget by remember { mutableStateOf<String?>(null) }
-            IosSection(
+            NtSection(
                 header = "Notifikasi & suara",
                 footer = if (!exactAllowed) "Tanpa izin alarm tepat waktu, pengingat bisa meleset beberapa menit." else null,
                 info = "Pengingat super andal dibunyikan seperti alarm jam, jadi tahan penghemat baterai. Ikon jam muncul di status bar. Tiap pengingat juga bisa punya suara sendiri di halaman detailnya."
             ) {
-                IosRow(
+                NtRow(
                     title = "Izin notifikasi",
                     icon = Icons.Filled.Notifications,
                     iconColor = c.red,
@@ -314,7 +315,7 @@ fun SettingsScreen(
                     }
                 )
                 SectionDivider(56.dp)
-                IosRow(
+                NtRow(
                     title = "Alarm tepat waktu",
                     icon = Icons.Filled.Alarm,
                     iconColor = c.orange,
@@ -330,13 +331,13 @@ fun SettingsScreen(
                 )
                 SectionDivider(56.dp)
                 // v2.4: pengingat super andal (setAlarmClock) + pemeriksaan pengingat.
-                IosRow(
+                NtRow(
                     title = "Pengingat super andal",
                     subtitle = "Tahan penghemat baterai",
                     icon = Icons.Filled.Alarm,
                     iconColor = c.indigo,
                     trailing = {
-                        IosSwitch(reliable, {
+                        NtSwitch(reliable, {
                             com.notara.app.reminder.ReminderPrefs.setReliable(context, it)
                             reliable = it
                             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -346,7 +347,7 @@ fun SettingsScreen(
                     }
                 )
                 SectionDivider(56.dp)
-                IosRow(
+                NtRow(
                     title = "Cek pengingat",
                     subtitle = "Kalau ada yang tidak bunyi",
                     icon = Icons.Filled.Notifications,
@@ -355,7 +356,7 @@ fun SettingsScreen(
                     onClick = { showReminderCheck = true }
                 )
                 SectionDivider(56.dp)
-                IosRow(
+                NtRow(
                     title = "Suara pengingat",
                     value = com.notara.app.sound.SoundStore.label(context, reminderSound),
                     icon = Icons.Filled.MusicNote,
@@ -365,7 +366,7 @@ fun SettingsScreen(
                 )
                 if (extras.study) {
                     SectionDivider(56.dp)
-                    IosRow(
+                    NtRow(
                         title = "Suara timer fokus",
                         value = com.notara.app.sound.SoundStore.label(context, timerSound),
                         icon = Icons.Filled.Timer,
@@ -397,23 +398,23 @@ fun SettingsScreen(
             val finVersion by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
             val centerAdd = remember(finVersion) { com.notara.app.finance.FinanceUiPrefs.centerAdd(context) }
             val hideAmounts = remember(finVersion) { com.notara.app.finance.FinanceUiPrefs.hideAmounts(context) }
-            IosSection(header = "Keuangan") {
-                IosRow(
+            NtSection(header = "Keuangan") {
+                NtRow(
                     title = "Tombol + di menu bawah",
                     subtitle = if (centerAdd) "Catat transaksi dari tab mana pun" else "Mati: + pindah ke kanan atas Keuangan",
                     icon = Icons.Filled.AddCircle,
                     iconColor = c.accent,
                     trailing = {
-                        IosSwitch(checked = centerAdd, onCheckedChange = { com.notara.app.finance.FinanceUiPrefs.setCenterAdd(context, it) })
+                        NtSwitch(checked = centerAdd, onCheckedChange = { com.notara.app.finance.FinanceUiPrefs.setCenterAdd(context, it) })
                     }
                 )
                 SectionDivider(56.dp)
-                IosRow(
+                NtRow(
                     title = "Sembunyikan nominal",
                     icon = Icons.Filled.VisibilityOff,
                     iconColor = c.gray,
                     trailing = {
-                        IosSwitch(checked = hideAmounts, onCheckedChange = { com.notara.app.finance.FinanceUiPrefs.setHideAmounts(context, it) })
+                        NtSwitch(checked = hideAmounts, onCheckedChange = { com.notara.app.finance.FinanceUiPrefs.setHideAmounts(context, it) })
                     }
                 )
             }
@@ -425,12 +426,12 @@ fun SettingsScreen(
         }
 
         item(key = "data") {
-            IosSection(
+            NtSection(
                 header = "Data",
                 footer = "File Export tidak dikunci kata sandi. Simpan di tempat aman.",
                 info = "Export menghasilkan file JSON biasa (tidak terenkripsi, termasuk foto catatan). Import menerima file JSON maupun file backup otomatis terenkripsi (.ntbak) dan mengganti semua data saat ini; bagian yang tidak ada di backup versi lama (mis. keuangan atau anggaran) tidak dihapus. Backup Android ke cloud dimatikan agar data tidak keluar dari perangkat tanpa sepengetahuanmu."
             ) {
-                IosRow(
+                NtRow(
                     title = "Export backup",
                     icon = Icons.Filled.Upload,
                     iconColor = c.blue,
@@ -438,7 +439,7 @@ fun SettingsScreen(
                     onClick = onExport
                 )
                 SectionDivider(56.dp)
-                IosRow(
+                NtRow(
                     title = "Import backup",
                     icon = Icons.Filled.Download,
                     iconColor = c.teal,
@@ -446,7 +447,7 @@ fun SettingsScreen(
                     onClick = { confirmImport = true }
                 )
                 SectionDivider(56.dp)
-                IosRow(
+                NtRow(
                     title = "Tempat sampah",
                     subtitle = "Catatan yang dihapus, disimpan 30 hari",
                     icon = Icons.Filled.Delete,
@@ -462,19 +463,19 @@ fun SettingsScreen(
         }
 
         item(key = "about") {
-            IosSection(
+            NtSection(
                 header = "Tentang",
                 info = "Notara bekerja tanpa internet. Datamu tidak dikirim ke mana pun." +
                     if (extras.onlineRates) " Pengecualian: Kurs & emas online mengambil kurs dan harga emas." else ""
             ) {
-                IosRow(
+                NtRow(
                     title = "Versi",
                     icon = Icons.Filled.Info,
                     iconColor = c.gray,
                     value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
                 )
                 SectionDivider(56.dp)
-                IosRow(
+                NtRow(
                     title = "Enkripsi database",
                     icon = Icons.Filled.Shield,
                     iconColor = c.green,
@@ -485,7 +486,7 @@ fun SettingsScreen(
                     }
                 )
                 SectionDivider(56.dp)
-                IosRow(
+                NtRow(
                     title = "Log diagnostik",
                     icon = Icons.Filled.BugReport,
                     iconColor = c.indigo,
@@ -496,7 +497,7 @@ fun SettingsScreen(
                 )
                 if (lastCrash != null) {
                     SectionDivider(56.dp)
-                    IosRow(
+                    NtRow(
                         title = "Laporan crash terakhir",
                         icon = Icons.Filled.Warning,
                         iconColor = c.red,
@@ -523,7 +524,7 @@ fun SettingsScreen(
     }
 
     if (confirmImport) {
-        IosAlert(
+        NtAlert(
             title = "Import backup?",
             message = "Semua catatan, foto, pengingat, acara, dan data keuangan saat ini akan diganti isi file backup. Export dulu bila ingin menyimpan data sekarang.",
             confirmText = "Pilih File",
@@ -554,7 +555,7 @@ fun SettingsScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PinFlowSheet(flow: PinFlow, vm: AppViewModel, onFinished: (String?) -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     val checking by vm.checking.collectAsStateWithLifecycle()
     val lockedUntil by vm.lockedUntil.collectAsStateWithLifecycle()
@@ -590,7 +591,7 @@ private fun PinFlowSheet(flow: PinFlow, vm: AppViewModel, onFinished: (String?) 
                             PinFlow.CHANGE -> "Ganti PIN"
                             PinFlow.REMOVE -> "Matikan PIN"
                         },
-                        fontSize = 17.sp,
+                        fontSize = Nt.size.body,
                         fontWeight = FontWeight.SemiBold,
                         color = c.label
                     )
@@ -688,7 +689,7 @@ private fun PinFlowSheet(flow: PinFlow, vm: AppViewModel, onFinished: (String?) 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LogSheet(title: String, text: String, onDismiss: () -> Unit, onClear: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -709,11 +710,11 @@ private fun LogSheet(title: String, text: String, onDismiss: () -> Unit, onClear
                         Toast.makeText(context, "Disalin", Toast.LENGTH_SHORT).show()
                     }
                 )
-                IosSection {
+                NtSection {
                     SelectionContainer {
                         Text(
                             text,
-                            fontSize = 12.sp,
+                            fontSize = Nt.size.caption,
                             fontFamily = FontFamily.Monospace,
                             color = c.label,
                             modifier = Modifier
@@ -724,8 +725,8 @@ private fun LogSheet(title: String, text: String, onDismiss: () -> Unit, onClear
                         )
                     }
                 }
-                IosSection {
-                    IosActionRow(if (title == "Laporan crash") "Hapus Laporan" else "Hapus Log", color = c.red, centered = true, onClick = onClear)
+                NtSection {
+                    NtActionRow(if (title == "Laporan crash") "Hapus Laporan" else "Hapus Log", color = c.red, centered = true, onClick = onClear)
                 }
             }
         }
@@ -753,22 +754,22 @@ internal data class ExtrasState(
 
 @Composable
 private fun ExtrasSection(extras: ExtrasState, onOpenSync: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val E = com.notara.app.features.Extras
-    IosSection(
+    NtSection(
         header = "Fitur tambahan",
         info = "Mematikan fitur hanya menyembunyikannya: data yang sudah ada tetap tersimpan dan ikut backup.\n\n" +
             "Kurs & emas online hanya mengambil kurs (data ECB lewat frankfurter.dev) dan harga emas & perak dunia (currency-api lewat jsDelivr) sekitar tiap 6 jam. " +
             "Tidak ada catatan atau transaksi yang dikirim. Harga emasnya harga dunia, bukan harga Antam."
     ) {
-        IosRow(
+        NtRow(
             title = "Belajar & fokus",
             subtitle = "Timer fokus, jadwal pelajaran, tugas sekolah",
             icon = Icons.Filled.School,
             iconColor = c.indigo,
             trailing = {
-                IosSwitch(checked = extras.study, onCheckedChange = { on ->
+                NtSwitch(checked = extras.study, onCheckedChange = { on ->
                     if (!E.setStudy(context, on)) {
                         Toast.makeText(context, "Fokus sedang berjalan. Akhiri dulu, baru bisa dimatikan.", Toast.LENGTH_LONG).show()
                     }
@@ -776,33 +777,33 @@ private fun ExtrasSection(extras: ExtrasState, onOpenSync: () -> Unit) {
             }
         )
         SectionDivider(56.dp)
-        IosRow(
+        NtRow(
             title = "Push up pakai kamera",
             subtitle = if (extras.pushupCamera) "Kamera depan menghitung push up"
             else "Push up dihitung sensor jarak saja",
             icon = Icons.Filled.PhotoCamera,
             iconColor = c.orange,
-            trailing = { IosSwitch(checked = extras.pushupCamera, onCheckedChange = { E.setPushupCamera(context, it) }) }
+            trailing = { NtSwitch(checked = extras.pushupCamera, onCheckedChange = { E.setPushupCamera(context, it) }) }
         )
         SectionDivider(56.dp)
-        IosRow(
+        NtRow(
             title = "Kurs & emas online",
             subtitle = "Kurs rupiah dan harga emas dunia",
             icon = Icons.Filled.Public,
             iconColor = c.blue,
-            trailing = { IosSwitch(checked = extras.onlineRates, onCheckedChange = { E.setOnlineRates(context, it) }) }
+            trailing = { NtSwitch(checked = extras.onlineRates, onCheckedChange = { E.setOnlineRates(context, it) }) }
         )
         SectionDivider(56.dp)
-        IosRow(
+        NtRow(
             title = "Sinkron ke laptop",
             subtitle = "Lewat Wi-Fi yang sama",
             icon = Icons.Filled.Laptop,
             iconColor = c.teal,
-            trailing = { IosSwitch(checked = extras.laptopSync, onCheckedChange = { E.setLaptopSync(context, it) }) }
+            trailing = { NtSwitch(checked = extras.laptopSync, onCheckedChange = { E.setLaptopSync(context, it) }) }
         )
         if (extras.laptopSync) {
             SectionDivider(56.dp)
-            IosRow(title = "Buka sinkron laptop", titleColor = c.accent, chevron = true, onClick = onOpenSync)
+            NtRow(title = "Buka sinkron laptop", titleColor = c.accent, chevron = true, onClick = onOpenSync)
         }
     }
 }

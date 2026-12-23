@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
@@ -47,12 +48,12 @@ import com.notara.app.data.NotaraRepository
 import com.notara.app.data.Reminder
 import com.notara.app.reminder.ReminderPrefs
 import com.notara.app.reminder.ReminderScheduler
-import com.notara.app.ui.ios.IosFilledButton
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SheetHeader
+import com.notara.app.ui.kit.NtFilledButton
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SheetHeader
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -132,7 +133,7 @@ private fun brandTip(): String? {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReminderCheckSheet(onDismiss: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val health by produceState(ReminderHealth.read(context)) {
@@ -175,11 +176,11 @@ fun ReminderCheckSheet(onDismiss: () -> Unit) {
                 Text(
                     if (health.problems == 0) "Semua pengaturan di HP ini sudah mendukung pengingat."
                     else "${health.problems} hal bisa membuat pengingat telat atau tidak muncul. Ketuk untuk memperbaiki.",
-                    fontSize = 15.sp,
+                    fontSize = Nt.size.callout,
                     color = if (health.problems == 0) c.green else c.orange,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                 )
-                IosSection(header = "Izin & pengaturan HP") {
+                NtSection(header = "Izin & pengaturan HP") {
                     CheckRow("Izin notifikasi", health.notifications, Icons.Filled.Notifications,
                         if (health.notifications) "Nyala" else "Mati: pengingat tidak bisa tampil") {
                         open(context, notificationSettings(context))
@@ -216,7 +217,7 @@ fun ReminderCheckSheet(onDismiss: () -> Unit) {
                     }
                     if (health.dnd) {
                         SectionDivider(56.dp)
-                        IosRow(
+                        NtRow(
                             title = "Jangan Ganggu sedang nyala",
                             subtitle = "Pengingat biasa bisa senyap. Mode alarm tetap berbunyi bila alarm diizinkan di Jangan Ganggu.",
                             icon = Icons.Filled.DoNotDisturbOn,
@@ -225,29 +226,29 @@ fun ReminderCheckSheet(onDismiss: () -> Unit) {
                     }
                 }
                 brandTip()?.let { tip ->
-                    IosSection(header = "Khusus merek HP ini", footer = tip) {
-                        IosRow(title = "Buka Info aplikasi Notara", icon = Icons.Filled.PhoneAndroid, iconColor = c.gray, chevron = true) {
+                    NtSection(header = "Khusus merek HP ini", footer = tip) {
+                        NtRow(title = "Buka Info aplikasi Notara", icon = Icons.Filled.PhoneAndroid, iconColor = c.gray, chevron = true) {
                             open(context, appDetails(context))
                         }
                     }
                 }
-                IosSection(
+                NtSection(
                     header = "Coba sekarang",
                     footer = "Pengingat tes dipasang 1 menit lagi. Kunci layar lalu tunggu; kalau tidak muncul, cek lagi daftar di atas."
                 ) {
                     Row(Modifier.fillMaxWidth().padding(12.dp)) {
-                        IosFilledButton("Tes pengingat", Modifier.weight(1f)) { test(false) }
+                        NtFilledButton("Tes pengingat", Modifier.weight(1f)) { test(false) }
                         Spacer(Modifier.width(10.dp))
-                        IosFilledButton("Tes alarm", Modifier.weight(1f), color = c.orange) { test(true) }
+                        NtFilledButton("Tes alarm", Modifier.weight(1f), color = c.orange) { test(true) }
                     }
                 }
-                IosSection(
+                NtSection(
                     header = "Riwayat bunyi",
                     footer = if (fires.isEmpty()) "Belum ada catatan. Setiap pengingat yang berbunyi (atau terlewat) dicatat di sini, hanya di HP ini."
                     else "Telat lebih dari 1 menit biasanya tanda HP membatasi Notara di latar."
                 ) {
                     if (fires.isEmpty()) {
-                        IosRow(title = "Kosong", titleColor = c.secondaryLabel)
+                        NtRow(title = "Kosong", titleColor = c.secondaryLabel)
                     }
                     fires.take(12).forEachIndexed { i, f ->
                         if (i > 0) SectionDivider()
@@ -257,7 +258,7 @@ fun ReminderCheckSheet(onDismiss: () -> Unit) {
                             "gagal" -> "Muncul darurat"
                             else -> if (lateMin <= 1) "Tepat" else "Telat $lateMin mnt"
                         }
-                        IosRow(
+                        NtRow(
                             title = f.title.ifBlank { "Pengingat" },
                             subtitle = (if (f.kind == "alarm") "Alarm · " else "") +
                                 "jadwal " + (if (f.scheduledAt > 0) timeFmt.format(Date(f.scheduledAt)) else "-"),
@@ -273,8 +274,8 @@ fun ReminderCheckSheet(onDismiss: () -> Unit) {
 
 @Composable
 private fun CheckRow(title: String, ok: Boolean, icon: ImageVector, subtitle: String, onFix: () -> Unit) {
-    val c = Ios.colors
-    IosRow(
+    val c = Nt.colors
+    NtRow(
         title = title,
         subtitle = subtitle,
         icon = if (ok) Icons.Filled.CheckCircle else icon,

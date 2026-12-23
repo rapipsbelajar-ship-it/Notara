@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Spring
@@ -71,15 +72,15 @@ import com.notara.app.data.RateSnapshot
 import com.notara.app.data.RatesParser
 import com.notara.app.data.RecurringTx
 import com.notara.app.data.TxType
-import com.notara.app.ui.ios.Hairline
-import com.notara.app.ui.ios.IconSquare
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosSegmented
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.rememberHaptics
-import com.notara.app.ui.ios.rowClick
+import com.notara.app.ui.kit.Hairline
+import com.notara.app.ui.kit.IconSquare
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.rememberHaptics
+import com.notara.app.ui.kit.rowClick
 import java.text.SimpleDateFormat
 import java.util.Date
 import kotlin.math.abs
@@ -227,15 +228,15 @@ private fun WalletCardView(card: WalletCard, modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .height(CardHeight)
-            .shadow(10.dp, RoundedCornerShape(20.dp), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(RoundedCornerShape(20.dp))
+            .shadow(10.dp, Nt.shape.large, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(Nt.shape.large)
             .background(Brush.linearGradient(colors))
             .drawBehind {
                 // Pola lingkaran tipis agar kartu tidak polos.
                 drawCircle(Color.White.copy(alpha = 0.07f), radius = size.height * 0.9f, center = Offset(size.width * 1.02f, size.height * 0.1f))
                 drawCircle(Color.White.copy(alpha = 0.05f), radius = size.height * 0.6f, center = Offset(size.width * 0.12f, size.height * 1.15f))
             }
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), Nt.shape.large)
             .padding(horizontal = 18.dp, vertical = 12.dp)
     ) {
         // Baris atas (yang terlihat saat kartu mengintip).
@@ -245,13 +246,13 @@ private fun WalletCardView(card: WalletCard, modifier: Modifier = Modifier) {
             Text(
                 card.name,
                 color = Color.White,
-                fontSize = 16.sp,
+                fontSize = Nt.size.body,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Text(fmtMoney(card.balance), color = Color.White.copy(alpha = 0.92f), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(fmtMoney(card.balance), color = Color.White.copy(alpha = 0.92f), fontSize = Nt.size.small, fontWeight = FontWeight.Medium, maxLines = 1)
         }
         // Chip ala kartu ATM.
         Box(
@@ -259,7 +260,7 @@ private fun WalletCardView(card: WalletCard, modifier: Modifier = Modifier) {
                 .align(Alignment.CenterStart)
                 .padding(top = 6.dp)
                 .size(width = 42.dp, height = 30.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(Nt.shape.small)
                 .background(Brush.linearGradient(listOf(Color(0xFFE9D38A), Color(0xFFB89637))))
         )
         Icon(
@@ -269,11 +270,11 @@ private fun WalletCardView(card: WalletCard, modifier: Modifier = Modifier) {
             modifier = Modifier.align(Alignment.CenterEnd).padding(top = 6.dp).size(26.dp)
         )
         Column(Modifier.align(Alignment.BottomStart)) {
-            Text("Saldo", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+            Text("Saldo", color = Color.White.copy(alpha = 0.75f), fontSize = Nt.size.caption)
             Text(
                 fmtMoney(card.balance),
                 color = if (card.balance < 0) Color(0xFFFFC2C2) else Color.White,
-                fontSize = 24.sp,
+                fontSize = Nt.size.title,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -282,7 +283,7 @@ private fun WalletCardView(card: WalletCard, modifier: Modifier = Modifier) {
         Text(
             if (card.count == 0) "Belum ada transaksi bulan ini" else "${card.count} transaksi bulan ini",
             color = Color.White.copy(alpha = 0.75f),
-            fontSize = 12.sp,
+            fontSize = Nt.size.caption,
             modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 4.dp)
         )
     }
@@ -301,25 +302,25 @@ internal fun BalanceHeroCard(
     onToggleHidden: () -> Unit,
     onTransfer: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     Column(
         Modifier
             .padding(horizontal = 16.dp)
             .padding(top = 4.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(Nt.shape.large)
             .background(cellColor())
             .padding(18.dp)
     ) {
         Text(
             if (walletCount > 0) "$walletCount dompet · total saldo" else "Total saldo",
-            fontSize = 14.sp,
+            fontSize = Nt.size.small,
             color = c.secondaryLabel
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (hidden) AmountMask + AmountMask.take(2) else Money.format(animatedLong(balance)),
-                fontSize = 32.sp,
+                fontSize = Nt.size.hero,
                 fontWeight = FontWeight.Bold,
                 color = if (balance < 0 && !hidden) c.red else c.label,
                 maxLines = 1,
@@ -349,7 +350,7 @@ internal fun BalanceHeroCard(
             Spacer(Modifier.width(4.dp))
             Text(
                 fmtMoney(animatedLong(summary.net), withSign = true) + if (isCurrentMonth) " bulan ini" else " bulan itu",
-                fontSize = 14.sp,
+                fontSize = Nt.size.small,
                 color = if (summary.net >= 0) c.green else c.red
             )
         }
@@ -366,25 +367,25 @@ internal fun BalanceHeroCard(
 
 @Composable
 private fun MiniStat(label: String, value: String, color: Color, modifier: Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Nt.shape.medium)
             .background(c.fill)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(color))
             Spacer(Modifier.width(6.dp))
-            Text(label, fontSize = 12.sp, color = c.secondaryLabel)
+            Text(label, fontSize = Nt.size.caption, color = c.secondaryLabel)
         }
-        Text(value, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun PillAction(text: String, icon: ImageVector, primary: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(
         modifier
             .clip(CircleShape)
@@ -396,7 +397,7 @@ private fun PillAction(text: String, icon: ImageVector, primary: Boolean, modifi
     ) {
         Icon(icon, null, tint = if (primary) Color.White else c.label, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(6.dp))
-        Text(text, color = if (primary) Color.White else c.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = if (primary) Color.White else c.label, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -424,17 +425,17 @@ internal fun BalanceBreakdownCard(
     modifier: Modifier = Modifier,
     title: String? = null
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     Column(
         modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(SectionRadiusDp))
+            .clip(Nt.shape.large)
             .background(cellColor())
             .padding(16.dp)
     ) {
         if (title != null) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+            Text(title, fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.label)
             Spacer(Modifier.height(6.dp))
         }
         if (onPeriod != null) {
@@ -446,7 +447,7 @@ internal fun BalanceBreakdownCard(
                     val selected = p == period
                     Text(
                         p.label,
-                        fontSize = 13.sp,
+                        fontSize = Nt.size.footnote,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (selected) Color.White else c.label,
                         modifier = Modifier
@@ -461,7 +462,7 @@ internal fun BalanceBreakdownCard(
         }
         Text(
             (if (onPeriod != null) period.label + ", " else "") + rangeLabel(range.first, range.second),
-            fontSize = 14.sp,
+            fontSize = Nt.size.small,
             color = c.secondaryLabel
         )
         Spacer(Modifier.height(8.dp))
@@ -478,7 +479,7 @@ internal fun BalanceBreakdownCard(
                 breakdown.net < 0 -> "Uang keluar lebih besar daripada uang masuk."
                 else -> "Uang masuk sama dengan uang keluar."
             },
-            fontSize = 13.sp,
+            fontSize = Nt.size.footnote,
             color = c.secondaryLabel
         )
     }
@@ -488,14 +489,14 @@ private val SectionRadiusDp = 16.dp
 
 @Composable
 private fun BreakdownLine(sign: String, label: String, icon: ImageVector?, value: String, color: Color, bold: Boolean = false) {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(sign, fontSize = 16.sp, color = c.secondaryLabel, modifier = Modifier.width(18.dp))
+        Text(sign, fontSize = Nt.size.body, color = c.secondaryLabel, modifier = Modifier.width(18.dp))
         if (icon != null) {
             Icon(icon, null, tint = color, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(label, fontSize = 15.sp, color = c.label, modifier = Modifier.weight(1f))
+        Text(label, fontSize = Nt.size.callout, color = c.label, modifier = Modifier.weight(1f))
         Text(value, fontSize = if (bold) 18.sp else 16.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold, color = color, maxLines = 1)
     }
 }
@@ -505,7 +506,7 @@ private fun BreakdownLine(sign: String, label: String, icon: ImageVector?, value
 /** Baris kurs di atas Keuangan saat Mode online menyala. */
 @Composable
 internal fun RatesStrip(snapshot: RateSnapshot?, error: String?, loading: Boolean, onRefresh: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
         if (snapshot != null) {
             Row(
@@ -522,9 +523,9 @@ internal fun RatesStrip(snapshot: RateSnapshot?, error: String?, loading: Boolea
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(RatesParser.label(code), fontSize = 12.sp, color = c.secondaryLabel)
+                        Text(RatesParser.label(code), fontSize = Nt.size.caption, color = c.secondaryLabel)
                         Spacer(Modifier.width(6.dp))
-                        Text(RatesParser.formatIdr(v), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+                        Text(RatesParser.formatIdr(v), fontSize = Nt.size.footnote, fontWeight = FontWeight.SemiBold, color = c.label)
                     }
                 }
             }
@@ -546,7 +547,7 @@ internal fun RatesStrip(snapshot: RateSnapshot?, error: String?, loading: Boolea
                     else -> "Kurs diambil ${whenLabel(snapshot.fetchedAt)}" +
                         (if (snapshot.idrPer.containsKey(RatesParser.GOLD_GRAM)) " · emas & perak harga dunia" else "")
                 },
-                fontSize = 12.sp,
+                fontSize = Nt.size.caption,
                 color = c.secondaryLabel,
                 modifier = Modifier.weight(1f),
                 maxLines = 2
@@ -588,7 +589,7 @@ internal fun WalletDetailSheet(
     onOpenTx: (FinanceTx) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val activity = remember(confirmed, card.name) { FinanceMath.walletActivity(confirmed, card.name) }
     val walletRecurring = remember(recurring, card.name) {
         recurring.filter { it.wallet.trim().equals(card.name, true) || it.toWallet.trim().equals(card.name, true) }
@@ -632,9 +633,9 @@ internal fun WalletDetailSheet(
                             Text(
                                 "Tambah transaksi rutin",
                                 color = c.accent,
-                                fontSize = 16.sp,
+                                fontSize = Nt.size.body,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 20.dp).clip(RoundedCornerShape(8.dp)).bounceClick(onClick = onNewRecurring).padding(6.dp)
+                                modifier = Modifier.padding(horizontal = 20.dp).clip(Nt.shape.small).bounceClick(onClick = onNewRecurring).padding(6.dp)
                             )
                         }
                         2 -> {
@@ -672,8 +673,8 @@ internal fun WalletDetailSheet(
                                     Text(
                                         "Lihat semua (${activity.size})",
                                         color = c.accent,
-                                        fontSize = 16.sp,
-                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).clip(RoundedCornerShape(8.dp)).bounceClick { showAll = true }.padding(6.dp)
+                                        fontSize = Nt.size.body,
+                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).clip(Nt.shape.small).bounceClick { showAll = true }.padding(6.dp)
                                     )
                                 }
                             }
@@ -689,15 +690,15 @@ internal fun WalletDetailSheet(
 private fun SheetGroupTitle(text: String) {
     Text(
         text,
-        fontSize = 13.sp,
-        color = Ios.colors.secondaryLabel,
+        fontSize = Nt.size.footnote,
+        color = Nt.colors.secondaryLabel,
         modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 6.dp)
     )
 }
 
 @Composable
 private fun SheetNote(text: String) {
-    Text(text, fontSize = 14.sp, color = Ios.colors.secondaryLabel, modifier = Modifier.padding(horizontal = 32.dp, vertical = 10.dp))
+    Text(text, fontSize = Nt.size.small, color = Nt.colors.secondaryLabel, modifier = Modifier.padding(horizontal = 32.dp, vertical = 10.dp))
 }
 
 @Composable
@@ -706,16 +707,16 @@ private fun SheetCard(content: @Composable () -> Unit) {
         Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(SectionRadiusDp))
+            .clip(Nt.shape.large)
             .background(cellColor())
     ) { content() }
 }
 
 @Composable
 private fun RoundAction(label: String, icon: ImageVector, primary: Boolean, selected: Boolean = false, onClick: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Column(
-        Modifier.clip(RoundedCornerShape(12.dp)).bounceClick(onClick = onClick).padding(4.dp),
+        Modifier.clip(Nt.shape.medium).bounceClick(onClick = onClick).padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
@@ -734,13 +735,13 @@ private fun RoundAction(label: String, icon: ImageVector, primary: Boolean, sele
             Icon(icon, null, tint = if (primary) Color.White else if (selected) c.accent else c.label, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(5.dp))
-        Text(label, fontSize = 12.sp, color = if (selected) c.accent else c.label)
+        Text(label, fontSize = Nt.size.caption, color = if (selected) c.accent else c.label)
     }
 }
 
 @Composable
 private fun WalletTxRow(tx: FinanceTx, wallet: String, onClick: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val incoming = when (tx.txType) {
         TxType.INCOME -> true
         TxType.EXPENSE -> false
@@ -756,7 +757,7 @@ private fun WalletTxRow(tx: FinanceTx, wallet: String, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(
                 tx.note.trim().ifBlank { tx.category.trim().ifBlank { tx.txType.label } },
-                fontSize = 16.sp,
+                fontSize = Nt.size.body,
                 color = c.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -768,7 +769,7 @@ private fun WalletTxRow(tx: FinanceTx, wallet: String, onClick: () -> Unit) {
                     } else append(tx.category.ifBlank { tx.txType.label })
                     append(" · ").append(Fmt.time(tx.occurredAt))
                 },
-                fontSize = 13.sp,
+                fontSize = Nt.size.footnote,
                 color = c.secondaryLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -776,7 +777,7 @@ private fun WalletTxRow(tx: FinanceTx, wallet: String, onClick: () -> Unit) {
         }
         Text(
             maskOr((if (incoming) "+" else "-") + Money.format(tx.amount)),
-            fontSize = 16.sp,
+            fontSize = Nt.size.body,
             fontWeight = FontWeight.Medium,
             color = if (incoming) c.green else c.label
         )

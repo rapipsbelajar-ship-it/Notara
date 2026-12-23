@@ -58,7 +58,7 @@ class PlantScreenshotTest {
         main.get().setContent {
             Column(Modifier.fillMaxSize().background(Color(0xFFEAF4EA)).padding(4.dp)) {
                 PlantMath.SpeciesNames.forEachIndexed { sp, name ->
-                    Text(name, fontSize = 11.sp)
+                    Text(name, fontSize = Nt.size.tiny)
                     Row {
                         listOf(1 to 0.08f, 3 to 0.2f, 4 to 0.35f, 5 to 0.6f, 6 to 0.95f).forEach { (stage, growth) ->
                             PlantCanvas(sp, growth, stage, 0, Modifier.size(62.dp), animated = false)
@@ -106,7 +106,7 @@ class PlantScreenshotTest {
         )
         main.get().setContent {
             com.notara.app.ui.NotaraTheme(themeMode = com.notara.app.data.ThemeMode.DARK, accentIndex = 0) {
-                Column(Modifier.fillMaxSize().background(com.notara.app.ui.Ios.colors.groupedBackground)) {
+                Column(Modifier.fillMaxSize().background(com.notara.app.ui.kit.Nt.colors.groupedBackground)) {
                     com.notara.app.ui.PlantCard(PlantMath.garden(events, now), hour = 10)
                 }
             }
@@ -115,7 +115,7 @@ class PlantScreenshotTest {
         runCatching { main.get().window.decorView.captureRoboImage("build/screens/23-tanamanku.png") }.onFailure { println("GAGAL tanamanku: $it") }
         main.get().setContent {
             com.notara.app.ui.NotaraTheme(themeMode = com.notara.app.data.ThemeMode.LIGHT, accentIndex = 0) {
-                Column(Modifier.fillMaxSize().background(com.notara.app.ui.Ios.colors.groupedBackground)) {
+                Column(Modifier.fillMaxSize().background(com.notara.app.ui.kit.Nt.colors.groupedBackground)) {
                     com.notara.app.ui.PlantCard(PlantMath.garden(events, now), hour = 21)
                 }
             }

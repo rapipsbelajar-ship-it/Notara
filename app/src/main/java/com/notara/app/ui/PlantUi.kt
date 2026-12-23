@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -66,9 +67,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notara.app.data.PlantMath
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.rememberHaptics
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -193,11 +194,11 @@ fun PlantCanvas(
 /** Kartu "Tanamanku" untuk bagian Jaga diri. */
 @Composable
 fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
-    val c = Ios.colors
+    val c = Nt.colors
     val plant = garden.plant
     var info by remember { mutableStateOf(false) }
     val dateFmt = remember { SimpleDateFormat("d MMM yyyy", Locale("id")) }
-    IosSection(header = "Tanamanku") {
+    NtSection(header = "Tanamanku") {
         // Pemandangan penuh selebar kartu, nama tanaman di atasnya.
         Box(Modifier.fillMaxWidth().height(260.dp)) {
             PlantCanvas(
@@ -218,13 +219,13 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
                     transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
                     label = "plantName"
                 ) { title ->
-                    Text(title, style = shadow, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(title, style = shadow, fontSize = Nt.size.title, fontWeight = FontWeight.Bold, color = Color.White)
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     if (!garden.started) "Belum ditanam" else "${plant.stageName} · hari ke-${plant.ageDays}",
                     style = shadow,
-                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+                    fontSize = Nt.size.caption, fontWeight = FontWeight.SemiBold, color = Color.White,
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.22f))
@@ -249,11 +250,11 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
                     "Tumbuh 1 poin tiap hari bersih. Tiap \"Lagi kepengen\" yang kamu tahan = menyiram (+½ poin, dihitung maks 3x sehari). " +
                         "Kalau kambuh, tanaman layu dan sebagian pertumbuhannya hilang, tapi tidak pernah mati: rawat lagi, dia pulih. " +
                         "Di ${PlantMath.HARVEST_POINTS} poin tanaman mekar penuh, pindah ke kebun, lalu biji baru ditanam. Ketuk tanamannya, dia bergoyang.",
-                    fontSize = 13.sp, lineHeight = 18.sp, color = c.secondaryLabel,
+                    fontSize = Nt.size.footnote, lineHeight = 18.sp, color = c.secondaryLabel,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(Nt.shape.medium)
                         .background(c.fill.copy(alpha = 0.5f))
                         .padding(12.dp)
                 )
@@ -267,7 +268,7 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     "${formatPoints(plant.nextAt - plant.points)} poin lagi " + if (plant.stage + 1 < PlantMath.Stages.size) "menuju ${plant.nextName}" else plant.nextName,
-                    fontSize = 13.sp, color = c.secondaryLabel
+                    fontSize = Nt.size.footnote, color = c.secondaryLabel
                 )
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -284,19 +285,19 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
                         plant.stage >= 5 -> "Lagi berbunga. Ini hasil hari-hari yang kamu jaga."
                         else -> "Tiap hari bersih, dia tumbuh. Saat kepengen datang dan kamu tahan, itu menyiramnya."
                     },
-                    fontSize = 15.sp, lineHeight = 21.sp, color = if (plant.wilt > 0) c.orange else c.label, textAlign = TextAlign.Center
+                    fontSize = Nt.size.callout, lineHeight = 21.sp, color = if (plant.wilt > 0) c.orange else c.label, textAlign = TextAlign.Center
                 )
             } else {
                 Text(
                     "Mulai hitungan hari bersih untuk menanam biji pertamamu.",
-                    fontSize = 15.sp, color = c.secondaryLabel, textAlign = TextAlign.Center
+                    fontSize = Nt.size.callout, color = c.secondaryLabel, textAlign = TextAlign.Center
                 )
             }
             if (garden.harvested.isNotEmpty()) {
                 Spacer(Modifier.height(18.dp))
                 Text(
                     "Kebun (${garden.harvested.size})",
-                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.label, modifier = Modifier.fillMaxWidth()
+                    fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.label, modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -305,7 +306,7 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
                             Modifier
                                 .entrance()
                                 .width(104.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(Nt.shape.large)
                                 .background(
                                     Brush.verticalGradient(
                                         if (c.dark) listOf(Color(0xFF233247), Color(0xFF1B2B22)) else listOf(Color(0xFFE3F1FF), Color(0xFFE6F5E2))
@@ -315,9 +316,9 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             PlantCanvas(h.species, 1f, PlantMath.Stages.size - 1, 0, Modifier.size(88.dp), animated = false)
-                            Text(h.speciesName, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.label, maxLines = 1)
-                            Text("${h.days} hari", fontSize = 11.sp, color = c.secondaryLabel)
-                            Text(dateFmt.format(Date(h.at)), fontSize = 10.sp, color = c.tertiaryLabel)
+                            Text(h.speciesName, fontSize = Nt.size.caption, fontWeight = FontWeight.Medium, color = c.label, maxLines = 1)
+                            Text("${h.days} hari", fontSize = Nt.size.tiny, color = c.secondaryLabel)
+                            Text(dateFmt.format(Date(h.at)), fontSize = Nt.size.tiny, color = c.tertiaryLabel)
                         }
                     }
                 }
@@ -328,18 +329,18 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
 
 @Composable
 private fun PlantStat(icon: ImageVector, tint: Color, value: String, label: String, modifier: Modifier = Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(Nt.shape.medium)
             .background(if (c.dark) c.fill.copy(alpha = 0.22f) else c.groupedBackground)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.height(4.dp))
-        Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.label)
-        Text(label, fontSize = 11.sp, color = c.secondaryLabel)
+        Text(value, fontSize = Nt.size.heading, fontWeight = FontWeight.Bold, color = c.label)
+        Text(label, fontSize = Nt.size.tiny, color = c.secondaryLabel)
     }
 }
 

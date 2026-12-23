@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -56,15 +57,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.notara.app.ui.ios.BarIconButton
-import com.notara.app.ui.ios.BarTextButton
-import com.notara.app.ui.ios.EmptyState
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.IosContextMenu
-import com.notara.app.ui.ios.MenuAction
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.groupedCell
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.BarIconButton
+import com.notara.app.ui.kit.BarTextButton
+import com.notara.app.ui.kit.EmptyState
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtContextMenu
+import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.groupedCell
+import com.notara.app.ui.kit.rememberHaptics
 import android.widget.Toast
 
 private const val SECRET_PIN_LENGTH = 6
@@ -76,7 +77,7 @@ private const val SECRET_PIN_LENGTH = 6
  */
 @Composable
 fun VaultScreen(vm: VaultViewModel, onClose: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val open by vm.isOpen.collectAsStateWithLifecycle()
     val setUp by vm.setUp.collectAsStateWithLifecycle()
 
@@ -104,17 +105,17 @@ fun VaultScreen(vm: VaultViewModel, onClose: () -> Unit) {
 
 @Composable
 private fun VaultTopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(
         Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            Modifier.clip(RoundedCornerShape(8.dp)).bounceClick { onBack() }.padding(end = 8.dp),
+            Modifier.clip(Nt.shape.small).bounceClick { onBack() }.padding(end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
-            Text(title, color = c.accent, fontSize = 17.sp)
+            Text(title, color = c.accent, fontSize = Nt.size.body)
         }
         Spacer(Modifier.weight(1f))
         trailing()
@@ -166,7 +167,7 @@ private fun VaultSetup(vm: VaultViewModel, onClose: () -> Unit) {
 
 @Composable
 private fun VaultUnlock(vm: VaultViewModel, onClose: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val busy by vm.busy.collectAsStateWithLifecycle()
     var reset by remember { mutableIntStateOf(0) }
     var shake by remember { mutableIntStateOf(0) }
@@ -209,7 +210,7 @@ private fun VaultUnlock(vm: VaultViewModel, onClose: () -> Unit) {
         Spacer(Modifier.weight(1f))
     }
     if (forgot) {
-        IosAlert(
+        NtAlert(
             title = "Hapus brankas?",
             message = "PIN rahasia tidak bisa dipulihkan. Brankas bisa dibuat ulang, tapi SEMUA catatan rahasia di dalamnya dihapus permanen.",
             confirmText = "Hapus semua",
@@ -222,7 +223,7 @@ private fun VaultUnlock(vm: VaultViewModel, onClose: () -> Unit) {
 
 @Composable
 private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val notesOrNull by vm.notes.collectAsStateWithLifecycle()
     val shortcut by vm.shortcut.collectAsStateWithLifecycle()
@@ -266,7 +267,7 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             VaultTopBar("Catatan rahasia", { trashOpen = false })
             Text(
-                "Sampah brankas", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = c.label,
+                "Sampah brankas", fontSize = Nt.size.hero, fontWeight = FontWeight.Bold, color = c.label,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
             if (trashed.isEmpty()) EmptyState("Sampahnya kosong", "Catatan rahasia yang dihapus bisa dibalikin dari sini selama 30 hari.")
@@ -280,7 +281,7 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
             }
         }
         purge?.let { n ->
-            IosAlert(
+            NtAlert(
                 title = "Hapus permanen?", message = "\"${n.title.ifBlank { "Tanpa judul" }}\" tidak bisa dibalikin lagi.",
                 confirmText = "Hapus", destructive = true, onConfirm = { vm.delete(n.note) }, onDismiss = { purge = null }
             )
@@ -294,7 +295,7 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
             BarIconButton(Icons.Filled.Add, "Catatan rahasia baru") { editingId = 0L }
             Box {
                 BarIconButton(Icons.Filled.MoreHoriz, "Lainnya") { menu = true }
-                IosContextMenu(
+                NtContextMenu(
                     expanded = menu,
                     onDismiss = { menu = false },
                     actions = listOf(
@@ -311,12 +312,12 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
         }
         Text(
             "Catatan rahasia",
-            fontSize = 34.sp, fontWeight = FontWeight.Bold, color = c.label,
+            fontSize = Nt.size.hero, fontWeight = FontWeight.Bold, color = c.label,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
         )
         Text(
             "Terkunci PIN rahasia dan dienkripsi lagi di HP ini. Tidak ikut pencarian, widget, atau sinkron laptop.",
-            fontSize = 13.sp, color = c.secondaryLabel,
+            fontSize = Nt.size.footnote, color = c.secondaryLabel,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
         )
         val notes = notesOrNull?.filter { it.note.deletedAt == 0L }
@@ -333,10 +334,10 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
                         .padding(horizontal = 16.dp, vertical = 11.dp)
                         .fillMaxWidth()
                 ) {
-                    Text(n.title.ifBlank { "Tanpa judul" }, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(n.title.ifBlank { "Tanpa judul" }, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         Fmt.noteDate(n.note.updatedAt) + (if (n.body.isNotBlank()) "  " + com.notara.app.data.RichText.plain(n.body).trim().replace('\n', ' ') else ""),
-                        fontSize = 14.sp, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        fontSize = Nt.size.small, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -351,7 +352,7 @@ private fun SecretEditor(
     onDone: (String, String, Boolean) -> Unit,
     onDelete: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var title by rememberSaveable { mutableStateOf(existing?.title ?: "") }
     // v2.8: tulisannya juga langsung jadi. Isi rahasia tidak dititipkan ke papan klip format.
     val editor = rememberSaveable(saver = NoteEditorState.Saver) { NoteEditorState(existing?.body ?: "", private = true) }
@@ -382,11 +383,11 @@ private fun SecretEditor(
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Box {
-                if (title.isEmpty()) Text("Judul", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.tertiaryLabel)
+                if (title.isEmpty()) Text("Judul", fontSize = Nt.size.display, fontWeight = FontWeight.Bold, color = c.tertiaryLabel)
                 BasicTextField(
                     value = title,
                     onValueChange = { title = it.replace("\n", "").take(200); changed = true },
-                    textStyle = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.label),
+                    textStyle = TextStyle(fontSize = Nt.size.display, fontWeight = FontWeight.Bold, color = c.label),
                     cursorBrush = SolidColor(c.accent),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth()
@@ -399,7 +400,7 @@ private fun SecretEditor(
         NoteToolbar(editor, formatOnly = true, onCommand = {}, modifier = Modifier.navigationBarsPadding())
     }
     if (confirmDelete && existing != null) {
-        IosAlert(
+        NtAlert(
             title = "Hapus catatan rahasia?",
             message = "Masuk ke sampah brankas dan bisa dibalikin dalam 30 hari.",
             confirmText = "Hapus",

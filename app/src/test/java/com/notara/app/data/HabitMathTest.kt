@@ -70,15 +70,10 @@ class Backup20Test {
             secretNotes = listOf(SecretNote(id = 2, payload = "abcd")),
             vault = Backup20.VaultMeta("00ff", "beef", 1000)
         )
-        val out = java.io.StringWriter()
-        Backup.write(
-            out, notes, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(),
-            emptyList(), emptyList(), emptyList(), emptyList(), null,
-            extras = extras,
-            voices = listOf(VoiceNote(id = 5, noteId = 1, fileName = "x.enc", durationMs = 1200), VoiceNote(id = 6, noteId = 1, fileName = "y.enc")),
-            voiceData = { if (it.id == 5L) "QUJD" else null }
-        ) { null }
-        val parsed = Backup.fromJson(out.toString())
+        val voices = listOf(VoiceNote(id = 5, noteId = 1, fileName = "x.enc", durationMs = 1200), VoiceNote(id = 6, noteId = 1, fileName = "y.enc"))
+        val parsed = Backup.fromJson(
+            jsonOf(Backup.Content(notes = notes, extras = extras, voices = voices)) { _, id -> if (id == "5") "ABC".toByteArray() else null }
+        )
         assertEquals(false, parsed.hasAttachments)
         assertTrue(parsed.extras.hasJournal && parsed.extras.hasHabits && parsed.extras.hasSecret)
         assertEquals("Hari baik", parsed.extras.journal.single().text)
@@ -86,7 +81,7 @@ class Backup20Test {
         assertEquals(1, parsed.extras.habitChecks.size)
         assertEquals("abcd", parsed.extras.secretNotes.single().payload)
         assertEquals("00ff", parsed.extras.vault?.saltHex)
-        assertEquals(listOf("QUJD"), parsed.voices?.map { it.dataBase64 })
+        assertEquals(listOf("QUJD"), parsed.voices?.map { it.data })
         assertEquals(1200L, parsed.voices?.single()?.meta?.durationMs)
     }
 

@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -41,10 +42,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.notara.app.media.DeviceGallery
-import com.notara.app.ui.ios.BarTextButton
-import com.notara.app.ui.ios.EmptyState
-import com.notara.app.ui.ios.Hairline
-import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.kit.BarTextButton
+import com.notara.app.ui.kit.EmptyState
+import com.notara.app.ui.kit.Hairline
+import com.notara.app.ui.kit.bounceClick
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -66,7 +67,7 @@ fun DeviceGalleryDialog(
     title: String = "Galeri HP",
     confirmText: String = "Tambah"
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val photos by produceState<List<DeviceGallery.Photo>?>(null) {
         value = withContext(Dispatchers.IO) { runCatching { DeviceGallery.query(context) }.getOrDefault(emptyList()) }
@@ -83,7 +84,7 @@ fun DeviceGalleryDialog(
                     BarTextButton("Batal", Modifier.align(Alignment.CenterStart), onClick = onDismiss)
                     Text(
                         if (selected.isEmpty() || maxSelection == 1) title else "${selected.size} dipilih",
-                        fontSize = 17.sp,
+                        fontSize = Nt.size.body,
                         fontWeight = FontWeight.SemiBold,
                         color = c.label,
                         modifier = Modifier.align(Alignment.Center)
@@ -104,7 +105,7 @@ fun DeviceGalleryDialog(
             if (partialAccess) {
                 Text(
                     "Notara hanya diizinkan melihat foto tertentu. Ketuk di sini untuk memilih foto lain.",
-                    fontSize = 13.sp,
+                    fontSize = Nt.size.footnote,
                     color = c.accent,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -154,7 +155,7 @@ fun DeviceGalleryDialog(
                 Text(
                     "Pakai pemilih foto sistem",
                     color = c.accent,
-                    fontSize = 15.sp,
+                    fontSize = Nt.size.callout,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -168,7 +169,7 @@ fun DeviceGalleryDialog(
 
 @Composable
 private fun GalleryCell(photo: DeviceGallery.Photo, selectedNumber: Int, onClick: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(DeviceGallery.cachedThumb(photo.id), photo.id) {
         if (value == null) value = withContext(Dispatchers.IO) { DeviceGallery.thumbnail(context, photo) }
@@ -196,7 +197,7 @@ private fun GalleryCell(photo: DeviceGallery.Photo, selectedNumber: Int, onClick
             contentAlignment = Alignment.Center
         ) {
             if (selectedNumber > 0) {
-                Text("$selectedNumber", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("$selectedNumber", color = Nt.colors.onTint, fontSize = Nt.size.footnote, fontWeight = FontWeight.SemiBold)
             }
         }
     }

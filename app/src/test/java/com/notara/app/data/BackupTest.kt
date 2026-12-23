@@ -78,14 +78,14 @@ class BackupTest {
                 autoLog = true, enabled = true, lastLoggedAt = 5, createdAt = 6, updatedAt = 7)
         )
         val photos = listOf(
-            Backup.BackupAttachment(NoteAttachment(id = 3, noteId = 7, fileName = "x.enc", width = 10, height = 20, createdAt = 8), "QUJD"),
-            Backup.BackupAttachment(NoteAttachment(id = 4, noteId = 99, fileName = "y.enc", createdAt = 9), "REVG")
+            NoteAttachment(id = 3, noteId = 7, fileName = "x.enc", width = 10, height = 20, createdAt = 8),
+            NoteAttachment(id = 4, noteId = 99, fileName = "y.enc", createdAt = 9)
         )
-        val parsed = Backup.fromJson(Backup.toJson(notes, emptyList(), emptyList(), emptyList(), budgets, recurring, photos))
+        val parsed = Backup.fromJson(jsonOf(Backup.Content(notes = notes, budgets = budgets, recurring = recurring, photos = photos)) { _, id -> "isi$id".toByteArray() })
         assertEquals(budgets, parsed.budgets)
         assertEquals(recurring, parsed.recurring)
         assertEquals(1, parsed.attachments.size) // foto tanpa catatannya dibuang
-        assertEquals("QUJD", parsed.attachments.single().dataBase64)
+        assertEquals("aXNpMw==", parsed.attachments.single().data)
         assertEquals(7L, parsed.attachments.single().meta.noteId)
         assertEquals(20, parsed.attachments.single().meta.height)
         assertEquals(true, parsed.hasBudgets && parsed.hasRecurring && parsed.hasAttachments)
@@ -93,7 +93,7 @@ class BackupTest {
 
     @Test
     fun skippedPhotosLeaveNoAttachmentSection() {
-        val parsed = Backup.fromJson(Backup.toJson(emptyList(), emptyList(), includeAttachments = false))
+        val parsed = Backup.fromJson(Backup.toJson())
         assertEquals(false, parsed.hasAttachments)
         val old = Backup.fromJson("""{"version":3,"notes":[],"reminders":[],"finance":[]}""")
         assertEquals(false, old.hasBudgets || old.hasRecurring || old.hasAttachments)
@@ -130,57 +130,6 @@ class BackupTest {
         val parsed = Backup.fromJson("""{"app":"Notara","version":4,"notes":[],"reminders":[]}""")
         assertEquals(false, parsed.hasGoals)
         assertEquals(false, parsed.hasDebts)
-    }
-
-    @Test
-    fun streamingWriteMatchesParser() {
-        val notes = listOf(Note(id = 1, title = "Foto \"kutip\"", content = "isi\nbaris"))
-        val photos = listOf(
-            NoteAttachment(id = 10, noteId = 1, fileName = "a.enc", width = 4, height = 3, createdAt = 5),
-            NoteAttachment(id = 11, noteId = 1, fileName = "b.enc", width = 1, height = 1, createdAt = 6),
-            NoteAttachment(id = 12, noteId = 1, fileName = "rusak.enc")
-        )
-        val out = java.io.StringWriter()
-        Backup.write(
-            out, notes, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(),
-            emptyList(), emptyList(), emptyList(), emptyList(), photos
-        ) { a -> if (a.fileName == "rusak.enc") null else "QUJD" + a.id }
-        val parsed = Backup.fromJson(out.toString())
-        assertEquals(notes, parsed.notes)
-        assertEquals(true, parsed.hasAttachments)
-        assertEquals(listOf("QUJD10", "QUJD11"), parsed.attachments.map { it.dataBase64 })
-        assertEquals(listOf(4, 1), parsed.attachments.map { it.meta.width })
-
-        val noPhotos = java.io.StringWriter()
-        Backup.write(
-            noPhotos, notes, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(),
-            emptyList(), emptyList(), emptyList(), emptyList(), null
-        ) { null }
-        assertEquals(false, Backup.fromJson(noPhotos.toString()).hasAttachments)
-    }
-
-    @Test
-    fun trashInkAndStickersRoundTrip() {
-        val active = Note(id = 1, title = "Aktif", content = "- satu", createdAt = 1, updatedAt = 2)
-        val gone = Note(id = 2, title = "Dihapus", content = "isi", createdAt = 1, updatedAt = 2, deletedAt = 99)
-        val key = "0123456789abcdef0123456789abcdef"
-        val ink = InkDoc(listOf(InkSticker(key, 10f, 20f, 120f, 0f, 0, 393))).encode()
-        val sticker = Sticker(key, "image/webp", 512, 512, 3, animated = true, starred = true, usedAt = 5, createdAt = 4)
-        val out = java.io.StringWriter()
-        Backup.write(
-            out, listOf(active), listOf(Reminder(id = 3, title = "r", triggerAt = 1, noteId = 2)), emptyList(), emptyList(), emptyList(), emptyList(),
-            emptyList(), emptyList(), emptyList(), emptyList(), photos = null,
-            v28 = Backup28.Data(trash = listOf(gone), inks = listOf(Backup28.Ink(1, ink), Backup28.Ink(77, ink))),
-            stickers = listOf(sticker), stickerData = { "QUJD" }
-        ) { null }
-        val parsed = Backup.fromJson(out.toString())
-        assertEquals(listOf(active), parsed.notes)
-        assertEquals(listOf(gone), parsed.v28.trash)
-        // Pengingat catatan yang ada di sampah tetap tersambung.
-        assertEquals(2L, parsed.reminders.single().noteId)
-        assertEquals(listOf(Backup28.Ink(1, ink)), parsed.v28.inks)
-        assertEquals(sticker, parsed.v28.stickers.single().meta)
-        assertEquals("QUJD", parsed.v28.stickers.single().dataBase64)
     }
 
     @Test

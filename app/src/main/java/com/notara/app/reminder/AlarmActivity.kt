@@ -1,5 +1,6 @@
 package com.notara.app.reminder
 
+import com.notara.app.ui.kit.Nt
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
@@ -49,7 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.kit.bounceClick
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -178,7 +179,7 @@ private fun AlarmScreen(title: String, description: String, onDismiss: () -> Uni
             )
             Text(
                 SimpleDateFormat("EEEE, d MMMM", Locale("id")).format(Date(now)),
-                color = Color.White.copy(alpha = 0.75f), fontSize = 17.sp
+                color = Color.White.copy(alpha = 0.75f), fontSize = Nt.size.body
             )
             Spacer(Modifier.height(40.dp))
             Box(
@@ -188,30 +189,30 @@ private fun AlarmScreen(title: String, description: String, onDismiss: () -> Uni
                 Icon(Icons.Filled.Alarm, null, tint = Color.White, modifier = Modifier.size(52.dp))
             }
             Spacer(Modifier.height(28.dp))
-            Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Text(title, color = Color.White, fontSize = Nt.size.display, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             if (description.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
-                Text(description, color = Color.White.copy(alpha = 0.8f), fontSize = 17.sp, textAlign = TextAlign.Center, maxLines = 4)
+                Text(description, color = Color.White.copy(alpha = 0.8f), fontSize = Nt.size.body, textAlign = TextAlign.Center, maxLines = 4)
             }
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(5, 10, 30).forEach { m ->
                     Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.16f))
+                        Modifier.weight(1f).clip(Nt.shape.large).background(Color.White.copy(alpha = 0.16f))
                             .bounceClick { onSnooze(m) }.padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Tunda $m mnt", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text("Tunda $m mnt", color = Color.White, fontSize = Nt.size.body, fontWeight = FontWeight.Medium)
                     }
                 }
             }
             Spacer(Modifier.height(14.dp))
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFFFF453A))
+                Modifier.fillMaxWidth().clip(Nt.shape.large).background(Color(0xFFFF453A))
                     .bounceClick { onDismiss() }.padding(vertical = 20.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Matikan", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Text("Matikan", color = Color.White, fontSize = Nt.size.title, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(12.dp))
         }

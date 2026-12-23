@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -34,13 +35,13 @@ import androidx.compose.ui.unit.sp
 import com.notara.app.data.BlockMatcher
 import com.notara.app.guard.BlockList
 import com.notara.app.guard.GuardPrefs
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosActionRow
-import com.notara.app.ui.ios.IosFilledButton
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SheetHeader
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtActionRow
+import com.notara.app.ui.kit.NtFilledButton
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SheetHeader
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -59,7 +60,7 @@ fun copyText(context: Context, text: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BlockedLogSheet(onDismiss: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
     val log = remember(version) { GuardPrefs.blockedLog(context) }
@@ -72,19 +73,19 @@ fun BlockedLogSheet(onDismiss: () -> Unit) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
                 SheetHeader(title = "Riwayat blokir", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
-                IosSection(footer = "Hanya tersimpan di HP ini. Dipakai untuk melihat apa yang ditutup dan kenapa.") {
-                    if (log.isEmpty()) IosRow("Belum ada yang diblokir", titleColor = c.secondaryLabel)
+                NtSection(footer = "Hanya tersimpan di HP ini. Dipakai untuk melihat apa yang ditutup dan kenapa.") {
+                    if (log.isEmpty()) NtRow("Belum ada yang diblokir", titleColor = c.secondaryLabel)
                     log.forEachIndexed { i, e ->
                         if (i > 0) SectionDivider()
-                        IosRow(
+                        NtRow(
                             title = e.reason.replaceFirstChar { it.uppercase() },
                             subtitle = fmt.format(Date(e.at)) + (if (e.app.isNotBlank()) " · ${e.app}" else "")
                         )
                     }
                 }
                 if (log.isNotEmpty()) {
-                    IosSection {
-                        IosActionRow("Hapus riwayat", color = c.red, centered = true) {
+                    NtSection {
+                        NtActionRow("Hapus riwayat", color = c.red, centered = true) {
                             GuardPrefs.clearBlockedLog(context); version++
                         }
                     }
@@ -98,7 +99,7 @@ fun BlockedLogSheet(onDismiss: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BlockTesterSheet(onDismiss: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     var text by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<String?>(null) }
@@ -121,37 +122,37 @@ fun BlockTesterSheet(onDismiss: () -> Unit) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {
                 SheetHeader(title = "Cek situs atau kata", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
-                IosSection(footer = "Ketik alamat situs atau kata pencarian yang kamu temukan lolos. Dicek di HP ini saja.") {
+                NtSection(footer = "Ketik alamat situs atau kata pencarian yang kamu temukan lolos. Dicek di HP ini saja.") {
                     Column(Modifier.padding(16.dp)) {
                         BasicTextField(
                             value = text,
                             onValueChange = { text = it.take(300); result = null },
                             singleLine = true,
-                            textStyle = TextStyle(fontSize = 17.sp, color = c.label),
+                            textStyle = TextStyle(fontSize = Nt.size.body, color = c.label),
                             cursorBrush = SolidColor(c.accent),
                             modifier = Modifier.fillMaxWidth(),
                             decorationBox = { inner ->
-                                if (text.isEmpty()) Text("contoh.com atau kata", fontSize = 17.sp, color = c.tertiaryLabel)
+                                if (text.isEmpty()) Text("contoh.com atau kata", fontSize = Nt.size.body, color = c.tertiaryLabel)
                                 inner()
                             }
                         )
                     }
                 }
-                IosFilledButton("Cek", Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), enabled = text.isNotBlank()) { test() }
+                NtFilledButton("Cek", Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), enabled = text.isNotBlank()) { test() }
                 result?.let { r ->
-                    Text(r, fontSize = 16.sp, color = if (canAdd) c.orange else c.green, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                    Text(r, fontSize = Nt.size.body, color = if (canAdd) c.orange else c.green, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 }
                 if (canAdd && result != null) {
                     val host = BlockMatcher.normalizeHost(text)?.takeIf { it.contains('.') && !it.contains(' ') }
                     Row(Modifier.padding(horizontal = 16.dp)) {
                         if (host != null) {
-                            IosFilledButton("Blokir situs $host", Modifier.weight(1f), color = c.red) {
+                            NtFilledButton("Blokir situs $host", Modifier.weight(1f), color = c.red) {
                                 GuardPrefs.setExtraSites(context, GuardPrefs.extraSites(context) + host)
                                 Toast.makeText(context, "$host ditambahkan ke daftar blokir", Toast.LENGTH_SHORT).show()
                                 test()
                             }
                         } else {
-                            IosFilledButton("Blokir kata ini", Modifier.weight(1f), color = c.red) {
+                            NtFilledButton("Blokir kata ini", Modifier.weight(1f), color = c.red) {
                                 GuardPrefs.setExtraWords(context, GuardPrefs.extraWords(context) + text.trim().lowercase())
                                 Toast.makeText(context, "Kata ditambahkan ke daftar blokir", Toast.LENGTH_SHORT).show()
                                 test()

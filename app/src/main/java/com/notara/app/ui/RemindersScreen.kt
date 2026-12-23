@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -64,29 +65,29 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Note
 import com.notara.app.data.Reminder
 import com.notara.app.data.RepeatType
-import com.notara.app.ui.ios.SectionRadius
-import com.notara.app.ui.ios.BarIconButton
-import com.notara.app.ui.ios.CheckCircle
-import com.notara.app.ui.ios.EmptyState
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosActionRow
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.IosContextMenu
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.IosSwitch
-import com.notara.app.ui.ios.LargeTitleScreen
-import com.notara.app.ui.ios.MenuAction
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SectionHeader
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.SwipeAction
-import com.notara.app.ui.ios.SwipeRow
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.groupedCell
-import com.notara.app.ui.ios.rememberHaptics
-import com.notara.app.ui.ios.rowClick
+import com.notara.app.ui.kit.SectionRadius
+import com.notara.app.ui.kit.BarIconButton
+import com.notara.app.ui.kit.CheckCircle
+import com.notara.app.ui.kit.EmptyState
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtActionRow
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtContextMenu
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSwitch
+import com.notara.app.ui.kit.LargeTitleScreen
+import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SectionHeader
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.SwipeAction
+import com.notara.app.ui.kit.SwipeRow
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.groupedCell
+import com.notara.app.ui.kit.rememberHaptics
+import com.notara.app.ui.kit.rowClick
 
 private enum class SmartList(val title: String) { TODAY("Hari ini"), SCHEDULED("Terjadwal"), ALL("Semua"), DONE("Selesai") }
 
@@ -110,9 +111,9 @@ fun RemindersScreen(
     // v1.9: pengingat setoran tabungan / jatuh tempo utang dibuka di tab Keuangan.
     onOpenFinance: () -> Unit = {},
     // v2.3: tab Jadwal (Pengingat · Kalender) memakai judul berupa pilihan.
-    titleTabs: com.notara.app.ui.ios.TitleTabs? = null
+    titleTabs: com.notara.app.ui.kit.TitleTabs? = null
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val haptics = rememberHaptics()
     val remindersOrNull by vm.reminders.collectAsStateWithLifecycle()
     val notes by vm.notes.collectAsStateWithLifecycle()
@@ -189,7 +190,7 @@ fun RemindersScreen(
         item(key = "list-title") {
             Text(
                 list.title,
-                fontSize = 28.sp,
+                fontSize = Nt.size.display,
                 fontWeight = FontWeight.Bold,
                 color = when (list) {
                     SmartList.TODAY -> c.blue
@@ -245,14 +246,14 @@ fun RemindersScreen(
             Row(
                 Modifier
                     .padding(horizontal = 20.dp, vertical = 18.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(Nt.shape.small)
                     .bounceClick { creating = true }
                     .padding(vertical = 6.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Filled.AddCircle, null, tint = c.accent, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Pengingat Baru", color = c.accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Pengingat Baru", color = c.accent, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -278,7 +279,7 @@ fun RemindersScreen(
     }
 
     pendingDelete?.let { r ->
-        IosAlert(
+        NtAlert(
             title = "Hapus pengingat?",
             message = "\"${r.title.ifBlank { "Pengingat" }}\" dan alarmnya akan dihapus.",
             confirmText = "Hapus",
@@ -299,7 +300,7 @@ private fun SmartTile(
     modifier: Modifier,
     onClick: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val border by animateColorAsState(if (selected) color else Color.Transparent, label = "tileBorder")
     // v2.5: ikon tile terpilih memantul membesar.
     val iconScale by androidx.compose.animation.core.animateFloatAsState(
@@ -310,7 +311,7 @@ private fun SmartTile(
     Column(
         modifier
             .entrance()
-            .clip(RoundedCornerShape(SectionRadius))
+            .clip(Nt.shape.large)
             .background(cellColor())
             .then(Modifier.background(border.copy(alpha = if (selected) (if (c.dark) 0.14f else 0.24f) else 0f)))
             .bounceClick(onClick = onClick)
@@ -318,13 +319,13 @@ private fun SmartTile(
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Box(Modifier.size(32.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale }.clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(icon, null, tint = Nt.colors.onTint, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.weight(1f))
-            Text(animatedInt(count).toString(), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = c.label)
+            Text(animatedInt(count).toString(), fontSize = Nt.size.display, fontWeight = FontWeight.Bold, color = c.label)
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)
+        Text(label, fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)
     }
 }
 
@@ -340,7 +341,7 @@ private fun ReminderRow(
     onPostpone: (Int) -> Unit,
     onDelete: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var menu by remember { mutableStateOf(false) }
     val overdue = reminder.enabled && reminder.triggerAt < System.currentTimeMillis()
     Box(modifier) {
@@ -371,7 +372,7 @@ private fun ReminderRow(
                 Column(Modifier.weight(1f)) {
                     Text(
                         reminder.title.ifBlank { "Pengingat" },
-                        fontSize = 17.sp,
+                        fontSize = Nt.size.body,
                         color = if (reminder.enabled) c.label else c.secondaryLabel,
                         textDecoration = if (reminder.enabled) TextDecoration.None else TextDecoration.LineThrough,
                         maxLines = 2,
@@ -380,7 +381,7 @@ private fun ReminderRow(
                     if (reminder.description.isNotBlank()) {
                         Text(
                             reminder.description,
-                            fontSize = 14.sp,
+                            fontSize = Nt.size.small,
                             color = c.secondaryLabel,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -389,18 +390,18 @@ private fun ReminderRow(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                         Text(
                             Fmt.reminderTime(reminder.triggerAt),
-                            fontSize = 14.sp,
+                            fontSize = Nt.size.small,
                             color = if (overdue) c.red else c.secondaryLabel
                         )
                         if (reminder.repeatType != RepeatType.NONE) {
                             Spacer(Modifier.width(6.dp))
                             Icon(Icons.Filled.Repeat, null, tint = c.secondaryLabel, modifier = Modifier.size(13.dp))
-                            Text(" " + reminder.repeatType.label, fontSize = 14.sp, color = c.secondaryLabel)
+                            Text(" " + reminder.repeatType.label, fontSize = Nt.size.small, color = c.secondaryLabel)
                         }
                         if (reminder.alarm) {
                             Spacer(Modifier.width(6.dp))
                             Icon(Icons.Filled.Alarm, null, tint = c.orange, modifier = Modifier.size(13.dp))
-                            Text(" Alarm", fontSize = 14.sp, color = c.orange)
+                            Text(" Alarm", fontSize = Nt.size.small, color = c.orange)
                         }
                     }
                     if (isEvent || isFinance || linkedNote != null) {
@@ -422,7 +423,7 @@ private fun ReminderRow(
                                     isFinance -> "Keuangan"
                                     else -> linkedNote?.title?.ifBlank { "Catatan" } ?: "Catatan"
                                 },
-                                fontSize = 13.sp,
+                                fontSize = Nt.size.footnote,
                                 color = c.accent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -432,7 +433,7 @@ private fun ReminderRow(
                 }
             }
         }
-        IosContextMenu(
+        NtContextMenu(
             expanded = menu,
             onDismiss = { menu = false },
             actions = listOf(
@@ -469,7 +470,7 @@ private fun ReminderEditorSheet(
     onSave: (Reminder) -> Unit,
     onDelete: (Reminder) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var title by rememberSaveable { mutableStateOf(initial?.title ?: "") }
     var description by rememberSaveable { mutableStateOf(initial?.description ?: "") }
     var triggerAt by rememberSaveable { mutableStateOf(initial?.triggerAt ?: defaultTrigger()) }
@@ -525,12 +526,12 @@ private fun ReminderEditorSheet(
                         )
                     }
                 )
-                IosSection {
+                NtSection {
                     CellTextField(title, { title = it }, "Judul", big = true)
                     SectionDivider()
                     CellTextField(description, { description = it }, "Keterangan", singleLine = false, minHeight = 70)
                 }
-                IosSection(
+                NtSection(
                     footer = if (past) "Waktunya sudah lewat. Pengingat sekali tidak akan berbunyi; pilih waktu yang akan datang."
                     else com.notara.app.data.ReminderRepeat.shortMonthNote(anchorAt, repeat)
                 ) {
@@ -545,7 +546,7 @@ private fun ReminderEditorSheet(
                         iconColor = c.gray
                     )
                 }
-                IosSection {
+                NtSection {
                     MenuPickerRow(
                         title = "Catatan terkait",
                         value = noteId?.let { id -> notes.firstOrNull { it.id == id }?.title?.ifBlank { "Tanpa judul" } } ?: "Tidak ada",
@@ -556,22 +557,22 @@ private fun ReminderEditorSheet(
                         iconColor = c.orange
                     )
                     SectionDivider(56.dp)
-                    IosRow(
+                    NtRow(
                         title = "Aktif",
                         icon = Icons.Filled.Notifications,
                         iconColor = c.red,
-                        trailing = { IosSwitch(enabled, { enabled = it }) }
+                        trailing = { NtSwitch(enabled, { enabled = it }) }
                     )
                     SectionDivider(56.dp)
-                    IosRow(
+                    NtRow(
                         title = "Bunyi seperti alarm",
                         subtitle = if (alarm) "Layar penuh, nada dering terus sampai kamu matikan" else "Mati: notifikasi biasa",
                         icon = Icons.Filled.Alarm,
                         iconColor = c.orange,
-                        trailing = { IosSwitch(alarm, { alarm = it }) }
+                        trailing = { NtSwitch(alarm, { alarm = it }) }
                     )
                     SectionDivider(56.dp)
-                    IosRow(
+                    NtRow(
                         title = "Suara",
                         value = if (soundUri == null) (if (alarm) "Nada alarm HP" else "Bawaan") else com.notara.app.sound.SoundStore.label(context, soundUri),
                         icon = Icons.Filled.MusicNote,
@@ -581,8 +582,8 @@ private fun ReminderEditorSheet(
                     )
                 }
                 if (initial != null) {
-                    IosSection {
-                        IosActionRow("Hapus Pengingat", color = c.red, centered = true) { onDelete(initial) }
+                    NtSection {
+                        NtActionRow("Hapus Pengingat", color = c.red, centered = true) { onDelete(initial) }
                     }
                 }
             }

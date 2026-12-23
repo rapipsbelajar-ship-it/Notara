@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material.icons.filled.Nightlight
 import androidx.compose.foundation.background
@@ -83,19 +84,19 @@ import com.notara.app.data.QuickParser
 import com.notara.app.data.Reminder
 import com.notara.app.data.RepeatType
 import com.notara.app.data.TxType
-import com.notara.app.ui.ios.BarIconButton
-import com.notara.app.ui.ios.CheckCircle
-import com.notara.app.ui.ios.IosChip
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.IosSwitch
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.LargeTitleScreen
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.BarIconButton
+import com.notara.app.ui.kit.CheckCircle
+import com.notara.app.ui.kit.NtChip
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSwitch
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.LargeTitleScreen
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.rememberHaptics
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
@@ -123,7 +124,7 @@ fun TodayScreen(
     /** v2.6: ajakan menyiapkan backup (null = tidak perlu). */
     backupCard: (@Composable () -> Unit)? = null
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val events by vm.events.collectAsStateWithLifecycle()
@@ -228,7 +229,7 @@ fun TodayScreen(
                 }
                 Icon(gIcon, null, tint = gTint, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(Fmt.greeting(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+                Text(Fmt.greeting(), fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label)
             }
         }
 
@@ -242,9 +243,9 @@ fun TodayScreen(
             val main = open.take(AGENDA_SHOWN)
             val hidden = rows.size - main.size
             val shown = if (allAgenda) rows else main
-            IosSection(header = if (rows.isEmpty()) "Agenda hari ini" else "Agenda hari ini · ${rows.size}") {
+            NtSection(header = if (rows.isEmpty()) "Agenda hari ini" else "Agenda hari ini · ${rows.size}") {
                 if (rows.isEmpty()) {
-                    IosRow(
+                    NtRow(
                         title = "Kosong, hari yang lega",
                         subtitle = "Tulis di atas, mis. \"rapat jam 3\"",
                         icon = Icons.Filled.Today,
@@ -281,7 +282,7 @@ fun TodayScreen(
         // ---------------- Kebiasaan
         item(key = "habits") {
             val doneCount = activeHabits.count { it.id in doneToday }
-            IosSection(
+            NtSection(
                 header = when {
                     activeHabits.isEmpty() -> "Kebiasaan"
                     doneCount == activeHabits.size -> "Kebiasaan · beres semua"
@@ -289,7 +290,7 @@ fun TodayScreen(
                 }
             ) {
                 if (activeHabits.isEmpty()) {
-                    IosRow(
+                    NtRow(
                         title = "Mulai satu kebiasaan",
                         subtitle = "Minum air, olahraga, baca buku…",
                         icon = HabitIcons[0].first,
@@ -315,13 +316,13 @@ fun TodayScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    h.name, fontSize = 17.sp,
+                                    h.name, fontSize = Nt.size.body,
                                     color = if (done) c.secondaryLabel else c.label,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (streak > 0) Text(
-                                    "🔥 $streak", fontSize = 13.sp, color = c.secondaryLabel,
+                                    "🔥 $streak", fontSize = Nt.size.footnote, color = c.secondaryLabel,
                                     modifier = Modifier.padding(start = 10.dp).semantics { contentDescription = "$streak hari beruntun" }
                                 )
                             }
@@ -340,7 +341,7 @@ fun TodayScreen(
         // ---------------- Mood
         item(key = "mood") {
             val mood = todayEntry?.mood ?: 0
-            IosSection(header = "Mood & jurnal") {
+            NtSection(header = "Mood & jurnal") {
                 // v2.6: setelah dipilih, mood cukup satu baris; ketuk untuk menggantinya.
                 if (mood in 1..5 && !editMood) {
                     Row(
@@ -348,10 +349,10 @@ fun TodayScreen(
                             .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(MoodFaces[mood - 1], fontSize = 24.sp)
+                        Text(MoodFaces[mood - 1], fontSize = Nt.size.title)
                         Spacer(Modifier.width(14.dp))
-                        Text(MoodLabels[mood - 1], fontSize = 17.sp, color = c.label, modifier = Modifier.weight(1f))
-                        Text("Ganti", fontSize = 15.sp, color = c.secondaryLabel)
+                        Text(MoodLabels[mood - 1], fontSize = Nt.size.body, color = c.label, modifier = Modifier.weight(1f))
+                        Text("Ganti", fontSize = Nt.size.callout, color = c.secondaryLabel)
                     }
                 } else Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -362,7 +363,7 @@ fun TodayScreen(
                         val selected = mood == value
                         Column(
                             Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(Nt.shape.medium)
                                 .background(if (selected) c.accent.copy(alpha = 0.16f) else Color.Transparent)
                                 .bounceClick(pressedScale = 0.85f) {
                                     vm.setMood(if (selected) 0 else value)
@@ -372,13 +373,13 @@ fun TodayScreen(
                                 .padding(horizontal = 8.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(face, fontSize = 28.sp)
-                            Text(MoodLabels[i], fontSize = 11.sp, color = if (selected) c.accent else c.secondaryLabel)
+                            Text(face, fontSize = Nt.size.display)
+                            Text(MoodLabels[i], fontSize = Nt.size.tiny, color = if (selected) c.accent else c.secondaryLabel)
                         }
                     }
                 }
                 SectionDivider(52.dp)
-                IosRow(
+                NtRow(
                     title = if (todayEntry?.text.isNullOrBlank()) "Tulis jurnal hari ini" else "Jurnal hari ini",
                     subtitle = todayEntry?.text?.takeIf { it.isNotBlank() }?.lineSequence()?.firstOrNull(),
                     icon = Icons.Filled.AutoAwesome,
@@ -391,7 +392,7 @@ fun TodayScreen(
 
         // ---------------- Keuangan
         item(key = "money") {
-            IosSection(
+            NtSection(
                 header = "Keuangan bulan ini",
                 footer = if (bills.isEmpty()) null else "Tagihan: transaksi rutin dan utang yang jatuh tempo 14 hari ke depan."
             ) {
@@ -401,10 +402,10 @@ fun TodayScreen(
                     if (budgetTotals != null) {
                         val (limit, spent) = budgetTotals
                         val left = limit - spent
-                        Text(if (left >= 0) "Sisa anggaran" else "Lewat anggaran", fontSize = 13.sp, color = c.secondaryLabel)
+                        Text(if (left >= 0) "Sisa anggaran" else "Lewat anggaran", fontSize = Nt.size.footnote, color = c.secondaryLabel)
                         Text(
                             Money.format(animatedLong(kotlin.math.abs(left))),
-                            fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                            fontSize = Nt.size.display, fontWeight = FontWeight.Bold,
                             color = if (left >= 0) c.label else c.red
                         )
                         Spacer(Modifier.height(8.dp))
@@ -416,26 +417,26 @@ fun TodayScreen(
                             height = 6.dp
                         )
                         Spacer(Modifier.height(6.dp))
-                        Text("Terpakai ${Money.format(spent)} dari ${Money.format(limit)}", fontSize = 13.sp, color = c.secondaryLabel)
+                        Text("Terpakai ${Money.format(spent)} dari ${Money.format(limit)}", fontSize = Nt.size.footnote, color = c.secondaryLabel)
                     } else {
-                        Text("Saldo bulan ini", fontSize = 13.sp, color = c.secondaryLabel)
+                        Text("Saldo bulan ini", fontSize = Nt.size.footnote, color = c.secondaryLabel)
                         Text(
                             Money.format(animatedLong(monthSummary.net), withSign = true),
-                            fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                            fontSize = Nt.size.display, fontWeight = FontWeight.Bold,
                             color = if (monthSummary.net >= 0) c.label else c.red
                         )
                         Text(
                             "Masuk ${Money.format(monthSummary.income)} · Keluar ${Money.format(monthSummary.expense)}",
-                            fontSize = 13.sp, color = c.secondaryLabel
+                            fontSize = Nt.size.footnote, color = c.secondaryLabel
                         )
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text("Hari ini keluar ${Money.format(todaySpent)}", fontSize = 13.sp, color = c.secondaryLabel)
+                    Text("Hari ini keluar ${Money.format(todaySpent)}", fontSize = Nt.size.footnote, color = c.secondaryLabel)
                 }
                 // v2.6: tagihan terdekat satu kartu dengan keuangan (dulu bagian sendiri, juga saat kosong).
                 (if (allBills) bills else bills.take(BILLS_SHOWN)).forEach { b ->
                     SectionDivider(56.dp)
-                    IosRow(
+                    NtRow(
                         title = b.title,
                         subtitle = b.whenLabel,
                         icon = if (b.isDebt) Icons.Filled.AccountBalanceWallet else Icons.Filled.Repeat,
@@ -467,24 +468,24 @@ fun TodayScreen(
 
 @Composable
 private fun QuickInputBar(value: String, onChange: (String) -> Unit, onSubmit: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(Nt.shape.large)
             .background(cellColor())
             .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
             if (value.isEmpty()) {
-                Text("Ketik bebas: kopi 25rb, rapat besok jam 3…", fontSize = 16.sp, color = c.tertiaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Ketik bebas: kopi 25rb, rapat besok jam 3…", fontSize = Nt.size.body, color = c.tertiaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             BasicTextField(
                 value = value,
                 onValueChange = { onChange(it.take(500)) },
-                textStyle = TextStyle(fontSize = 16.sp, color = c.label),
+                textStyle = TextStyle(fontSize = Nt.size.body, color = c.label),
                 cursorBrush = SolidColor(c.accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onSubmit() }),
@@ -500,14 +501,14 @@ private fun QuickInputBar(value: String, onChange: (String) -> Unit, onSubmit: (
                 .bounceClick(enabled = value.isNotBlank(), pressedScale = 0.85f) { onSubmit() },
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.AutoMirrored.Filled.Send, "Proses", tint = if (value.isBlank()) c.tertiaryLabel else Color.White, modifier = Modifier.size(18.dp))
+            Icon(Icons.AutoMirrored.Filled.Send, "Proses", tint = if (value.isBlank()) c.tertiaryLabel else Nt.colors.onTint, modifier = Modifier.size(18.dp))
         }
     }
 }
 
 @Composable
 private fun ReminderLine(r: Reminder, label: String, late: Boolean, onDone: () -> Unit, onOpen: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -515,15 +516,15 @@ private fun ReminderLine(r: Reminder, label: String, late: Boolean, onDone: () -
         CheckCircle(false, onToggle = onDone, color = c.orange)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f).bounceClick(pressedScale = 0.98f) { onOpen() }) {
-            Text(r.title.ifBlank { "Pengingat" }, fontSize = 17.sp, color = c.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(label, fontSize = 13.sp, color = if (late) c.red else c.secondaryLabel)
+            Text(r.title.ifBlank { "Pengingat" }, fontSize = Nt.size.body, color = c.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(label, fontSize = Nt.size.footnote, color = if (late) c.red else c.secondaryLabel)
         }
     }
 }
 
 @Composable
 private fun AgendaLine(item: AgendaItem, now: Long, onClick: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val past = (item.end ?: item.start) < now && !item.allDay
     Row(
         Modifier
@@ -537,14 +538,14 @@ private fun AgendaLine(item: AgendaItem, now: Long, onClick: () -> Unit) {
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                item.title, fontSize = 17.sp,
+                item.title, fontSize = Nt.size.body,
                 color = if (past) c.secondaryLabel else c.label,
                 maxLines = 2, overflow = TextOverflow.Ellipsis
             )
             val time = if (item.allDay) "Sepanjang hari" else Fmt.time(item.start) + (item.end?.let { " – " + Fmt.time(it) } ?: "")
             Text(
                 if (item.subtitle.isNotBlank()) "$time · ${item.subtitle}" else time,
-                fontSize = 13.sp, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis
+                fontSize = Nt.size.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -593,7 +594,7 @@ fun QuickPreviewSheet(
     onDismiss: () -> Unit,
     onSave: (QuickParser.Result) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var kind by rememberSaveable { mutableStateOf(initial.kind) }
     var title by rememberSaveable { mutableStateOf(initial.title) }
     var amountText by rememberSaveable { mutableStateOf(initial.amount?.let { Money.group(it) } ?: "") }
@@ -641,7 +642,7 @@ fun QuickPreviewSheet(
                 )
                 Text(
                     "\u201C${initial.input}\u201D",
-                    fontSize = 14.sp, color = c.secondaryLabel,
+                    fontSize = Nt.size.small, color = c.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
                 )
                 Row(
@@ -650,25 +651,25 @@ fun QuickPreviewSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     QuickParser.Kind.entries.forEach { k ->
-                        IosChip(k.label, selected = kind == k, onClick = { kind = k })
+                        NtChip(k.label, selected = kind == k, onClick = { kind = k })
                     }
                 }
-                IosSection {
+                NtSection {
                     CellTextField(title, { title = it }, if (kind == QuickParser.Kind.NOTE) "Isi catatan" else "Judul", big = true, singleLine = kind != QuickParser.Kind.NOTE)
                     if (isMoney) {
                         SectionDivider()
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Rp", fontSize = 20.sp, color = c.secondaryLabel)
+                            Text("Rp", fontSize = Nt.size.heading, color = c.secondaryLabel)
                             Spacer(Modifier.width(8.dp))
                             Box(Modifier.weight(1f)) {
-                                if (amountText.isEmpty()) Text("0", fontSize = 20.sp, color = c.tertiaryLabel)
+                                if (amountText.isEmpty()) Text("0", fontSize = Nt.size.heading, color = c.tertiaryLabel)
                                 BasicTextField(
                                     value = amountText,
                                     onValueChange = { raw ->
                                         val v = Money.parseInput(raw)
                                         amountText = if (v == null) "" else Money.group(v)
                                     },
-                                    textStyle = TextStyle(fontSize = 20.sp, color = c.label, fontWeight = FontWeight.SemiBold),
+                                    textStyle = TextStyle(fontSize = Nt.size.heading, color = c.label, fontWeight = FontWeight.SemiBold),
                                     cursorBrush = SolidColor(c.accent),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     singleLine = true,
@@ -679,13 +680,13 @@ fun QuickPreviewSheet(
                     }
                 }
                 if (kind != QuickParser.Kind.NOTE) {
-                    IosSection {
+                    NtSection {
                         if (kind == QuickParser.Kind.EVENT) {
-                            IosRow(
+                            NtRow(
                                 title = "Sepanjang hari",
                                 icon = Icons.Filled.Today,
                                 iconColor = c.red,
-                                trailing = { IosSwitch(allDay, { allDay = it }) }
+                                trailing = { NtSwitch(allDay, { allDay = it }) }
                             )
                             SectionDivider(56.dp)
                         }
@@ -725,7 +726,7 @@ fun QuickPreviewSheet(
                     QuickParser.Kind.REMINDER -> "Pengingat berbunyi di waktu itu."
                     QuickParser.Kind.NOTE -> "Disimpan sebagai catatan baru."
                 }
-                Text(hint, fontSize = 13.sp, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp))
+                Text(hint, fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp))
             }
         }
     }
@@ -739,7 +740,7 @@ private fun Modifier.horizontalScrollSafe(): Modifier =
 /** v2.1: kartu Belajar di Hari ini: timer fokus, jam pelajaran hari ini, tugas terdekat. */
 @Composable
 private fun TodayStudyCard(vm: TodayViewModel, now: Long, onOpenStudy: (Int) -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val subjects by vm.subjects.collectAsStateWithLifecycle()
@@ -753,8 +754,8 @@ private fun TodayStudyCard(vm: TodayViewModel, now: Long, onOpenStudy: (Int) -> 
         com.notara.app.data.StudyMath.todayStates(todaySlots, com.notara.app.data.StudyMath.minuteOfDay(now)).toMap()
     }
     val dueTasks = remember(tasks, now) { com.notara.app.data.StudyMath.forToday(tasks, now) }
-    IosSection(header = "Belajar") {
-        IosRow(
+    NtSection(header = "Belajar") {
+        NtRow(
             title = if (focusEnd > now) "Lagi fokus" else "Timer fokus",
             subtitle = if (focusEnd > now) "Selesai pukul ${Fmt.time(focusEnd)}" else "Kunci aplikasi pengganggu selama belajar",
             icon = Icons.Filled.Timer,
@@ -776,7 +777,7 @@ private fun TodayStudyCard(vm: TodayViewModel, now: Long, onOpenStudy: (Int) -> 
         }
         if (subjects.isEmpty() && tasks.isEmpty()) {
             SectionDivider(56.dp)
-            IosRow(
+            NtRow(
                 title = "Jadwal & tugas",
                 subtitle = "Isi jadwal pelajaran dan PR-mu",
                 icon = Icons.Filled.School,
@@ -786,7 +787,7 @@ private fun TodayStudyCard(vm: TodayViewModel, now: Long, onOpenStudy: (Int) -> 
             )
         } else if (dueTasks.isEmpty() && todaySlots.isEmpty()) {
             SectionDivider(56.dp)
-            IosRow(
+            NtRow(
                 title = "Tidak ada pelajaran & tugas mendesak",
                 icon = Icons.Filled.School,
                 iconColor = c.indigo,
@@ -813,7 +814,7 @@ private fun MoreRow(expanded: Boolean, more: String, divider: Boolean = true, on
     if (divider) SectionDivider(52.dp)
     Text(
         if (expanded) "Tampilkan lebih sedikit" else more,
-        fontSize = 15.sp, color = Ios.colors.accent,
+        fontSize = Nt.size.callout, color = Nt.colors.accent,
         modifier = Modifier.fillMaxWidth().bounceClick(pressedScale = 0.98f) { onClick() }
             .padding(start = 52.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
     )

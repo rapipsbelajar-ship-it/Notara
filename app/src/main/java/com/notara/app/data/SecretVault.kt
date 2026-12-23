@@ -20,6 +20,8 @@ object SecretVault {
     private const val KEY_FAILED = "failed"
     private const val KEY_LOCKED_UNTIL = "locked_until"
     private const val KEY_SHORTCUT = "show_shortcut"
+    private const val KEY_PENDING = "restore_rows"
+    private const val OLD = "old_"
 
     @Volatile
     private var sessionKey: ByteArray? = null
@@ -39,15 +41,38 @@ object SecretVault {
         return Backup20.VaultMeta(salt, verifier, p.getInt(KEY_ITER, SecretCrypto.ITERATIONS))
     }
 
-    /** Dari backup: pakai data brankas di file (kunci lama tidak berlaku lagi). */
-    fun restore(context: Context, meta: Backup20.VaultMeta) {
-        prefs(context).edit()
-            .putString(KEY_SALT, meta.saltHex)
-            .putString(KEY_VERIFIER, meta.verifier)
-            .putInt(KEY_ITER, meta.iterations)
+    /**
+     * v2.9: pemulihan mengganti dua hal sekaligus: baris catatan rahasia (database) dan kunci
+     * brankas (di sini). Kunci lama disimpan dulu sampai database selesai, supaya aplikasi yang
+     * mati di tengah jalan tidak meninggalkan catatan yang tidak bisa dibuka.
+     */
+    fun beginRestore(context: Context, new: Backup20.VaultMeta, newRows: String) {
+        val p = prefs(context)
+        val old = meta(context)
+        p.edit().putString(KEY_PENDING, newRows)
+            .putString(OLD + KEY_SALT, old?.saltHex).putString(OLD + KEY_VERIFIER, old?.verifier)
+            .putInt(OLD + KEY_ITER, old?.iterations ?: 0)
+            .putString(KEY_SALT, new.saltHex).putString(KEY_VERIFIER, new.verifier).putInt(KEY_ITER, new.iterations)
             .commit()
         close()
     }
+
+    /** [rows] = sidik baris catatan rahasia yang sekarang ada di database. */
+    fun finishRestore(context: Context, rows: String) {
+        val p = prefs(context)
+        val wanted = p.getString(KEY_PENDING, null) ?: return
+        val edit = p.edit()
+        if (rows != wanted) {
+            edit.putString(KEY_SALT, p.getString(OLD + KEY_SALT, null)).putString(KEY_VERIFIER, p.getString(OLD + KEY_VERIFIER, null))
+                .putInt(KEY_ITER, p.getInt(OLD + KEY_ITER, SecretCrypto.ITERATIONS))
+            close()
+        }
+        edit.remove(KEY_PENDING).remove(OLD + KEY_SALT).remove(OLD + KEY_VERIFIER).remove(OLD + KEY_ITER).commit()
+    }
+
+    fun rowsId(rows: List<SecretNote>): String = SecretCrypto.toHex(
+        java.security.MessageDigest.getInstance("SHA-256").digest(rows.sortedBy { it.id }.joinToString("|") { "${it.id}:${it.payload}" }.toByteArray())
+    )
 
     /** Pintasan "Rahasia" di daftar Catatan (bawaan: tersembunyi). */
     fun showShortcut(context: Context): Boolean = prefs(context).getBoolean(KEY_SHORTCUT, false)

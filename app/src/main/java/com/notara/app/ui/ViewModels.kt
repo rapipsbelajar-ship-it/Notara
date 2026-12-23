@@ -13,8 +13,6 @@ import com.notara.app.data.RecurringTx
 import com.notara.app.data.NoteAttachment
 import com.notara.app.data.NoteText
 import com.notara.app.finance.RecurringProcessor
-import com.notara.app.backup.AutoBackup
-import com.notara.app.data.BackupCrypto
 import android.net.Uri
 import com.notara.app.finance.NotificationAccess
 import com.notara.app.data.Note
@@ -53,9 +51,6 @@ import kotlinx.coroutines.withContext
  */
 
 private const val STOP_TIMEOUT = 5_000L
-
-/** v1.9: batas ukuran file backup yang dibaca saat import (mencegah HP kehabisan memori). */
-private const val MAX_IMPORT_BYTES = 200L * 1024 * 1024
 
 /** Jalankan aksi database; bila gagal, catat dan kirim pesan singkat ke UI. */
 private fun AndroidViewModel.launchSafe(
@@ -194,228 +189,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _hasPin.value = false
         _biometric.value = false
         _locked.value = false
-    }
-
-    // ------------------------------------------------- Backup otomatis (v1.6)
-
-    // v1.9: status backup (membuka kunci Keystore) dibaca di latar, bukan saat aplikasi dibuka.
-    private val _backup = MutableStateFlow(
-        AutoBackup.State(null, null, AutoBackup.Frequency.OFF, false, 0L, true, null)
-    )
-    val backupState: StateFlow<AutoBackup.State> = _backup.asStateFlow()
-
-    /** v2.6: false sampai status backup pertama kali terbaca (ajakan tidak berkedip saat dibuka). */
-    private val _backupLoaded = MutableStateFlow(false)
-    val backupLoaded: StateFlow<Boolean> = _backupLoaded.asStateFlow()
-
-    init { refreshBackupState() }
-
-    private val _backupBusy = MutableStateFlow(false)
-    val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
-
-    fun refreshBackupState() {
-        viewModelScope.launch {
-            _backup.value = withContext(Dispatchers.IO) { AutoBackup.state(getApplication()) }
-            _backupLoaded.value = true
-        }
-    }
-
-    fun setBackupFolder(uri: Uri) {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { AutoBackup.setFolder(getApplication(), uri) }
-            refreshBackupState()
-        }
-    }
-
-    fun setBackupFrequency(frequency: AutoBackup.Frequency) {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { AutoBackup.setFrequency(getApplication(), frequency) }
-            refreshBackupState()
-        }
-    }
-
-    /** Kata sandi baru (PBKDF2 berat, di thread latar). [onDone] menerima pesan. */
-    fun setBackupPassword(password: String, onDone: (String) -> Unit) {
-        _backupBusy.value = true
-        viewModelScope.launch {
-            val ok = withContext(Dispatchers.Default) {
-                runCatching { AutoBackup.setPassword(getApplication(), password) }
-                    .onFailure { CrashReporter.logError(getApplication(), "Gagal mengatur kata sandi backup", it) }
-                    .getOrDefault(false)
-            }
-            _backupBusy.value = false
-            refreshBackupState()
-            onDone(if (ok) "Kata sandi backup disimpan" else "Kata sandi gagal disimpan")
-        }
-    }
-
-    fun runBackupNow(onDone: (String) -> Unit) {
-        if (_backupBusy.value) return
-        _backupBusy.value = true
-        viewModelScope.launch {
-            val result = AutoBackup.runOnce(getApplication())
-            _backupBusy.value = false
-            refreshBackupState()
-            onDone(result.fold({ it }, { it.message ?: "Backup gagal" }))
-        }
-    }
-
-    fun snoozeBackupPrompt() {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                AutoBackup.snoozePrompt(getApplication(), System.currentTimeMillis() + com.notara.app.backup.BackupPrompt.SNOOZE_LATER)
-            }
-            refreshBackupState()
-        }
-    }
-
-    /**
-     * v2.6: langkah terakhir panduan backup: simpan kata sandi (bila diisi), nyalakan jadwal,
-     * lalu langsung buat backup pertama supaya terbukti jalan. [onDone] menerima hasilnya.
-     */
-    fun finishBackupSetup(password: String?, frequency: AutoBackup.Frequency, onDone: (Boolean, String) -> Unit) {
-        if (_backupBusy.value) return
-        _backupBusy.value = true
-        viewModelScope.launch {
-            val saved = password == null || withContext(Dispatchers.Default) {
-                runCatching { AutoBackup.setPassword(getApplication(), password) }
-                    .onFailure { CrashReporter.logError(getApplication(), "Gagal mengatur kata sandi backup", it) }
-                    .getOrDefault(false)
-            }
-            val result = if (!saved) Result.failure(Exception("Kata sandi gagal disimpan")) else {
-                withContext(Dispatchers.IO) { AutoBackup.setFrequency(getApplication(), frequency) }
-                AutoBackup.runOnce(getApplication())
-            }
-            _backupBusy.value = false
-            refreshBackupState()
-            onDone(result.isSuccess, result.fold({ it }, { it.message ?: "Backup gagal" }))
-        }
-    }
-
-    fun resetBackup() {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { AutoBackup.reset(getApplication()) }
-            refreshBackupState()
-        }
-    }
-
-    /** v1.9: export backup JSON ke file pilihan pengguna, ditulis bertahap. */
-    fun exportBackup(uri: Uri) {
-        val app = getApplication<Application>()
-        viewModelScope.launch(NonCancellable) {
-            val ok = runCatching {
-                withContext(Dispatchers.IO) {
-                    val resolver = app.contentResolver
-                    // "wt" mengosongkan file lama dulu; tanpa itu sebagian penyedia file
-                    // menyisakan ekor file lama dan backup jadi rusak.
-                    val out = runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
-                        ?: resolver.openOutputStream(uri)
-                        ?: error("Tidak bisa membuka file tujuan")
-                    out.use { repo.exportTo(it) }
-                }
-            }.onFailure { CrashReporter.logError(app, "Export backup gagal", it) }.isSuccess
-            repo.messages.tryEmit(if (ok) "Backup berhasil diexport" else "Export gagal")
-        }
-    }
-
-    /** v1.9: import backup dari file pilihan pengguna (JSON atau .ntbak terenkripsi). */
-    fun importBackup(uri: Uri) {
-        if (_importBusy.value) {
-            repo.messages.tryEmit("Import sebelumnya masih berjalan")
-            return
-        }
-        val app = getApplication<Application>()
-        _importBusy.value = true
-        viewModelScope.launch(NonCancellable) {
-            val message = runCatching {
-                val bytes = withContext(Dispatchers.IO) {
-                    val size = runCatching {
-                        app.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
-                            ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L } ?: -1L
-                    }.getOrDefault(-1L)
-                    if (size > MAX_IMPORT_BYTES) return@withContext null
-                    app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: error("File tidak bisa dibaca")
-                } ?: return@runCatching "File terlalu besar untuk backup Notara"
-                // v1.6: file backup terenkripsi (.ntbak) minta kata sandi dulu.
-                if (BackupCrypto.isEncryptedBackup(bytes)) {
-                    _pendingEncrypted.value = bytes
-                    return@runCatching null
-                }
-                val text = String(bytes, Charsets.UTF_8)
-                if (!text.trimStart().startsWith("{")) return@runCatching "File itu bukan backup Notara"
-                importSummary(repo.importJson(text))
-            }.getOrElse {
-                CrashReporter.logError(app, "Import backup gagal", it)
-                "Import gagal: file backup tidak valid"
-            }
-            _importBusy.value = false
-            if (message != null) repo.messages.tryEmit(message)
-        }
-    }
-
-    /** File backup terenkripsi yang menunggu kata sandi untuk diimport. */
-    private val _pendingEncrypted = MutableStateFlow<ByteArray?>(null)
-    val pendingEncryptedImport: StateFlow<ByteArray?> = _pendingEncrypted.asStateFlow()
-
-    private val _importBusy = MutableStateFlow(false)
-    val importBusy: StateFlow<Boolean> = _importBusy.asStateFlow()
-
-    fun offerEncryptedImport(bytes: ByteArray) {
-        _pendingEncrypted.value = bytes
-    }
-
-    fun cancelEncryptedImport() {
-        _pendingEncrypted.value = null
-    }
-
-    /**
-     * Coba buka backup terenkripsi. [password] null = pakai kunci tersimpan
-     * (backup dari HP ini dengan kata sandi yang sama). [onResult] menerima
-     * pesan, atau null bila kata sandi diperlukan/salah.
-     */
-    fun importEncrypted(password: String?, onResult: (message: String?, wrongPassword: Boolean) -> Unit) {
-        val bytes = _pendingEncrypted.value ?: return
-        // v1.9: jangan jalan dua kali bersamaan (mis. layar diputar saat import berjalan).
-        if (_importBusy.value) return
-        _importBusy.value = true
-        viewModelScope.launch {
-            val app = getApplication<Application>()
-            val outcome = withContext(Dispatchers.Default) {
-                runCatching {
-                    val plain = if (password == null) {
-                        val key = AutoBackup.savedKeyFor(app, bytes) ?: return@runCatching null
-                        BackupCrypto.decryptWithKey(bytes, key)
-                    } else {
-                        BackupCrypto.decrypt(bytes, password)
-                    }
-                    String(plain, Charsets.UTF_8)
-                }
-            }
-            val text = outcome.getOrNull()
-            val error = outcome.exceptionOrNull()
-            if (text == null) {
-                _importBusy.value = false
-                if (error != null && error !is BackupCrypto.WrongPasswordException) {
-                    CrashReporter.logError(app, "Backup terenkripsi tidak bisa dibuka", error)
-                    _pendingEncrypted.value = null
-                    onResult("File backup rusak atau bukan backup Notara", false)
-                } else {
-                    onResult(null, error is BackupCrypto.WrongPasswordException)
-                }
-                return@launch
-            }
-            val message = runCatching {
-                val parsed = withContext(NonCancellable) { repo.importJson(text) }
-                importSummary(parsed)
-            }.getOrElse {
-                CrashReporter.logError(app, "Import backup terenkripsi gagal", it)
-                "Import gagal: isi backup tidak valid"
-            }
-            _importBusy.value = false
-            _pendingEncrypted.value = null
-            onResult(message, false)
-        }
     }
 
     /** v1.6.2: catatan yang sedang memilih foto dari galeri Notara (0 = tertutup). */
@@ -565,17 +338,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun readLastCrash(): String? = CrashReporter.readLastCrash(getApplication())
     fun clearLastCrash() = CrashReporter.clearLastCrash(getApplication())
 }
-
-/** Ringkasan hasil import untuk Toast. */
-fun importSummary(parsed: com.notara.app.data.Backup.Parsed): String =
-    "Import berhasil: ${parsed.notes.size} catatan, ${parsed.reminders.size} pengingat, " +
-        "${parsed.events.size} acara" +
-        (if (parsed.hasFinance) ", ${parsed.finance.size} transaksi" else "") +
-        (if (parsed.hasBudgets && parsed.budgets.isNotEmpty()) ", ${parsed.budgets.size} anggaran" else "") +
-        (if (parsed.hasRecurring && parsed.recurring.isNotEmpty()) ", ${parsed.recurring.size} transaksi rutin" else "") +
-        (if (parsed.hasAttachments && parsed.attachments.isNotEmpty()) ", ${parsed.attachments.size} foto" else "") +
-        (if (parsed.hasGoals && parsed.goals.isNotEmpty()) ", ${parsed.goals.size} target tabungan" else "") +
-        (if (parsed.hasDebts && parsed.debts.isNotEmpty()) ", ${parsed.debts.size} utang piutang" else "")
 
 // ---------------------------------------------------------------- Catatan
 

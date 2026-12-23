@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -51,11 +52,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.VoiceNote
 import com.notara.app.media.VoicePlayer
 import com.notara.app.media.VoiceRecorder
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.rememberHaptics
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.rememberHaptics
 import kotlinx.coroutines.delay
 
 fun durationLabel(ms: Long): String {
@@ -66,7 +67,7 @@ fun durationLabel(ms: Long): String {
 /** v2.0: daftar rekaman suara di catatan (putar, jeda, hapus). */
 @Composable
 fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier: Modifier = Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val state by VoicePlayer.state.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<VoiceNote?>(null) }
@@ -86,7 +87,7 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(Nt.shape.medium)
                     .background(cellColor())
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -103,11 +104,11 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Jeda" else "Putar", tint = Color.White)
+                    Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Jeda" else "Putar", tint = Nt.colors.onTint)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Rekaman ${i + 1}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+                    Text("Rekaman ${i + 1}", fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.label)
                     if (active && state.durationMs > 0) {
                         Spacer(Modifier.height(4.dp))
                         LinearProgressIndicator(
@@ -117,9 +118,9 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
                             modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
                         )
                         Spacer(Modifier.height(2.dp))
-                        Text(durationLabel(state.positionMs.toLong()) + " / " + durationLabel(state.durationMs.toLong()), fontSize = 12.sp, color = c.secondaryLabel)
+                        Text(durationLabel(state.positionMs.toLong()) + " / " + durationLabel(state.durationMs.toLong()), fontSize = Nt.size.caption, color = c.secondaryLabel)
                     } else {
-                        Text(durationLabel(v.durationMs) + " · " + Fmt.noteDate(v.createdAt), fontSize = 12.sp, color = c.secondaryLabel)
+                        Text(durationLabel(v.durationMs) + " · " + Fmt.noteDate(v.createdAt), fontSize = Nt.size.caption, color = c.secondaryLabel)
                     }
                 }
                 Box(
@@ -132,7 +133,7 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
         }
     }
     pendingDelete?.let { v ->
-        IosAlert(
+        NtAlert(
             title = "Hapus rekaman?",
             message = "Rekaman ini dihapus dari catatan.",
             confirmText = "Hapus",
@@ -158,7 +159,7 @@ fun VoiceRecorderSheet(
     onDismiss: () -> Unit,
     onSaved: (java.io.File, Long) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val recorder = remember { VoiceRecorder(context.applicationContext) }
@@ -211,38 +212,38 @@ fun VoiceRecorderSheet(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 40.dp, top = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(if (failed) "Mikrofon tidak bisa dipakai" else "Merekam…", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.label)
+                Text(if (failed) "Mikrofon tidak bisa dipakai" else "Merekam…", fontSize = Nt.size.heading, fontWeight = FontWeight.SemiBold, color = c.label)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     if (failed) "Mungkin aplikasi lain sedang memakai mikrofon." else "Disimpan terenkripsi di HP ini",
-                    fontSize = 14.sp, color = c.secondaryLabel
+                    fontSize = Nt.size.small, color = c.secondaryLabel
                 )
                 Spacer(Modifier.height(24.dp))
                 val pulse by animateFloatAsState(1f + level * 0.6f, label = "micPulse")
                 Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(90.dp).scale(if (failed) 1f else pulse).clip(CircleShape).background(c.red.copy(alpha = 0.18f)))
                     Box(Modifier.size(70.dp).clip(CircleShape).background(if (failed) c.gray else c.red), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Mic, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                        Icon(Icons.Filled.Mic, null, tint = Nt.colors.onTint, modifier = Modifier.size(34.dp))
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text(durationLabel(elapsed), fontSize = 34.sp, fontWeight = FontWeight.Light, color = c.label)
+                Text(durationLabel(elapsed), fontSize = Nt.size.hero, fontWeight = FontWeight.Light, color = c.label)
                 Spacer(Modifier.height(24.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(
                         "Batal",
                         color = c.red,
-                        fontSize = 17.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).bounceClick { finish(false) }.padding(horizontal = 24.dp, vertical = 12.dp)
+                        fontSize = Nt.size.body,
+                        modifier = Modifier.clip(Nt.shape.medium).bounceClick { finish(false) }.padding(horizontal = 24.dp, vertical = 12.dp)
                     )
                     if (!failed) {
                         Row(
-                            Modifier.clip(RoundedCornerShape(12.dp)).background(c.accent).bounceClick { finish(true) }.padding(horizontal = 24.dp, vertical = 12.dp),
+                            Modifier.clip(Nt.shape.medium).background(c.accent).bounceClick { finish(true) }.padding(horizontal = 24.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Filled.Stop, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Filled.Stop, null, tint = Nt.colors.onTint, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Simpan", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Simpan", color = Nt.colors.onTint, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

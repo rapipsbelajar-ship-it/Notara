@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -46,12 +47,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.sync.LanSyncServer
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.IosSwitch
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SectionFooter
-import com.notara.app.ui.ios.bounceClick
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSwitch
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SectionFooter
+import com.notara.app.ui.kit.bounceClick
 import kotlinx.coroutines.delay
 
 /**
@@ -60,7 +61,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun SyncScreen(onClose: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val state by LanSyncServer.state.collectAsStateWithLifecycle()
@@ -85,32 +86,32 @@ fun SyncScreen(onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().background(c.groupedBackground).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.clip(RoundedCornerShape(8.dp)).bounceClick { onClose() }.padding(end = 8.dp),
+                Modifier.clip(Nt.shape.small).bounceClick { onClose() }.padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
-                Text("Kembali", color = c.accent, fontSize = 17.sp)
+                Text("Kembali", color = c.accent, fontSize = Nt.size.body)
             }
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
             Text(
                 "Sinkron ke laptop",
-                fontSize = 34.sp, fontWeight = FontWeight.Bold, color = c.label,
+                fontSize = Nt.size.hero, fontWeight = FontWeight.Bold, color = c.label,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
             Text(
                 "Buka dan ubah catatan, pengingat, kalender, keuangan, dan jurnal dari browser laptop. Datanya tetap di HP ini dan tidak lewat server mana pun.",
-                fontSize = 15.sp, color = c.secondaryLabel,
+                fontSize = Nt.size.callout, color = c.secondaryLabel,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
-            IosSection {
-                IosRow(
+            NtSection {
+                NtRow(
                     title = "Nyalakan sinkron",
                     subtitle = if (state.running) "Menyala · berhenti sendiri setelah 10 menit tanpa aktivitas" else "Mati",
                     icon = Icons.Filled.Laptop,
                     iconColor = c.teal,
                     trailing = {
-                        IosSwitch(state.running, { on ->
+                        NtSwitch(state.running, { on ->
                             if (on) LanSyncServer.start(context) else LanSyncServer.stop()
                         })
                     }
@@ -121,7 +122,7 @@ fun SyncScreen(onClose: () -> Unit) {
 
             val url = state.url
             if (state.running && url != null) {
-                IosSection(header = "1. Di laptop, buka alamat ini") {
+                NtSection(header = "1. Di laptop, buka alamat ini") {
                     Row(
                         Modifier.fillMaxWidth().bounceClick(pressedScale = 0.98f) {
                             clipboard.setText(AnnotatedString(url))
@@ -129,12 +130,12 @@ fun SyncScreen(onClose: () -> Unit) {
                         }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(url, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = c.accent, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+                        Text(url, fontSize = Nt.size.title, fontWeight = FontWeight.SemiBold, color = c.accent, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
                         Icon(Icons.Filled.ContentCopy, "Salin", tint = c.secondaryLabel)
                     }
                 }
                 SectionFooter("Laptop harus tersambung ke Wi-Fi yang sama dengan HP.")
-                IosSection(header = "2. Masukkan kode ini") {
+                NtSection(header = "2. Masukkan kode ini") {
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 18.dp),
                         horizontalArrangement = Arrangement.Center
@@ -142,12 +143,12 @@ fun SyncScreen(onClose: () -> Unit) {
                         state.code.forEach { d ->
                             Text(
                                 d.toString(),
-                                fontSize = 34.sp, fontWeight = FontWeight.Bold, color = c.label,
+                                fontSize = Nt.size.hero, fontWeight = FontWeight.Bold, color = c.label,
                                 fontFamily = FontFamily.Monospace,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier
                                     .padding(horizontal = 3.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(Nt.shape.small)
                                     .background(c.fill)
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                             )
@@ -155,15 +156,15 @@ fun SyncScreen(onClose: () -> Unit) {
                     }
                 }
                 SectionFooter("Kode berganti setelah dipakai. Salah 5 kali = kode baru.")
-                IosSection {
-                    IosRow(
+                NtSection {
+                    NtRow(
                         title = if (state.paired == 0) "Belum ada laptop tersambung" else "${state.paired} laptop tersambung",
                         icon = Icons.Filled.Wifi,
                         iconColor = if (state.paired > 0) c.green else c.gray
                     )
                     SectionDivider(56.dp)
                     val idleLeft = (LanSyncServer.IDLE_LIMIT_MS - (now - state.lastActivity)).coerceAtLeast(0L) / 60_000L + 1
-                    IosRow(
+                    NtRow(
                         title = "Berhenti sendiri ±$idleLeft menit lagi bila tidak dipakai",
                         icon = Icons.Filled.Shield,
                         iconColor = c.indigo

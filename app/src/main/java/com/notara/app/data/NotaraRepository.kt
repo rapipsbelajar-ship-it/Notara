@@ -20,7 +20,6 @@ import com.notara.app.finance.RecurringProcessor
 import com.notara.app.finance.RecurringScheduler
 import com.notara.app.media.AttachmentStore
 import android.net.Uri
-import android.util.Base64
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -89,7 +88,7 @@ class NotaraRepository private constructor(private val app: Context) {
      * v1.9: import, export, dan penambahan foto tidak boleh berjalan bersamaan
      * (dulu import bisa membersihkan file foto yang baru saja ditulis proses lain).
      */
-    private val dataMutex = Mutex()
+    internal val dataMutex = Mutex()
 
     fun searchNotes(query: String): Flow<List<Note>> =
         if (query.isBlank()) notes else dbFlow(emptyList()) { it.noteDao().search(query.trim()) }
@@ -504,277 +503,6 @@ class NotaraRepository private constructor(private val app: Context) {
         true
     }
 
-    // ---------------- Backup ----------------
-
-    /**
-     * Semua data sebagai JSON backup. v1.6: termasuk anggaran, transaksi rutin,
-     * dan foto catatan (base64). Bila total foto lebih dari [MAX_BACKUP_PHOTO_BYTES],
-     * foto tidak diikutkan agar HP tidak kehabisan memori.
-     * v1.9: ditulis bertahap ke [out] (foto satu per satu), plus target tabungan &
-     * utang piutang. [out] tidak ditutup di sini.
-     */
-    suspend fun exportTo(out: java.io.OutputStream, includePhotos: Boolean = true) = withContext(Dispatchers.IO) {
-        dataMutex.withLock {
-            val database = db()
-            val attachmentRows = database.attachmentDao().getAll()
-            val photosFit = includePhotos && attachmentRows.sumOf { it.sizeBytes } <= MAX_BACKUP_PHOTO_BYTES
-            // v2.0: rekaman suara ikut bila totalnya tidak terlalu besar.
-            val voiceRows = database.voiceDao().getAll()
-            val voicesFit = includePhotos && voiceRows.sumOf { it.sizeBytes } <= MAX_BACKUP_PHOTO_BYTES
-            if (includePhotos && !voicesFit && voiceRows.isNotEmpty()) {
-                CrashReporter.log(app, "Rekaman suara tidak ikut backup: total terlalu besar")
-            }
-            if (includePhotos && !photosFit && attachmentRows.isNotEmpty()) {
-                CrashReporter.log(app, "Foto tidak ikut backup: total terlalu besar")
-            }
-            val writer = java.io.BufferedWriter(java.io.OutputStreamWriter(out, Charsets.UTF_8), 64 * 1024)
-            // v2.8: catatan di Tempat sampah, coretan, dan stiker ikut backup.
-            val allNotes = database.noteDao().getAll()
-            val inks = database.inkDao().noteIds().mapNotNull { id ->
-                database.inkDao().get(id)?.let { Backup28.Ink(id, it.doc().encode()) }
-            }
-            val stickerRows = database.stickerDao().getAll()
-            val stickersFit = includePhotos && stickerRows.sumOf { it.sizeBytes } <= MAX_BACKUP_PHOTO_BYTES
-            if (includePhotos && !stickersFit) CrashReporter.log(app, "Stiker tidak ikut backup: total terlalu besar")
-            Backup.write(
-                writer,
-                notes = allNotes.filter { it.deletedAt == 0L },
-                reminders = database.reminderDao().getAll(),
-                events = database.eventDao().getAll(),
-                finance = database.financeDao().getAll(),
-                budgets = database.budgetDao().getAll(),
-                recurring = database.recurringDao().getAll(),
-                goals = database.savingsDao().getGoals(),
-                deposits = database.savingsDao().getDeposits(),
-                debts = database.debtDao().getDebts(),
-                payments = database.debtDao().getPayments(),
-                photos = if (photosFit) attachmentRows else null,
-                extras = Backup20.Extras(
-                    journal = database.journalDao().getAll(),
-                    habits = database.habitDao().getHabits(),
-                    habitChecks = database.habitDao().getChecks(),
-                    secretNotes = database.secretDao().getAll(),
-                    vault = SecretVault.meta(app),
-                    v21 = Backup21.Data(
-                        subjects = database.studyDao().getSubjects(),
-                        slots = database.studyDao().getSlots(),
-                        tasks = database.studyDao().getTasks(),
-                        sessions = database.focusDao().getAll(),
-                        cleanEvents = database.cleanDao().getEvents(),
-                        texts = database.cleanDao().getTexts()
-                    )
-                ),
-                v28 = Backup28.Data(trash = allNotes.filter { it.deletedAt > 0L }, inks = inks),
-                stickers = if (stickersFit) stickerRows else null,
-                stickerData = { s ->
-                    runCatching { Base64.encodeToString(com.notara.app.media.StickerStore.read(app, s.key), Base64.NO_WRAP) }
-                        .onFailure { CrashReporter.logError(app, "Stiker tidak bisa dibaca untuk backup", it) }
-                        .getOrNull()
-                },
-                voices = if (voicesFit) voiceRows else null,
-                voiceData = { v ->
-                    runCatching { Base64.encodeToString(com.notara.app.media.VoiceStore.readBytes(app, v.fileName), Base64.NO_WRAP) }
-                        .onFailure { CrashReporter.logError(app, "Rekaman ${v.id} tidak bisa dibaca untuk backup", it) }
-                        .getOrNull()
-                }
-            ) { a ->
-                runCatching { Base64.encodeToString(AttachmentStore.readJpeg(app, a.fileName), Base64.NO_WRAP) }
-                    .onFailure { CrashReporter.logError(app, "Foto ${a.id} tidak bisa dibaca untuk backup", it) }
-                    .getOrNull()
-            }
-            writer.flush()
-        }
-    }
-
-    /** Backup sebagai teks (untuk backup kecil / pengujian). */
-    suspend fun exportJson(includePhotos: Boolean = true): String {
-        val bytes = java.io.ByteArrayOutputStream()
-        exportTo(bytes, includePhotos)
-        return bytes.toString("UTF-8")
-    }
-
-    /** Ganti SEMUA data dengan isi backup. Mengembalikan ringkasan. */
-    suspend fun importJson(text: String): Backup.Parsed = withContext(Dispatchers.IO) {
-        // Parse dulu: file rusak ditolak sebelum ada data yang disentuh.
-        val parsed = Backup.fromJson(text)
-        dataMutex.withLock {
-            try {
-                importLocked(parsed)
-            } finally {
-                // v1.9: apa pun yang terjadi (gagal di tengah, dibatalkan), alarm
-                // pengingat dipasang lagi sesuai isi database.
-                withContext(kotlinx.coroutines.NonCancellable) {
-                    runCatching { ReminderScheduler.rescheduleAll(app) }
-                    runCatching { RecurringScheduler.scheduleNext(app) }
-                    WidgetUpdater.updateAll(app)
-                }
-            }
-        }
-        parsed
-    }
-
-    private suspend fun importLocked(parsed: Backup.Parsed) {
-        val database = db()
-        database.reminderDao().getAll().forEach { ReminderScheduler.cancel(app, it.id) }
-        // v1.6: tulis file foto dari backup dulu (di luar transaksi database).
-        val restoredPhotos = if (parsed.hasAttachments) {
-            parsed.attachments.mapNotNull { a ->
-                runCatching {
-                    val bytes = Base64.decode(a.dataBase64, Base64.NO_WRAP)
-                    val saved = AttachmentStore.saveJpeg(app, bytes, a.meta.width, a.meta.height)
-                    a.meta.copy(fileName = saved.fileName, width = saved.width, height = saved.height, sizeBytes = saved.sizeBytes)
-                }.onFailure { CrashReporter.logError(app, "Foto backup ${a.meta.id} gagal dipulihkan", it) }.getOrNull()
-            }
-        } else emptyList()
-        // v2.0: rekaman suara dari backup ditulis dulu (di luar transaksi database).
-        val restoredVoices = parsed.voices?.mapNotNull { v ->
-            runCatching {
-                val (name, size) = com.notara.app.media.VoiceStore.saveBytes(app, Base64.decode(v.dataBase64, Base64.NO_WRAP))
-                v.meta.copy(fileName = name, sizeBytes = size)
-            }.onFailure { CrashReporter.logError(app, "Rekaman backup ${v.meta.id} gagal dipulihkan", it) }.getOrNull()
-        } ?: emptyList()
-        // v2.8: stiker dari backup ditulis dulu; yang sudah ada di HP dipertahankan.
-        val restoredStickers = parsed.v28.stickers.mapNotNull { s ->
-            runCatching {
-                com.notara.app.media.StickerStore.restore(app, s.meta.key, Base64.decode(s.dataBase64, Base64.NO_WRAP))
-                s.meta
-            }.onFailure { CrashReporter.logError(app, "Stiker backup gagal dipulihkan", it) }.getOrNull()
-        }
-        // Backup lama tanpa Tempat sampah: isi sampah di HP tidak ikut hilang, kecuali catatan yang
-        // sama memang ada di backup (berarti dipulihkan jadi aktif).
-        val current = database.noteDao().getAll()
-        val activeIds = parsed.notes.map { it.id }.toSet()
-        val trashRows = if (parsed.v28.hasTrash) parsed.v28.trash else current.filter { it.deletedAt > 0L && it.id !in activeIds }
-        val keptInks = if (parsed.v28.hasInks) emptyList() else {
-            // Backup lama tanpa coretan: coretan dipertahankan untuk catatan yang masih ada (seperti foto).
-            val old = current.associateBy { it.id }
-            (parsed.notes + trashRows).mapNotNull { n ->
-                val was = old[n.id] ?: return@mapNotNull null
-                database.inkDao().get(n.id)?.let { NoteInk.of(n.id, it.doc().remapped(was.content, n.content)) }
-            }
-        }
-        val restoredInks = parsed.v28.inks.mapNotNull { ink ->
-            InkDoc.decode(ink.data).takeIf { !it.isEmpty }?.let { NoteInk.of(ink.noteId, it) }
-        }
-        // Backup tanpa bagian foto: foto yang sudah ada dipertahankan untuk catatan yang masih ada.
-        val newNoteIds = activeIds + trashRows.map { it.id }
-        // Sampah HP yang dipertahankan membawa foto & rekamannya sendiri (id baru, supaya tidak
-        // menimpa baris dari backup).
-        val localTrash = if (parsed.v28.hasTrash) emptySet() else trashRows.map { it.id }.toSet()
-        val keptVoices = if (parsed.voices != null) database.voiceDao().getAll().filter { it.noteId in localTrash }.map { it.copy(id = 0) } else
-            database.voiceDao().getAll().filter { it.noteId in newNoteIds }
-        val keptPhotos = if (parsed.hasAttachments) database.attachmentDao().getAll().filter { it.noteId in localTrash }.map { it.copy(id = 0) } else
-            database.attachmentDao().getAll().filter { it.noteId in newNoteIds }
-        database.withTransaction {
-            // Urutan hapus mengikuti kaitan: acara -> pengingat -> catatan.
-            database.eventDao().deleteAll()
-            database.reminderDao().deleteAll()
-            database.noteDao().deleteAll()
-            (parsed.notes + trashRows).forEach { database.noteDao().insert(it) }
-            (restoredInks + keptInks).forEach { database.inkDao().put(it) }
-            restoredStickers.forEach { s ->
-                val mine = database.stickerDao().get(s.key)
-                database.stickerDao().put(if (mine?.starred == true) s.copy(starred = true) else s)
-            }
-            parsed.reminders.forEach { database.reminderDao().insert(it) }
-            parsed.events.forEach { database.eventDao().insert(it) }
-            // Backup lama (tanpa bagian keuangan) tidak menghapus catatan keuangan.
-            if (parsed.hasFinance) {
-                database.financeDao().deleteAll()
-                parsed.finance.forEach { database.financeDao().insert(it) }
-            }
-            // v1.6: bagian yang tidak ada di backup lama tidak menghapus data sejenis.
-            if (parsed.hasBudgets) {
-                database.budgetDao().deleteAll()
-                parsed.budgets.forEach { database.budgetDao().upsert(it) }
-            }
-            if (parsed.hasRecurring) {
-                database.recurringDao().deleteAll()
-                parsed.recurring.forEach { database.recurringDao().insert(it) }
-            }
-            // Catatan diganti, jadi baris foto lama ikut terhapus (CASCADE); pasang foto dari backup.
-            database.attachmentDao().deleteAll()
-            (restoredPhotos + keptPhotos).forEach { database.attachmentDao().insert(it) }
-            // v1.9: target tabungan & utang piutang (backup lama tanpa bagian ini tidak menghapusnya).
-            val savings = database.savingsDao()
-            if (parsed.hasGoals) {
-                savings.deleteAllDeposits()
-                savings.deleteAllGoals()
-                parsed.goals.forEach { savings.insertGoal(it.copy(reminderId = null)) }
-                parsed.deposits.forEach { savings.insertDeposit(it) }
-            } else {
-                // Pengingatnya sudah terhapus bersama semua pengingat di atas.
-                savings.getGoals().forEach { savings.updateGoal(it.copy(reminderId = null)) }
-            }
-            val debtDao = database.debtDao()
-            if (parsed.hasDebts) {
-                debtDao.deleteAllPayments()
-                debtDao.deleteAllDebts()
-                parsed.debts.forEach { debtDao.insertDebt(it.copy(reminderId = null)) }
-                parsed.payments.forEach { debtDao.insertPayment(it) }
-            } else {
-                debtDao.getDebts().forEach { debtDao.updateDebt(it.copy(reminderId = null)) }
-            }
-            // v2.0: rekaman suara, jurnal, kebiasaan, catatan rahasia.
-            database.voiceDao().deleteAll()
-            (restoredVoices + keptVoices).forEach { database.voiceDao().insert(it) }
-            val extras = parsed.extras
-            if (extras.hasJournal) {
-                database.journalDao().deleteAll()
-                extras.journal.forEach { database.journalDao().insert(it) }
-            }
-            val habitDao = database.habitDao()
-            if (extras.hasHabits) {
-                habitDao.deleteAllChecks()
-                habitDao.deleteAllHabits()
-                extras.habits.forEach { habitDao.insertHabit(it.copy(reminderId = null)) }
-                extras.habitChecks.forEach { habitDao.insertCheck(it) }
-            } else {
-                habitDao.getHabits().forEach { habitDao.updateHabit(it.copy(reminderId = null)) }
-            }
-            if (extras.hasSecret) {
-                database.secretDao().deleteAll()
-                extras.secretNotes.forEach { database.secretDao().insert(it) }
-            }
-            // v2.1: pelajaran, tugas, fokus, hari bersih (bagian yang tidak ada tidak menghapus data).
-            val v21 = extras.v21
-            val study = database.studyDao()
-            if (v21.hasStudy) {
-                study.deleteAllTasks()
-                study.deleteAllSlots()
-                study.deleteAllSubjects()
-                v21.subjects.forEach { study.insertSubject(it) }
-                v21.slots.forEach { study.insertSlot(it) }
-                v21.tasks.forEach { study.insertTask(it.copy(reminderId = null)) }
-            } else {
-                // Pengingat tugas sudah terhapus bersama semua pengingat di atas.
-                study.getTasks().forEach { study.updateTask(it.copy(reminderId = null)) }
-            }
-            if (v21.hasFocus) {
-                database.focusDao().deleteAll()
-                v21.sessions.forEach { database.focusDao().insert(it) }
-            }
-            if (v21.hasClean) {
-                database.cleanDao().deleteAllEvents()
-                database.cleanDao().deleteAllTexts()
-                v21.cleanEvents.forEach { database.cleanDao().insertEvent(it) }
-                v21.texts.forEach { database.cleanDao().upsertText(it) }
-            }
-        }
-        parsed.extras.vault?.takeIf { parsed.extras.hasSecret }?.let { SecretVault.restore(app, it) }
-        com.notara.app.media.VoiceStore.cleanupOrphans(app, database.voiceDao().getAll().map { it.fileName }.toSet())
-        runCatching { database.habitDao().getHabits().forEach { syncHabitReminder(it.id) } }
-            .onFailure { CrashReporter.logError(app, "Pengingat kebiasaan gagal dibuat ulang", it) }
-        runCatching { database.studyDao().getTasks().forEach { syncTaskReminder(it.id) } }
-            .onFailure { CrashReporter.logError(app, "Pengingat tugas gagal dibuat ulang", it) }
-        com.notara.app.media.StickerStore.cleanupOrphans(app, database.stickerDao().getAll().map { it.key }.toSet())
-        // File foto yang tidak lagi dipakai dibersihkan.
-        AttachmentStore.cleanupOrphans(app, database.attachmentDao().getAll().map { it.fileName }.toSet())
-        // v1.9: pengingat setoran & jatuh tempo dibuat ulang dari datanya.
-        runCatching { resyncFinanceReminders() }
-            .onFailure { CrashReporter.logError(app, "Pengingat tabungan/utang gagal dibuat ulang", it) }
-    }
-
     // ---------------- Target tabungan (v1.9) ----------------
 
     suspend fun saveGoal(goal: SavingsGoal): Long = withContext(Dispatchers.IO) {
@@ -917,7 +645,7 @@ class NotaraRepository private constructor(private val app: Context) {
     }
 
     /** Pasang ulang pengingat semua target & utang (setelah import). */
-    private suspend fun resyncFinanceReminders() {
+    internal suspend fun resyncFinanceReminders() {
         val database = db()
         database.savingsDao().getGoals().forEach { syncGoalReminder(it.id) }
         database.debtDao().getDebts().forEach { syncDebtReminder(it.id) }
@@ -1039,7 +767,7 @@ class NotaraRepository private constructor(private val app: Context) {
         dao.isChecked(habit.id, CalendarMath.dayKey(System.currentTimeMillis())) > 0
     }
 
-    private suspend fun syncHabitReminder(habitId: Long) {
+    internal suspend fun syncHabitReminder(habitId: Long) {
         val dao = db().habitDao()
         val habit = dao.getHabit(habitId) ?: return
         val anchor = if (habit.archived || !habit.hasReminder) null else {
@@ -1164,7 +892,7 @@ class NotaraRepository private constructor(private val app: Context) {
         db().studyDao().getTaskByReminder(reminderId) != null
     }
 
-    private suspend fun syncTaskReminder(taskId: Long) {
+    internal suspend fun syncTaskReminder(taskId: Long) {
         val dao = db().studyDao()
         val task = dao.getTask(taskId) ?: return
         val subject = task.subjectId?.let { id -> dao.getSubjects().firstOrNull { it.id == id } }
@@ -1222,7 +950,6 @@ class NotaraRepository private constructor(private val app: Context) {
         /** Lama catatan disimpan di Tempat sampah. */
         const val TRASH_DAYS = 30L
         private const val DEDUP_WINDOW_MS = 10 * 60_000L
-        private const val MAX_BACKUP_PHOTO_BYTES = 25L * 1024 * 1024
 
         @Volatile
         private var instance: NotaraRepository? = null

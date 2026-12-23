@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -69,21 +70,21 @@ import com.notara.app.data.RecurringMath
 import com.notara.app.data.RecurringTx
 import com.notara.app.data.RepeatType
 import com.notara.app.data.TxType
-import com.notara.app.ui.ios.SectionRadius
-import com.notara.app.ui.ios.IconSquare
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosActionRow
-import com.notara.app.ui.ios.IosChip
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.IosSegmented
-import com.notara.app.ui.ios.IosSwitch
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SectionHeader
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.rowClick
+import com.notara.app.ui.kit.SectionRadius
+import com.notara.app.ui.kit.IconSquare
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtActionRow
+import com.notara.app.ui.kit.NtChip
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.NtSwitch
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SectionHeader
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.rowClick
 
 /*
  * v1.6 tab Keuangan: anggaran per kategori, grafik bulanan, diagram kategori,
@@ -92,9 +93,9 @@ import com.notara.app.ui.ios.rowClick
 
 @Composable
 private fun levelColor(level: FinanceMath.BudgetLevel): Color = when (level) {
-    FinanceMath.BudgetLevel.OK -> Ios.colors.green
-    FinanceMath.BudgetLevel.WARNING -> Ios.colors.orange
-    FinanceMath.BudgetLevel.OVER -> Ios.colors.red
+    FinanceMath.BudgetLevel.OK -> Nt.colors.green
+    FinanceMath.BudgetLevel.WARNING -> Nt.colors.orange
+    FinanceMath.BudgetLevel.OVER -> Nt.colors.red
 }
 
 /** Kartu kecil dengan latar sel, sudut membulat, inset 16dp. */
@@ -104,22 +105,22 @@ internal fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit
         modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(SectionRadius))
+            .clip(Nt.shape.large)
             .background(cellColor())
     ) { content() }
 }
 
 @Composable
 internal fun HeaderWithAction(title: String, action: String?, onAction: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     SectionHeader(title) {
         if (action != null) {
             Text(
                 action,
-                fontSize = 15.sp,
+                fontSize = Nt.size.callout,
                 color = c.accent,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(Nt.shape.small)
                     .bounceClick(onClick = onAction)
                     .padding(horizontal = 4.dp, vertical = 2.dp)
             )
@@ -129,7 +130,7 @@ internal fun HeaderWithAction(title: String, action: String?, onAction: () -> Un
 
 @Composable
 internal fun ProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
-    val c = Ios.colors
+    val c = Nt.colors
     Box(
         modifier
             .fillMaxWidth()
@@ -157,7 +158,7 @@ internal fun BudgetSection(
     isCurrentMonth: Boolean,
     onManage: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     HeaderWithAction(
         if (isCurrentMonth) "Anggaran bulan ini" else "Anggaran bulan itu",
         if (statuses.isEmpty()) null else "Atur",
@@ -165,7 +166,7 @@ internal fun BudgetSection(
     )
     Card {
         if (statuses.isEmpty()) {
-            IosRow(
+            NtRow(
                 title = "Atur anggaran per kategori",
                 subtitle = "Dapat peringatan saat pengeluaran kategori hampir habis",
                 icon = Icons.Filled.PieChart,
@@ -177,10 +178,10 @@ internal fun BudgetSection(
             val (limit, spent) = FinanceMath.budgetTotals(statuses)
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("Total", fontSize = 15.sp, color = c.secondaryLabel, modifier = Modifier.weight(1f))
+                    Text("Total", fontSize = Nt.size.callout, color = c.secondaryLabel, modifier = Modifier.weight(1f))
                     Text(
                         "${fmtMoney(spent)} dari ${fmtMoney(limit)}",
-                        fontSize = 15.sp,
+                        fontSize = Nt.size.callout,
                         color = if (spent > limit) c.red else c.label
                     )
                 }
@@ -205,7 +206,7 @@ internal fun BudgetSection(
 
 @Composable
 private fun BudgetRow(st: FinanceMath.BudgetStatus, onClick: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val (icon, color) = categoryStyle(st.budget.category, TxType.EXPENSE)
     val lc = levelColor(st.level)
     Row(
@@ -221,7 +222,7 @@ private fun BudgetRow(st: FinanceMath.BudgetStatus, onClick: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     st.budget.category,
-                    fontSize = 16.sp,
+                    fontSize = Nt.size.body,
                     color = c.label,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
@@ -229,7 +230,7 @@ private fun BudgetRow(st: FinanceMath.BudgetStatus, onClick: () -> Unit) {
                 )
                 Text(
                     if (st.remaining >= 0) "Sisa ${fmtMoney(st.remaining)}" else "Lewat ${fmtMoney(-st.remaining)}",
-                    fontSize = 14.sp,
+                    fontSize = Nt.size.small,
                     fontWeight = if (st.level == FinanceMath.BudgetLevel.OK) FontWeight.Normal else FontWeight.SemiBold,
                     color = if (st.level == FinanceMath.BudgetLevel.OK) c.secondaryLabel else lc
                 )
@@ -239,7 +240,7 @@ private fun BudgetRow(st: FinanceMath.BudgetStatus, onClick: () -> Unit) {
             Spacer(Modifier.height(3.dp))
             Text(
                 "${fmtMoney(st.spent)} dari ${fmtMoney(st.limit)} · ${(st.fraction * 100).toInt()}%",
-                fontSize = 12.sp,
+                fontSize = Nt.size.caption,
                 color = c.secondaryLabel
             )
         }
@@ -255,34 +256,34 @@ private fun AmountDialog(
     onDismiss: () -> Unit,
     onDone: (Long) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var field by remember { mutableStateOf(formatAmountField(initial?.toString() ?: "")) }
     val amount = Money.parseInput(field.text) ?: 0L
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.elevated,
-        shape = RoundedCornerShape(16.dp),
+        shape = Nt.shape.large,
         title = { Text(title, color = c.label, fontWeight = FontWeight.SemiBold) },
         text = {
             Column {
-                Text("Batas pengeluaran per bulan", fontSize = 14.sp, color = c.secondaryLabel)
+                Text("Batas pengeluaran per bulan", fontSize = Nt.size.small, color = c.secondaryLabel)
                 Spacer(Modifier.height(10.dp))
                 Row(
                     Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(Nt.shape.small)
                         .background(c.fill)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Rp", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)
+                    Text("Rp", fontSize = Nt.size.heading, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.weight(1f)) {
-                        if (field.text.isEmpty()) Text("0", fontSize = 20.sp, color = c.tertiaryLabel)
+                        if (field.text.isEmpty()) Text("0", fontSize = Nt.size.heading, color = c.tertiaryLabel)
                         BasicTextField(
                             value = field,
                             onValueChange = { field = formatAmountField(it.text, field) },
                             singleLine = true,
-                            textStyle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.label),
+                            textStyle = TextStyle(fontSize = Nt.size.heading, fontWeight = FontWeight.SemiBold, color = c.label),
                             cursorBrush = SolidColor(c.accent),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth()
@@ -293,10 +294,10 @@ private fun AmountDialog(
                     Text(
                         "Hapus anggaran ini",
                         color = c.red,
-                        fontSize = 15.sp,
+                        fontSize = Nt.size.callout,
                         modifier = Modifier
                             .padding(top = 14.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(Nt.shape.small)
                             .bounceClick { onRemove() }
                             .padding(vertical = 4.dp)
                     )
@@ -322,7 +323,7 @@ internal fun BudgetSheet(
     onDelete: (Budget) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var editing by remember { mutableStateOf<String?>(null) }
     var newCategory by remember { mutableStateOf(false) }
     val byCategory = budgets.associateBy { it.category.lowercase() }
@@ -342,14 +343,14 @@ internal fun BudgetSheet(
                     .padding(bottom = 32.dp)
             ) {
                 SheetHeader(title = "Anggaran", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
-                IosSection(
+                NtSection(
                     footer = "Ketuk kategori untuk mengatur batas per bulan. Notara memberi notifikasi saat pengeluaran kategori itu mencapai 80% dan 100%."
                 ) {
                     all.forEachIndexed { index, name ->
                         if (index > 0) SectionDivider(59.dp)
                         val (icon, color) = categoryStyle(name, TxType.EXPENSE)
                         val b = byCategory[name.lowercase()]
-                        IosRow(
+                        NtRow(
                             title = name,
                             subtitle = b?.let { "Terpakai ${Money.format(spent[name.lowercase()] ?: 0L)} bulan ini" },
                             icon = icon,
@@ -360,8 +361,8 @@ internal fun BudgetSheet(
                         )
                     }
                 }
-                IosSection {
-                    IosActionRow("Kategori lain…") { newCategory = true }
+                NtSection {
+                    NtActionRow("Kategori lain…") { newCategory = true }
                 }
             }
         }
@@ -402,7 +403,7 @@ internal fun MonthlyChartCard(
     onSelect: (Long) -> Unit
 ) {
     if (totals.isEmpty()) return
-    val c = Ios.colors
+    val c = Nt.colors
     val incomeColor = c.green
     val expenseColor = c.red
     val grid = c.separator
@@ -468,7 +469,7 @@ internal fun MonthlyChartCard(
                     val isSel = t.monthStart == selected.monthStart
                     Text(
                         Fmt.capitalized(Fmt.monthShort(t.monthStart)),
-                        fontSize = 12.sp,
+                        fontSize = Nt.size.caption,
                         fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isSel) c.label else c.secondaryLabel,
                         textAlign = TextAlign.Center,
@@ -481,7 +482,7 @@ internal fun MonthlyChartCard(
             Text(
                 "${Fmt.capitalized(Fmt.monthName(selected.monthStart))}: keluar ${fmtMoney(selected.expense)}, masuk ${fmtMoney(selected.income)}." +
                     (if (avgExpense > 0) " Rata-rata pengeluaran ${fmtMoney(avgExpense)}/bulan." else ""),
-                fontSize = 13.sp,
+                fontSize = Nt.size.footnote,
                 color = c.secondaryLabel
             )
         }
@@ -493,7 +494,7 @@ private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(5.dp))
-        Text(label, fontSize = 12.sp, color = Ios.colors.secondaryLabel)
+        Text(label, fontSize = Nt.size.caption, color = Nt.colors.secondaryLabel)
     }
 }
 
@@ -501,7 +502,7 @@ private fun LegendDot(color: Color, label: String) {
 @Composable
 internal fun CategoryDonutCard(items: List<Pair<String, Long>>, type: TxType) {
     if (items.isEmpty()) return
-    val c = Ios.colors
+    val c = Nt.colors
     val colors = items.map { categoryStyle(it.first, type).second }
     val total = items.sumOf { it.second }.coerceAtLeast(1L)
     val track = c.fill
@@ -525,10 +526,10 @@ internal fun CategoryDonutCard(items: List<Pair<String, Long>>, type: TxType) {
                     }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Total", fontSize = 11.sp, color = c.secondaryLabel)
+                    Text("Total", fontSize = Nt.size.tiny, color = c.secondaryLabel)
                     Text(
                         maskOr(compactAmount(total)),
-                        fontSize = 14.sp,
+                        fontSize = Nt.size.small,
                         fontWeight = FontWeight.SemiBold,
                         color = c.label,
                         maxLines = 1
@@ -541,12 +542,12 @@ internal fun CategoryDonutCard(items: List<Pair<String, Long>>, type: TxType) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(9.dp).clip(CircleShape).background(colors[i]))
                         Spacer(Modifier.width(6.dp))
-                        Text(name, fontSize = 13.sp, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text("${(100.0 * v / total).toInt()}%", fontSize = 13.sp, color = c.secondaryLabel)
+                        Text(name, fontSize = Nt.size.footnote, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("${(100.0 * v / total).toInt()}%", fontSize = Nt.size.footnote, color = c.secondaryLabel)
                     }
                 }
                 if (items.size > 4) {
-                    Text("+${items.size - 4} kategori lain", fontSize = 12.sp, color = c.tertiaryLabel)
+                    Text("+${items.size - 4} kategori lain", fontSize = Nt.size.caption, color = c.tertiaryLabel)
                 }
             }
         }
@@ -590,7 +591,7 @@ internal fun RecurringSection(
     onAdd: () -> Unit,
     onShowAll: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val now = System.currentTimeMillis()
     val active = items.filter { it.enabled }.sortedBy { it.nextDueAt }
     HeaderWithAction(
@@ -600,7 +601,7 @@ internal fun RecurringSection(
     )
     Card {
         if (active.isEmpty()) {
-            IosRow(
+            NtRow(
                 title = if (items.isEmpty()) "Tambah tagihan atau langganan" else "Semua transaksi rutin dijeda",
                 subtitle = if (items.isEmpty()) "Kos, pulsa, internet, langganan, gaji. Diingatkan sebelum jatuh tempo." else null,
                 icon = Icons.Filled.EventRepeat,
@@ -618,7 +619,7 @@ internal fun RecurringSection(
                 SectionDivider()
                 Text(
                     "Tagihan rutin ±${fmtMoney(monthly)} per bulan",
-                    fontSize = 13.sp,
+                    fontSize = Nt.size.footnote,
                     color = c.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                 )
@@ -629,7 +630,7 @@ internal fun RecurringSection(
 
 @Composable
 internal fun RecurringRow(item: RecurringTx, now: Long, onOpen: () -> Unit, onLog: () -> Unit) {
-    val c = Ios.colors
+    val c = Nt.colors
     val (icon, color) = categoryStyle(item.category, item.txType)
     val due = recurringIsDue(item, now)
     Row(
@@ -645,7 +646,7 @@ internal fun RecurringRow(item: RecurringTx, now: Long, onOpen: () -> Unit, onLo
         Column(Modifier.weight(1f)) {
             Text(
                 item.name.ifBlank { item.category.ifBlank { "Transaksi rutin" } },
-                fontSize = 16.sp,
+                fontSize = Nt.size.body,
                 color = if (item.enabled) c.label else c.secondaryLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -658,7 +659,7 @@ internal fun RecurringRow(item: RecurringTx, now: Long, onOpen: () -> Unit, onLo
             }
             Text(
                 whenText,
-                fontSize = 13.sp,
+                fontSize = Nt.size.footnote,
                 color = if (due) c.orange else c.secondaryLabel,
                 fontWeight = if (due) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
@@ -669,15 +670,15 @@ internal fun RecurringRow(item: RecurringTx, now: Long, onOpen: () -> Unit, onLo
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 (if (item.txType == TxType.INCOME) "+" else if (item.txType == TxType.EXPENSE) "-" else "") + fmtMoney(item.amount),
-                fontSize = 16.sp,
+                fontSize = Nt.size.body,
                 fontWeight = FontWeight.Medium,
                 color = amountColor(item.txType)
             )
             if (due) {
                 Text(
                     "Catat",
-                    color = Color.White,
-                    fontSize = 13.sp,
+                    color = Nt.colors.onTint,
+                    fontSize = Nt.size.footnote,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .padding(top = 3.dp)
@@ -700,7 +701,7 @@ internal fun RecurringListSheet(
     onAdd: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val now = System.currentTimeMillis()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -722,11 +723,11 @@ internal fun RecurringListSheet(
                     onConfirm = onAdd
                 )
                 if (items.isEmpty()) {
-                    IosSection {
-                        IosRow("Belum ada transaksi rutin", subtitle = "Ketuk Tambah untuk membuat tagihan atau langganan.")
+                    NtSection {
+                        NtRow("Belum ada transaksi rutin", subtitle = "Ketuk Tambah untuk membuat tagihan atau langganan.")
                     }
                 } else {
-                    IosSection(
+                    NtSection(
                         footer = "Yang \"otomatis\" langsung dicatat saat jatuh tempo. Yang lain diingatkan, lalu ketuk Catat setelah dibayar."
                     ) {
                         items.forEachIndexed { index, item ->
@@ -772,7 +773,7 @@ internal fun RecurringEditorSheet(
     onLogNow: (RecurringTx) -> Unit,
     onSkip: (RecurringTx) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val isNew = initial == null || initial.id == 0L
     val defaultDue = remember {
         java.util.Calendar.getInstance().apply {
@@ -842,7 +843,7 @@ internal fun RecurringEditorSheet(
                     }
                 )
 
-                IosSegmented(
+                NtSegmented(
                     options = listOf("Pengeluaran", "Pemasukan", "Transfer"),
                     selected = TxType.entries.indexOf(type),
                     onSelect = { index ->
@@ -855,22 +856,22 @@ internal fun RecurringEditorSheet(
                     modifier = Modifier.padding(horizontal = 16.dp).padding(top = 4.dp)
                 )
 
-                IosSection {
+                NtSection {
                     CellTextField(name, { name = it.take(60) }, "Nama (mis. Kos, Netflix, Gaji)")
                     SectionDivider()
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Rp", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)
+                        Text("Rp", fontSize = Nt.size.title, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)
                         Spacer(Modifier.width(8.dp))
                         Box(Modifier.weight(1f)) {
-                            if (amountField.text.isEmpty()) Text("0", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = c.tertiaryLabel)
+                            if (amountField.text.isEmpty()) Text("0", fontSize = Nt.size.title, fontWeight = FontWeight.SemiBold, color = c.tertiaryLabel)
                             BasicTextField(
                                 value = amountField,
                                 onValueChange = { amountField = formatAmountField(it.text, amountField) },
                                 singleLine = true,
-                                textStyle = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = c.label),
+                                textStyle = TextStyle(fontSize = Nt.size.title, fontWeight = FontWeight.SemiBold, color = c.label),
                                 cursorBrush = SolidColor(c.accent),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.fillMaxWidth()
@@ -886,14 +887,14 @@ internal fun RecurringEditorSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(options, key = { it }) { opt ->
-                        IosChip(opt, selected = opt == category, onClick = { category = opt })
+                        NtChip(opt, selected = opt == category, onClick = { category = opt })
                     }
                     item(key = NEW_ITEM) {
-                        IosChip("+ Kategori", selected = false, onClick = { prompt = "category" })
+                        NtChip("+ Kategori", selected = false, onClick = { prompt = "category" })
                     }
                 }
 
-                IosSection {
+                NtSection {
                     val walletOptions = (wallets + listOf(wallet, toWallet)).filter { it.isNotBlank() }.distinct()
                         .map { it to it } + (NEW_ITEM to "Dompet baru…")
                     MenuPickerRow(
@@ -917,7 +918,7 @@ internal fun RecurringEditorSheet(
                     }
                 }
 
-                IosSection(header = "Jadwal") {
+                NtSection(header = "Jadwal") {
                     MenuPickerRow(
                         title = "Ulangi",
                         value = RecurringRepeatOptions.first { it.first == repeat }.second,
@@ -939,23 +940,23 @@ internal fun RecurringEditorSheet(
                     )
                 }
 
-                IosSection(
+                NtSection(
                     footer = if (autoLog) "Saat jatuh tempo, transaksi langsung masuk catatan keuangan (cocok untuk langganan yang ditagih otomatis)."
                     else "Saat jatuh tempo kamu diingatkan, lalu ketuk Catat setelah benar-benar dibayar."
                 ) {
-                    IosRow(
+                    NtRow(
                         title = "Catat otomatis",
                         icon = Icons.Filled.Bolt,
                         iconColor = c.orange,
-                        trailing = { IosSwitch(autoLog, { autoLog = it }) }
+                        trailing = { NtSwitch(autoLog, { autoLog = it }) }
                     )
                     if (!isNew) {
                         SectionDivider(59.dp)
-                        IosRow(
+                        NtRow(
                             title = "Aktif",
                             icon = Icons.Filled.PowerSettingsNew,
                             iconColor = c.green,
-                            trailing = { IosSwitch(enabled, { enabled = it }) }
+                            trailing = { NtSwitch(enabled, { enabled = it }) }
                         )
                     }
                 }
@@ -968,27 +969,27 @@ internal fun RecurringEditorSheet(
                         name.trim() != initial.name.trim() ||
                         category.trim() != (initial.category.ifBlank { "Tagihan" }).trim() ||
                         wallet.trim() != (initial.wallet.ifBlank { "Bank" }).trim()
-                    IosSection(
+                    NtSection(
                         footer = if (dirty) "Simpan perubahan dulu sebelum mencatat atau melewati jatuh tempo."
                         else "Jatuh tempo berikutnya: ${Fmt.mediumDate(initial.nextDueAt)}." +
                             (if (initial.lastLoggedAt > 0) " Terakhir dicatat ${Fmt.relativeDay(initial.lastLoggedAt)}." else "")
                     ) {
-                        IosActionRow(
+                        NtActionRow(
                             if (recurringIsDue(initial, now)) "Catat sekarang" else "Catat sekarang (lebih awal)",
                             color = if (dirty) c.tertiaryLabel else c.accent
                         ) {
                             if (!dirty) onLogNow(initial)
                         }
                         SectionDivider()
-                        IosActionRow("Lewati jatuh tempo ini", color = if (dirty) c.tertiaryLabel else c.accent) {
+                        NtActionRow("Lewati jatuh tempo ini", color = if (dirty) c.tertiaryLabel else c.accent) {
                             if (!dirty) onSkip(initial)
                         }
                     }
                 }
 
                 if (!isNew && initial != null) {
-                    IosSection {
-                        IosActionRow("Hapus Transaksi Rutin", color = c.red, centered = true) { onDelete(initial) }
+                    NtSection {
+                        NtActionRow("Hapus Transaksi Rutin", color = c.red, centered = true) { onDelete(initial) }
                     }
                 }
             }

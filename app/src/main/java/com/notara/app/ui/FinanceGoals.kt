@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,20 +76,20 @@ import com.notara.app.data.RepeatType
 import com.notara.app.data.SavingsDeposit
 import com.notara.app.data.SavingsGoal
 import com.notara.app.data.SavingsMath
-import com.notara.app.ui.ios.IconSquare
-import com.notara.app.ui.ios.InSheet
-import com.notara.app.ui.ios.IosActionRow
-import com.notara.app.ui.ios.IosAlert
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.IosSection
-import com.notara.app.ui.ios.IosSegmented
-import com.notara.app.ui.ios.IosSwitch
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.SectionHeader
-import com.notara.app.ui.ios.SheetHeader
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.cellColor
-import com.notara.app.ui.ios.rowClick
+import com.notara.app.ui.kit.IconSquare
+import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtActionRow
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.NtSwitch
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.SectionHeader
+import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.cellColor
+import com.notara.app.ui.kit.rowClick
 
 /*
  * v1.9 tab Keuangan: target tabungan (progres + pengingat setoran) dan
@@ -106,7 +107,7 @@ internal val GoalIcons: List<ImageVector> = listOf(
 
 @Composable
 internal fun goalColor(index: Int): Color {
-    val c = Ios.colors
+    val c = Nt.colors
     val list = listOf(c.green, c.blue, c.indigo, c.orange, c.red, c.teal, c.purple, c.yellow, c.pink, c.gray)
     return list[Math.floorMod(index, list.size)]
 }
@@ -118,8 +119,8 @@ internal fun goalIcon(index: Int): ImageVector = GoalIcons[Math.floorMod(index, 
 private fun PillButton(text: String, color: Color, onClick: () -> Unit) {
     Text(
         text,
-        color = Color.White,
-        fontSize = 13.sp,
+        color = Nt.colors.onTint,
+        fontSize = Nt.size.footnote,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
             .padding(top = 3.dp)
@@ -133,7 +134,7 @@ private fun PillButton(text: String, color: Color, onClick: () -> Unit) {
 /** Kolom nominal besar "Rp 25.000" yang dipakai di lembar tabungan & utang. */
 @Composable
 private fun AmountInput(field: TextFieldValue, onChange: (TextFieldValue) -> Unit, size: Int = 24) {
-    val c = Ios.colors
+    val c = Nt.colors
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -170,7 +171,7 @@ internal fun MoneyEntryDialog(
     onDismiss: () -> Unit,
     onDone: (amount: Long, note: String) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(formatAmountField(initialAmount?.takeIf { it > 0 }?.toString() ?: ""))
     }
@@ -181,27 +182,27 @@ internal fun MoneyEntryDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.elevated,
-        shape = RoundedCornerShape(16.dp),
+        shape = Nt.shape.large,
         title = { Text(title, color = c.label, fontWeight = FontWeight.SemiBold) },
         text = {
             Column {
                 if (message != null) {
-                    Text(message, fontSize = 14.sp, color = c.secondaryLabel)
+                    Text(message, fontSize = Nt.size.small, color = c.secondaryLabel)
                     Spacer(Modifier.height(10.dp))
                 }
-                Box(Modifier.clip(RoundedCornerShape(10.dp)).background(c.fill)) {
+                Box(Modifier.clip(Nt.shape.small).background(c.fill)) {
                     AmountInput(field, { field = it }, size = 20)
                 }
                 if (tooMuch) {
                     Text(
                         "Lebih dari ${Money.format(maxAmount ?: 0L)}",
-                        fontSize = 13.sp,
+                        fontSize = Nt.size.footnote,
                         color = c.red,
                         modifier = Modifier.padding(top = 6.dp)
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.clip(RoundedCornerShape(10.dp)).background(c.fill)) {
+                Box(Modifier.clip(Nt.shape.small).background(c.fill)) {
                     CellTextField(note, { note = it.take(80) }, notePlaceholder)
                 }
             }
@@ -242,12 +243,12 @@ internal fun SavingsSection(
     onAdd: () -> Unit,
     onShowAll: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val active = items.filter { !it.goal.archived }
     HeaderWithAction("Target tabungan", if (items.isEmpty()) null else "Semua (${items.size})", onShowAll)
     Card {
         if (active.isEmpty()) {
-            IosRow(
+            NtRow(
                 title = if (items.isEmpty()) "Buat target tabungan" else "Semua target diarsipkan",
                 subtitle = if (items.isEmpty()) "Mis. HP baru atau liburan. Lihat progresnya dan dapat pengingat setor." else null,
                 icon = Icons.Filled.Savings,
@@ -265,7 +266,7 @@ internal fun SavingsSection(
                 SectionDivider()
                 Text(
                     "Terkumpul ${fmtMoney(saved)} dari ${fmtMoney(target)}",
-                    fontSize = 13.sp,
+                    fontSize = Nt.size.footnote,
                     color = c.secondaryLabel,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                 )
@@ -276,7 +277,7 @@ internal fun SavingsSection(
 
 @Composable
 private fun GoalRow(p: SavingsMath.Progress, onOpen: () -> Unit, onDeposit: (() -> Unit)?) {
-    val c = Ios.colors
+    val c = Nt.colors
     val color = goalColor(p.goal.iconIndex)
     Row(
         Modifier
@@ -292,7 +293,7 @@ private fun GoalRow(p: SavingsMath.Progress, onOpen: () -> Unit, onDeposit: (() 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     p.goal.name.ifBlank { "Target" },
-                    fontSize = 16.sp,
+                    fontSize = Nt.size.body,
                     color = c.label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -300,7 +301,7 @@ private fun GoalRow(p: SavingsMath.Progress, onOpen: () -> Unit, onDeposit: (() 
                 )
                 Text(
                     "${(p.fraction * 100).toInt()}%",
-                    fontSize = 14.sp,
+                    fontSize = Nt.size.small,
                     fontWeight = FontWeight.SemiBold,
                     color = if (p.reached) c.green else c.secondaryLabel
                 )
@@ -310,12 +311,12 @@ private fun GoalRow(p: SavingsMath.Progress, onOpen: () -> Unit, onDeposit: (() 
             Spacer(Modifier.height(3.dp))
             Text(
                 "${fmtMoney(p.saved)} dari ${fmtMoney(p.goal.targetAmount)}",
-                fontSize = 12.sp,
+                fontSize = Nt.size.caption,
                 color = c.secondaryLabel
             )
             Text(
                 goalHint(p),
-                fontSize = 12.sp,
+                fontSize = Nt.size.caption,
                 color = if (p.overdue) c.orange else c.secondaryLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -336,7 +337,7 @@ internal fun GoalListSheet(
     onAdd: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -346,12 +347,12 @@ internal fun GoalListSheet(
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
                 SheetHeader(title = "Target Tabungan", cancelText = "Tutup", confirmText = "Tambah", onCancel = onDismiss, onConfirm = onAdd)
                 if (items.isEmpty()) {
-                    IosSection { IosRow("Belum ada target", subtitle = "Ketuk Tambah untuk membuat target tabungan.") }
+                    NtSection { NtRow("Belum ada target", subtitle = "Ketuk Tambah untuk membuat target tabungan.") }
                 }
                 val active = items.filter { !it.goal.archived }
                 val archived = items.filter { it.goal.archived }
                 if (active.isNotEmpty()) {
-                    IosSection(header = "Aktif") {
+                    NtSection(header = "Aktif") {
                         active.forEachIndexed { i, p ->
                             if (i > 0) SectionDivider(59.dp)
                             GoalRow(p, onOpen = { onOpen(p.goal) }, onDeposit = null)
@@ -359,7 +360,7 @@ internal fun GoalListSheet(
                     }
                 }
                 if (archived.isNotEmpty()) {
-                    IosSection(header = "Arsip") {
+                    NtSection(header = "Arsip") {
                         archived.forEachIndexed { i, p ->
                             if (i > 0) SectionDivider(59.dp)
                             GoalRow(p, onOpen = { onOpen(p.goal) }, onDeposit = null)
@@ -403,7 +404,7 @@ internal fun GoalEditorSheet(
     onSave: (SavingsGoal) -> Unit,
     onDelete: (SavingsGoal) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val isNew = initial == null || initial.id == 0L
     var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
     var targetField by rememberSaveable(stateSaver = TextFieldValue.Saver) {
@@ -456,7 +457,7 @@ internal fun GoalEditorSheet(
                     }
                 )
 
-                IosSection {
+                NtSection {
                     CellTextField(name, { name = it.take(60) }, "Nama target (mis. HP baru, Liburan)")
                     SectionDivider()
                     AmountInput(targetField, { targetField = it })
@@ -477,20 +478,20 @@ internal fun GoalEditorSheet(
                                 .bounceClick { iconIndex = i },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(icon, null, tint = if (selected) Color.White else goalColor(i), modifier = Modifier.size(24.dp))
+                            Icon(icon, null, tint = if (selected) Nt.colors.onTint else goalColor(i), modifier = Modifier.size(24.dp))
                         }
                     }
                 }
 
-                IosSection(
+                NtSection(
                     header = "Tenggat",
                     footer = if (hasDeadline) "Notara menghitung berapa yang perlu disetor tiap periode agar tercapai tepat waktu." else null
                 ) {
-                    IosRow(
+                    NtRow(
                         title = "Punya tanggal target",
                         icon = Icons.Filled.Event,
                         iconColor = c.red,
-                        trailing = { IosSwitch(hasDeadline, { hasDeadline = it }) }
+                        trailing = { NtSwitch(hasDeadline, { hasDeadline = it }) }
                     )
                     if (hasDeadline) {
                         SectionDivider(59.dp)
@@ -498,16 +499,16 @@ internal fun GoalEditorSheet(
                     }
                 }
 
-                IosSection(
+                NtSection(
                     header = "Pengingat setor",
                     footer = if (remind) "Pengingat muncul di tab Pengingat dan berhenti sendiri saat target tercapai. " +
                         "Kosongkan saran setor agar dihitung otomatis." else null
                 ) {
-                    IosRow(
+                    NtRow(
                         title = "Ingatkan untuk setor",
                         icon = Icons.Filled.NotificationsActive,
                         iconColor = c.orange,
-                        trailing = { IosSwitch(remind, { remind = it }) }
+                        trailing = { NtSwitch(remind, { remind = it }) }
                     )
                     if (remind) {
                         SectionDivider(59.dp)
@@ -524,7 +525,7 @@ internal fun GoalEditorSheet(
                         SectionDivider()
                         Text(
                             "Saran setor tiap kali (opsional)",
-                            fontSize = 13.sp,
+                            fontSize = Nt.size.footnote,
                             color = c.secondaryLabel,
                             modifier = Modifier.padding(start = 16.dp, top = 10.dp)
                         )
@@ -533,16 +534,16 @@ internal fun GoalEditorSheet(
                 }
 
                 if (!isNew && initial != null) {
-                    IosSection(footer = "Target di arsip tidak tampil di tab Keuangan dan tidak diingatkan.") {
-                        IosRow(
+                    NtSection(footer = "Target di arsip tidak tampil di tab Keuangan dan tidak diingatkan.") {
+                        NtRow(
                             title = "Arsipkan",
                             icon = Icons.Filled.Archive,
                             iconColor = c.gray,
-                            trailing = { IosSwitch(archived, { archived = it }) }
+                            trailing = { NtSwitch(archived, { archived = it }) }
                         )
                     }
-                    IosSection {
-                        IosActionRow("Hapus Target", color = c.red, centered = true) { onDelete(initial) }
+                    NtSection {
+                        NtActionRow("Hapus Target", color = c.red, centered = true) { onDelete(initial) }
                     }
                 }
             }
@@ -561,7 +562,7 @@ internal fun GoalDetailSheet(
     onDeleteDeposit: (SavingsDeposit) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val goal = progress.goal
     val color = goalColor(goal.iconIndex)
     ModalBottomSheet(
@@ -578,12 +579,12 @@ internal fun GoalDetailSheet(
                             IconSquare(goalIcon(goal.iconIndex), color, size = 40.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(Money.format(progress.saved), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.label)
-                                Text("dari ${Money.format(goal.targetAmount)}", fontSize = 14.sp, color = c.secondaryLabel)
+                                Text(Money.format(progress.saved), fontSize = Nt.size.title, fontWeight = FontWeight.Bold, color = c.label)
+                                Text("dari ${Money.format(goal.targetAmount)}", fontSize = Nt.size.small, color = c.secondaryLabel)
                             }
                             Text(
                                 "${(progress.fraction * 100).toInt()}%",
-                                fontSize = 20.sp,
+                                fontSize = Nt.size.heading,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (progress.reached) c.green else color
                             )
@@ -591,12 +592,12 @@ internal fun GoalDetailSheet(
                         Spacer(Modifier.height(12.dp))
                         ProgressBar(progress.fraction, if (progress.reached) c.green else color)
                         Spacer(Modifier.height(8.dp))
-                        Text(goalHint(progress), fontSize = 13.sp, color = if (progress.overdue) c.orange else c.secondaryLabel)
+                        Text(goalHint(progress), fontSize = Nt.size.footnote, color = if (progress.overdue) c.orange else c.secondaryLabel)
                         if (goal.deadline > 0L && !progress.reached) {
                             Text(
                                 "Target tanggal: ${Fmt.mediumDate(goal.deadline)}" +
                                     (if (progress.periodsLeft > 0) " · ${progress.periodsLeft}× setor lagi" else ""),
-                                fontSize = 13.sp,
+                                fontSize = Nt.size.footnote,
                                 color = c.secondaryLabel
                             )
                         }
@@ -604,7 +605,7 @@ internal fun GoalDetailSheet(
                             Text(
                                 "Pengingat: " + (GoalRepeatOptions.firstOrNull { it.first == goal.remindRepeatType }?.second ?: "Setiap bulan").lowercase() +
                                     ", jam " + Fmt.time(goal.remindAt),
-                                fontSize = 13.sp,
+                                fontSize = Nt.size.footnote,
                                 color = c.secondaryLabel
                             )
                         }
@@ -612,12 +613,12 @@ internal fun GoalDetailSheet(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 "Setor",
-                                color = Color.White,
-                                fontSize = 16.sp,
+                                color = Nt.colors.onTint,
+                                fontSize = Nt.size.body,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(Nt.shape.medium)
                                     .background(c.green)
                                     .bounceClick(onClick = onDeposit)
                                     .padding(vertical = 11.dp),
@@ -626,11 +627,11 @@ internal fun GoalDetailSheet(
                             Text(
                                 "Ambil",
                                 color = if (progress.saved > 0) c.label else c.tertiaryLabel,
-                                fontSize = 16.sp,
+                                fontSize = Nt.size.body,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(Nt.shape.medium)
                                     .background(c.fill)
                                     .bounceClick { if (progress.saved > 0) onWithdraw() }
                                     .padding(vertical = 11.dp),
@@ -641,23 +642,23 @@ internal fun GoalDetailSheet(
                 }
 
                 val history = deposits.filter { it.goalId == goal.id }.sortedByDescending { it.occurredAt }
-                IosSection(
+                NtSection(
                     header = "Riwayat",
                     footer = if (history.isEmpty()) null else "Tekan lama baris untuk menghapusnya."
                 ) {
                     if (history.isEmpty()) {
-                        IosRow("Belum ada setoran", subtitle = "Ketuk Setor setiap kali kamu menyisihkan uang.")
+                        NtRow("Belum ada setoran", subtitle = "Ketuk Setor setiap kali kamu menyisihkan uang.")
                     }
                     history.take(60).forEachIndexed { i, d ->
                         if (i > 0) SectionDivider()
                         var confirm by remember(d.id) { mutableStateOf(false) }
-                        IosRow(
+                        NtRow(
                             title = if (d.amount >= 0) "Setor" else "Ambil",
                             subtitle = listOf(Fmt.mediumDate(d.occurredAt), d.note).filter { it.isNotBlank() }.joinToString(" · "),
                             trailing = {
                                 Text(
                                     Money.format(d.amount, withSign = true),
-                                    fontSize = 16.sp,
+                                    fontSize = Nt.size.body,
                                     fontWeight = FontWeight.Medium,
                                     color = if (d.amount >= 0) c.green else c.red
                                 )
@@ -665,7 +666,7 @@ internal fun GoalDetailSheet(
                             onLongClick = { confirm = true }
                         )
                         if (confirm) {
-                            IosAlert(
+                            NtAlert(
                                 title = "Hapus catatan ini?",
                                 message = "${if (d.amount >= 0) "Setoran" else "Pengambilan"} ${Money.format(kotlin.math.abs(d.amount))} pada ${Fmt.mediumDate(d.occurredAt)} dihapus dari riwayat.",
                                 confirmText = "Hapus",
@@ -704,12 +705,12 @@ internal fun DebtSection(
     onAdd: () -> Unit,
     onShowAll: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val open = items.filter { !it.settled }
     HeaderWithAction("Utang piutang", if (items.isEmpty()) null else "Semua (${items.size})", onShowAll)
     Card {
         if (open.isEmpty()) {
-            IosRow(
+            NtRow(
                 title = if (items.isEmpty()) "Catat utang atau piutang" else "Semua sudah lunas",
                 subtitle = if (items.isEmpty()) "Siapa pinjam berapa, cicilannya, dan pengingat jatuh tempo." else null,
                 icon = Icons.Filled.Handshake,
@@ -721,12 +722,12 @@ internal fun DebtSection(
             val totals = DebtMath.totals(items)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Utang saya", fontSize = 13.sp, color = c.secondaryLabel)
-                    Text(fmtMoney(totals.owe), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (totals.owe > 0) c.red else c.label)
+                    Text("Utang saya", fontSize = Nt.size.footnote, color = c.secondaryLabel)
+                    Text(fmtMoney(totals.owe), fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = if (totals.owe > 0) c.red else c.label)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Piutang", fontSize = 13.sp, color = c.secondaryLabel)
-                    Text(fmtMoney(totals.lend), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (totals.lend > 0) c.green else c.label)
+                    Text("Piutang", fontSize = Nt.size.footnote, color = c.secondaryLabel)
+                    Text(fmtMoney(totals.lend), fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = if (totals.lend > 0) c.green else c.label)
                 }
             }
             open.take(4).forEach { st ->
@@ -739,7 +740,7 @@ internal fun DebtSection(
 
 @Composable
 private fun DebtRow(st: DebtMath.Status, onOpen: () -> Unit, onPay: (() -> Unit)?) {
-    val c = Ios.colors
+    val c = Nt.colors
     val owe = st.debt.directionType == DebtDirection.OWE
     Row(
         Modifier
@@ -761,14 +762,14 @@ private fun DebtRow(st: DebtMath.Status, onOpen: () -> Unit, onPay: (() -> Unit)
         Column(Modifier.weight(1f)) {
             Text(
                 st.debt.person.ifBlank { "Tanpa nama" },
-                fontSize = 16.sp,
+                fontSize = Nt.size.body,
                 color = if (st.settled) c.secondaryLabel else c.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 (if (owe) "Utang saya · " else "Piutang · ") + debtWhen(st),
-                fontSize = 13.sp,
+                fontSize = Nt.size.footnote,
                 color = if (st.overdue) c.red else c.secondaryLabel,
                 fontWeight = if (st.overdue) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
@@ -779,7 +780,7 @@ private fun DebtRow(st: DebtMath.Status, onOpen: () -> Unit, onPay: (() -> Unit)
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 fmtMoney(if (st.settled) st.debt.amount else st.remaining),
-                fontSize = 16.sp,
+                fontSize = Nt.size.body,
                 fontWeight = FontWeight.Medium,
                 color = if (st.settled) c.secondaryLabel else c.label
             )
@@ -798,7 +799,7 @@ internal fun DebtListSheet(
     onAdd: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     var tab by rememberSaveable { mutableStateOf(0) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -808,16 +809,16 @@ internal fun DebtListSheet(
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
                 SheetHeader(title = "Utang Piutang", cancelText = "Tutup", confirmText = "Tambah", onCancel = onDismiss, onConfirm = onAdd)
-                IosSegmented(
+                NtSegmented(
                     options = listOf("Belum lunas", "Lunas"),
                     selected = tab,
                     onSelect = { tab = it },
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 val shown = items.filter { if (tab == 0) !it.settled else it.settled }
-                IosSection {
+                NtSection {
                     if (shown.isEmpty()) {
-                        IosRow(if (tab == 0) "Tidak ada yang belum lunas" else "Belum ada yang lunas")
+                        NtRow(if (tab == 0) "Tidak ada yang belum lunas" else "Belum ada yang lunas")
                     }
                     shown.forEachIndexed { i, st ->
                         if (i > 0) SectionDivider(59.dp)
@@ -854,7 +855,7 @@ internal fun DebtEditorSheet(
     onSave: (Debt) -> Unit,
     onDelete: (Debt) -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val isNew = initial == null || initial.id == 0L
     var direction by rememberSaveable { mutableStateOf(initial?.directionType ?: DebtDirection.OWE) }
     var person by rememberSaveable { mutableStateOf(initial?.person ?: "") }
@@ -900,14 +901,14 @@ internal fun DebtEditorSheet(
                     }
                 )
 
-                IosSegmented(
+                NtSegmented(
                     options = listOf("Saya berutang", "Orang berutang ke saya"),
                     selected = DebtDirection.entries.indexOf(direction),
                     onSelect = { direction = DebtDirection.entries[it] },
                     modifier = Modifier.padding(horizontal = 16.dp).padding(top = 4.dp)
                 )
 
-                IosSection {
+                NtSection {
                     CellTextField(
                         person,
                         { person = it.take(60) },
@@ -919,14 +920,14 @@ internal fun DebtEditorSheet(
                     CellTextField(note, { note = it.take(120) }, "Catatan (mis. untuk beli bensin)")
                 }
 
-                IosSection(header = "Waktu") {
+                NtSection(header = "Waktu") {
                     DateTimeRows("Tanggal pinjam", startedAt, { startedAt = it }, showTime = false)
                     SectionDivider(59.dp)
-                    IosRow(
+                    NtRow(
                         title = "Ada jatuh tempo",
                         icon = Icons.Filled.Event,
                         iconColor = c.orange,
-                        trailing = { IosSwitch(hasDue, { hasDue = it }) }
+                        trailing = { NtSwitch(hasDue, { hasDue = it }) }
                     )
                     if (hasDue) {
                         SectionDivider(59.dp)
@@ -944,8 +945,8 @@ internal fun DebtEditorSheet(
                 }
 
                 if (!isNew && initial != null) {
-                    IosSection(footer = "Riwayat pembayarannya ikut terhapus.") {
-                        IosActionRow("Hapus", color = c.red, centered = true) { onDelete(initial) }
+                    NtSection(footer = "Riwayat pembayarannya ikut terhapus.") {
+                        NtActionRow("Hapus", color = c.red, centered = true) { onDelete(initial) }
                     }
                 }
             }
@@ -964,7 +965,7 @@ internal fun DebtDetailSheet(
     onDeletePayment: (DebtPayment) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val d = status.debt
     val owe = d.directionType == DebtDirection.OWE
     ModalBottomSheet(
@@ -977,10 +978,10 @@ internal fun DebtDetailSheet(
                 SheetHeader(title = d.person.ifBlank { "Utang piutang" }, cancelText = "Tutup", confirmText = "Edit", onCancel = onDismiss, onConfirm = onEdit)
                 Card {
                     Column(Modifier.padding(16.dp)) {
-                        Text(if (owe) "Sisa utang saya" else "Sisa piutang", fontSize = 14.sp, color = c.secondaryLabel)
+                        Text(if (owe) "Sisa utang saya" else "Sisa piutang", fontSize = Nt.size.small, color = c.secondaryLabel)
                         Text(
                             Money.format(status.remaining),
-                            fontSize = 28.sp,
+                            fontSize = Nt.size.display,
                             fontWeight = FontWeight.Bold,
                             color = when {
                                 status.settled -> c.green
@@ -990,7 +991,7 @@ internal fun DebtDetailSheet(
                         )
                         Text(
                             "Dari ${Money.format(d.amount)} · sudah ${if (owe) "dibayar" else "diterima"} ${Money.format(status.paid)}",
-                            fontSize = 13.sp,
+                            fontSize = Nt.size.footnote,
                             color = c.secondaryLabel
                         )
                         Spacer(Modifier.height(10.dp))
@@ -998,22 +999,22 @@ internal fun DebtDetailSheet(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             debtWhen(status) + " · dipinjam " + Fmt.mediumDate(d.startedAt),
-                            fontSize = 13.sp,
+                            fontSize = Nt.size.footnote,
                             color = if (status.overdue) c.red else c.secondaryLabel
                         )
                         if (d.note.isNotBlank()) {
-                            Text(d.note, fontSize = 14.sp, color = c.label, modifier = Modifier.padding(top = 6.dp))
+                            Text(d.note, fontSize = Nt.size.small, color = c.label, modifier = Modifier.padding(top = 6.dp))
                         }
                         if (!status.settled) {
                             Spacer(Modifier.height(14.dp))
                             Text(
                                 if (owe) "Catat pembayaran" else "Catat uang diterima",
-                                color = Color.White,
-                                fontSize = 16.sp,
+                                color = Nt.colors.onTint,
+                                fontSize = Nt.size.body,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(Nt.shape.medium)
                                     .background(c.accent)
                                     .bounceClick(onClick = onPay)
                                     .padding(vertical = 11.dp),
@@ -1023,28 +1024,28 @@ internal fun DebtDetailSheet(
                     }
                 }
 
-                IosSection {
-                    IosActionRow(if (status.settled) "Tandai belum lunas" else "Tandai lunas") { onSettle(!status.settled) }
+                NtSection {
+                    NtActionRow(if (status.settled) "Tandai belum lunas" else "Tandai lunas") { onSettle(!status.settled) }
                 }
 
                 val history = payments.filter { it.debtId == d.id }.sortedByDescending { it.paidAt }
-                IosSection(
+                NtSection(
                     header = "Riwayat pembayaran",
                     footer = if (history.isEmpty()) null else "Tekan lama baris untuk menghapusnya."
                 ) {
                     if (history.isEmpty()) {
-                        IosRow("Belum ada pembayaran", subtitle = "Cicilan dicatat di sini dan mengurangi sisanya.")
+                        NtRow("Belum ada pembayaran", subtitle = "Cicilan dicatat di sini dan mengurangi sisanya.")
                     }
                     history.take(60).forEachIndexed { i, p ->
                         if (i > 0) SectionDivider()
                         var confirm by remember(p.id) { mutableStateOf(false) }
-                        IosRow(
+                        NtRow(
                             title = Money.format(p.amount),
                             subtitle = listOf(Fmt.mediumDate(p.paidAt), p.note).filter { it.isNotBlank() }.joinToString(" · "),
                             onLongClick = { confirm = true }
                         )
                         if (confirm) {
-                            IosAlert(
+                            NtAlert(
                                 title = "Hapus pembayaran?",
                                 message = "${Money.format(p.amount)} pada ${Fmt.mediumDate(p.paidAt)} dihapus dan sisanya bertambah lagi.",
                                 confirmText = "Hapus",

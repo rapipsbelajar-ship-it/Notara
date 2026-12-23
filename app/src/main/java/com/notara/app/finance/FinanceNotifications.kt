@@ -80,6 +80,9 @@ object FinanceNotifications {
     fun budget(context: Context, budgetId: Long, title: String, text: String) =
         post(context, BASE_BUDGET + (budgetId % 90_000).toInt(), title, text, TAB_FINANCE)
 
+    fun backupPartial(context: Context, message: String) =
+        post(context, ID_BACKUP, "Backup otomatis tidak lengkap", message, 4)
+
     fun backupFailed(context: Context, message: String) =
         post(context, ID_BACKUP, "Backup otomatis gagal", message, 4)
 }

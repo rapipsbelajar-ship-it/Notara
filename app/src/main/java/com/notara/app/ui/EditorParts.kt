@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -34,15 +35,15 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notara.app.data.RepeatType
-import com.notara.app.ui.ios.IosContextMenu
-import com.notara.app.ui.ios.IosRow
-import com.notara.app.ui.ios.MenuAction
-import com.notara.app.ui.ios.MonthDatePicker
-import com.notara.app.ui.ios.SectionDivider
-import com.notara.app.ui.ios.TimeWheels
-import com.notara.app.ui.ios.bounceClick
-import com.notara.app.ui.ios.rememberHaptics
-import com.notara.app.ui.ios.withDate
+import com.notara.app.ui.kit.NtContextMenu
+import com.notara.app.ui.kit.NtRow
+import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.MonthDatePicker
+import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.TimeWheels
+import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.rememberHaptics
+import com.notara.app.ui.kit.withDate
 
 /*
  * Potongan form yang dipakai lembar Pengingat dan Acara: kolom teks
@@ -61,7 +62,7 @@ fun CellTextField(
     minHeight: Int = 46,
     big: Boolean = false
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val size = if (big) 20.sp else 17.sp
     Box(modifier.fillMaxWidth().heightIn(min = minHeight.dp).padding(horizontal = 16.dp, vertical = 12.dp)) {
         if (value.isEmpty()) Text(placeholder, fontSize = size, color = c.tertiaryLabel)
@@ -80,13 +81,13 @@ fun CellTextField(
 /** Nilai berbentuk kapsul abu (dipakai baris tanggal/jam). */
 @Composable
 private fun PillValue(text: String, active: Boolean) {
-    val c = Ios.colors
+    val c = Nt.colors
     Text(
         text,
-        fontSize = 17.sp,
+        fontSize = Nt.size.body,
         color = if (active) c.accent else c.label,
         modifier = Modifier
-            .clip(RoundedCornerShape(7.dp))
+            .clip(Nt.shape.small)
             .background(c.fill)
             .padding(horizontal = 10.dp, vertical = 5.dp)
     )
@@ -103,22 +104,22 @@ fun DateTimeRows(
     onChange: (Long) -> Unit,
     showTime: Boolean = true,
     icon: ImageVector? = Icons.Filled.CalendarMonth,
-    iconColor: Color = Ios.colors.red
+    iconColor: Color = Nt.colors.red
 ) {
     val haptics = rememberHaptics()
     var open by remember { mutableStateOf(0) } // 0 tutup, 1 tanggal, 2 jam
-    IosRow(
+    NtRow(
         title = label,
         icon = icon,
         iconColor = iconColor,
         trailing = {
             androidx.compose.foundation.layout.Row {
-                Box(Modifier.clip(RoundedCornerShape(7.dp)).bounceClick(pressedScale = 0.92f) { haptics.tick(); open = if (open == 1) 0 else 1 }) {
+                Box(Modifier.clip(Nt.shape.small).bounceClick(pressedScale = 0.92f) { haptics.tick(); open = if (open == 1) 0 else 1 }) {
                     PillValue(Fmt.mediumDate(millis), open == 1)
                 }
                 if (showTime) {
                     androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
-                    Box(Modifier.clip(RoundedCornerShape(7.dp)).bounceClick(pressedScale = 0.92f) { haptics.tick(); open = if (open == 2) 0 else 2 }) {
+                    Box(Modifier.clip(Nt.shape.small).bounceClick(pressedScale = 0.92f) { haptics.tick(); open = if (open == 2) 0 else 2 }) {
                         PillValue(Fmt.time(millis), open == 2)
                     }
                 }
@@ -147,11 +148,11 @@ fun <T> MenuPickerRow(
     options: List<Pair<T, String>>,
     onPick: (T) -> Unit,
     icon: ImageVector? = null,
-    iconColor: Color = Ios.colors.gray
+    iconColor: Color = Nt.colors.gray
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IosRow(
+        NtRow(
             title = title,
             icon = icon,
             iconColor = iconColor,
@@ -160,7 +161,7 @@ fun <T> MenuPickerRow(
             onClick = { open = true }
         )
         Box(Modifier.align(androidx.compose.ui.Alignment.TopEnd)) {
-            IosContextMenu(
+            NtContextMenu(
                 expanded = open,
                 onDismiss = { open = false },
                 actions = options.map { (key, label) ->

@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.Nt
 import android.annotation.SuppressLint
 import android.content.ClipboardManager
 import android.content.Context
@@ -587,7 +588,7 @@ fun RichTextBox(
     onSticker: ((Uri, () -> Unit) -> Unit)? = null,
     onCheckTap: () -> Unit = {}
 ) {
-    val c = Ios.colors
+    val c = Nt.colors
     val density = LocalDensity.current
     val look = RichLook(
         text = c.label.toArgb(), muted = c.secondaryLabel.toArgb(), faint = c.tertiaryLabel.toArgb(),
@@ -596,7 +597,7 @@ fun RichTextBox(
     val minPx = with(density) { minHeight.roundToPx() }
     Box(modifier.fillMaxWidth()) {
         if (state.rich.text.isEmpty() && state.rich.lines[0].kind == LineKind.TEXT) {
-            Text(placeholder, fontSize = 17.sp, color = c.tertiaryLabel)
+            Text(placeholder, fontSize = Nt.size.body, color = c.tertiaryLabel)
         }
         AndroidView(
             factory = { RichEditText(it) },

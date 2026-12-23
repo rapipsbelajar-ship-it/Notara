@@ -1,41 +1,47 @@
 package com.notara.app.data
 
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.EOFException
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.ByteBuffer
+import java.security.GeneralSecurityException
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
-import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
+import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * v1.6: file backup terenkripsi (.ntbak) untuk backup otomatis.
+ * File backup terenkripsi (.ntbak). Kuncinya diturunkan dari kata sandi backup (PBKDF2-HMAC-SHA256,
+ * salt acak), bukan dari Keystore HP, jadi file bisa dipulihkan di HP lain.
  *
- * Isinya backup JSON biasa yang dikompres GZIP lalu dienkripsi AES-256-GCM.
- * Kuncinya diturunkan dari kata sandi backup dengan PBKDF2-HMAC-SHA256
- * ([ITERATIONS] putaran, salt acak), BUKAN dari kunci Keystore HP, jadi file
- * bisa dipulihkan di HP lain asal kata sandinya benar.
+ * NTRBAK02 (v2.9): isi dipotong per [CHUNK] byte dan tiap potong dienkripsi AES-256-GCM sendiri.
+ * Backup sebesar apa pun ditulis dan dibaca tanpa ditahan di memori, dan setiap potong sudah
+ * terbukti utuh sebelum dipakai. Potongan terakhir diberi tanda, jadi file terpotong ketahuan.
+ *   magic 8 | putaran 4 | panjang salt 1 | salt | salt file 16 | cek kunci 8 | potongan...
  *
- * Susunan file:
- *   "NTRBAK01" (8 byte) | putaran (int, 4 byte) | panjang salt (1 byte) | salt |
- *   IV (12 byte) | ciphertext + tag GCM 16 byte
- * Header (sampai IV) ikut diautentikasi sebagai AAD, jadi tidak bisa diubah diam-diam.
+ * NTRBAK01 (v1.6-2.8): satu GCM untuk seluruh file, isinya JSON + GZIP. Hanya dibaca.
+ *   magic 8 | putaran 4 | panjang salt 1 | salt | IV 12 | isi + tag 16
  */
 object BackupCrypto {
-
-    private val MAGIC = "NTRBAK01".toByteArray(Charsets.US_ASCII)
+    private val MAGIC1 = "NTRBAK01".toByteArray(Charsets.US_ASCII)
+    private val MAGIC2 = "NTRBAK02".toByteArray(Charsets.US_ASCII)
+    const val MAGIC_BYTES = 8
     const val ITERATIONS = 150_000
     const val SALT_BYTES = 16
-    private const val IV_BYTES = 12
-    private const val TAG_BITS = 128
     const val FILE_EXTENSION = "ntbak"
+    internal const val CHUNK = 64 * 1024
+    private const val FILE_SALT = 16
+    private const val CHECK = 8
 
-    class WrongPasswordException : Exception("Kata sandi backup salah atau file rusak")
+    class WrongPasswordException : Exception("Kata sandi backup salah")
 
-    data class Header(val iterations: Int, val salt: ByteArray, val iv: ByteArray, val headerLength: Int)
+    /** Isi file rusak, terpotong, atau diubah. */
+    class DamagedException(message: String = "File backup rusak atau terpotong", cause: Throwable? = null) : IOException(message, cause)
 
     fun newSalt(): ByteArray = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
 
@@ -43,82 +49,141 @@ object BackupCrypto {
     fun deriveKey(password: String, salt: ByteArray, iterations: Int = ITERATIONS): ByteArray =
         PinHasher.pbkdf2(password, salt, iterations, 32)
 
-    fun isEncryptedBackup(bytes: ByteArray): Boolean =
-        bytes.size > MAGIC.size && bytes.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)
+    fun isEncryptedBackup(head: ByteArray): Boolean = isV1(head) || isV2(head)
+    private fun isV1(h: ByteArray) = h.size >= MAGIC_BYTES && h.copyOf(MAGIC_BYTES).contentEquals(MAGIC1)
+    private fun isV2(h: ByteArray) = h.size >= MAGIC_BYTES && h.copyOf(MAGIC_BYTES).contentEquals(MAGIC2)
 
-    fun readHeader(bytes: ByteArray): Header {
-        if (!isEncryptedBackup(bytes)) throw IllegalArgumentException("Bukan file backup terenkripsi Notara")
-        val buf = ByteBuffer.wrap(bytes)
-        buf.position(MAGIC.size)
-        val iterations = buf.int
-        val saltLen = buf.get().toInt() and 0xFF
-        require(iterations in 1_000..10_000_000 && saltLen in 8..64) { "Header backup rusak" }
-        val salt = ByteArray(saltLen).also { buf.get(it) }
-        val iv = ByteArray(IV_BYTES).also { buf.get(it) }
-        return Header(iterations, salt, iv, buf.position())
-    }
-
-    /** Enkripsi [plain] dengan kunci yang sudah diturunkan dari kata sandi + [salt]. */
-    fun encrypt(plain: ByteArray, key: ByteArray, salt: ByteArray, iterations: Int = ITERATIONS): ByteArray {
-        val iv = ByteArray(IV_BYTES).also { SecureRandom().nextBytes(it) }
-        val header = ByteBuffer.allocate(MAGIC.size + 4 + 1 + salt.size + IV_BYTES)
-            .put(MAGIC).putInt(iterations).put(salt.size.toByte()).put(salt).put(iv).array()
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, iv))
-        cipher.updateAAD(header)
-        val body = cipher.doFinal(gzip(plain))
-        return header + body
+    /** Yang ditulis ke hasil fungsi ini dienkripsi ke [out]. Menutupnya menuntaskan file dan menutup [out]. */
+    fun sealing(out: OutputStream, key: ByteArray, salt: ByteArray, iterations: Int = ITERATIONS): OutputStream {
+        val fileSalt = ByteArray(FILE_SALT).also { SecureRandom().nextBytes(it) }
+        val head = ByteBuffer.allocate(MAGIC_BYTES + 5 + salt.size + FILE_SALT)
+            .put(MAGIC2).putInt(iterations).put(salt.size.toByte()).put(salt).put(fileSalt).array()
+        out.write(head)
+        out.write(keyCheck(key, head))
+        return SealingStream(out, SecretKeySpec(hmac(key, "notara-backup-isi", head), "AES"))
     }
 
     /**
-     * v1.9: versi aliran dari [encrypt] (hasilnya sama persis): header ditulis ke [out],
-     * lalu yang ditulis ke aliran hasil dikompres GZIP dan dienkripsi. Menutup aliran
-     * hasil menuntaskan enkripsi (tag GCM) dan ikut menutup [out].
+     * Buka aliran isi asli dari [input] (posisi di awal file). [keyFor] diberi salt & jumlah putaran
+     * dan mengembalikan kunci, atau null bila tidak punya kunci yang cocok (hasil fungsi ini null).
+     * NTRBAK01: keutuhan baru terbukti setelah aliran dibaca sampai habis.
      */
-    fun encryptingStream(
-        out: java.io.OutputStream,
-        key: ByteArray,
-        salt: ByteArray,
-        iterations: Int = ITERATIONS
-    ): java.io.OutputStream {
-        val iv = ByteArray(IV_BYTES).also { SecureRandom().nextBytes(it) }
-        val header = ByteBuffer.allocate(MAGIC.size + 4 + 1 + salt.size + IV_BYTES)
-            .put(MAGIC).putInt(iterations).put(salt.size.toByte()).put(salt).put(iv).array()
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, iv))
-        cipher.updateAAD(header)
-        out.write(header)
-        return GZIPOutputStream(javax.crypto.CipherOutputStream(out, cipher), 64 * 1024)
-    }
-
-    /** Buka file dengan kunci yang sudah diturunkan (kata sandi & salt yang sama). */
-    fun decryptWithKey(bytes: ByteArray, key: ByteArray): ByteArray {
-        val h = readHeader(bytes)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, h.iv))
-        cipher.updateAAD(bytes, 0, h.headerLength)
-        val plain = try {
-            cipher.doFinal(bytes, h.headerLength, bytes.size - h.headerLength)
-        } catch (e: AEADBadTagException) {
-            throw WrongPasswordException()
-        } catch (e: javax.crypto.BadPaddingException) {
-            throw WrongPasswordException()
+    fun opening(input: InputStream, keyFor: (salt: ByteArray, iterations: Int) -> ByteArray?): InputStream? {
+        val data = DataInputStream(input)
+        try {
+            val magic = ByteArray(MAGIC_BYTES).also { data.readFully(it) }
+            require(isEncryptedBackup(magic)) { "Bukan file backup terenkripsi Notara" }
+            val iterations = data.readInt()
+            val saltLen = data.readUnsignedByte()
+            if (iterations !in 1_000..10_000_000 || saltLen !in 8..64) throw DamagedException("Kepala file backup rusak")
+            val salt = ByteArray(saltLen).also { data.readFully(it) }
+            val tail = ByteArray(if (isV1(magic)) StreamGcm.IV_BYTES else FILE_SALT).also { data.readFully(it) }
+            val head = ByteBuffer.allocate(MAGIC_BYTES + 5 + saltLen + tail.size)
+                .put(magic).putInt(iterations).put(saltLen.toByte()).put(salt).put(tail).array()
+            val check = if (isV2(magic)) ByteArray(CHECK).also { data.readFully(it) } else null
+            val key = keyFor(salt, iterations) ?: return null
+            if (check != null) {
+                if (!MessageDigest.isEqual(check, keyCheck(key, head))) throw WrongPasswordException()
+                return OpeningStream(input, SecretKeySpec(hmac(key, "notara-backup-isi", head), "AES"))
+            }
+            // Kata sandi salah menghasilkan byte acak, yang langsung ditolak sebagai GZIP.
+            val body = StreamGcm.decrypting(input, key, tail, head)
+            val text = try { GZIPInputStream(body, CHUNK) } catch (e: IOException) { throw WrongPasswordException() }
+            return object : java.io.FilterInputStream(text) {
+                override fun read(): Int = super.read().also { if (it < 0) drain() }
+                override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it < 0) drain() }
+                /** GZIP berhenti sebelum tag; baca sisanya supaya tag benar-benar dicek. */
+                private fun drain() { val b = ByteArray(1024); while (body.read(b) >= 0) Unit }
+            }
+        } catch (e: EOFException) {
+            throw DamagedException(cause = e)
         }
-        return gunzip(plain)
     }
 
-    /** Buka file dengan kata sandi (berat: panggil dari thread latar). */
-    fun decrypt(bytes: ByteArray, password: String): ByteArray {
-        val h = readHeader(bytes)
-        return decryptWithKey(bytes, deriveKey(password, h.salt, h.iterations))
+    private fun keyCheck(key: ByteArray, head: ByteArray) = hmac(key, "notara-backup-cek", head).copyOf(CHECK)
+
+    private fun hmac(key: ByteArray, label: String, head: ByteArray): ByteArray =
+        Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(key, "HmacSHA256")); update(label.toByteArray(Charsets.US_ASCII)); doFinal(head) }
+
+    /** Nomor potongan + tanda "terakhir": potongan tidak bisa ditukar, diulang, atau dibuang diam-diam. */
+    private fun iv(index: Int, last: Boolean): GCMParameterSpec =
+        GCMParameterSpec(128, ByteBuffer.allocate(12).putInt(7, index).put(11, if (last) 1 else 0).array())
+
+    private class SealingStream(private val out: OutputStream, private val key: SecretKeySpec) : OutputStream() {
+        private val buf = ByteArray(CHUNK)
+        private val sealed = ByteArray(CHUNK + 16)
+        private val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        private var size = 0
+        private var index = 0
+        private var closed = false
+
+        override fun write(b: Int) { if (size == CHUNK) flushChunk(false); buf[size++] = b.toByte() }
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            var p = off
+            while (p < off + len) {
+                if (size == CHUNK) flushChunk(false)
+                val n = minOf(CHUNK - size, off + len - p)
+                System.arraycopy(b, p, buf, size, n)
+                size += n; p += n
+            }
+        }
+        private fun flushChunk(last: Boolean) {
+            cipher.init(Cipher.ENCRYPT_MODE, key, iv(index, last))
+            val n = cipher.doFinal(buf, 0, size, sealed, 0)
+            out.write(sealed, 0, n)
+            size = 0
+            index = Math.addExact(index, 1)
+        }
+        override fun flush() = out.flush()
+        override fun close() {
+            if (closed) return
+            closed = true
+            try { flushChunk(true); out.flush() } finally { out.close() }
+        }
     }
 
-    private fun gzip(data: ByteArray): ByteArray {
-        val out = ByteArrayOutputStream(data.size / 3 + 64)
-        GZIPOutputStream(out).use { it.write(data) }
-        return out.toByteArray()
-    }
+    private class OpeningStream(private val input: InputStream, private val key: SecretKeySpec) : InputStream() {
+        private var ahead = ByteArray(CHUNK + 16)
+        private var aheadSize = -1
+        private var now = ByteArray(CHUNK + 16)
+        private val plain = ByteArray(CHUNK + 16)
+        private val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        private var pos = 0
+        private var end = 0
+        private var index = 0
+        private var done = false
 
-    private fun gunzip(data: ByteArray): ByteArray =
-        GZIPInputStream(ByteArrayInputStream(data)).use { it.readBytes() }
+        private fun fill(): Boolean {
+            while (pos >= end) {
+                if (done) return false
+                if (aheadSize < 0) aheadSize = StreamGcm.readFully(input, ahead, ahead.size)
+                val t = now; now = ahead; ahead = t
+                val size = aheadSize
+                aheadSize = if (size == now.size) StreamGcm.readFully(input, ahead, ahead.size) else 0
+                val last = aheadSize == 0
+                if (size < 16) throw DamagedException()
+                end = try {
+                    cipher.init(Cipher.DECRYPT_MODE, key, iv(index, last))
+                    cipher.doFinal(now, 0, size, plain, 0)
+                } catch (e: GeneralSecurityException) {
+                    throw DamagedException(cause = e)
+                }
+                pos = 0
+                index++
+                done = last
+            }
+            return true
+        }
+
+        override fun read(): Int = if (fill()) plain[pos++].toInt() and 0xFF else -1
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            if (!fill()) return -1
+            val n = minOf(len, end - pos)
+            System.arraycopy(plain, pos, b, off, n)
+            pos += n
+            return n
+        }
+        override fun close() = input.close()
+    }
 }
