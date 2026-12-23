@@ -210,3 +210,31 @@ fun NtActionRow(text: String, modifier: Modifier = Modifier, color: Color = Nt.c
 /** Isi lembar bawah: menandai [LocalInSheet]. */
 @Composable
 fun InSheet(content: @Composable () -> Unit) = CompositionLocalProvider(LocalInSheet provides true, content = content)
+
+/** Judul bagian di halaman terbuka, dengan keterangan kecil dan satu tautan di kanan. */
+@Composable
+fun PageHeader(title: String, modifier: Modifier = Modifier, detail: String? = null, action: String? = null, onAction: () -> Unit = {}) {
+    val c = Nt.colors
+    Row(
+        modifier.fillMaxWidth().padding(start = Nt.space.page, end = 12.dp, top = Nt.space.section, bottom = 6.dp).heightIn(min = 36.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = Nt.text.own, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).semantics { heading() })
+            if (detail != null) Text(detail, fontSize = Nt.size.callout, color = c.secondaryLabel, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
+        }
+        if (action != null) Text(
+            action, fontSize = Nt.size.callout, fontWeight = FontWeight.Medium, color = c.accent, maxLines = 1,
+            modifier = Modifier.clip(CircleShape).bounceClick(onClick = onAction).padding(horizontal = 8.dp, vertical = 7.dp)
+        )
+    }
+}
+
+/** Tautan kecil di bawah daftar yang dilipat. */
+@Composable
+fun MoreLink(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Text(
+        text, fontSize = Nt.size.callout, fontWeight = FontWeight.Medium, color = Nt.colors.accent,
+        modifier = modifier.clip(CircleShape).bounceClick(onClick = onClick).padding(horizontal = 8.dp, vertical = 9.dp)
+    )
+}

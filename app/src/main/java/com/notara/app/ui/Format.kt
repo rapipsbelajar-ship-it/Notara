@@ -27,6 +27,7 @@ object Fmt {
 
     fun time(millis: Long): String = fmt("HH.mm", millis)
     fun dayMonth(millis: Long): String = fmt("d MMM", millis)
+    fun dayMonthLong(millis: Long): String = fmt("d MMMM", millis)
     fun fullDate(millis: Long): String = fmt("EEEE, d MMMM yyyy", millis)
     fun mediumDate(millis: Long): String = fmt("EEE, d MMM yyyy", millis)
     fun monthYear(millis: Long): String = fmt("MMMM yyyy", millis)

@@ -76,6 +76,14 @@ class TodayViewModel(app: Application) : AndroidViewModel(app) {
     val schoolTasks: StateFlow<List<com.notara.app.data.SchoolTask>> = state(repo.schoolTasks, emptyList())
     val guardVersion: StateFlow<Int> = com.notara.app.guard.GuardPrefs.changes(app)
 
+    // v2.9: tanaman di samping sapaan, menit fokus, dan susunan halaman.
+    val cleanEvents: StateFlow<List<com.notara.app.data.CleanEvent>> = state(repo.cleanEvents, emptyList())
+    val sessions: StateFlow<List<com.notara.app.data.FocusSession>> = state(repo.focusSessions, emptyList())
+    private val prefs = com.notara.app.data.Preferences(app)
+    private val _layout = MutableStateFlow(prefs.todayLayout)
+    val layout: StateFlow<com.notara.app.data.TodayLayout> = _layout
+    fun setLayout(l: com.notara.app.data.TodayLayout) { prefs.todayLayout = l; _layout.value = l }
+
     fun completeTask(task: com.notara.app.data.SchoolTask) = launchSafe20(repo, "Tugas gagal diperbarui") {
         repo.setTaskDone(task.id, !task.done)
     }

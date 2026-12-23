@@ -173,6 +173,9 @@ object GuardPrefs {
     fun setDefaultFocusApps(c: Context, v: Set<String>) = p(c).edit().putStringSet("focus_default_apps", v.toSet()).apply()
     fun defaultFocusMinutes(c: Context) = p(c).getInt("focus_default_minutes", 25)
     fun setDefaultFocusMinutes(c: Context, v: Int) = p(c).edit().putInt("focus_default_minutes", v).apply()
+    /** v2.9: target fokus sehari, untuk batang kemajuan di Hari ini dan Belajar. */
+    fun focusTargetMinutes(c: Context) = p(c).getInt("focus_target_minutes", 60).coerceIn(5, 600)
+    fun setFocusTargetMinutes(c: Context, v: Int) = p(c).edit().putInt("focus_target_minutes", v).apply()
     fun defaultFocusLock(c: Context) = p(c).getBoolean("focus_default_lock", true)
     fun setDefaultFocusLock(c: Context, v: Boolean) = p(c).edit().putBoolean("focus_default_lock", v).apply()
     fun defaultFocusStrict(c: Context) = p(c).getBoolean("focus_default_strict", true)

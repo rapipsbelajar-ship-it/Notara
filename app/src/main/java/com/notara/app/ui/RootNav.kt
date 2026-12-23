@@ -1,0 +1,75 @@
+package com.notara.app.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.notara.app.MainActivity
+
+/** Halaman yang menutupi tab. Urutannya = urutan tumpukan (yang belakangan di atas). */
+enum class Layer { SETTINGS, STUDY, VAULT, SYNC, TRASH, SEARCH }
+
+/** Posisi pengguna di dalam aplikasi: tab, halaman di atasnya, dan catatan yang terbuka. */
+@Stable
+class RootNav(tab: Int = MainActivity.SCREEN_TODAY, schedule: Int = MainActivity.SCREEN_REMINDERS, layers: Set<Layer> = emptySet(), note: Long? = null) {
+    /** Nomor layar (MainActivity.SCREEN_*); nilainya dipakai juga oleh notifikasi dan widget. */
+    var tab by mutableIntStateOf(tab)
+        private set
+    /** Bagian Jadwal yang terakhir dibuka (Pengingat atau Kalender). */
+    private var schedule by mutableIntStateOf(schedule)
+    private var layers by mutableStateOf(layers)
+
+    /** null = tidak ada; 0 = catatan baru; selain itu id catatan. */
+    var note by mutableStateOf(note)
+        private set
+    /** Tetap diingat selama halaman catatan bergeser keluar. */
+    var lastNote by mutableStateOf(note ?: 0L)
+        private set
+
+    fun isOpen(layer: Layer) = layer in layers
+    fun open(layer: Layer) { layers = layers + layer }
+    fun close(layer: Layer) { layers = layers - layer }
+    fun openNote(id: Long) { lastNote = id; note = id }
+    fun closeNote() { note = null }
+    val covered get() = note != null || layers.isNotEmpty()
+
+    /** Ke tab [screen], menutup semua yang ada di atasnya. */
+    fun go(screen: Int) {
+        layers = emptySet()
+        note = null
+        show(screen)
+    }
+
+    /** Ganti tab tanpa menyentuh halaman di atasnya. */
+    fun show(screen: Int) {
+        tab = screen
+        if (screen in SCHEDULE) schedule = screen
+    }
+
+    val tabIndex get() = indexOf(tab)
+    /** Ketuk menu bawah. Jadwal kembali ke bagian yang terakhir dibuka. */
+    fun select(index: Int) = show(if (TABS[index] in SCHEDULE) (if (tab in SCHEDULE) tab else schedule) else TABS[index])
+
+    companion object {
+        /** Layar utama tiap tab, dari kiri. */
+        val TABS = listOf(MainActivity.SCREEN_TODAY, MainActivity.SCREEN_NOTES, MainActivity.SCREEN_REMINDERS, MainActivity.SCREEN_FINANCE, MainActivity.SCREEN_SELF)
+        private val SCHEDULE = setOf(MainActivity.SCREEN_REMINDERS, MainActivity.SCREEN_CALENDAR)
+        fun indexOf(screen: Int) = TABS.indexOf(if (screen in SCHEDULE) MainActivity.SCREEN_REMINDERS else screen).coerceAtLeast(0)
+        fun isTab(screen: Int) = screen in TABS || screen in SCHEDULE
+
+        val Saver = listSaver<RootNav, Any>(
+            save = { listOf(it.tab, it.schedule, it.layers.joinToString(",") { l -> l.name }, it.note ?: -1L) },
+            restore = { s ->
+                val names = (s[2] as String).split(',')
+                RootNav(s[0] as Int, s[1] as Int, Layer.entries.filter { it.name in names }.toSet(), (s[3] as Long).takeIf { it >= 0 })
+            }
+        )
+    }
+}
+
+@Composable
+fun rememberRootNav(): RootNav = rememberSaveable(saver = RootNav.Saver) { RootNav() }

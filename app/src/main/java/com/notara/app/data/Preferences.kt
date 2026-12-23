@@ -28,7 +28,8 @@ class Preferences(context: Context) {
 
     /** v1.4: indeks warna aksen (lihat AccentChoices di UI). */
     var accentIndex: Int
-        get() = prefs.getInt(KEY_ACCENT, 0)
+        // Yang belum pernah memilih mendapat warna khas Notara (Hutan).
+        get() = prefs.getInt(KEY_ACCENT, 7)
         set(value) = prefs.edit().putInt(KEY_ACCENT, value).apply()
 
     /**
@@ -36,8 +37,19 @@ class Preferences(context: Context) {
      * Android 12+; bisa dimatikan bila HP terasa berat.
      */
     var glassBlur: Boolean
-        get() = prefs.getBoolean(KEY_GLASS_BLUR, true)
+        // v2.9: mati sampai dinyalakan; blur tiap gambar cukup berat untuk HP menengah.
+        get() = prefs.getBoolean(KEY_GLASS_BLUR, false)
         set(value) = prefs.edit().putBoolean(KEY_GLASS_BLUR, value).apply()
+
+    /** v2.9: urutan dan bagian tersembunyi di Hari ini. */
+    var todayLayout: TodayLayout
+        get() = TodayLayout.parse(prefs.getString(KEY_TODAY, null))
+        set(value) = prefs.edit().putString(KEY_TODAY, value.encode()).apply()
+
+    /** v2.9: apa yang boleh menggambar di catatan. */
+    var drawInput: DrawInput
+        get() = DrawInput.entries.firstOrNull { it.name == prefs.getString(KEY_DRAW_INPUT, null) } ?: DrawInput.AUTO
+        set(value) = prefs.edit().putString(KEY_DRAW_INPUT, value.name).apply()
 
     /** True bila kunci PIN aktif. */
     val hasPin: Boolean get() = prefs.contains(KEY_PIN_HASH)
@@ -147,6 +159,8 @@ class Preferences(context: Context) {
         const val KEY_THEME = "theme_mode"
         const val KEY_ACCENT = "accent_index"
         const val KEY_GLASS_BLUR = "glass_blur"
+        private const val KEY_TODAY = "today_layout"
+        private const val KEY_DRAW_INPUT = "draw_input"
         const val KEY_PIN_HASH = "pin_hash"
         const val KEY_PIN_SALT = "pin_salt"
         const val KEY_PIN_ALGO = "pin_algo"
@@ -159,4 +173,11 @@ class Preferences(context: Context) {
         const val KEY_AUTO_LOG = "finance_auto_log"
         const val KEY_AUTO_LOG_SOURCES = "finance_auto_log_sources"
     }
+}
+
+/** Siapa yang menggambar saat kanvas aktif; yang lain menggulir. */
+enum class DrawInput(val label: String, val hint: String) {
+    AUTO("Otomatis", "Jari menggambar sampai stylus dipakai. Setelah itu jari hanya menggulir."),
+    STYLUS("Hanya stylus", "Jari selalu menggulir. Tangan yang menempel di layar tidak menggores."),
+    ANY("Jari dan stylus", "Satu jari atau stylus menggambar, dua jari menggulir.")
 }

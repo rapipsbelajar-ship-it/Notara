@@ -76,64 +76,6 @@ fun reduceMotion(): Boolean {
 @Composable
 fun loopsOn(): Boolean = Motion.infinite && !reduceMotion()
 
-// ----------------------------------------------------------- Animasi masuk
-
-/**
- * v2.5: "panggung" animasi masuk satu layar. Tiap kartu/baris yang muncul di awal
- * mengambil nomor urut, lalu masuk bergiliran (geser naik + memudar). Yang baru muncul
- * belakangan (misalnya saat digulir) langsung tampil tanpa animasi.
- */
-class EntranceStage(val enabled: Boolean) {
-    private val startedAt = SystemClock.uptimeMillis()
-    private var counter = 0
-
-    /** Nomor urut, atau -1 bila sudah lewat masa animasi masuk. */
-    fun next(): Int {
-        if (!enabled || SystemClock.uptimeMillis() - startedAt > WINDOW_MS) return -1
-        return counter++
-    }
-
-    companion object {
-        const val WINDOW_MS = 650L
-        const val STEP_MS = 38L
-        const val MAX_STEPS = 10
-    }
-}
-
-val LocalEntrance = compositionLocalOf<EntranceStage?> { null }
-
-/** Memulai panggung animasi masuk baru untuk isi [content] (mis. satu layar/tab). */
-@Composable
-fun EntranceScope(content: @Composable () -> Unit) {
-    val enabled = Motion.infinite && !reduceMotion()
-    val stage = remember { EntranceStage(enabled) }
-    CompositionLocalProvider(LocalEntrance provides stage, content = content)
-}
-
-/**
- * Animasi masuk: geser naik [lift] + memudar + sedikit membesar, bergiliran sesuai urutan.
- * Tanpa panggung ([EntranceScope]) tidak beranimasi.
- */
-fun Modifier: Modifier = composed {
-    val stage = LocalEntrance.current
-    val order = remember { stage?.next() ?: -1 }
-    if (order < 0) return@composed this
-    val anim = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        delay(order.coerceAtMost(EntranceStage.MAX_STEPS) * EntranceStage.STEP_MS)
-        anim.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
-    }
-    val liftPx = with(LocalDensity.current) { lift.toPx() }
-    this.graphicsLayer {
-        val v = anim.value
-        alpha = v.coerceIn(0f, 1f)
-        translationY = (1f - v) * liftPx
-        val s = 0.97f + 0.03f * v
-        scaleX = s
-        scaleY = s
-    }
-}
-
 // --------------------------------------------------------------- Angka
 
 /**

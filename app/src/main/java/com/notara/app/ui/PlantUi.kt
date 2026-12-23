@@ -261,9 +261,10 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
             }
             if (garden.started) {
                 // v2.7: tahap dan poin jadi satu batang (dulu dua garis bertumpuk).
-                GrowthStem(
-                    plant.stage, plant.progress, PlantMath.Stages.size,
-                    "Tahap ${plant.stageName}, ${plant.stage + 1} dari ${PlantMath.Stages.size}"
+                val steps = PlantMath.Stages.size - 1
+                com.notara.app.ui.kit.StemProgress(
+                    (plant.stage + plant.progress) / (steps + 1), steps = steps,
+                    description = "Tahap ${plant.stageName}, ${plant.stage + 1} dari ${PlantMath.Stages.size}"
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(

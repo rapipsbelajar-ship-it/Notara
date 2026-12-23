@@ -105,7 +105,7 @@ import kotlinx.coroutines.delay
  * alasan berhenti, dan pemblokir konten dewasa (jalan di HP).
  */
 @Composable
-fun SelfGuardSection(onOpenStudy: () -> Unit) {
+fun SelfGuardSection(onOpenStudy: () -> Unit, createRequest: Int = 0, onCreateHandled: () -> Unit = {}) {
     val vm: GuardViewModel = viewModel()
     val c = Nt.colors
     val context = LocalContext.current
@@ -119,6 +119,7 @@ fun SelfGuardSection(onOpenStudy: () -> Unit) {
     // v2.4: tanaman motivasi dari catatan hari bersih yang sama.
     val garden = remember(events, now) { com.notara.app.data.PlantMath.garden(events, now) }
     var urgeOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(createRequest) { if (createRequest > 0) { urgeOpen = true; onCreateHandled() } }
     var confirmReset by remember { mutableStateOf(false) }
     var pickStart by remember { mutableStateOf(false) }
 

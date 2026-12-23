@@ -5,17 +5,24 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+/** Apa yang dilakukan daun + di menu bawah saat diketuk. Tekan lama selalu membuka aksi cepat. */
+enum class PlusMode(val label: String) {
+    CONTEXT("Sesuai halaman"), TRANSACTION("Selalu catat transaksi"), HIDDEN("Sembunyikan")
+}
+
 /**
  * v2.2: pengaturan tampilan Keuangan & Mode online (file prefs sendiri, tidak ikut backup).
  * - hide_amounts: nominal di tab Keuangan ditutup titik-titik.
  * - online_mode: ambil kurs mata uang/emas beberapa kali sehari. Bawaan MATI.
- * - center_add: tombol + di tengah menu bawah. Bawaan menyala.
+ * - plus_mode: perilaku tombol + di menu bawah (v2.9; sebelumnya center_add nyala/mati).
  */
 object FinanceUiPrefs {
     private const val FILE = "notara_finance_ui"
     private const val KEY_HIDE = "hide_amounts"
     private const val KEY_ONLINE = "online_mode"
+    /** Pengaturan lama v2.2-2.8, dibaca sekali sebagai bawaan [plusMode]. */
     private const val KEY_CENTER_ADD = "center_add"
+    private const val KEY_PLUS = "plus_mode"
     private const val KEY_RATES = "rates_snapshot"
     private const val KEY_RATES_ERROR = "rates_error"
     private const val KEY_RATES_TRIED = "rates_tried_at"
@@ -44,8 +51,13 @@ object FinanceUiPrefs {
     fun onlineMode(context: Context) = p(context).getBoolean(KEY_ONLINE, false)
     fun setOnlineMode(context: Context, on: Boolean) = p(context).edit().putBoolean(KEY_ONLINE, on).apply()
 
-    fun centerAdd(context: Context) = p(context).getBoolean(KEY_CENTER_ADD, true)
-    fun setCenterAdd(context: Context, on: Boolean) = p(context).edit().putBoolean(KEY_CENTER_ADD, on).apply()
+    /** Yang dulu mematikan tombol + tetap tanpa tombol; yang lain mendapat + yang mengikuti halaman. */
+    fun plusMode(context: Context): PlusMode {
+        val p = p(context)
+        return PlusMode.entries.firstOrNull { it.name == p.getString(KEY_PLUS, null) }
+            ?: if (p.getBoolean(KEY_CENTER_ADD, true)) PlusMode.CONTEXT else PlusMode.HIDDEN
+    }
+    fun setPlusMode(context: Context, mode: PlusMode) = p(context).edit().putString(KEY_PLUS, mode.name).apply()
 
     fun ratesJson(context: Context): String? = p(context).getString(KEY_RATES, null)
     fun ratesError(context: Context): String? = p(context).getString(KEY_RATES_ERROR, null)

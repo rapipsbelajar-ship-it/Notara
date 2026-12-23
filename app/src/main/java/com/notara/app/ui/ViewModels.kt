@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.notara.app.CrashReporter
 import com.notara.app.data.CalendarMath
+import com.notara.app.data.DrawInput
 import com.notara.app.data.Event
 import com.notara.app.data.FinanceMath
 import com.notara.app.data.FinanceTx
@@ -109,6 +110,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Waktu Activity terakhir masuk latar (untuk kunci ulang otomatis). */
     private var backgroundSince = 0L
+
+    private val _drawInput = MutableStateFlow(prefs.drawInput)
+    val drawInput: StateFlow<DrawInput> = _drawInput.asStateFlow()
+    fun setDrawInput(v: DrawInput) { prefs.drawInput = v; _drawInput.value = v }
 
     fun setThemeMode(mode: ThemeMode) {
         prefs.themeMode = mode

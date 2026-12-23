@@ -2,7 +2,9 @@
 # Jalan setiap push ke branch main, atau manual lewat tab Actions > Build APK > Run workflow.
 # Hasil: APK di bagian Releases (tag "latest") dan sebagai artifact di halaman run.
 # Push ke branch dev-* hanya build + tes (tidak menerbitkan Release).
-# v2.3: commit dev yang pesannya memuat [shots] hanya membuat gambar layar (tanpa APK).
+# Di dev-*, pesan commit bisa memilih sebagian saja:
+#   [shots] = hanya gambar layar dan tes tampilan (tanpa APK)
+#   [cek]   = hanya memastikan kodenya bisa dikompilasi dan unit test lolos
 name: Build APK
 
 on:
@@ -14,7 +16,48 @@ permissions:
   contents: write
 
 jobs:
+  # v2.9: kompilasi cepat selama pengembangan.
+  cek:
+    if: github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[cek]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --build-cache compileDebugKotlin compileDebugUnitTestKotlin testDebugUnitTest --tests 'com.notara.app.data.*' 2>&1 | grep -vE "^w: |^$" | tail -n 400
+          exit ${PIPESTATUS[0]}
+        shell: bash
+
+  # v2.3: gambar layar UI tanpa HP (Robolectric) dan tes tampilan; hanya di branch dev-*.
+  # Hasil PNG dicetak ke log (base64 tar.gz) di antara penanda SCREENS_BEGIN/SCREENS_END.
+  layar:
+    if: github.ref != 'refs/heads/main' && !contains(github.event.head_commit.message, '[cek]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - name: Gambar layar dan tes tampilan
+        shell: bash
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --build-cache testDebugUnitTest --tests 'com.notara.app.screens.*' 2>&1 | grep -vE "^w: |^$"
+          RESULT=${PIPESTATUS[0]}
+          ls -l app/build/screens || true
+          for f in app/build/test-results/testDebugUnitTest/*.xml; do grep -A20 "<failure" "$f" | head -60; done || true
+          if [ -d app/build/screens ]; then
+            tar czf /tmp/screens.tgz -C app/build screens
+            echo "SCREENS_BEGIN"
+            base64 -w 2000 /tmp/screens.tgz
+            echo "SCREENS_END"
+          fi
+          exit $RESULT
+
   build:
+    if: "!contains(github.event.head_commit.message, '[shots]') && !contains(github.event.head_commit.message, '[cek]')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +66,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
 
       # Android SDK sudah terpasang di runner ubuntu-latest (ANDROID_HOME),
       # jadi tidak perlu action setup-android (versi v3 gagal mencari paket 'tools').
@@ -73,7 +117,6 @@ jobs:
       # Unit test (PBKDF2, kalender, backup, keuangan, pembaca notifikasi e-wallet)
       # ikut jalan: bila ada yang gagal, APK tidak dipublikasikan.
       - name: Build release APK + unit test
-        if: "!contains(github.event.head_commit.message, '[shots]')"
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleRelease testReleaseUnitTest
@@ -91,7 +134,6 @@ jobs:
           if-no-files-found: ignore
 
       - name: Rename APK
-        if: "!contains(github.event.head_commit.message, '[shots]')"
         run: |
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk out/Notara.apk
@@ -100,7 +142,6 @@ jobs:
       # v2.0: INTERNET boleh (sinkron laptop lokal), tapi layanan statistik ML Kit tetap harus tidak ada.
       # v2.1: CAMERA boleh (hitung push up di HP).
       - name: Cek APK
-        if: "!contains(github.event.head_commit.message, '[shots]')"
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/aapt2" dump badging out/Notara.apk | grep -E "^package|^uses-permission|application-debuggable|^native-code|^sdkVersion|^targetSdkVersion" || true
@@ -120,7 +161,6 @@ jobs:
           "$BT/aapt2" dump badging out/Notara.apk | grep -q "package: name='com.notara.app'" || { echo "GAGAL: nama paket berubah"; exit 1; }
 
       - uses: actions/upload-artifact@v4
-        if: "!contains(github.event.head_commit.message, '[shots]')"
         with:
           name: Notara-apk
           path: out/Notara.apk
@@ -134,20 +174,3 @@ jobs:
           prerelease: false
           make_latest: true
           files: out/Notara.apk
-
-      # v2.3: gambar layar UI tanpa HP (Robolectric) untuk dicek; hanya di branch dev-*.
-      # Hasil PNG dicetak ke log (base64 tar.gz) di antara penanda SCREENS_BEGIN/SCREENS_END.
-      - name: Gambar layar UI (info)
-        if: github.ref != 'refs/heads/main'
-        continue-on-error: true
-        timeout-minutes: 20
-        run: |
-          ./gradlew --no-daemon testDebugUnitTest --tests 'com.notara.app.screens.*' || echo "Sebagian gambar layar gagal"
-          ls -l app/build/screens || true
-          for f in app/build/test-results/testDebugUnitTest/*.xml; do grep -A20 "<failure" "$f" | head -60; done || true
-          if [ -d app/build/screens ]; then
-            tar czf /tmp/screens.tgz -C app/build screens
-            echo "SCREENS_BEGIN"
-            base64 -w 2000 /tmp/screens.tgz
-            echo "SCREENS_END"
-          fi

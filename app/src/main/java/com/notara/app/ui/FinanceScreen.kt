@@ -275,7 +275,7 @@ fun FinanceScreen(
     val uiVersion by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
     val hideAmounts = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.hideAmounts(context) }
     // v2.7: satu tombol tambah saja. + di menu bawah, atau + di kanan atas bila yang bawah dimatikan.
-    val centerAdd = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.centerAdd(context) }
+    val plusHidden = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.plusMode(context) == com.notara.app.finance.PlusMode.HIDDEN }
     val onlineMode = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.onlineMode(context) }
     val rates = remember(uiVersion) { com.notara.app.finance.OnlineRates.snapshot(context) }
     val ratesError = remember(uiVersion) { com.notara.app.finance.FinanceUiPrefs.ratesError(context) }
@@ -402,7 +402,7 @@ fun FinanceScreen(
                 "Catat otomatis",
                 tint = if (autoLog && access) c.accent else c.gray
             ) { showAutoLog = true }
-            if (!centerAdd) BarIconButton(Icons.Filled.AddCircle, "Transaksi baru") { creating = TxType.EXPENSE }
+            if (plusHidden) BarIconButton(Icons.Filled.AddCircle, "Transaksi baru") { creating = TxType.EXPENSE }
         }
     ) {
         if (onlineMode) {
