@@ -195,7 +195,7 @@ fun FinanceScreen(
             }
         ) {
             item(key = "views") {
-                NtSegmented(listOf("Catatan", "Rencana", "Analisis"), view, { view = it }, Modifier.padding(horizontal = Nt.space.sheet).padding(top = 6.dp))
+                NtSegmented(listOf("Transaksi", "Rencana", "Analisis"), view, { view = it }, Modifier.padding(horizontal = Nt.space.sheet).padding(top = 6.dp))
             }
             if (view != 1) item(key = "month") {
                 MonthSwitcher(d.month, onShift = { haptics.tick(); vm.shiftMonth(it) }, onToday = { vm.showMonthOf(System.currentTimeMillis()) })

@@ -56,9 +56,10 @@ internal fun MonthlyBars(totals: List<FinanceMath.MonthTotal>, selectedMonth: Lo
     val selected = totals.firstOrNull { it.monthStart == selectedMonth } ?: totals.last()
     val top = totals.maxOf { maxOf(it.income, it.expense) }.coerceAtLeast(1L)
     Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Legend(c.green, "Masuk")
-            Legend(c.red, "Keluar")
+        // Keterangan warnanya sekaligus angka bulan yang dipilih.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Legend(c.green, "Masuk", maskOr(compactAmount(selected.income)))
+            Legend(c.red, "Keluar", maskOr(compactAmount(selected.expense)))
         }
         Spacer(Modifier.height(14.dp))
         Canvas(
@@ -69,11 +70,18 @@ internal fun MonthlyBars(totals: List<FinanceMath.MonthTotal>, selectedMonth: Lo
                 }
         ) {
             val slot = size.width / totals.size
-            val w = (slot * 0.2f).coerceAtMost(13.dp.toPx())
+            val w = (slot * 0.24f).coerceAtMost(16.dp.toPx())
             val gap = 3.dp.toPx()
+            // Garis bantu di puncak dan tengah, supaya tinggi batang bisa dibandingkan.
+            val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()))
+            listOf(4.dp.toPx(), (size.height + 4.dp.toPx()) / 2).forEach { y -> drawLine(c.separator, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = dash) }
             drawLine(c.separator, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            // Bulan yang dipilih diberi alas tipis.
+            totals.indexOfFirst { it.monthStart == selected.monthStart }.takeIf { it >= 0 }?.let { i ->
+                drawRoundRect(c.accentWash, Offset(slot * i + 2.dp.toPx(), 0f), Size(slot - 4.dp.toPx(), size.height), CornerRadius(8.dp.toPx()))
+            }
             totals.forEachIndexed { i, t ->
-                val alpha = if (t.monthStart == selected.monthStart) 1f else 0.34f
+                val alpha = if (t.monthStart == selected.monthStart) 1f else 0.46f
                 val x = slot * i + slot / 2
                 fun bar(v: Long, left: Float, color: Color) {
                     if (v <= 0) return
@@ -102,11 +110,13 @@ internal fun MonthlyBars(totals: List<FinanceMath.MonthTotal>, selectedMonth: Lo
 }
 
 @Composable
-private fun Legend(color: Color, label: String) {
+private fun Legend(color: Color, label: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
         Text(label, fontSize = Nt.size.footnote, color = Nt.colors.secondaryLabel)
+        Spacer(Modifier.width(5.dp))
+        Text(value, style = Nt.text.number, fontSize = Nt.size.footnote, fontWeight = FontWeight.SemiBold, color = Nt.colors.label, maxLines = 1)
     }
 }
 

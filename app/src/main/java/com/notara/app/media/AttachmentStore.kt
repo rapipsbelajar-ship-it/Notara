@@ -197,6 +197,9 @@ object AttachmentStore {
 
     // ------------------------------------------------------------ tampilan
 
+    /** v3.0: lepaskan gambar yang disimpan di memori; dibaca lagi dari berkasnya bila perlu. */
+    fun forget() = cache.evictAll()
+
     /** Cache gambar terdekripsi di memori (maks ~1/8 memori aplikasi). */
     private val cache = object : LruCache<String, ImageBitmap>(
         (Runtime.getRuntime().maxMemory() / 8).coerceAtMost(64L * 1024 * 1024).toInt()

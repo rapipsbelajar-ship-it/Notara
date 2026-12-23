@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -77,13 +79,13 @@ internal fun MonthGrid(
 }
 
 /**
- * Warna kegiatan tiap hari (paling banyak tiga). Pengingat harian tidak ditandai: kalau setiap hari
- * bertanda, tandanya tidak memberi tahu apa-apa.
+ * Warna tiap kegiatan di satu hari, satu titik satu kegiatan. Pengingat harian tidak ditandai: kalau setiap
+ * hari bertanda, tandanya tidak memberi tahu apa-apa.
  */
 private fun dayMarks(events: List<Event>, reminders: List<Reminder>, days: List<Long>): Map<Int, List<Int>> =
     CalendarViewModel.agenda(events, reminders.filter { it.repeatType != RepeatType.DAILY }, days.first(), CalendarMath.addDays(days.last(), 1))
         .groupBy { CalendarMath.dayKey(it.start) }
-        .mapValues { (_, list) -> list.map { it.colorIndex }.distinct().take(3) }
+        .mapValues { (_, list) -> list.map { it.colorIndex } }
 
 /**
  * Satu tanggal. Hari terpilih terisi penuh, hari ini bergaris tepi, dan hari yang ada kegiatannya
@@ -96,12 +98,14 @@ private fun DayCell(
 ) {
     val c = Nt.colors
     val fill by animateFloatAsState(if (selected) 1f else 0f, Nt.motion.quick(), label = "daySel")
-    val colors = marks.map { if (it < 0) c.gray else eventColor(it) }
+    // Sampai tiga titik; lebih dari itu, titik terakhir memanjang jadi garis kecil.
+    val more = marks.size > 3
+    val colors = marks.take(3).map { if (it < 0) c.secondaryLabel else eventColor(it) }
     val color = when { selected -> c.onTint; today -> c.accent; !inMonth -> c.tertiaryLabel; else -> c.label }
     Column(
         modifier.height(50.dp).pointerTaps(onClick, onDoubleClick)
             .semantics {
-                contentDescription = description + (if (today) ", hari ini" else "") + if (marks.isNotEmpty()) ", ada kegiatan" else ""
+                contentDescription = description + (if (today) ", hari ini" else "") + if (marks.isNotEmpty()) ", ${marks.size} kegiatan" else ""
                 this.selected = selected
             }
             .drawBehind {
@@ -111,7 +115,10 @@ private fun DayCell(
                 if (fill > 0f) drawCircle(c.accent, r * (0.8f + 0.2f * fill), center, alpha = fill)
                 val gap = 7.dp.toPx()
                 colors.forEachIndexed { i, mark ->
-                    drawCircle(mark, 2.4.dp.toPx(), Offset(center.x + (i - (colors.size - 1) / 2f) * gap, 43.dp.toPx()), alpha = if (inMonth) 1f else 0.5f)
+                    val x = center.x + (i - (colors.size - 1) / 2f) * gap - if (more) 2.dp.toPx() else 0f
+                    val alpha = if (inMonth) 1f else 0.5f
+                    if (more && i == 2) drawRoundRect(mark, Offset(x - 2.6.dp.toPx(), 40.4.dp.toPx()), Size(9.dp.toPx(), 5.2.dp.toPx()), CornerRadius(2.6.dp.toPx()), alpha = alpha)
+                    else drawCircle(mark, 2.6.dp.toPx(), Offset(x, 43.dp.toPx()), alpha = alpha)
                 }
             },
         horizontalAlignment = Alignment.CenterHorizontally

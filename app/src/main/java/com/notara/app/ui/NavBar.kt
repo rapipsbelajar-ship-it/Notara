@@ -225,7 +225,7 @@ private fun Tabs(tabs: List<NavTab>, selected: Int, badges: Map<Int, Int>, onSel
                     }
                     if (!iconsOnly) {
                         Spacer(Modifier.height(2.dp))
-                        Text(tab.label, fontSize = Nt.size.tiny, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = tint, maxLines = 1, softWrap = false)
+                        Text(tab.label, fontSize = if (tabWidth.value >= 63f * LocalDensity.current.fontScale) Nt.size.caption else Nt.size.tiny, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = tint, maxLines = 1, softWrap = false)
                     }
                 }
             }

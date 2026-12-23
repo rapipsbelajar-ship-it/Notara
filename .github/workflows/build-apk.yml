@@ -61,12 +61,15 @@ jobs:
           - nama: ukuran
             tes: BigTextTest SmallScreenTest TabletTest LandscapeTest EmptyTest
           - nama: data
-            tes: MigrationRealTest BackupRestoreTest Upgrade28Test ManyDataTest
+            tes: MigrationRealTest BackupRestoreTest Upgrade28Test ManyDataTest HabitNotificationTest
     name: layar ${{ matrix.nama }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17", cache: gradle }
+      # v3.0: berkas Android tiruan Robolectric (150 MB) disimpan, supaya tiap tes tidak mengunduhnya lagi.
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository/org/robolectric, key: robolectric-4.13-14 }
       - name: Gambar layar dan tes tampilan
         shell: bash
         run: |
@@ -77,6 +80,11 @@ jobs:
           ( sleep 720; for p in $(pgrep -f "Gradle Test Executor"); do echo "MACET $p"; jstack $p | grep -A45 '"SDK\|"Test worker' | head -140; kill -9 $p; done ) > /tmp/macet.txt 2>&1 &
           ./gradlew --no-daemon --build-cache testDebugUnitTest --continue $PILIH 2>&1 | grep -vE "^w: |^$"
           RESULT=${PIPESTATUS[0]}
+          # Unduhan berkas Robolectric yang putus bukan kegagalan tes: dicoba sekali lagi.
+          if [ $RESULT -ne 0 ] && grep -rq "Failed to fetch maven artifact" app/build/test-results; then
+            ./gradlew --no-daemon --build-cache testDebugUnitTest --continue $PILIH 2>&1 | grep -vE "^w: |^$"
+            RESULT=${PIPESTATUS[0]}
+          fi
           cat /tmp/macet.txt
           ls -l app/build/screens || true
           for f in app/build/test-results/testDebugUnitTest/*.xml; do grep -A20 "<failure" "$f" | head -60; done || true
@@ -151,6 +159,8 @@ jobs:
       # Unit test (PBKDF2, kalender, backup, keuangan, pembaca notifikasi e-wallet)
       # ikut jalan: bila ada yang gagal, APK tidak dipublikasikan.
       - name: Build release APK + unit test
+        # v3.0: Client ID Google (bukan rahasia) dari Settings > Secrets and variables > Actions > Variables.
+        env: { GOOGLE_WEB_CLIENT_ID: "${{ vars.GOOGLE_WEB_CLIENT_ID }}" }
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleRelease testReleaseUnitTest

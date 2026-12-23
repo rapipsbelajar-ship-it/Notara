@@ -217,9 +217,14 @@ private fun DrawScope.drawBack(f: PlantFrame, g: Geo) {
     val at = if (night) Offset(size.width * 0.76f, size.height * 0.22f) else Offset(g.cx + g.s * 0.2f, g.ground - g.s * 0.52f)
     drawCircle(disc, r, at)
     if (night) drawCircle(paper, r * 0.92f, Offset(at.x - r * 0.42f, at.y - r * 0.16f))
+    drawSky(f, g, paper, night)
     val soil = lerp(paper, if (night || f.dark) Color(0xFF0F1411) else Color(0xFF8B8A66), if (night || f.dark) 0.45f else 0.24f)
     drawRect(soil, Offset(0f, g.ground), Size(size.width, size.height - g.ground))
-    // Beberapa helai rumput di garis tanah.
+    // Batu kecil di tanah, dan beberapa helai rumput di garisnya.
+    val stone = lerp(soil, if (night || f.dark) Color(0xFF9AA394) else Color(0xFFFBFAF5), 0.22f)
+    listOf(0.13f to 0.022f, 0.17f to 0.013f, 0.8f to 0.018f, 0.91f to 0.012f).forEachIndexed { i, (x, r) ->
+        drawOval(stone, Offset(size.width * x, g.ground + g.s * (0.022f + 0.018f * (i % 2))), Size(g.s * r * 2, g.s * r * 1.2f))
+    }
     val blade = lerp(soil, f.look.leafDark, 0.5f)
     for (i in 0 until 9) {
         val x = size.width * ((i * 0.618f + 0.13f) % 1f)
@@ -227,6 +232,41 @@ private fun DrawScope.drawBack(f: PlantFrame, g: Geo) {
         val h = g.s * (0.02f + 0.018f * (i % 3))
         for (k in -1..1) drawLine(blade, Offset(x, g.ground), Offset(x + k * h * 0.45f, g.ground - h * (1f - 0.2f * abs(k))), g.s * 0.005f, StrokeCap.Round)
     }
+}
+
+/** v3.0: bukit jauh, awan siang hari, dan bintang malam. Semuanya bidang polos yang tenang, tidak ikut bergerak. */
+private fun DrawScope.drawSky(f: PlantFrame, g: Geo, paper: Color, night: Boolean) {
+    if (night) {
+        val star = lerp(paper, Color(0xFFE9E6D4), 0.62f)
+        for (i in 0 until 14) {
+            val x = size.width * ((i * 0.618f + 0.07f) % 1f)
+            val y = g.ground * (0.05f + 0.5f * ((i * 0.371f + 0.2f) % 1f))
+            // Tidak menimpa bulan.
+            if (abs(x - size.width * 0.76f) < g.s * 0.2f && abs(y - size.height * 0.22f) < g.s * 0.2f) continue
+            drawCircle(star, g.s * (0.0035f + 0.0022f * (i % 3)), Offset(x, y), alpha = 0.55f + 0.15f * (i % 3))
+        }
+    } else {
+        val cloud = lerp(paper, if (f.dark) Color(0xFFB8BFAE) else Color(0xFFFDFCF6), if (f.dark) 0.1f else 0.7f)
+        fun cloud(x: Float, y: Float, w: Float) {
+            drawRoundRect(cloud, Offset(x - w / 2, y), Size(w, w * 0.2f), androidx.compose.ui.geometry.CornerRadius(w * 0.1f))
+            drawCircle(cloud, w * 0.15f, Offset(x - w * 0.12f, y + w * 0.05f))
+            drawCircle(cloud, w * 0.2f, Offset(x + w * 0.12f, y + w * 0.02f))
+        }
+        cloud(size.width * 0.17f, g.ground * 0.2f, g.s * 0.24f)
+        cloud(size.width * 0.86f, g.ground * 0.13f, g.s * 0.17f)
+    }
+    // Dua punggung bukit; yang jauh lebih pucat.
+    val tint = if (night || f.dark) Color(0xFF0F1411) else f.look.leaf
+    fun ridge(up: Float, shift: Float, color: Color) = drawPath(Path().apply {
+        val y = g.ground
+        moveTo(0f, y)
+        lineTo(0f, y - up * 0.7f)
+        cubicTo(size.width * (0.18f + shift), y - up * 1.5f, size.width * (0.34f + shift), y - up * 0.2f, size.width * 0.55f, y - up * 0.6f)
+        cubicTo(size.width * (0.72f - shift), y - up * 1.1f, size.width * (0.86f - shift), y - up * 1.25f, size.width, y - up * 0.5f)
+        lineTo(size.width, y); close()
+    }, color)
+    ridge(g.s * 0.17f, 0f, lerp(paper, tint, if (night || f.dark) 0.16f else 0.1f))
+    ridge(g.s * 0.1f, 0.1f, lerp(paper, tint, if (night || f.dark) 0.3f else 0.18f))
 }
 
 private fun DrawScope.drawPlant(f: PlantFrame, g: Geo) {

@@ -66,6 +66,13 @@ class NotaraApp : Application() {
         }, 3_000)
     }
 
+    /** v3.0: HP kehabisan memori atau Notara di latar: lepaskan gambar yang disimpan, supaya aplikasinya tidak ditutup sistem. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level == TRIM_MEMORY_RUNNING_MODERATE || level == TRIM_MEMORY_UI_HIDDEN) return
+        runCatching { AttachmentStore.forget(); com.notara.app.media.StickerStore.forget(); com.notara.app.media.DeviceGallery.forget() }
+    }
+
     private fun isCrashProcess(): Boolean = runCatching {
         val name = if (android.os.Build.VERSION.SDK_INT >= 28) Application.getProcessName()
         else java.io.File("/proc/self/cmdline").readText().trim { it <= ' ' || it == '\u0000' }

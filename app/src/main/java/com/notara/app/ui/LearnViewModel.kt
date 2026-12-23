@@ -30,6 +30,7 @@ import com.notara.app.data.NotaraRepository
 import com.notara.app.data.PaperTone
 import com.notara.app.data.PdfDoc
 import com.notara.app.data.Subject
+import com.notara.app.features.Extras
 import com.notara.app.media.JpegPdf
 import com.notara.app.media.PdfStore
 import com.notara.app.media.PhotoReader
@@ -67,7 +68,13 @@ class LearnViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------ kartu
 
     fun saveCard(card: Flashcard) = safe("Kartu gagal disimpan") { book.saveCard(card) }
-    fun saveCards(cards: List<Flashcard>) = safe("Kartu gagal disimpan") { book.saveCards(cards); say(if (cards.size == 1) "Kartu disimpan" else "${cards.size} kartu disimpan") }
+    fun saveCards(cards: List<Flashcard>) = safe("Kartu gagal disimpan") {
+        book.saveCards(cards)
+        say((if (cards.size == 1) "Kartu disimpan" else "${cards.size} kartu disimpan") + " di Belajar")
+        showStudy()
+    }
+    /** Bagian Belajar dinyalakan begitu ada isinya, supaya kartu dan PDF-nya bisa ditemukan lagi. */
+    private fun showStudy() { val app = getApplication<Application>(); if (!Extras.study(app)) Extras.setStudy(app, true) }
     fun deleteCard(card: Flashcard) = safe("Kartu gagal dihapus") { book.deleteCard(card.id) }
 
     /** Sesi ulangan yang sedang berjalan. Kartu yang lupa ditanyakan sekali lagi di akhir. */
@@ -173,7 +180,7 @@ class LearnViewModel(app: Application) : AndroidViewModel(app) {
         if (importing) return
         importing = true
         viewModelScope.launch {
-            runCatching { book.importPdf(uri) }.onSuccess(onDone).onFailure {
+            runCatching { book.importPdf(uri).also { showStudy() } }.onSuccess(onDone).onFailure {
                 CrashReporter.logError(getApplication(), "PDF gagal ditambahkan", it)
                 say((it as? IllegalStateException)?.message ?: "PDF gagal ditambahkan")
             }

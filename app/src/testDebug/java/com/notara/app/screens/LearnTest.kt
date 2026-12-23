@@ -65,6 +65,7 @@ class LearnTest : ScreenshotTest() {
     override suspend fun seedAll(db: AppDatabase) {
         com.notara.app.data.LocalKeys::class.java.getDeclaredField("attachmentKeyCache").apply { isAccessible = true }.set(com.notara.app.data.LocalKeys, ByteArray(32) { 7 })
         seed(db)
+        com.notara.app.features.Extras.setStudy(app, true)
         PdfStore.pages = { BookPages(24) }
         val now = System.currentTimeMillis()
         bio = db.studyDao().insertSubject(Subject(name = "Biologi", colorIndex = 4))
@@ -89,7 +90,7 @@ class LearnTest : ScreenshotTest() {
 
         // 1. Kartu: daftar, ulangan sampai selesai, dan yang lupa ditanya sekali lagi.
         openTab(MainActivity.SCREEN_STUDY); settle(20)
-        assertEquals(1, tap(activity, "Kartu"))
+        assertEquals("tab Kartu: ${labels(activity)}", 1, tap(activity, "Kartu"))
         shot("be-01-kartu"); shot("be-01-kartu")
         assertTrue(labels(activity).toString(), labels(activity).any { it == "3 kartu menunggu diulang" })
         tap(activity, "Mulai"); shot("be-02-depan")
@@ -121,7 +122,7 @@ class LearnTest : ScreenshotTest() {
         val id = runBlocking { book.importPdf(Uri.fromFile(src)).also { d -> book.updateDoc(book.doc(d)!!.copy(title = "Modul Biologi kelas 11", subjectId = bio)) } }
         openTab(MainActivity.SCREEN_STUDY); settle(20); tap(activity, "PDF"); settle(10)
         shot("be-20-daftar-pdf")
-        tap(activity, "Modul Biologi"); waitFor("buka", activity) { learn.reading != null }
+        tap(activity, "Modul Biologi "); waitFor("buka", activity) { learn.reading != null }
         settle(20); shot("be-21-pdf"); shot("be-21-pdf")
         val pages = learn.reading!!.pages
         assertEquals(24, pages.count)
@@ -174,10 +175,26 @@ class LearnTest : ScreenshotTest() {
         assertNotNull(learn.reading!!.pages.list)
         learn.close()
 
+        // Buku 600 halaman: hanya halaman di sekitar layar yang digambar, juga setelah melompat jauh.
+        val thick = BookPages(600)
+        PdfStore.pages = { thick }
+        val big = runBlocking { book.importPdf(Uri.fromFile(src)) }
+        learn.open(big); waitFor("buku tebal", activity) { learn.reading?.doc?.id == big }
+        openTab(MainActivity.SCREEN_STUDY); settle(10); tap(activity, "PDF"); settle(10); tap(activity, "Dokumen"); settle(20)
+        val start = thick.drawn
+        val at450 = System.nanoTime()
+        runBlocking { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { learn.reading!!.pages.list.requestScrollToItem(449) } }
+        settle(20)
+        println("UKUR buku 600 halaman: digambar $start saat dibuka, ${thick.drawn} setelah lompat ke halaman 450 (${(System.nanoTime() - at450) / 1_000_000} ms)")
+        assertTrue("digambar saat dibuka: $start", start <= 6); assertTrue("setelah lompat: ${thick.drawn}", thick.drawn <= 14)
+        shot("be-28-buku-tebal")
+        back(activity); settle(30)
+        PdfStore.pages = { BookPages(24) }
+
         // 7. Gelap.
         vm.setThemeMode(ThemeMode.DARK)
         openTab(MainActivity.SCREEN_STUDY); settle(20); tap(activity, "Kartu"); shot("be-30-gelap-kartu"); shot("be-30-gelap-kartu")
         tap(activity, "PDF"); shot("be-31-gelap-pdf")
-        tap(activity, "Modul Biologi"); waitFor("buka", activity) { learn.reading != null }; settle(20); shot("be-32-gelap-baca")
+        tap(activity, "Modul Biologi "); waitFor("buka", activity) { learn.reading != null }; settle(20); shot("be-32-gelap-baca")
     }
 }

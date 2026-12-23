@@ -89,6 +89,9 @@ object StickerStore {
 
     // ------------------------------------------------------------ tampilan
 
+    /** v3.0: lepaskan gambar yang disimpan di memori; dibaca lagi dari berkasnya bila perlu. */
+    fun forget() = cache.evictAll()
+
     private val cache = object : LruCache<String, ImageBitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = (value.width * value.height * 4).coerceAtLeast(1)
     }

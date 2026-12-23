@@ -79,6 +79,9 @@ object DeviceGallery {
         return out
     }
 
+    /** v3.0: lepaskan gambar yang disimpan di memori; dibaca lagi dari berkasnya bila perlu. */
+    fun forget() = thumbs.evictAll()
+
     private val thumbs = object : LruCache<Long, ImageBitmap>(
         (Runtime.getRuntime().maxMemory() / 16).coerceAtMost(32L * 1024 * 1024).toInt()
     ) {

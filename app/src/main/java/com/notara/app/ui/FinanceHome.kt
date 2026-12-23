@@ -138,6 +138,11 @@ private fun DayBars(daily: LongArray, month: Long) {
             val w = (slot * 0.56f).coerceAtMost(8.dp.toPx())
             val top = daily.max().coerceAtLeast(1L)
             val floor = 2.dp.toPx()
+            // Garis rata-rata: hari yang lewat garis ini lebih boros dari biasanya.
+            if (average > 0) {
+                val y = size.height * (1 - average.toFloat() / top)
+                drawLine(c.tertiaryLabel, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())), alpha = 0.6f)
+            }
             daily.forEachIndexed { i, v ->
                 val h = if (v > 0) (size.height * v / top).coerceAtLeast(4.dp.toPx()) else floor
                 val color = when {

@@ -72,7 +72,7 @@ object PdfStore {
     fun cleanupOrphans(context: Context, names: Set<String>) { dir(context).listFiles()?.forEach { if (it.name !in names) it.delete() } }
 
     /** Sisa salinan sementara bila aplikasi mati saat PDF terbuka. */
-    fun cleanupTemp(context: Context) { temp(context).listFiles()?.forEach { it.delete() } }
+    fun cleanupTemp(context: Context) { val old = System.currentTimeMillis() - 60_000; temp(context).listFiles()?.forEach { if (it.lastModified() < old) it.delete() } }
 
     /** Berkas asli untuk dibagikan, di folder sementara yang dibersihkan sendiri. */
     fun shareCopy(context: Context, doc: PdfDoc, name: String): File {
