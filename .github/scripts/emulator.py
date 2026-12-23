@@ -636,6 +636,9 @@ def tour() -> None:
 def habit(new: str) -> None:
     """Pasang bersih, perkenalan, lalu notifikasi kebiasaan yang ditekan Selesai."""
     adb("uninstall", PKG)
+    # Tes surat memajukan jam HP; kembalikan dulu ke jam sebenarnya supaya pengingatnya dijadwalkan untuk besok.
+    real = datetime.utcnow() + timedelta(hours=7)
+    print("jam HP dikembalikan:", sh(f"date {real:%m%d%H%M%Y}.{real:%S}").strip())
     check(f"{VERSION} dipasang bersih", "Success" in adb("install", "-g", new, timeout=180))
     adb("logcat", "-b", "crash", "-c")
     allow()
