@@ -112,6 +112,7 @@ internal fun JournalSection(vm: JournalViewModel, todayKey: Int, closed: Boolean
     val media by vm.media.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val name by vm.name.collectAsStateWithLifecycle()
+    val talks by vm.talks.collectAsStateWithLifecycle()
     var picked by rememberSaveable { mutableIntStateOf(0) }
     val dayKey = if (picked == 0 || picked > todayKey) todayKey else picked
     val today = dayKey == todayKey
@@ -142,7 +143,7 @@ internal fun JournalSection(vm: JournalViewModel, todayKey: Int, closed: Boolean
             FeelingRow(mood, latest?.emotions?.let(Keys::join).orEmpty(), Modifier.padding(top = 10.dp)) { vm.logMood(dayKey, mood, it) }
         }
         val heavy = remember(days, todayKey) { JournalStats.heavyDays(days, todayKey) }
-        val reply = if (!today || mood == 0) null else JournalVoice.reply(mood, latest?.emotions.orEmpty(), name, hour, dayKey, (day?.moods?.size ?: 1) - 1, heavy)
+        val reply = if (!today || mood == 0 || !talks) null else JournalVoice.reply(mood, latest?.emotions.orEmpty(), name, hour, dayKey, (day?.moods?.size ?: 1) - 1, heavy)
         AnimatedContent(reply, transitionSpec = { fadeIn(Nt.motion.move()) togetherWith fadeOut(Nt.motion.quick()) }, label = "tanggapan") { r ->
             if (r != null) Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page).padding(top = 18.dp)) {
                 Text(r.open, style = Nt.text.own, fontSize = Nt.size.title, color = c.label)

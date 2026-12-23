@@ -420,7 +420,7 @@ class JournalLockTest : JournalKit() {
         // Pilihan lain tersimpan, dan hapus permanen minta diketik.
         journal.saveSettings { it.copy(hideRecents = false) }; openJournal(); settle(10); assertFalse(act.privatePage)
         scrollUp(act, 5); tap(act, "Privasi dan pilihan jurnal"); scrollUp(act, 3); tap(act, "Hapus semua jurnal"); shot("jg-08-hapus")
-        tapTop(act, "Hapus selamanya"); assertTrue("terhapus tanpa mengetik kata pengaman", pages().isNotEmpty())
+        tapTop(act, "Hapus selamanya"); settle(20); assertTrue("terhapus tanpa mengetik kata pengaman", pages().isNotEmpty())
         type(0, "hapus"); assertEquals(1, tapTop(act, "Hapus selamanya")); settle(40)
         assertEquals(0, pages().size); assertEquals(0, logs().size); assertEquals(0, runBlocking { db.diaryDao().letters() }.size)
         assertEquals(0, runBlocking { db.diaryDao().media() }.size)

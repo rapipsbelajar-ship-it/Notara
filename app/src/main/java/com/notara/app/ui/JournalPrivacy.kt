@@ -60,7 +60,7 @@ internal fun JournalPrivacyPage(vm: AppViewModel, journal: JournalViewModel, bac
         )
         SectionDivider(56.dp)
         NtRow(
-            "Sembunyikan di aplikasi terakhir", subtitle = "Pratinjau Notara kosong selama Jurnal terbuka", icon = Icons.Rounded.VisibilityOff,
+            "Sembunyikan di aplikasi terakhir", subtitle = "Pratinjau Notara kosong selama Jurnal terbuka" + if (android.os.Build.VERSION.SDK_INT < 33) ". Di versi Android ini, layarnya juga jadi tidak bisa difoto" else "", icon = Icons.Rounded.VisibilityOff,
             trailing = { NtSwitch(s.hideRecents, { on -> journal.saveSettings { it.copy(hideRecents = on) } }) }
         )
         SectionDivider(56.dp)
@@ -108,7 +108,7 @@ internal fun JournalPrivacyPage(vm: AppViewModel, journal: JournalViewModel, bac
         val sure = typed.trim().equals(WIPE_WORD, ignoreCase = true)
         NtDialog("Hapus semua jurnal?", { wipe = false }, buttons = {
             BarTextButton("Batal", color = c.secondaryLabel) { wipe = false }
-            BarTextButton("Hapus selamanya", bold = true, enabled = sure, color = c.red) { wipe = false; journal.wipe { journal.say("Semua jurnal sudah dihapus dari HP ini") } }
+            BarTextButton("Hapus selamanya", bold = true, enabled = sure, color = c.red) { if (sure) { wipe = false; journal.wipe { journal.say("Semua jurnal sudah dihapus dari HP ini") } } }
         }) {
             Text(
                 "Semua curhatan, catatan suasana hati, foto, rekaman, dan surat di HP ini hilang selamanya, termasuk yang ada di Baru dihapus. Jurnal di file backup lama tidak ikut terhapus.",

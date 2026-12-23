@@ -183,7 +183,7 @@ private fun ProfileMain(
                 SectionDivider(56.dp)
                 NtRow("Yang diingat Notara", icon = Icons.Rounded.Psychology, value = if (!settings.learn) "Mati" else null, chevron = true, onClick = { onOpen(ProfilePage.MEMORY) })
                 SectionDivider()
-                NtRow("Sapaan sesuai harimu", trailing = { NtSwitch(settings.greeting, { on -> vm.setSettings { it.copy(greeting = on) } }) }, onClick = { vm.setSettings { it.copy(greeting = !it.greeting) } })
+                NtRow("Sapaan sesuai harimu", subtitle = "Termasuk tanggapan singkat di Jurnal", trailing = { NtSwitch(settings.greeting, { on -> vm.setSettings { it.copy(greeting = on) } }) }, onClick = { vm.setSettings { it.copy(greeting = !it.greeting) } })
                 SectionDivider()
                 NtRow("Usulkan jam pengingat", subtitle = "Selalu bertanya dulu, tidak pernah mengubah sendiri", enabled = settings.learn, trailing = { NtSwitch(settings.ideas && settings.learn, { on -> vm.setSettings { it.copy(ideas = on) } }, enabled = settings.learn) }, onClick = { vm.setSettings { it.copy(ideas = !it.ideas) } })
                 SectionDivider()

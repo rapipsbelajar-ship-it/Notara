@@ -66,7 +66,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableIntStateOf
 import com.notara.app.data.JournalStats
-import com.notara.app.data.GlobalSearch
 import com.notara.app.data.CalendarMath
 import com.notara.app.data.DaySummary
 import com.notara.app.data.Event
@@ -406,11 +405,10 @@ private fun MoodPart(vm: JournalViewModel, todayKey: Int, closed: Boolean, onWri
     var just by rememberSaveable(todayKey) { mutableIntStateOf(0) }
     PageHeader("Bagaimana harimu?", action = if (closed || written.isEmpty()) "Tulis curhatan" else "Jurnal", onAction = if (closed || written.isEmpty()) onWrite else onOpen)
     MoodPicker(if (closed) just else day?.mood ?: 0, Modifier.padding(horizontal = 12.dp)) { just = it; vm.logMood(todayKey, it) }
-    if (closed) return
-    val last = written.maxByOrNull { it.at } ?: return
-    val text = remember(last) { if (last.locked) "Curhatan terkunci" else last.title.ifBlank { GlobalSearch.plain(last.text) }.take(200) }
-    if (text.isNotBlank()) Text(
-        text, style = Nt.text.own.copy(fontWeight = FontWeight.Normal), fontSize = Nt.size.body, color = c.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis,
+    // Isi curhatan tidak ditampilkan di beranda, karena halaman ini paling sering terlihat orang lain.
+    if (closed || written.isEmpty()) return
+    Text(
+        if (written.size == 1) "1 curhatan hari ini" else "${written.size} curhatan hari ini", fontSize = Nt.size.callout, color = c.secondaryLabel,
         modifier = Modifier.fillMaxWidth().rowClick(onClick = onOpen).padding(horizontal = Nt.space.page, vertical = 10.dp)
     )
 }

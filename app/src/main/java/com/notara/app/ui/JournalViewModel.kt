@@ -131,6 +131,8 @@ class JournalViewModel(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<JournalSettings?> = state(diary.settings, null)
     val ownCauses: StateFlow<List<String>> = state(diary.ownCauses, emptyList())
     val name: StateFlow<String> = state(repo.book.personal.map { Profile.decode(it[PersonalKeys.PROFILE]).firstName }, "")
+    /** Pilihan "Sapaan sesuai harimu" di Profil: dimatikan = tidak ada tanggapan setelah suasana hati dipilih. */
+    val talks: StateFlow<Boolean> = state(repo.book.personal.map { com.notara.app.data.SmartSettings.decode(it[PersonalKeys.SMART]).greeting }, true)
     private val personal: StateFlow<Map<String, String>> = state(repo.book.personal, emptyMap())
 
     /** Bagian yang dibuka di halaman riwayat: 0 riwayat, 1 perjalanan emosi. */
