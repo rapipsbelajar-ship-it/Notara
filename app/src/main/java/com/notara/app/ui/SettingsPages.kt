@@ -245,7 +245,7 @@ internal fun ExtrasPage(onOpenSync: () -> Unit) {
     val b by FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
     val on = remember(a, b) { ExtrasState.read(context) }
     NtSection(footer = "Mematikan fitur hanya menyembunyikannya. Datanya tetap tersimpan dan ikut backup.") {
-        NtRow("Belajar dan fokus", icon = Icons.Rounded.School, subtitle = "Timer fokus, jadwal pelajaran, tugas sekolah", trailing = {
+        NtRow("Belajar dan fokus", icon = Icons.Rounded.School, subtitle = "Timer fokus, jadwal, tugas, ujian, nilai, kartu hafalan, dan PDF", trailing = {
             NtSwitch(on.study, { if (!Extras.setStudy(context, it)) Toast.makeText(context, "Fokus sedang berjalan. Akhiri dulu, baru bisa dimatikan.", Toast.LENGTH_LONG).show() })
         })
         SectionDivider(Inset)

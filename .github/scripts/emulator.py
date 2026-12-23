@@ -625,7 +625,9 @@ def tools(old: str, new: str) -> None:
     launch()
     start("--ei open_tab 8")
     time.sleep(2)
-    left = all_seen(("Meditasi",), swipes=8)
+    look("Atur pemblokir")
+    tap("Atur pemblokir")
+    left = all_seen(("Lama meditasi",), swipes=8)
     shot("81-jaga-diri")
     check("cara membuka pindah ke meditasi", not left)
     check("push up sudah tidak ada", find("ush up", exact=False) is None)
@@ -633,6 +635,8 @@ def tools(old: str, new: str) -> None:
     time.sleep(1)
     check("pemblokirnya tetap menyala setelah naik versi", get_prefs("notara_guard").get("blocker_on") == "true", str(get_prefs("notara_guard")))
     put_prefs("notara_guard", {"calm_minutes": 2})
+    # Belajar mati dari awal di pasang bersih; dinyalakan seperti lewat Pengaturan, Fitur tambahan.
+    put_prefs("notara_features", {"study": True})
     guard = f"am start -n {PKG}/.guard.GuardActivity --es guard_mode UNLOCK --es guard_action BLOCKER_OFF"
     sh("settings put global animator_duration_scale 1")
     print(sh(guard).strip())
@@ -694,7 +698,7 @@ def tools(old: str, new: str) -> None:
         check("pengeluaran terbuka dari ikon", find("Transaksi baru") is not None or find("Nominal", exact=False) is not None)
         sh("input keyevent 4")
         sh("input keyevent 4")
-    for action, name, mark in (("JOURNAL", "curhatan", "Isi curhatan"), ("NOTE", "catatan", "Judul")):
+    for action, name, mark in (("JOURNAL", "curhatan", "Isi curhatan"), ("NOTE", "catatan", "Kembali ke daftar catatan")):
         sh(f"am force-stop {PKG}")
         sh(f"am start -n {PKG}/.ShortcutActivity -a {PKG}.shortcut.{action}")
         time.sleep(5)

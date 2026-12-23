@@ -109,7 +109,7 @@ private val Index = listOf(
     Findable("Sertakan jurnal dalam backup", SettingsPage.JOURNAL, "curhatan cadangan google drive"),
     Findable("Kenangan", SettingsPage.JOURNAL, "setahun lalu memori curhatan"),
     Findable("Hapus semua jurnal", SettingsPage.JOURNAL, "curhatan permanen bersihkan"),
-    Findable("Belajar dan fokus", SettingsPage.EXTRAS, "sekolah pelajaran timer tugas"),
+    Findable("Belajar dan fokus", SettingsPage.EXTRAS, "sekolah pelajaran timer tugas ujian nilai kartu hafalan pdf papan tulis"),
     Findable("Kurs dan emas online", SettingsPage.EXTRAS, "dolar internet"),
     Findable("Sinkron ke laptop", SettingsPage.EXTRAS, "komputer browser wifi"),
     Findable("PIN", SettingsPage.SECURITY, "kunci sandi password"),
