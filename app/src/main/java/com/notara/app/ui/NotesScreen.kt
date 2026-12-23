@@ -218,7 +218,8 @@ fun shareNote(context: Context, note: Note) {
 /** Awal isi catatan tanpa tanda markdown, untuk pratinjau dua baris. */
 fun notePreview(note: Note): String =
     RichText.parse(note.content.take(1_200).lineSequence().take(30).joinToString("\n")).text.lineSequence()
-        .map { it.trim() }.filter { it.isNotEmpty() }.take(3).joinToString("  ").take(220).ifEmpty { "Tidak ada teks" }
+        .map { it.trim() }.filter { it.isNotEmpty() }.take(3)
+        .fold(StringBuilder()) { out, line -> if (out.isNotEmpty()) out.append(if (out.last() in ".,:;!?") " " else " · "); out.append(line) }.take(220).toString().ifEmpty { "Tidak ada teks" }
 
 @Composable
 private fun NoteRow(

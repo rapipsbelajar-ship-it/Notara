@@ -2,7 +2,6 @@ package com.notara.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,12 +22,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -88,7 +87,6 @@ import com.notara.app.ui.kit.bounceClick
 import com.notara.app.ui.kit.leaf
 import com.notara.app.ui.kit.rememberHaptics
 import com.notara.app.ui.kit.rowClick
-import java.util.Calendar
 import kotlinx.coroutines.delay
 
 /**
@@ -138,6 +136,10 @@ fun TodayScreen(
         )
     }
 
+    // Bagian baru boleh bergeser halus setelah data pertama tampil; sebelum itu semuanya langsung di tempatnya.
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(reminders != null) { if (reminders != null) { delay(900); settled = true } }
+
     val listState = rememberLazyListState()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val collapsed by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 90 } }
@@ -150,7 +152,7 @@ fun TodayScreen(
             layout.visible.forEach { part ->
                 if (part == TodayPart.PLANT || part == TodayPart.STUDY && !studyOn) return@forEach
                 item(key = part.name) {
-                    Column(Modifier.animateItem()) {
+                    Column(if (settled) Modifier.animateItem() else Modifier) {
                         when (part) {
                             TodayPart.CAPTURE -> QuickCapture(vm, Modifier.padding(top = 18.dp))
                             TodayPart.AGENDA -> {

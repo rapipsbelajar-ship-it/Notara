@@ -65,14 +65,14 @@ object Fmt {
         }
     }
 
-    /** Kelompok tanggal catatan: Hari ini, Kemarin, 7 Hari Terakhir, 30 Hari Terakhir, bulan. */
+    /** Kelompok tanggal catatan: Hari ini, Kemarin, 7 hari terakhir, 30 hari terakhir, bulan. */
     fun noteGroup(millis: Long): String {
         val today = CalendarMath.startOfDay(System.currentTimeMillis())
         return when {
             millis >= today -> "Hari ini"
             millis >= CalendarMath.addDays(today, -1) -> "Kemarin"
-            millis >= CalendarMath.addDays(today, -7) -> "7 Hari Terakhir"
-            millis >= CalendarMath.addDays(today, -30) -> "30 Hari Terakhir"
+            millis >= CalendarMath.addDays(today, -7) -> "7 hari terakhir"
+            millis >= CalendarMath.addDays(today, -30) -> "30 hari terakhir"
             else -> {
                 val c = Calendar.getInstance().apply { timeInMillis = millis }
                 val year = Calendar.getInstance().get(Calendar.YEAR)

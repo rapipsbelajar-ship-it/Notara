@@ -341,7 +341,7 @@ internal fun GoalEditorSheet(
                         color = c.secondaryLabel,
                         modifier = Modifier.padding(start = 16.dp, top = 10.dp)
                     )
-                    AmountInput(suggestField, { suggestField = it }, size = 18)
+                    AmountInput(suggestField, { suggestField = it }, size = Nt.size.heading)
                 }
             }
 

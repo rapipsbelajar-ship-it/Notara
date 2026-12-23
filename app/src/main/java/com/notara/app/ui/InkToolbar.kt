@@ -8,8 +8,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,14 +40,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.notara.app.data.DrawInput
 import com.notara.app.data.InkTool
@@ -58,6 +51,7 @@ import com.notara.app.ui.kit.MenuAction
 import com.notara.app.ui.kit.NotaraColors
 import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtContextMenu
+import com.notara.app.ui.kit.NtSlider
 import com.notara.app.ui.kit.bounceClick
 import com.notara.app.ui.kit.rememberHaptics
 
@@ -152,45 +146,10 @@ private fun SizeDot(brush: InkBrush, open: Boolean, onClick: () -> Unit) {
 @Composable
 private fun ThicknessSlider(brush: InkBrush, modifier: Modifier = Modifier) {
     val c = Nt.colors
-    val color = brush.tool?.let { inkColor(c, brush.colorOf(it)) } ?: c.secondaryLabel
-    Canvas(
-        modifier.height(44.dp)
-            .semantics {
-                contentDescription = if (brush.tool == null) "Besar penghapus" else "Tebal goresan"
-                progressBarRangeInfo = ProgressBarRangeInfo(brush.level, 0f..1f)
-                setProgress { brush.level = it; brush.keepLevel(); true }
-            }
-            .pointerInput(brush) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    val pad = 14.dp.toPx()
-                    fun at(x: Float) { brush.level = (x - pad) / (size.width - pad * 2) }
-                    down.consume()
-                    at(down.position.x)
-                    while (true) {
-                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        at(change.position.x)
-                        change.consume()
-                        if (!change.pressed) break
-                    }
-                    brush.keepLevel()
-                }
-            }
-    ) {
-        val pad = 14.dp.toPx()
-        val mid = size.height / 2
-        val thick = 7.dp.toPx()
-        val x = pad + (size.width - pad * 2) * brush.level
-        fun wedge(to: Float) = Path().apply {
-            val h = thick * (to - pad) / (size.width - pad * 2)
-            moveTo(pad, mid - 0.8f * density); lineTo(to, mid - h - 0.8f * density); lineTo(to, mid + h + 0.8f * density); lineTo(pad, mid + 0.8f * density); close()
-        }
-        drawPath(wedge(size.width - pad), c.fill)
-        drawPath(wedge(x), color)
-        drawCircle(c.elevated, 13.dp.toPx(), Offset(x, mid))
-        drawCircle(c.separator, 13.dp.toPx(), Offset(x, mid), style = Stroke(1.dp.toPx()))
-        drawCircle(color, 5.dp.toPx(), Offset(x, mid))
-    }
+    NtSlider(
+        value = brush.level, description = if (brush.tool == null) "Besar penghapus" else "Tebal goresan", modifier = modifier, wedge = true,
+        color = brush.tool?.let { inkColor(c, brush.colorOf(it)) } ?: c.secondaryLabel, onChange = { brush.level = it }, onDone = { brush.keepLevel() }
+    )
 }
 
 @Composable

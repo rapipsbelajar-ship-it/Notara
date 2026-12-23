@@ -43,7 +43,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -148,13 +147,13 @@ private fun Tabs(tabs: List<NavTab>, selected: Int, badges: Map<Int, Int>, onSel
     var hover by remember { mutableStateOf(-1) }
     LaunchedEffect(selected) { if (!dragging) pos.animateTo(selected.toFloat(), Nt.motion.settle()) }
 
-    BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight()) {
+    BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 4.dp)) {
         val tabWidth = maxWidth / count
         val tabPx = with(LocalDensity.current) { tabWidth.toPx() }
         val iconsOnly = NavMath.hideLabels(tabWidth.value, LocalDensity.current.fontScale)
         Box(
             Modifier.offset { IntOffset((pos.value * tabPx).roundToInt(), 0) }.width(tabWidth).fillMaxHeight()
-                .padding(horizontal = 4.dp, vertical = 6.dp).clip(CircleShape).background(c.accentWash)
+                .padding(horizontal = 1.dp, vertical = 5.dp).clip(CircleShape).background(c.accentWash)
         )
         Row(
             Modifier.fillMaxWidth().fillMaxHeight().pointerInput(count, selected) {

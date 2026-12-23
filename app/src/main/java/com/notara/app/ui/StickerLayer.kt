@@ -27,8 +27,6 @@ import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -64,13 +62,14 @@ import com.notara.app.ui.kit.Hairline
 import com.notara.app.ui.kit.MenuAction
 import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtContextMenu
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.notara.app.ui.kit.NtSlider
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 const val MIN_STICKER = 40f
 const val MAX_STICKER = 320f
@@ -299,12 +298,10 @@ fun StickerBar(
             ToolIcon(Icons.Rounded.Delete, "Hapus stiker") { state.changeInk(state.ink.replace(s, null)); selection.select(null) }
             // Selama digeser hanya tampilannya yang berubah; satu langkah urungkan dicatat saat dilepas.
             val shown = (s.size * selection.zoom).coerceIn(MIN_STICKER, MAX_STICKER)
-            Slider(
-                value = shown, valueRange = MIN_STICKER..MAX_STICKER,
-                onValueChange = { selection.zoom = it / s.size },
-                onValueChangeFinished = { if (selection.zoom != 1f) change(size = (s.size * selection.zoom).coerceIn(MIN_STICKER, MAX_STICKER)) },
-                colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.fill),
-                modifier = Modifier.weight(1f).padding(horizontal = 10.dp).semantics { contentDescription = "Ukuran stiker" }
+            NtSlider(
+                value = (shown - MIN_STICKER) / (MAX_STICKER - MIN_STICKER), description = "Ukuran stiker", modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                onChange = { selection.zoom = (MIN_STICKER + it * (MAX_STICKER - MIN_STICKER)) / s.size },
+                onDone = { if (selection.zoom != 1f) change(size = (s.size * selection.zoom).coerceIn(MIN_STICKER, MAX_STICKER)) }
             )
             ToolIcon(if (starred) Icons.Rounded.Star else Icons.Outlined.StarOutline, if (starred) "Lepas bintang" else "Beri bintang", on = starred, onClick = onStar)
             Box {

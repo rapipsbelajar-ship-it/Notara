@@ -144,6 +144,12 @@ open class ScreenshotTest {
         return tapped
     }
 
+    /** v2.9: semua teks/deskripsi yang tampil, untuk pesan kegagalan. */
+    protected fun labels(activity: MainActivity): List<String> = nodes(activity, " ").flatMap { n ->
+        val props = androidx.compose.ui.semantics.SemanticsProperties
+        n.config.getOrNull(props.Text).orEmpty().map { it.text } + n.config.getOrNull(props.ContentDescription).orEmpty()
+    }.take(60)
+
     private fun nodes(activity: MainActivity, label: String): List<androidx.compose.ui.semantics.SemanticsNode> {
         val roots = mutableListOf<androidx.compose.ui.node.RootForTest>()
         fun walk(v: android.view.View) {
@@ -154,7 +160,7 @@ open class ScreenshotTest {
         val props = androidx.compose.ui.semantics.SemanticsProperties
         return roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }.filter { n ->
             val texts = n.config.getOrNull(props.Text).orEmpty().map { it.text } + n.config.getOrNull(props.ContentDescription).orEmpty()
-            texts.any { it == label || (label.endsWith(" ") && it.startsWith(label)) }
+            texts.any { it == label || label == " " || (label.endsWith(" ") && it.startsWith(label)) }
         }
     }
 

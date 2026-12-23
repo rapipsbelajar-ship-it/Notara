@@ -24,9 +24,10 @@ class TallScreenshotTest : ScreenshotTest() {
         shot("panjang-09-jaga-diri-terbuka")
         openTab(MainActivity.SCREEN_TODAY)
         openTab(MainActivity.SCREEN_SETTINGS)
+        shot("panjang-10-pengaturan-lagi")
         // v2.9: setiap halaman Pengaturan bisa dibuka dari daftarnya dan kembali lagi.
         com.notara.app.ui.SettingsPage.entries.forEachIndexed { i, page ->
-            org.junit.Assert.assertTrue("halaman ${page.title}", tap(activity, page.title) >= 1)
+            org.junit.Assert.assertTrue("halaman ${page.title}, yang tampil: ${labels(activity)}", tap(activity, page.title) >= 1)
             shot("panjang-2$i-pengaturan-${page.name.lowercase()}")
             back(activity)
         }

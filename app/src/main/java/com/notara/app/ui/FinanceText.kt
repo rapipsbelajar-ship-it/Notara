@@ -12,7 +12,7 @@ internal const val AmountMask = "••••••"
 /** Rupiah yang ikut tombol sembunyikan saldo. */
 @Composable
 internal fun fmtMoney(amount: Long, withSign: Boolean = false): String =
-    if (LocalHideAmounts.current) "Rp $AmountMask" else Money.format(amount, withSign)
+    if (LocalHideAmounts.current) "Rp $AmountMask" else Money.format(amount, withSign).replace('-', '−')
 
 /** Teks nominal apa pun (mis. "+Rp25.000") yang ikut tombol sembunyikan saldo. */
 @Composable
@@ -21,7 +21,7 @@ internal fun maskOr(text: String): String = if (LocalHideAmounts.current) Amount
 /** 1.250.000 -> "Rp1,25 jt"; 850.000 -> "Rp850 rb". */
 internal fun compactAmount(amount: Long): String {
     val abs = kotlin.math.abs(amount)
-    val sign = if (amount < 0) "-" else ""
+    val sign = if (amount < 0) "−" else ""
     fun one(v: Double): String {
         val s = String.format(java.util.Locale("id", "ID"), "%.2f", v).trimEnd('0').trimEnd(',')
         return s

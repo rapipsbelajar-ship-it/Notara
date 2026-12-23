@@ -63,12 +63,12 @@ import kotlinx.coroutines.delay
 enum class SettingsPage(val title: String, val icon: ImageVector) {
     LOOK("Tampilan", Icons.Rounded.Palette),
     HOME("Hari ini dan menu bawah", Icons.Rounded.WbSunny),
-    NOTES("Menulis dan menggambar", Icons.Rounded.Draw),
+    NOTES("Editor catatan", Icons.Rounded.Draw),
     ALERTS("Notifikasi dan suara", Icons.Rounded.NotificationsNone),
     MONEY("Keuangan", Icons.Rounded.Payments),
     EXTRAS("Fitur tambahan", Icons.Rounded.Extension),
     SECURITY("Kunci dan privasi", Icons.Rounded.Lock),
-    BACKUP("Backup dan pemulihan", Icons.Rounded.Backup),
+    BACKUP("Backup", Icons.Rounded.Backup),
     ABOUT("Tentang Notara", Icons.Rounded.Info)
 }
 
