@@ -71,6 +71,12 @@ dipasang menimpa 2.9 tanpa menghapus apa pun. Backup dari versi lama tetap bisa 
 - Kalender menunjukkan satu titik walau ada beberapa kegiatan sewarna di hari yang sama.
 - Tulisan keterangan dan placeholder terlalu pucat, terutama di mode gelap.
 - Gambar yang disimpan di memori tidak dilepas saat HP kehabisan memori.
+- Huruf terakhir nama tab "Keuangan" terpotong di HP selebar 360 dp.
+
+## Cara mengujinya
+- 323 tes hitungan dan aturan, dan delapan kelompok tes layar di `app/src/testDebug`.
+- APK rilisnya dicoba di emulator Android 14 (`.github/workflows/emulator.yml`): dipasang menimpa 2.9, membaca PDF asli,
+  mencoret, menerima foto, dan menerima notifikasi kebiasaan yang ditekan Selesai.
 
 ## Yang perlu diketahui
 - Rata kiri-kanan hanya untuk seluruh catatan dan butuh Android 8 ke atas.

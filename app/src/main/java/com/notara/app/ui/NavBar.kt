@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +63,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.notara.app.ui.kit.Nt
@@ -225,7 +227,10 @@ private fun Tabs(tabs: List<NavTab>, selected: Int, badges: Map<Int, Int>, onSel
                     }
                     if (!iconsOnly) {
                         Spacer(Modifier.height(2.dp))
-                        Text(tab.label, fontSize = if (tabWidth.value >= 63f * LocalDensity.current.fontScale) Nt.size.caption else Nt.size.tiny, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = tint, maxLines = 1, softWrap = false)
+                        Text(tab.label, fontSize = if (tabWidth.value >= 63f * LocalDensity.current.fontScale) Nt.size.caption else Nt.size.tiny, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = tint, maxLines = 1, softWrap = false,
+                            // Di HP selebar 360 dp "Keuangan" lebih lebar sedikit dari kolomnya: biarkan lewat, jangan dipotong hurufnya.
+                            overflow = TextOverflow.Visible, modifier = Modifier.wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
+                        )
                     }
                 }
             }
