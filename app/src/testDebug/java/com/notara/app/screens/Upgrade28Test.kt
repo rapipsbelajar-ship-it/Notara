@@ -103,7 +103,7 @@ class Upgrade28Test : ScreenshotTest() {
         fun b64(b: ByteArray) = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
         app.getSharedPreferences("notara_prefs", Context.MODE_PRIVATE).edit()
             .putString("theme_mode", "LIGHT").putInt("accent_index", 2).putBoolean("glass_blur", true)
-            .putString("pin_salt", b64(salt)).putString("pin_hash", b64(PinHasher.hash("2580", salt, 1_000))).putString("pin_algo", "pbkdf2-sha256")
+            .putString("pin_salt", b64(salt)).putString("pin_hash", b64(PinHasher.pbkdf2("2580", salt, 1_000))).putString("pin_algo", "pbkdf2-sha256")
             .putInt("pin_iterations", 1_000).putInt("pin_length", 4).commit()
         app.getSharedPreferences("notara_finance_ui", Context.MODE_PRIVATE).edit().putBoolean("center_add", false).putBoolean("hide_amounts", true).commit()
         com.notara.app.media.StickerStore.prime("00112233445566778899aabbccddeeff", demoSticker())
