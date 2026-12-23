@@ -45,7 +45,9 @@ object GoogleAccess {
         class Ask(val intent: PendingIntent) : Grant
     }
 
-    fun clientId(context: Context): String = context.getString(R.string.google_web_client_id).trim()
+    /** Hanya diisi tes. */
+    internal var testClientId: String? = null
+    fun clientId(context: Context): String = testClientId ?: context.getString(R.string.google_web_client_id).trim()
     fun configured(context: Context): Boolean = clientId(context).endsWith(".apps.googleusercontent.com")
 
     suspend fun signIn(activity: Activity): Person {

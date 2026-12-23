@@ -230,7 +230,7 @@ class LearnViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Setiap halaman digambar ulang bersama coretannya, satu per satu, langsung ke [to]. */
         internal suspend fun writeInked(pages: PdfPageState, to: File, onProgress: (Float) -> Unit) {
-            val colors = paperColors(PaperTone.WHITE, com.notara.app.ui.kit.notaraColors(false, 0), 0)
+            val colors = paperColors(PaperTone.WHITE, notaraColors(false, 0), 0)
             JpegPdf(to.outputStream()).use { pdf ->
                 for (i in 0 until pages.count) {
                     val (w, h) = pages.images.size(i)

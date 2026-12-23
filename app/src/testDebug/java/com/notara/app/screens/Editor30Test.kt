@@ -124,32 +124,6 @@ class Editor30Test : ScreenshotTest() {
     private fun ink(id: Long): InkDoc { settle(80); return runBlocking { NotaraRepository.get(app).inkOf(id) } }
     private fun image(id: Long): InkObject = ink(id).objects.first { it.kind == ObjectKind.IMAGE }
 
-    /** Letak komponen berlabel [label] di layar (px). */
-    private fun bounds(label: String): Rect {
-        fun roots(v: View): List<androidx.compose.ui.node.RootForTest> =
-            (if (v is androidx.compose.ui.node.RootForTest) listOf(v) else emptyList()) + if (v is ViewGroup) (0 until v.childCount).flatMap { roots(v.getChildAt(it)) } else emptyList()
-        return roots(activity.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
-            .first { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith(label) } }.boundsInWindow
-    }
-
-    /** Satu atau dua jari bergerak dari [from] ke [to]. */
-    private fun drag(vararg fingers: Pair<Pair<Float, Float>, Pair<Float, Float>>, steps: Int = 12) {
-        val view = activity.window.decorView
-        val t = android.os.SystemClock.uptimeMillis()
-        val props = Array(fingers.size) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
-        fun send(action: Int, n: Int, k: Float, dt: Long) {
-            val co = Array(n) { i -> MotionEvent.PointerCoords().apply { val (a, b) = fingers[i]; x = a.first + (b.first - a.first) * k; y = a.second + (b.second - a.second) * k; pressure = 1f; size = 1f } }
-            val e = MotionEvent.obtain(t, t + dt, action, n, props, co, 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0)
-            view.dispatchTouchEvent(e); e.recycle()
-        }
-        send(MotionEvent.ACTION_DOWN, 1, 0f, 0)
-        for (i in 1 until fingers.size) send(MotionEvent.ACTION_POINTER_DOWN or (i shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), i + 1, 0f, 4L * i)
-        for (s in 1..steps) send(MotionEvent.ACTION_MOVE, fingers.size, s / steps.toFloat(), 16L * s + 8)
-        for (i in fingers.size - 1 downTo 1) send(MotionEvent.ACTION_POINTER_UP or (i shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), i + 1, 1f, 16L * steps + 20)
-        send(MotionEvent.ACTION_UP, 1, 1f, 16L * steps + 30)
-        settle(12)
-    }
-
     override fun extra(activity: MainActivity, vm: AppViewModel, shot: (String) -> Unit) {
         this.activity = activity
         vm.setThemeMode(ThemeMode.LIGHT)
@@ -167,8 +141,8 @@ class Editor30Test : ScreenshotTest() {
         tap(activity, "Lebar penuh 100%")
         assertEquals(1f, image(photoNote).size, 0.001f)
         shot("e30-12-lebar-penuh")
-        val r = bounds("Gambar, ketuk")
-        drag((r.right to r.bottom) to (r.right - 160f to r.bottom - 100f))
+        val r = bounds(activity, "Gambar, ketuk")
+        drag(activity, (r.right to r.bottom) to (r.right - 160f to r.bottom - 100f))
         val small = image(photoNote)
         assertTrue("sudut ditarik ke dalam: ${small.size}", small.size < 0.9f && small.size > 0.3f)
         assertEquals("tidak gepeng", 1.6f, small.aspect, 0.01f)
@@ -176,8 +150,8 @@ class Editor30Test : ScreenshotTest() {
         assertEquals(1f, image(photoNote).size, 0.001f)
         // Dua jari: membesar dan berputar sekaligus.
         tap(activity, "Sedang 50%")
-        val m = bounds("Gambar, ketuk").center
-        drag((m.x - 60f to m.y) to (m.x - 120f to m.y - 50f), (m.x + 60f to m.y) to (m.x + 120f to m.y + 50f))
+        val m = bounds(activity, "Gambar, ketuk").center
+        drag(activity, (m.x - 60f to m.y) to (m.x - 120f to m.y - 50f), (m.x + 60f to m.y) to (m.x + 120f to m.y + 50f))
         val turned = image(photoNote)
         assertTrue("dua jari membesarkan (${turned.size}) dan memutar (${turned.rotation})", turned.size > 0.6f && abs(turned.rotation) > 10f)
         shot("e30-13-diputar")
@@ -186,8 +160,8 @@ class Editor30Test : ScreenshotTest() {
         // 3. Coretan di atas gambar menempel ke gambarnya.
         assertEquals(1, tap(activity, "Coret di atas gambar"))
         shot("e30-14-coret-gambar")
-        val area = bounds("Halaman untuk dicoret").center
-        drag((area.x - 120f to area.y - 40f) to (area.x + 100f to area.y + 60f))
+        val area = bounds(activity, "Halaman untuk dicoret").center
+        drag(activity, (area.x - 120f to area.y - 40f) to (area.x + 100f to area.y + 60f))
         shot("e30-15-tercoret")
         val hosted = ink(photoNote).items.last()
         assertTrue("coretan menempel di gambar", hosted is InkStroke && hosted.host == image(photoNote).id)
@@ -253,16 +227,16 @@ class Editor30Test : ScreenshotTest() {
 
         // 7. Alat tulis.
         tap(activity, "Tulis tangan"); shot("e30-50-alat-tulis")
-        val page = bounds("Halaman untuk dicoret").center
+        val page = bounds(activity, "Halaman untuk dicoret").center
         listOf("Pena tinta", "Pensil", "Stabilo").forEachIndexed { i, t ->
             if (count(activity, t) == 0) println("ALAT tidak ada: $t; ${labels(activity)}")
             tap(activity, t)
-            drag((page.x - 200f to page.y + 60f * i) to (page.x + 200f to page.y + 60f * i + 20f))
+            drag(activity, (page.x - 200f to page.y + 60f * i) to (page.x + 200f to page.y + 60f * i + 20f))
         }
         shot("e30-51-goresan")
         tap(activity, "Tebal goresan"); shot("e30-52-tebal"); tap(activity, "Kembali ke warna")
         tap(activity, "Laso, pilih coretan")
-        drag((page.x - 240f to page.y - 60f) to (page.x + 260f to page.y + 200f)); shot("e30-53-laso")
+        drag(activity, (page.x - 240f to page.y - 60f) to (page.x + 260f to page.y + 200f)); shot("e30-53-laso")
         tap(activity, "Pengaturan coret"); shot("e30-54-pengaturan-coret"); tap(activity, "Penggaris"); shot("e30-55-penggaris")
         tap(activity, "Selesai")
 

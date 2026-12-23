@@ -1,5 +1,10 @@
 package com.notara.app.screens
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.geometry.Rect
+import android.view.ViewGroup
+import android.view.View
+import android.view.MotionEvent
 import android.content.Intent
 import android.os.Looper
 import androidx.compose.ui.graphics.asImageBitmap
@@ -368,5 +373,31 @@ open class ScreenshotTest {
         clean.insertEvent(com.notara.app.data.CleanEvent(at = now - 2 * 24 * hour, kind = com.notara.app.data.CleanEvent.URGE, note = "napas"))
         clean.insertEvent(com.notara.app.data.CleanEvent(at = now - hour, kind = com.notara.app.data.CleanEvent.URGE, note = "pushup"))
         reminders.insert(Reminder(title = "Bangun subuh", triggerAt = day + 28 * hour, repeat = "DAILY", alarm = true))
+    }
+
+    /** Letak komponen berlabel [label] di layar (px). */
+    protected fun bounds(activity: MainActivity, label: String): Rect {
+        fun roots(v: View): List<androidx.compose.ui.node.RootForTest> =
+            (if (v is androidx.compose.ui.node.RootForTest) listOf(v) else emptyList()) + if (v is ViewGroup) (0 until v.childCount).flatMap { roots(v.getChildAt(it)) } else emptyList()
+        return roots(activity.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
+            .first { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith(label) } }.boundsInWindow
+    }
+
+    /** Satu atau dua jari bergerak dari [from] ke [to]. */
+    protected fun drag(activity: MainActivity, vararg fingers: Pair<Pair<Float, Float>, Pair<Float, Float>>, steps: Int = 12) {
+        val view = activity.window.decorView
+        val t = android.os.SystemClock.uptimeMillis()
+        val props = Array(fingers.size) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        fun send(action: Int, n: Int, k: Float, dt: Long) {
+            val co = Array(n) { i -> MotionEvent.PointerCoords().apply { val (a, b) = fingers[i]; x = a.first + (b.first - a.first) * k; y = a.second + (b.second - a.second) * k; pressure = 1f; size = 1f } }
+            val e = MotionEvent.obtain(t, t + dt, action, n, props, co, 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0)
+            view.dispatchTouchEvent(e); e.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, 1, 0f, 0)
+        for (i in 1 until fingers.size) send(MotionEvent.ACTION_POINTER_DOWN or (i shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), i + 1, 0f, 4L * i)
+        for (s in 1..steps) send(MotionEvent.ACTION_MOVE, fingers.size, s / steps.toFloat(), 16L * s + 8)
+        for (i in fingers.size - 1 downTo 1) send(MotionEvent.ACTION_POINTER_UP or (i shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), i + 1, 1f, 16L * steps + 20)
+        send(MotionEvent.ACTION_UP, 1, 1f, 16L * steps + 30)
+        settle(12)
     }
 }

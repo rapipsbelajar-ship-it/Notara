@@ -181,15 +181,17 @@ fun PdfScreen(
     // Perbandingan luasnya digeser dengan pegangan di tengah.
     var share by rememberSaveable { mutableFloatStateOf(0.5f) }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.background).imePadding()) {
+        val wide = maxWidth
+        val high = maxHeight
         val sideways = maxWidth > maxHeight && maxWidth >= 600.dp
         if (pane == 0L) reader(Modifier.fillMaxSize(), true)
         else if (sideways) Row(Modifier.fillMaxSize()) {
             reader(Modifier.weight(share).fillMaxHeight(), true)
-            SplitHandle(maxWidth, vertical = true) { share = (share + it).coerceIn(0.28f, 0.72f) }
+            SplitHandle(wide, vertical = true) { share = (share + it).coerceIn(0.28f, 0.72f) }
             Box(Modifier.weight(1 - share).fillMaxHeight()) { key(pane) { notePane(pane) } }
         } else Column(Modifier.fillMaxSize()) {
             reader(Modifier.weight(share).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars), false)
-            SplitHandle(maxHeight, vertical = false) { share = (share + it).coerceIn(0.22f, 0.75f) }
+            SplitHandle(high, vertical = false) { share = (share + it).coerceIn(0.22f, 0.75f) }
             Box(Modifier.weight(1 - share).fillMaxWidth().consumeWindowInsets(WindowInsets.statusBars)) { key(pane) { notePane(pane) } }
         }
         vm.exporting?.let { ExportProgress(it) }
