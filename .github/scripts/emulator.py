@@ -281,6 +281,17 @@ def editor() -> None:
         shot("27-foto-dipilih")
         tap("Lebar penuh 100%")
         shot("28-foto-lebar")
+        n = find("Hapus dari halaman")
+        y = spot(n)[1] if n is not None else 1450
+        sh(f"input swipe 640 {y} 80 {y} 250")
+        time.sleep(0.8)
+        tap("Pilihan lain")
+        if tap("Ambil teks dari gambar"):
+            time.sleep(8)
+            shot("29-teks-dari-foto")
+            check("teks dalam foto terbaca di HP", find("Osmosis", exact=False) is not None)
+            sh("input keyevent 4")
+            time.sleep(1)
     check("aplikasi tetap jalan setelah mencoret dan menambah foto", not crashes(), crashes()[:1500])
     sh("input keyevent 4")
     time.sleep(1)
