@@ -172,6 +172,7 @@ class Editor30Test : ScreenshotTest() {
         shot("e30-15-tercoret")
         val hosted = ink(photoNote).items.last()
         assertTrue("coretan menempel di gambar", hosted is InkStroke && hosted.host == image(photoNote).id)
+        assertTrue("warnanya tidak ikut tema, karena gambarnya juga tidak", (hosted as InkStroke).color !in 0..7)
         tap(activity, "Selesai")
         tap(activity, "Gambar, ketuk untuk mengatur")
         tap(activity, "Rata kanan")
@@ -256,11 +257,13 @@ class Editor30Test : ScreenshotTest() {
         for ((name, id) in listOf("foto" to photoNote, "huruf" to fontNote)) {
             val note = runBlocking { db.noteDao().getById(id)!! }
             val (rich, sheet) = NoteFormat.decode(runBlocking { db.metaDao().get(id) }?.format.orEmpty(), RichText.parse(note.content))
-            val pdf = NotePdf(app, NoteExport.Job(note, rich, sheet, ink(id), photos))
-            val cuts = pdf.cuts(760 * 1.4142f - 60)
+            val drawn = ink(id)
+            val wide = if (drawn.pageWidth > 0) drawn.pageWidth else 760
+            val pdf = NotePdf(app, NoteExport.Job(note, rich, sheet, drawn, photos))
+            val cuts = pdf.cuts(wide * 1.4142f - 60)
             assertTrue(cuts.zipWithNext().all { (a, b) -> b > a })
-            val bmp = Bitmap.createBitmap(1520, 2150, Bitmap.Config.ARGB_8888)
-            pdf.draw(Canvas(bmp), cuts[0], cuts[1], 30f, 760 * 1.4142f)
+            val bmp = Bitmap.createBitmap(wide * 2, (wide * 2.8284f).toInt(), Bitmap.Config.ARGB_8888)
+            pdf.draw(Canvas(bmp), cuts[0], cuts[1], 30f, wide * 1.4142f)
             File("build/screens/e30-70-pdf-$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         assertNotNull(box().onCreateInputConnection(EditorInfo()))

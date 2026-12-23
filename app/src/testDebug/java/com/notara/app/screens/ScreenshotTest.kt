@@ -200,7 +200,13 @@ open class ScreenshotTest {
         val path = "build/screens/$name.png"
         runCatching {
             val all = windows()
-            all.first().captureRoboImage(path)
+            // Selama menu tarik-turun terbuka, Espresso hanya mau melihat jendela menunya. Layarnya lalu digambar langsung.
+            runCatching { all.first().captureRoboImage(path) }.onFailure {
+                val v = all.first()
+                val plain = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+                v.draw(android.graphics.Canvas(plain))
+                java.io.File(path).apply { parentFile?.mkdirs() }.outputStream().use { o -> plain.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o) }
+            }
             if (all.size > 1) {
                 val base = android.graphics.BitmapFactory.decodeFile(path).copy(android.graphics.Bitmap.Config.ARGB_8888, true)
                 val canvas = android.graphics.Canvas(base)

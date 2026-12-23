@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
@@ -40,6 +41,7 @@ import com.notara.app.data.ObjectBox
 import com.notara.app.data.ObjectKind
 import com.notara.app.data.Shapes
 import com.notara.app.data.TextAlign
+import com.notara.app.ui.kit.NotaraColors
 import com.notara.app.ui.kit.Nt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -322,9 +324,9 @@ private enum class InkTouch { DRAW, SCROLL, REST, RULER, LASSO }
  */
 fun Modifier.inkInput(
     state: NoteEditorState, page: PageGeometry, live: LiveStroke, brush: InkBrush, lasso: LassoSelection, ruler: RulerState,
-    input: () -> DrawInput, scope: CoroutineScope, fling: FlingBehavior
+    input: () -> DrawInput, colors: () -> NotaraColors, scope: CoroutineScope, fling: FlingBehavior
 ): Modifier = pointerInput(state, page) {
-    val pen = InkPen(state, page, live, brush, lasso, ruler, density)
+    val pen = InkPen(state, page, live, brush, lasso, ruler, density, colors)
     var gliding: Job? = null
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
@@ -390,7 +392,7 @@ private val PointerInputChange.isStylus: Boolean get() = type == PointerType.Sty
 /** Satu goresan (atau hapusan, atau laso) dari turun sampai naik. */
 private class InkPen(
     private val state: NoteEditorState, private val page: PageGeometry, private val live: LiveStroke, private val brush: InkBrush,
-    private val lasso: LassoSelection, private val ruler: RulerState, private val d: Float
+    private val lasso: LassoSelection, private val ruler: RulerState, private val d: Float, private val colors: () -> NotaraColors
 ) {
     var pointer: PointerId? = null
         private set
@@ -491,7 +493,11 @@ private class InkPen(
         val made = InkDoc.stroke(tool, brush.colorOf(tool), w, (page.width / d).roundToInt(), pts, para, frame.topOf(para), brush.opacityOf(tool), widths, exact = shape != null)
         // Goresan yang sebagian besar di atas gambar menempel ke gambar itu dan ikut ke mana pun ia pergi.
         val host = hostOf(state, page, d, pts)
-        if (host != null) { state.addInk(InkDoc.hosted(made, host, frame.points(made), w)); brush.drew(); return }
+        // Gambarnya tidak ikut berganti tema, jadi warnanya dicatat persis seperti yang terlihat saat dicoret.
+        if (host != null) {
+            val seen = made.with(color = toolColor(colors(), tool, made.color).toArgb())
+            state.addInk(InkDoc.hosted(seen, host, frame.points(made), w)); brush.drew(); return
+        }
         state.addInk(made)
         if (tool != InkTool.HIGHLIGHT) {
             val near = joins(tool, now, box)

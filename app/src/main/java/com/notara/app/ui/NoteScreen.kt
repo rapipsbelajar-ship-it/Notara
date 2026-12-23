@@ -401,9 +401,10 @@ private fun NoteEditor(
                     )
                 )
                 if (brush.active) {
+                    val pageColors by rememberUpdatedState(Nt.colors)
                     Box(
                         Modifier.fillMaxSize().semantics { contentDescription = "Halaman untuk dicoret" }
-                            .inkInput(editor, page, live, brush, lasso, ruler, { currentInput }, scope, fling)
+                            .inkInput(editor, page, live, brush, lasso, ruler, { currentInput }, { pageColors }, scope, fling)
                     )
                     LassoOverlay(editor, page, lasso, Modifier.fillMaxSize())
                     RulerOverlay(ruler, Modifier.fillMaxSize())

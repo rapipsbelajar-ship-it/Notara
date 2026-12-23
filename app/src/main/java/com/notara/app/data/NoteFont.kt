@@ -7,7 +7,7 @@ object NoteFontList {
     private fun range(from: Int, to: Int) = (from..to step 100).toList()
 
     val builtIn = listOf(
-        NoteFont("", "Notara", "Bawaan aplikasi: Inter, judulnya Caladea", listOf(400, 500, 600)),
+        NoteFont("", "Notara", "Inter dengan judul Caladea", listOf(400, 500, 600)),
         NoteFont("system", "Bawaan HP", "Ikut huruf perangkatmu", listOf(300, 400, 500, 700)),
         NoteFont("inter", "Inter", "Bersih, enak dibaca lama", listOf(400, 500, 600)),
         NoteFont("poppins", "Poppins", "Bulat dan tegas", listOf(400, 500, 700)),
