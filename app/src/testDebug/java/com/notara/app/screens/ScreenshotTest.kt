@@ -221,10 +221,19 @@ open class ScreenshotTest {
     }
 
     protected fun settle(rounds: Int = 30) {
-        repeat(rounds) {
+        repeat(rounds) { i ->
             Thread.sleep(40)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+            // Di HP tiap bingkai digambar, dan Compose mengukur ulang daftar saat itu. Di sini tidak ada
+            // yang menggambar, jadi digambar sendiri ke kanvas 1 piksel supaya isi baru ikut disusun.
+            if (i % 8 == 7 || i == rounds - 1) drawFrame()
         }
+    }
+
+    private val frame by lazy { android.graphics.Canvas(android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)) }
+    private fun drawFrame() {
+        if (runCatching { controller.get() }.getOrNull() == null) return
+        windows().forEach { if (it.width > 0) it.draw(frame) }
     }
 
     /** Stiker contoh buatan sendiri: bintang laut tersenyum. */

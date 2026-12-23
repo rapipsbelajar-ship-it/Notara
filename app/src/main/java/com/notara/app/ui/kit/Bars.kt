@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -208,19 +210,29 @@ fun TopBar(
 private fun TitleTabsRow(tabs: TitleTabs) {
     val c = Nt.colors
     val haptics = rememberHaptics()
-    Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Bottom) {
-        tabs.labels.forEachIndexed { i, label ->
-            val on = i == tabs.selected
-            val color by animateColorAsState(if (on) c.label else c.tertiaryLabel, Nt.motion.move(), label = "titleTab")
-            Text(
-                label,
-                style = MaterialTheme.typography.headlineLarge,
-                color = color,
-                maxLines = 1,
-                modifier = Modifier
-                    .clickable(remember { MutableInteractionSource() }, indication = null) { if (!on) { haptics.tick(); tabs.onSelect(i) } }
-                    .semantics { selected = on; heading() }
-            )
+    val style = MaterialTheme.typography.headlineLarge
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        // Dua judul harus sama besar dan tidak terpotong, jadi keduanya mengecil bersama bila layarnya sempit.
+        val gap = 18.dp
+        val room = with(LocalDensity.current) { constraints.maxWidth - (gap * (tabs.labels.size - 1)).toPx() }
+        val needed = remember(tabs.labels, style) { tabs.labels.sumOf { measurer.measure(it, style, maxLines = 1).size.width } }
+        val fit = if (needed > room) (room / needed * 0.98f).coerceAtLeast(0.6f) else 1f
+        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) {
+            tabs.labels.forEachIndexed { i, label ->
+                val on = i == tabs.selected
+                val color by animateColorAsState(if (on) c.label else c.tertiaryLabel, Nt.motion.move(), label = "titleTab")
+                Text(
+                    label,
+                    style = if (fit == 1f) style else style.copy(fontSize = style.fontSize * fit),
+                    color = color,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clickable(remember { MutableInteractionSource() }, indication = null) { if (!on) { haptics.tick(); tabs.onSelect(i) } }
+                        .semantics { selected = on; heading() }
+                )
+            }
         }
     }
 }

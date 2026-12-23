@@ -66,6 +66,8 @@ jobs:
           RESULT=${PIPESTATUS[0]}
           ls -l app/build/screens || true
           for f in app/build/test-results/testDebugUnitTest/*.xml; do grep -A20 "<failure" "$f" | head -60; done || true
+          # Ukuran waktu yang dicetak tes.
+          grep -h "^UKUR\|^Ditolak\|^Gagal di tengah" app/build/test-results/testDebugUnitTest/*.xml || true
           if [ -d app/build/screens ]; then
             tar czf /tmp/screens.tgz -C app/build screens
             echo "SCREENS_BEGIN"

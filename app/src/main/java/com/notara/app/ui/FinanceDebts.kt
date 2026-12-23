@@ -135,7 +135,7 @@ private fun DebtRow(st: DebtMath.Status, inset: Dp = 16.dp, onOpen: () -> Unit, 
                 fontSize = Nt.size.footnote,
                 color = if (st.overdue) c.red else c.secondaryLabel,
                 fontWeight = if (st.overdue) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

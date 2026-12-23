@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -110,7 +111,7 @@ private fun AgendaRow(
         ) {
             Text(
                 if (item.allDay) "Sehari" else Fmt.time(item.start), style = Nt.text.number, fontSize = Nt.size.small, color = c.secondaryLabel,
-                modifier = Modifier.width(52.dp)
+                maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 52.dp).padding(end = 6.dp)
             )
             Box(Modifier.width(3.dp).height(34.dp).clip(CircleShape).background(color))
             Spacer(Modifier.width(13.dp))

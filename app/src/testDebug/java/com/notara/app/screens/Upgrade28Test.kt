@@ -144,6 +144,7 @@ class Upgrade28Test : ScreenshotTest() {
             photo("naik-$name")
         }
         controller.newIntent(Intent(app, MainActivity::class.java).putExtra(com.notara.app.finance.FinanceNotifications.EXTRA_OPEN_TAB, MainActivity.SCREEN_NOTES))
+        settle(40)
         assertEquals("catatan lama ada di daftar: ${labels(controller.get())}", 1, tap(controller.get(), "Resep ibu").coerceAtMost(1))
         settle(60)
         photo("naik-09-isi-catatan")

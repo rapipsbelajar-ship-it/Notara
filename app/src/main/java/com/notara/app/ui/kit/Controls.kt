@@ -179,11 +179,11 @@ fun NtFilledButton(
     val fg = when { !enabled -> c.tertiaryLabel; quiet -> color; else -> c.onTint }
     Row(
         modifier.heightIn(min = if (compact) 42.dp else 52.dp).clip(if (compact) CircleShape else Nt.shape.medium).background(bg)
-            .bounceClick(enabled = enabled, pressedScale = 0.98f, onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
+            .bounceClick(enabled = enabled, pressedScale = 0.98f, onClick = onClick).padding(horizontal = if (compact) 14.dp else 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
     ) {
         if (icon != null) { Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(text, color = fg, fontSize = if (compact) Nt.size.callout else Nt.size.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(text, color = fg, style = androidx.compose.material3.LocalTextStyle.current.copy(fontSize = if (compact) Nt.size.callout else Nt.size.body, fontWeight = FontWeight.SemiBold))
     }
 }
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -125,7 +126,7 @@ fun SlotLine(slot: ClassSlot, subject: Subject?, state: StudyMath.SlotState?, on
             .padding(horizontal = Nt.space.page, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.width(56.dp)) {
+        Column(Modifier.widthIn(min = 56.dp).padding(end = 6.dp)) {
             Text(StudyMath.clock(slot.startMinute), fontSize = Nt.size.callout, color = if (state == StudyMath.SlotState.DONE) c.tertiaryLabel else c.label, fontWeight = FontWeight.Medium)
             Text(StudyMath.clock(slot.endMinute), fontSize = Nt.size.footnote, color = c.secondaryLabel)
         }

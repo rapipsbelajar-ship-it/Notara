@@ -205,7 +205,7 @@ private fun DayHead(vm: TodayViewModel, dayStart: Long, now: Long, items: List<D
         Text(Fmt.capitalized(Fmt.weekdayLong(dayStart)) + ", " + Fmt.dayMonthLong(dayStart), fontSize = Nt.size.callout, fontWeight = FontWeight.Medium, color = c.secondaryLabel, modifier = Modifier.heightIn(min = 40.dp).padding(top = 9.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f).padding(bottom = 14.dp)) {
-                Text(Fmt.greeting(), style = MaterialTheme.typography.displaySmall, color = c.label, modifier = Modifier.semantics { heading() })
+                com.notara.app.ui.kit.FitText(Fmt.greeting(), style = MaterialTheme.typography.displaySmall, color = c.label, modifier = Modifier.semantics { heading() })
                 Spacer(Modifier.height(6.dp))
                 // Tinggi dua baris disediakan sejak awal supaya isi di bawahnya tidak melompat saat data termuat.
                 Text(if (loaded) summary else " ", fontSize = Nt.size.body, color = c.secondaryLabel, minLines = 2, maxLines = 4, overflow = TextOverflow.Ellipsis)

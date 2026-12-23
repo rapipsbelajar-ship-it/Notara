@@ -168,6 +168,7 @@ fun CalendarScreen(
         titleTabs = titleTabs,
         listState = listState,
         bottomPadding = bottomPadding + 24.dp,
+        trailingSpace = if (rememberPlusHidden()) 104.dp else 60.dp,
         trailing = {
             BarIconButton(Icons.Rounded.Search, "Cari di semua data", onClick = onSearch)
             if (rememberPlusHidden()) BarIconButton(Icons.Rounded.Add, "Acara baru") { draft = newEventFor(selectedDay) }
