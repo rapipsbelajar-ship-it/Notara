@@ -130,8 +130,8 @@ class NotaraRepository private constructor(private val app: Context) {
     }
 
     /**
-     * Simpan dari editor: isi dan coretan ditulis bersamaan supaya tambatan coretan selalu cocok
-     * dengan barisnya. [ink] null = coretan tidak berubah.
+     * Isi dan coretan ditulis bersamaan supaya tambatan coretan selalu cocok dengan barisnya.
+     * [ink] null = coretan tidak berubah.
      */
     suspend fun saveNoteWithInk(note: Note, ink: InkDoc?): Long = withContext(Dispatchers.IO) {
         val database = db()
@@ -145,11 +145,38 @@ class NotaraRepository private constructor(private val app: Context) {
                 dao.update(if (stored != null) note.copy(deletedAt = stored.deletedAt) else note)
                 note.id
             }
-            if (ink != null) {
-                if (row == null) database.inkDao().delete(id)
-                else database.inkDao().put(NoteInk(id, row.data, row.strokes, row.stickerKeys))
-            }
+            if (ink != null) putInk(database, id, row)
             id
+        }
+    }
+
+    private suspend fun putInk(database: AppDatabase, id: Long, row: NoteInk?) {
+        if (row == null) database.inkDao().delete(id)
+        else database.inkDao().put(NoteInk(id, row.data, row.strokes, row.stickerKeys))
+    }
+
+    /** Hasil simpan dari editor. [copyId] = catatan tersendiri berisi versi laptop bila bentrok (0 = tidak ada). */
+    class EditorSaved(val note: Note, val inkFull: Boolean, val copyId: Long)
+
+    /**
+     * v2.9: simpan dari editor, disatukan dengan isi database ([NoteMerge]) dalam satu transaksi.
+     * Coretan yang melewati batas ukuran tidak menggagalkan penyimpanan tulisannya.
+     */
+    suspend fun saveFromEditor(mine: Note, ink: InkDoc?, base: NoteBase?): EditorSaved = withContext(Dispatchers.IO) {
+        val database = db()
+        database.withTransaction {
+            val dao = database.noteDao()
+            val stored = if (mine.id == 0L) null else dao.getById(mine.id)
+            val merged = NoteMerge.merge(base, mine, stored)
+            // Coretan mengikuti baris isi yang akhirnya disimpan.
+            val doc = if (ink != null && merged.storedContent) ink.remapped(mine.content, merged.note.content) else ink
+            val row = doc?.takeIf { !it.isEmpty }?.let { NoteInk.of(mine.id, it) }
+            val full = (row?.data?.size ?: 0) > NoteInk.MAX_BYTES
+            // Catatan yang barisnya hilang (dibuang dari laptop) ditulis lagi, bukan lenyap diam-diam.
+            val id = if (stored == null) dao.insert(merged.note) else { dao.update(merged.note); mine.id }
+            if (doc != null && !full) putInk(database, id, row)
+            val copy = merged.copy?.let { dao.insert(it) } ?: 0L
+            EditorSaved(merged.note.copy(id = id), full, copy)
         }
     }
 

@@ -438,32 +438,58 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     fun touchSticker(key: String) = launchSafe(repo, "Stiker gagal diperbarui") { repo.touchSticker(key) }
 
     private val editorLock = Mutex()
-    private val editorIds = mutableMapOf<Long, Long>()
+    private val editorIds = com.notara.app.data.EditorSessions(app)
+
+    /** Halaman catatan yang sedang terbuka; bertahan saat layar diputar, lengkap dengan riwayat urungkan. */
+    var openNote: NoteSession? = null
+
+    /** Catatan yang sudah sempat dibuat oleh sesi editor [session] sebelum aplikasi ditutup sistem. */
+    fun sessionNote(session: Long): Long = editorIds.get(session)
 
     /**
-     * Simpan dari editor. Satu sesi editor ([session]) selalu menulis ke
-     * baris yang sama, jadi catatan baru tidak terduplikasi walau disimpan
-     * berkali-kali cepat. [ink] null = coretan tidak berubah.
+     * Simpan dari editor. Satu sesi editor selalu menulis ke baris yang sama, jadi catatan baru
+     * tidak terduplikasi walau disimpan berkali-kali cepat atau aplikasi sempat ditutup sistem.
      *
-     * Catatan yang dikosongkan ([blank], tanpa foto/rekaman) tidak disimpan kosong. v2.8: isi
-     * terakhirnya masuk Tempat sampah, kecuali catatan yang baru dibuat di sesi ini ([fresh]).
+     * Catatan yang dikosongkan (tanpa foto/rekaman) tidak disimpan kosong. v2.8: isi
+     * terakhirnya masuk Tempat sampah, kecuali catatan yang baru dibuat di sesi ini.
      */
-    fun saveFromEditor(
-        session: Long, note: Note, ink: com.notara.app.data.InkDoc?, blank: Boolean, fresh: Boolean, onSaved: (Long) -> Unit = {}
-    ) = launchSafe(repo, "Catatan gagal disimpan") {
-        editorLock.withLock {
-            val id = if (note.id != 0L) note.id else editorIds[session] ?: 0L
-            if (blank && !repo.hasFiles(id)) {
-                if (id != 0L) {
-                    if (fresh) repo.purgeNote(note.copy(id = id)) else repo.trashNote(id)
+    fun saveFromEditor(job: EditorSave, onResult: (EditorResult) -> Unit) {
+        viewModelScope.launch(NonCancellable) {
+            // Hasilnya dilaporkan sebelum kunci dilepas: simpan berikutnya selalu melihat keadaan terbaru.
+            editorLock.withLock {
+                val result = runCatching {
+                    val id = if (job.noteId != 0L) job.noteId else editorIds.get(job.session)
+                    if (job.blank && !repo.hasFiles(id)) {
+                        if (id != 0L) {
+                            if (job.fresh) repo.purgeNote(job.build(id)) else repo.trashNote(id)
+                        }
+                        editorIds.remove(job.session)
+                        EditorResult.Cleared
+                    } else {
+                        // Merapikan tulisan jadi teks simpanan dikerjakan di luar thread layar.
+                        val note = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { job.build(id) }
+                        val saved = repo.saveFromEditor(note, job.ink, job.base())
+                        if (id == 0L) editorIds.put(job.session, saved.note.id)
+                        EditorResult.Saved(note, saved.note, saved.inkFull, saved.copyId != 0L)
+                    }
                 }
-                editorIds.remove(session)
-                onSaved(0L)
-            } else {
-                val saved = repo.saveNoteWithInk(note.copy(id = id, updatedAt = System.currentTimeMillis()), ink)
-                editorIds[session] = saved
-                onSaved(saved)
+                result.onSuccess(onResult).onFailure { error ->
+                    CrashReporter.logError(getApplication(), "Catatan gagal disimpan", error)
+                    onResult(EditorResult.Failed)
+                }
             }
+        }
+    }
+
+    /** Hapus dari halaman catatan: tulisan terakhir disimpan dulu, baru pindah ke Tempat sampah. */
+    fun deleteFromEditor(job: EditorSave) = launchSafe(repo, "Catatan gagal dihapus") {
+        editorLock.withLock {
+            val id = if (job.noteId != 0L) job.noteId else editorIds.get(job.session)
+            if (id == 0L) return@withLock
+            val note = job.build(id)
+            if (!job.blank) runCatching { repo.saveFromEditor(note, job.ink, job.base()) }
+            repo.trashNote(id)
+            justTrashed.value = note
         }
     }
 
@@ -477,20 +503,6 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     val allTags: StateFlow<List<String>> = repo.notes.map { notes ->
         notes.flatMap { it.tagList }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
-
-    /**
-     * Pastikan catatan dari editor punya id (dipakai sebelum menambah foto ke
-     * catatan baru yang mungkin masih kosong). [onReady] dipanggil dengan id-nya.
-     */
-    fun ensureSaved(session: Long, note: Note, ink: com.notara.app.data.InkDoc?, onReady: (Long) -> Unit) =
-        launchSafe(repo, "Catatan gagal disimpan") {
-            editorLock.withLock {
-                val existing = if (note.id != 0L) note.id else editorIds[session] ?: 0L
-                val id = repo.saveNoteWithInk(note.copy(id = existing, updatedAt = System.currentTimeMillis()), ink)
-                editorIds[session] = id
-                onReady(id)
-            }
-        }
 
     // v2.0: rekaman suara catatan.
     val voiceNotes: StateFlow<List<com.notara.app.data.VoiceNote>> = repo.voiceNotes

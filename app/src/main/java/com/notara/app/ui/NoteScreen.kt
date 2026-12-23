@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -9,10 +8,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,35 +21,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.Redo
-import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.EmojiEmotions
-import androidx.compose.material.icons.rounded.FormatBold
-import androidx.compose.material.icons.rounded.FormatItalic
-import androidx.compose.material.icons.rounded.FormatQuote
-import androidx.compose.material.icons.rounded.FormatStrikethrough
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mic
@@ -58,24 +46,21 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.TextFormat
-import androidx.compose.material.icons.rounded.Title
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,12 +68,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -100,246 +84,149 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.notara.app.data.DrawInput
 import com.notara.app.data.InkDoc
 import com.notara.app.data.InkSticker
-import com.notara.app.data.LineKind
 import com.notara.app.data.Note
 import com.notara.app.data.NoteAttachment
 import com.notara.app.data.NoteTemplate
-import com.notara.app.data.NoteText
-import com.notara.app.data.RichStyle
+import com.notara.app.data.PageSpec
+import com.notara.app.data.SaveClock
 import com.notara.app.data.Sticker
+import com.notara.app.data.VoiceNote
+import com.notara.app.ui.kit.BackButton
 import com.notara.app.ui.kit.BarIconButton
 import com.notara.app.ui.kit.BarTextButton
-import com.notara.app.ui.kit.Hairline
-import com.notara.app.ui.kit.InSheet
-import com.notara.app.ui.kit.NtAlert
-import com.notara.app.ui.kit.NtContextMenu
-import com.notara.app.ui.kit.NtRow
-import com.notara.app.ui.kit.NtSection
-import com.notara.app.ui.kit.NtSwitch
 import com.notara.app.ui.kit.MenuAction
-import com.notara.app.ui.kit.SectionDivider
-import com.notara.app.ui.kit.SheetHeader
+import com.notara.app.ui.kit.Nt
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtChip
+import com.notara.app.ui.kit.NtContextMenu
+import com.notara.app.ui.kit.StemProgress
 import com.notara.app.ui.kit.bounceClick
 import com.notara.app.ui.kit.rememberHaptics
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
+/** Yang bisa diminta halaman catatan ke luar Compose (pemilih foto, kamera, perekam). */
+class NoteActions(
+    val onPickPhoto: (Long) -> Unit = {},
+    val onTakePhoto: (Long) -> Unit = {},
+    val onPickPhotoSystem: (Long) -> Unit = {},
+    val onSharePhoto: (NoteAttachment) -> Unit = {},
+    val onRecordVoice: (Long) -> Unit = {},
+    val onPickStickerFolder: () -> Unit = {}
+)
+
 /**
- * Halaman satu catatan.
- * v2.8: satu halaman untuk membaca dan menulis. Tulisan langsung tampil jadi ([RichEditText]),
- * bisa dicoret spidol dan ditempeli stiker di tempat yang sama ([InkLayer], [StickerLayer]),
- * dengan urungkan/ulangi untuk semuanya. Ketuk isi = menulis di situ; "Selesai" menutup
- * papan ketik. Simpan otomatis; catatan yang dikosongkan masuk Tempat sampah.
+ * Halaman satu catatan: membaca, menulis, dan mencoret di tempat yang sama. Tulisan langsung tampil
+ * jadi ([RichTextBox]); coretan dan stiker di lapisannya sendiri ([InkLayer], [StickerLayer]).
+ * v2.9: isi dan penyimpanannya di [NoteSession], jadi halaman ini hanya menampilkan.
  */
 @Composable
 fun NoteScreen(
-    noteId: Long,
-    vm: NotesViewModel,
-    onBack: () -> Unit,
-    onPickPhoto: (Long) -> Unit = {},
-    onTakePhoto: (Long) -> Unit = {},
-    onSharePhoto: (NoteAttachment) -> Unit = {},
-    onPickPhotoSystem: (Long) -> Unit = {},
-    onRecordVoice: (Long) -> Unit = {},
-    onPickStickerFolder: () -> Unit = {}
+    noteId: Long, vm: NotesViewModel, drawInput: DrawInput, onDrawInput: (DrawInput) -> Unit, actions: NoteActions, onBack: () -> Unit
 ) {
-    val allNotes by vm.allNotes.collectAsStateWithLifecycle()
-    val session = rememberSaveable { Random.nextLong() }
+    val key = rememberSaveable { Random.nextLong() }
     var currentId by rememberSaveable { mutableLongStateOf(noteId) }
-    val stored = allNotes?.firstOrNull { it.id == currentId }
+    // Layar diputar: lanjutkan objek yang sama. Aplikasi ditutup sistem: lanjutkan catatan yang sama.
+    val live = remember {
+        if (currentId == 0L) currentId = vm.sessionNote(key)
+        vm.openNote?.takeIf { it.key == key }
+    }
+    val allNotes by vm.allNotes.collectAsStateWithLifecycle()
     // Coretan dibaca sekali di awal, sebelum halaman bisa disunting.
-    val firstInk by produceState<InkDoc?>(if (currentId == 0L) InkDoc.EMPTY else null) {
+    val firstInk by produceState<InkDoc?>(if (live != null || currentId == 0L) InkDoc.EMPTY else null) {
         if (value == null) value = runCatching { vm.loadInk(currentId) }.getOrNull() ?: InkDoc.EMPTY
     }
     val ink = firstInk
-
-    // Catatan lama yang belum termuat: tunggu sebentar.
-    if (ink == null || (currentId != 0L && stored == null && allNotes == null)) {
+    val opened = allNotes?.firstOrNull { it.id == currentId }
+    if (live == null && (ink == null || (currentId != 0L && opened == null && allNotes == null))) {
         Box(Modifier.fillMaxSize().background(Nt.colors.background))
         return
     }
-    NoteEditorContent(
-        initial = stored ?: Note(title = "", content = ""),
-        firstInk = ink,
-        isNew = currentId == 0L,
-        noteId = currentId,
-        vm = vm,
-        session = session,
-        onIdAssigned = { if (it != 0L) currentId = it },
-        onBack = onBack,
-        onPickPhoto = onPickPhoto,
-        onTakePhoto = onTakePhoto,
-        onSharePhoto = onSharePhoto,
-        onPickPhotoSystem = onPickPhotoSystem,
-        onRecordVoice = onRecordVoice,
-        onPickStickerFolder = onPickStickerFolder
-    )
+    val session = rememberSaveable(saver = NoteSession.saver { live }) {
+        live ?: NoteSession(key, opened ?: Note(title = "", content = ""), ink ?: InkDoc.EMPTY)
+    }
+    remember(session) { vm.openNote = session; if (live == null) session.knownInk(ink ?: InkDoc.EMPTY) }
+
+    val stored = allNotes?.firstOrNull { it.id == session.noteId && it.id != 0L }
+    // Isi berubah dari luar (laptop) dan di sini tidak ada yang belum tersimpan: tampilkan.
+    LaunchedEffect(stored, session.reload) {
+        if (stored != null && session.shouldLoad(stored)) {
+            val doc = vm.loadInk(stored.id)
+            if (session.shouldLoad(stored)) session.load(stored, doc)
+        }
+    }
+    NoteEditor(session, vm, drawInput, onDrawInput, actions, onId = { currentId = it }, onBack = { vm.openNote = null; onBack() })
 }
 
-/** v1.9: judul yang terlalu panjang tidak dititipkan ke state layar. */
-private val EditorTextSaver = androidx.compose.runtime.saveable.Saver<TextFieldValue, Any>(
-    save = { v -> if (v.text.length > 50_000) null else arrayListOf<Any>(v.text, v.selection.start, v.selection.end) },
-    restore = { saved ->
-        val l = saved as List<*>
-        val text = l[0] as String
-        TextFieldValue(text, TextRange((l[1] as Int).coerceIn(0, text.length), (l[2] as Int).coerceIn(0, text.length)))
-    }
-)
+private enum class NoteMode { TYPE, DRAW, STICKER }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NoteEditorContent(
-    initial: Note,
-    firstInk: InkDoc,
-    isNew: Boolean,
-    noteId: Long,
-    vm: NotesViewModel,
-    session: Long,
-    onIdAssigned: (Long) -> Unit,
-    onBack: () -> Unit,
-    onPickPhoto: (Long) -> Unit,
-    onTakePhoto: (Long) -> Unit,
-    onSharePhoto: (NoteAttachment) -> Unit,
-    onPickPhotoSystem: (Long) -> Unit,
-    onRecordVoice: (Long) -> Unit,
-    onPickStickerFolder: () -> Unit
+private fun NoteEditor(
+    session: NoteSession, vm: NotesViewModel, drawInput: DrawInput, onDrawInput: (DrawInput) -> Unit, actions: NoteActions,
+    onId: (Long) -> Unit, onBack: () -> Unit
 ) {
     val c = Nt.colors
     val context = LocalContext.current
     val density = LocalDensity.current
     val haptics = rememberHaptics()
     val focusManager = LocalFocusManager.current
-
-    // Catatan yang lahir di sesi ini: bila dikosongkan lagi, tidak perlu masuk Tempat sampah.
-    val fresh by rememberSaveable { mutableStateOf(isNew) }
-    var title by rememberSaveable(stateSaver = EditorTextSaver) { mutableStateOf(TextFieldValue(initial.title)) }
-    val editor = rememberSaveable(saver = NoteEditorState.Saver) { NoteEditorState(initial.content, firstInk) }
-    // Coretan yang terakhir disimpan; sama = tidak perlu ditulis ulang.
-    var savedInk by remember { mutableStateOf(firstInk) }
-    // Isi yang kita simpan sendiri dan belum terbaca balik dari database.
-    val mine = remember { ArrayList<String>() }
-    var category by rememberSaveable { mutableStateOf(initial.category) }
-    var folder by rememberSaveable { mutableStateOf(initial.folder) }
-    var tags by rememberSaveable { mutableStateOf(initial.tags) }
-    var pinned by rememberSaveable { mutableStateOf(initial.pinned) }
+    val editor = session.editor
+    val scroll = rememberScrollState()
+    val brush = remember { InkBrush(context) }
+    val live = remember { LiveStroke() }
+    val page = remember(editor) { PageGeometry(editor, scroll) }
+    val selection = remember { StickerSelection() }
     var titleFocused by remember { mutableStateOf(false) }
-    var discarded by remember { mutableStateOf(false) }
     val editing = titleFocused || editor.focused
 
-    val brush = remember { InkBrush() }
-    val live = remember { LiveStroke() }
-    val page = remember(editor) { PageGeometry(editor) }
-    var selected by remember { mutableStateOf<InkSticker?>(null) }
     var stickerSheet by remember { mutableStateOf(false) }
-
-    var menu by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
-    // v1.6: foto & tag
-    var photoMenu by remember { mutableStateOf(false) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var pendingPhotoDelete by remember { mutableStateOf<NoteAttachment?>(null) }
     val allAttachments by vm.attachments.collectAsStateWithLifecycle()
-    val photos = remember(allAttachments, noteId) { if (noteId == 0L) emptyList() else allAttachments.filter { it.noteId == noteId } }
-    val tagSuggestions by vm.allTags.collectAsStateWithLifecycle()
-    // v2.0: rekaman suara.
+    val photos = remember(allAttachments, session.noteId) { allAttachments.filter { it.noteId == session.noteId && it.noteId != 0L } }
     val allVoices by vm.voiceNotes.collectAsStateWithLifecycle()
-    val voices = remember(allVoices, noteId) { if (noteId == 0L) emptyList() else allVoices.filter { it.noteId == noteId } }
-    // v2.8: koleksi stiker.
+    val voices = remember(allVoices, session.noteId) { allVoices.filter { it.noteId == session.noteId && it.noteId != 0L } }
+    val tagSuggestions by vm.allTags.collectAsStateWithLifecycle()
     val stickers by vm.stickers.collectAsStateWithLifecycle()
     val animatedKeys = remember(stickers) { stickers.filter { it.animated }.map { it.key }.toSet() }
     val starredKeys = remember(stickers) { stickers.filter { it.starred }.map { it.key }.toSet() }
 
-    // Data berubah dari luar editor (mis. sinkron laptop) saat tidak sedang disunting.
-    // v1.9: hanya bereaksi pada data baru, bukan saat "Selesai" diketuk.
-    LaunchedEffect(initial) {
-        val own = mine.lastIndexOf(initial.content)
-        if (own >= 0) {
-            repeat(own + 1) { mine.removeAt(0) }
-        } else if (!editing && !brush.active && initial.id != 0L) {
-            if (title.text != initial.title) title = TextFieldValue(initial.title)
-            if (editor.markdown() != initial.content) {
-                val ink = vm.loadInk(initial.id)
-                savedInk = ink
-                selected = null
-                editor.load(initial.content, ink)
-            }
-            pinned = initial.pinned
-        }
-    }
-
-    fun draft(): Note = initial.copy(
-        title = title.text.trim(),
-        content = editor.markdown(),
-        category = category.trim(),
-        folder = folder.trim(),
-        tags = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(","),
-        pinned = pinned
-    )
-
-    fun save() {
-        if (discarded) return
-        val d = draft()
-        val blank = d.title.isEmpty() && editor.isEmpty
-        val ink = editor.ink.takeIf { it != savedInk }
-        val changed = d.title != initial.title || d.content != initial.content || ink != null ||
-            d.category != initial.category || d.folder != initial.folder ||
-            d.tags != initial.tags || d.pinned != initial.pinned
-        if (!changed || (blank && noteId == 0L)) return
-        savedInk = editor.ink
-        if (d.content != initial.content && mine.lastOrNull() != d.content) mine += d.content
-        vm.saveFromEditor(session, d, ink, blank, fresh, onIdAssigned)
-    }
+    fun save(leaving: Boolean = false) = session.save(leaving, vm::saveFromEditor, onId)
+    val latestSave by rememberUpdatedState<() -> Unit> { save() }
+    AutoSave(session) { latestSave() }
 
     fun closeKeyboard() {
         editor.view?.closeKeyboard()
         focusManager.clearFocus()
     }
 
-    val latestSave by rememberUpdatedState(::save)
-    // Simpan juga bila halaman ditutup dengan cara lain (mis. ganti tab).
-    DisposableEffect(Unit) { onDispose { latestSave() } }
-    // v1.9: simpan juga saat aplikasi masuk latar (tombol Home, ganti aplikasi),
-    // agar tulisan tidak hilang bila HP menutup Notara dari latar.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { latestSave() }
-    // v1.9: simpan otomatis 2 detik setelah berhenti menulis/mencoret. Catatan yang sedang
-    // kosong tidak disimpan di sini (supaya tidak terhapus di tengah menulis).
-    LaunchedEffect(title.text, editor.rich, editor.ink) {
-        kotlinx.coroutines.delay(2_000)
-        if (title.text.isNotBlank() || !editor.isEmpty) latestSave()
-    }
-    DisposableEffect(editor) {
-        editor.onTouchChange = { latestSave() }
-        onDispose { editor.onTouchChange = {} }
-    }
-
     fun leave() {
         closeKeyboard()
-        save()
+        save(leaving = true)
         onBack()
     }
 
-    /** Pastikan catatan sudah tersimpan (punya id) lalu jalankan [action]. */
-    fun withNoteId(action: (Long) -> Unit) {
-        if (noteId != 0L) {
-            save()
-            action(noteId)
-        } else {
-            savedInk = editor.ink
-            vm.ensureSaved(session, draft(), editor.ink) { id ->
-                onIdAssigned(id)
-                action(id)
-            }
-        }
+    fun finish() {
+        brush.active = false
+        selection.select(null)
+        closeKeyboard()
+        save()
     }
 
-    val scroll = rememberScrollState()
+    /** Pastikan catatan sudah tersimpan (punya id) lalu jalankan [action]. */
+    fun withNoteId(action: (Long) -> Unit) = session.ensure(vm::saveFromEditor) { id -> onId(id); if (id != 0L) action(id) }
 
     /** Tempel stiker di tengah bagian halaman yang terlihat (atau di kursor bila sedang menulis). */
     fun place(sticker: Sticker, atCaret: Boolean = false) {
@@ -351,504 +238,362 @@ private fun NoteEditorContent(
         val para = page.paraAt(y)
         val x = if (caret != null) width * 0.72f else width / 2
         val item = InkSticker(sticker.key, x, y / d - page.frame(d).topOf(para), 128f, 0f, para, width.roundToInt())
-        editor.changeInk(editor.ink + item)
-        if (!atCaret) selected = item
+        editor.addInk(item)
+        if (!atCaret) selection.select(item)
         haptics.success()
     }
 
-    val progress = editor.progress
     BackHandler {
         when {
-            selected != null -> selected = null
+            selection.item != null -> selection.select(null)
             brush.active -> brush.active = false
             else -> leave()
         }
     }
-
     val titleFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        if (isNew) runCatching { titleFocus.requestFocus() }
-    }
-    LaunchedEffect(brush.active) { if (brush.active) { selected = null; closeKeyboard() } }
-    LaunchedEffect(editing) { if (editing) { brush.active = false; selected = null } }
-    // Kursor selalu terlihat di atas papan ketik.
-    LaunchedEffect(editor.selEnd, editor.rich, page.viewport, editor.focused) {
-        if (!editor.focused || page.viewport == 0) return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { }
-        val (top, bottom) = editor.view?.caretSpan() ?: return@LaunchedEffect
-        val margin = with(density) { 24.dp.toPx() }
-        val a = page.bodyTop + top - margin
-        val b = page.bodyTop + bottom + margin
-        when {
-            b > scroll.value + page.viewport -> scroll.animateScrollTo((b - page.viewport).roundToInt())
-            a < scroll.value -> scroll.animateScrollTo(a.roundToInt().coerceAtLeast(0))
-        }
-    }
+    LaunchedEffect(Unit) { if (session.noteId == 0L && session.blank) runCatching { titleFocus.requestFocus() } }
+    LaunchedEffect(brush.active) { if (brush.active) { selection.select(null); closeKeyboard() } }
+    LaunchedEffect(editing) { if (editing) { brush.active = false; selection.select(null) } }
+    KeepCaretVisible(editor, page, scroll)
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(c.background)
-            .statusBarsPadding()
-            .imePadding()
-    ) {
-        // Bar atas: kembali | urungkan, ulangi, lainnya, Selesai.
-        Row(
-            Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                Modifier
-                    .clip(Nt.shape.small)
-                    .bounceClick { leave() }
-                    .padding(end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
-                Text("Catatan", color = c.accent, fontSize = Nt.size.body)
-            }
-            Spacer(Modifier.weight(1f))
-            UndoButtons(editor, visible = editing || brush.active || editor.canUndo || editor.canRedo) { selected = null; haptics.tick() }
-            Box {
-                BarIconButton(Icons.Rounded.MoreHoriz, "Lainnya") { menu = true }
-                NtContextMenu(
-                    expanded = menu,
-                    onDismiss = { menu = false },
-                    actions = listOf(
-                        MenuAction("Bagikan", Icons.Rounded.Share) { shareNote(context, draft()) },
-                        MenuAction("Info catatan", Icons.Rounded.Info) { showInfo = true },
-                        MenuAction(
-                            if (pinned) "Lepas sematan" else "Sematkan",
-                            if (pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin
-                        ) {
-                            pinned = !pinned
-                            haptics.tap()
-                            if (!editing) latestSave()
-                        },
-                    ) + (if (progress.second > 0) listOf(
-                        MenuAction("Hapus semua centang", Icons.Rounded.CheckCircleOutline) { editor.uncheckAll(); haptics.tap() },
-                        MenuAction("Pindah yang selesai ke bawah", Icons.Rounded.Checklist) { editor.checkedToBottom(); haptics.tap() }
-                    ) else emptyList()) + listOf(
-                        MenuAction("Hapus", Icons.Rounded.Delete, destructive = true) {
-                            // Langsung ke Tempat sampah; bisa diurungkan dari daftar.
-                            closeKeyboard()
-                            if (noteId != 0L) {
-                                save()
-                                vm.delete(draft().copy(id = noteId))
-                            }
-                            discarded = true
-                            haptics.success()
-                            onBack()
-                        }
-                    )
-                )
-            }
-            AnimatedVisibility(editing || brush.active, enter = fadeIn(), exit = fadeOut()) {
-                BarTextButton("Selesai", bold = true) {
-                    brush.active = false
-                    save()
+    val mode = when { brush.active -> NoteMode.DRAW; selection.item != null -> NoteMode.STICKER; else -> NoteMode.TYPE }
+    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackButton("Kembali ke daftar catatan") { leave() }
+            SaveLabel(session, Modifier.weight(1f).padding(start = 4.dp)) { latestSave() }
+            UndoButtons(editor, visible = editing || mode != NoteMode.TYPE || editor.canUndo || editor.canRedo) { selection.select(null); haptics.tick() }
+            NoteMenu(
+                session,
+                onShare = { shareNote(context, session.note()) },
+                onInfo = { showInfo = true },
+                onDelete = {
+                    // Langsung ke Tempat sampah; bisa diurungkan dari daftar.
                     closeKeyboard()
+                    vm.deleteFromEditor(session.request())
+                    session.discarded = true
                     haptics.success()
+                    onBack()
                 }
+            )
+            AnimatedVisibility(editing || mode != NoteMode.TYPE, enter = fadeIn(Nt.motion.quick()), exit = fadeOut(Nt.motion.quick())) {
+                BarTextButton("Selesai", bold = true) { finish(); haptics.success() }
+            }
+        }
+        AnimatedVisibility(session.split) {
+            Row(Modifier.fillMaxWidth().background(c.accentWash).padding(start = Nt.space.page, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Catatan ini juga diubah dari laptop. Versi laptop disimpan sebagai catatan terpisah.",
+                    fontSize = Nt.size.footnote, color = c.label, modifier = Modifier.weight(1f).padding(vertical = 10.dp)
+                )
+                BarTextButton("Oke") { session.split = false }
             }
         }
 
-        // Halaman: stabilo di belakang tulisan, lalu tulisan, stiker, dan pena/spidol di depan.
-        var pageCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-        val inkBottomPx by remember(page, density) { androidx.compose.runtime.derivedStateOf { editor.layoutTick; page.inkBottom(density.density) } }
-        val inkBottom = with(density) { inkBottomPx.toDp() }
-        val viewportDp = with(density) { page.viewport.toDp() }
-        val bodyTopDp = with(density) { page.bodyTop.toDp() }
-        val room = if (brush.active) viewportDp * 0.7f else 80.dp
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .onSizeChanged { page.viewport = it.height }
-                .verticalScroll(scroll, enabled = !brush.active)
-        ) {
-            Box(Modifier.fillMaxWidth().onGloballyPositioned { pageCoords = it; page.width = it.size.width }) {
-                InkLayer(editor, page, live, brush, highlight = true, scroll)
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                    Text(
-                        Fmt.capitalized(Fmt.fullDate(initial.updatedAt)) + " pukul " + Fmt.time(initial.updatedAt),
-                        fontSize = Nt.size.footnote,
-                        color = c.secondaryLabel,
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                    Box {
-                        if (title.text.isEmpty()) {
-                            Text("Judul", fontSize = Nt.size.display, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = c.tertiaryLabel)
-                        }
-                        BasicTextField(
-                            value = title,
-                            onValueChange = {
-                                // Enter di judul: lanjut menulis isi.
-                                if (it.text.contains('\n')) {
-                                    title = it.copy(text = it.text.replace("\n", ""))
-                                    editor.view?.openKeyboard()
-                                } else title = it
-                            },
-                            textStyle = TextStyle(fontSize = Nt.size.display, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = c.label),
-                            cursorBrush = SolidColor(c.accent),
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
-                            modifier = Modifier.fillMaxWidth().focusRequester(titleFocus).onFocusChanged { titleFocused = it.isFocused }
-                        )
-                    }
-                    NoteMetaLine(category, folder, tags)
-                    if (progress.second > 0) ChecklistProgress(progress.first, progress.second, Modifier.padding(top = 6.dp))
-                    if (photos.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        AttachmentStrip(
-                            photos,
-                            onOpen = { viewerIndex = it },
-                            onShare = onSharePhoto,
-                            onDelete = { pendingPhotoDelete = it }
-                        )
-                    }
-                    if (voices.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        VoiceStrip(voices, onDelete = { vm.deleteVoice(it) })
-                    }
-                    AnimatedVisibility(
-                        title.text.isEmpty() && editor.isEmpty && !brush.active,
-                        enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()
-                    ) {
-                        TemplateChips { t ->
-                            val text = t.title(Fmt.dayMonth(System.currentTimeMillis()))
-                            title = TextFieldValue(text, TextRange(text.length))
-                            editor.change(com.notara.app.data.RichText.parse(t.markdown), 0, 0)
-                            haptics.tap()
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    RichTextBox(
-                        state = editor,
-                        placeholder = "Tulis sesuatu…",
-                        minHeight = maxOf(viewportDp - bodyTopDp - 24.dp, inkBottom - bodyTopDp + room, 200.dp),
-                        modifier = Modifier.onGloballyPositioned { me ->
-                            pageCoords?.takeIf { it.isAttached && me.isAttached }?.let { page.bodyTop = it.localPositionOf(me, Offset.Zero).y }
-                        },
-                        onSticker = { uri: Uri, release -> vm.importSticker(uri, release = release) { place(it, atCaret = true) } },
-                        onCheckTap = { haptics.tap() }
-                    )
-                    Spacer(Modifier.height(24.dp))
-                }
-                Box(Modifier.matchParentSize()) {
-                    StickerLayer(
-                        editor, page, selected,
-                        onSelect = { if (it != null && selected == null) closeKeyboard(); selected = it; haptics.tick() },
-                        animatedKeys, starredKeys, onStar = { key, on -> vm.starSticker(key, on); haptics.success() }
-                    )
-                }
-                InkLayer(editor, page, live, brush, highlight = false, scroll)
-                if (brush.active) {
-                    Box(
-                        Modifier.matchParentSize()
-                            .semantics { contentDescription = "Halaman untuk dicoret" }
-                            .inkInput(editor, page, live, brush, scroll) { InkHint.done(context) }
-                    )
-                }
-            }
-        }
-
-        // Bilah bawah: alat catatan, format, atau alat coret. Satu baris yang berganti isi.
-        AnimatedContent(brush.active, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "bar") { drawing ->
-            if (drawing) InkToolbar(brush, hint = InkHint.show(context), Modifier.navigationBarsPadding())
-            else NoteToolbar(
-                editor,
-                formatOnly = false,
-                onCommand = { haptics.tick() },
-                extras = {
-                    Box {
-                        ToolIcon(Icons.Rounded.AddPhotoAlternate, "Tambah foto") { photoMenu = true }
-                        NtContextMenu(
-                            expanded = photoMenu,
-                            onDismiss = { photoMenu = false },
-                            actions = listOf(
-                                MenuAction("Galeri HP", Icons.Rounded.PhotoLibrary) { withNoteId(onPickPhoto) },
-                                MenuAction("Ambil foto", Icons.Rounded.PhotoCamera) { withNoteId(onTakePhoto) },
-                                MenuAction("Pemilih foto sistem", Icons.Rounded.Image) { withNoteId(onPickPhotoSystem) }
-                            )
-                        )
-                    }
-                    ToolIcon(Icons.Rounded.Mic, "Rekam suara") { withNoteId(onRecordVoice) }
-                    ToolIcon(Icons.Rounded.EmojiEmotions, "Stiker") { closeKeyboard(); stickerSheet = true }
-                    ToolIcon(Icons.Rounded.Draw, "Coret dengan spidol", accent = true) { haptics.tap(); brush.active = true }
-                },
-                modifier = Modifier.navigationBarsPadding()
+        val fling = ScrollableDefaults.flingBehavior()
+        val scope = rememberCoroutineScope()
+        val currentInput by rememberUpdatedState(drawInput)
+        Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { page.viewport = it.height; page.viewportWidth = it.width }) {
+            NotePage(
+                session, page, live, brush, selection, photos, voices, animatedKeys, titleFocus,
+                onTitleFocus = { titleFocused = it },
+                onSelectSticker = { if (selection.item == null) closeKeyboard(); selection.select(it); haptics.tick() },
+                onInfo = { showInfo = true },
+                onOpenPhoto = { viewerIndex = it }, onSharePhoto = actions.onSharePhoto, onDeletePhoto = { pendingPhotoDelete = it },
+                onDeleteVoice = { vm.deleteVoice(it) },
+                onSticker = { uri, release -> vm.importSticker(uri, release = release) { place(it, atCaret = true) } }
+            )
+            if (brush.active) Box(
+                Modifier.fillMaxSize().semantics { contentDescription = "Halaman untuk dicoret" }
+                    .inkInput(editor, page, live, brush, { currentInput }, scope, fling)
             )
         }
-    }
 
-    if (stickerSheet) {
-        StickerSheet(
-            stickers = stickers,
-            onDismiss = { stickerSheet = false },
-            onPick = { stickerSheet = false; place(it) },
-            onPickFile = { uri -> stickerSheet = false; vm.importSticker(uri) { place(it) } },
-            onStar = { key, on -> vm.starSticker(key, on) },
-            onStarFile = { uri -> vm.importSticker(uri, starred = true); haptics.success() },
-            onPickFolder = onPickStickerFolder
-        )
-    }
-
-    if (showInfo) {
-        NtSheet(
-            onDismissRequest = { showInfo = false; if (!editing) save() }
-        ) {
-            InSheet {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .imePadding()
-                        .padding(bottom = 24.dp)
-                ) {
-                    SheetHeader(
-                        title = "Info catatan",
-                        confirmText = "Selesai",
-                        onCancel = { showInfo = false },
-                        onConfirm = {
-                            showInfo = false
-                            if (!editing) save()
-                        }
+        // Satu bilah yang berganti isi; tingginya di luar halaman, jadi tulisan tidak pernah tertutup.
+        AnimatedContent(mode, transitionSpec = { fadeIn(Nt.motion.quick()) togetherWith fadeOut(Nt.motion.quick()) }, label = "bar") { m ->
+            when (m) {
+                NoteMode.DRAW -> InkToolbar(brush, drawInput, onDrawInput, onType = { brush.active = false; editor.view?.openKeyboard() }, Modifier.navigationBarsPadding())
+                NoteMode.STICKER -> {
+                    val key = selection.item?.key
+                    StickerBar(
+                        editor, page, selection, starred = key in starredKeys,
+                        onStar = { if (key != null) { vm.starSticker(key, key !in starredKeys); haptics.success() } }, Modifier.navigationBarsPadding()
                     )
-                    NtSection(header = "Pengelompokan") {
-                        SheetTextRow("Kategori", category, "mis. Pribadi") { category = it }
-                        SectionDivider()
-                        SheetTextRow("Folder", folder, "mis. Kerja") { folder = it }
-                    }
-                    NtSection(
-                        header = "Tag",
-                        footer = "Ketik lalu tekan Enter atau koma. Ketuk tag untuk menghapus. Tag bisa dipakai sebagai filter di daftar catatan."
-                    ) {
-                        TagEditor(
-                            tags = NoteText.parseTags(tags),
-                            suggestions = tagSuggestions,
-                            onChange = { tags = NoteText.joinTags(it) }
-                        )
-                    }
-                    NtSection {
-                        NtRow(
-                            title = "Sematkan di atas",
-                            icon = Icons.Rounded.PushPin,
-                            trailing = { NtSwitch(pinned, { pinned = it }) }
-                        )
-                    }
-                    NtSection(header = "Detail") {
-                        NtRow("Dibuat", value = Fmt.mediumDate(initial.createdAt) + " " + Fmt.time(initial.createdAt))
-                        SectionDivider()
-                        NtRow("Diubah", value = Fmt.mediumDate(initial.updatedAt) + " " + Fmt.time(initial.updatedAt))
-                        SectionDivider()
-                        NtRow("Jumlah kata", value = editor.rich.text.split(Regex("\\s+")).count { it.isNotBlank() }.toString())
-                        if (photos.isNotEmpty()) {
-                            SectionDivider()
-                            NtRow("Foto", value = photos.size.toString())
-                        }
-                        if (progress.second > 0) {
-                            SectionDivider()
-                            NtRow("Checklist", value = "${progress.first} dari ${progress.second} selesai")
-                        }
-                    }
+                }
+                NoteMode.TYPE -> NoteToolbar(editor, formatOnly = false, onCommand = { haptics.tick() }, Modifier.navigationBarsPadding()) {
+                    PhotoTool(
+                        onGallery = { withNoteId(actions.onPickPhoto) }, onCamera = { withNoteId(actions.onTakePhoto) }, onSystem = { withNoteId(actions.onPickPhotoSystem) }
+                    )
+                    ToolIcon(Icons.Rounded.Mic, "Rekam suara") { withNoteId(actions.onRecordVoice) }
+                    ToolIcon(Icons.Rounded.EmojiEmotions, "Stiker") { closeKeyboard(); stickerSheet = true }
+                    ToolIcon(Icons.Rounded.Draw, "Coret dengan spidol", accent = true) { haptics.tap(); brush.active = true }
                 }
             }
         }
     }
 
+    if (stickerSheet) StickerSheet(
+        stickers = stickers,
+        onDismiss = { stickerSheet = false },
+        onPick = { stickerSheet = false; place(it) },
+        onPickFile = { uri -> stickerSheet = false; vm.importSticker(uri) { place(it) } },
+        onStar = { key, on -> vm.starSticker(key, on) },
+        onStarFile = { uri -> vm.importSticker(uri, starred = true); haptics.success() },
+        onPickFolder = actions.onPickStickerFolder
+    )
+    if (showInfo) NoteInfoSheet(session, photos.size, tagSuggestions) { showInfo = false; save() }
     viewerIndex?.let { start ->
         PhotoViewerDialog(
-            attachments = photos,
-            startIndex = start,
-            onDismiss = { viewerIndex = null },
-            onShare = onSharePhoto,
-            onDelete = { vm.deleteAttachment(it) }
+            attachments = photos, startIndex = start, onDismiss = { viewerIndex = null },
+            onShare = actions.onSharePhoto, onDelete = { vm.deleteAttachment(it) }
         )
     }
-
     pendingPhotoDelete?.let { a ->
         NtAlert(
-            title = "Hapus foto ini?",
-            message = "Foto dihapus permanen dari catatan.",
-            confirmText = "Hapus",
-            destructive = true,
-            onConfirm = { vm.deleteAttachment(a) },
-            onDismiss = { pendingPhotoDelete = null }
+            title = "Hapus foto ini?", message = "Foto dihapus permanen dari catatan.", confirmText = "Hapus foto", destructive = true,
+            onConfirm = { vm.deleteAttachment(a) }, onDismiss = { pendingPhotoDelete = null }
         )
     }
 }
 
-/** Petunjuk "dua jari menggulir" hanya sampai goresan pertama yang pernah dibuat. */
-private object InkHint {
-    private fun prefs(context: android.content.Context) = context.getSharedPreferences("notara_ink", android.content.Context.MODE_PRIVATE)
-    fun show(context: android.content.Context) = !prefs(context).getBoolean("known", false)
-    fun done(context: android.content.Context) { if (show(context)) prefs(context).edit().putBoolean("known", true).apply() }
+/** Isi halaman yang bergulir: stabilo, judul, tulisan, stiker, lalu pena dan spidol. */
+@Composable
+private fun NotePage(
+    session: NoteSession, page: PageGeometry, live: LiveStroke, brush: InkBrush, selection: StickerSelection,
+    photos: List<NoteAttachment>, voices: List<VoiceNote>, animatedKeys: Set<String>, titleFocus: FocusRequester,
+    onTitleFocus: (Boolean) -> Unit, onSelectSticker: (InkSticker) -> Unit, onInfo: () -> Unit,
+    onOpenPhoto: (Int) -> Unit, onSharePhoto: (NoteAttachment) -> Unit, onDeletePhoto: (NoteAttachment) -> Unit, onDeleteVoice: (VoiceNote) -> Unit,
+    onSticker: (Uri, () -> Unit) -> Unit
+) {
+    val c = Nt.colors
+    val density = LocalDensity.current
+    val haptics = rememberHaptics()
+    val context = LocalContext.current
+    val config = LocalConfiguration.current
+    val editor = session.editor
+    val inkWidth by remember(editor) { derivedStateOf { editor.ink.pageWidth } }
+    val spec = PageSpec.of(inkWidth, brush.active, config.screenWidthDp, config.smallestScreenWidthDp)
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // Tinggi minimal kotak tulisan: isi layar, atau sampai coretan terbawah ditambah ruang lega.
+    val minBody by remember(page, density) {
+        derivedStateOf {
+            editor.layoutTick
+            with(density) {
+                val room = if (brush.active) page.viewport * 0.7f else 80.dp.toPx()
+                maxOf(page.viewport - page.bodyTop - 24.dp.toPx(), page.inkBottom(this.density) - page.bodyTop + room, 200.dp.toPx()).toDp()
+            }
+        }
+    }
+    val viewport = with(density) { page.viewport.toDp() }
+    val layer = Modifier.fillMaxWidth().height(viewport)
+    Box(Modifier.fillMaxSize().verticalScroll(page.scroll, enabled = !brush.active), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.width(spec.width.dp).onGloballyPositioned {
+            coords = it
+            page.width = it.size.width
+        }) {
+            InkLayer(editor, page, highlight = true, layer)
+            LiveInk(live, brush, highlight = true, layer)
+            Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page * spec.zoom)) {
+                NoteHead(session, spec.zoom, titleFocus, onTitleFocus, onInfo)
+                if (photos.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    AttachmentStrip(photos, onOpen = onOpenPhoto, onShare = onSharePhoto, onDelete = onDeletePhoto)
+                }
+                if (voices.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    VoiceStrip(voices, onDelete = onDeleteVoice)
+                }
+                AnimatedVisibility(session.blank && !brush.active, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    TemplateChips { t ->
+                        val text = t.title(Fmt.dayMonth(System.currentTimeMillis()))
+                        session.title = TextFieldValue(text, TextRange(text.length))
+                        editor.change(com.notara.app.data.RichText.parse(t.markdown), 0, 0)
+                        haptics.tap()
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                RichTextBox(
+                    state = editor, placeholder = "Tulis sesuatu…", minHeight = minBody, zoom = spec.zoom,
+                    modifier = Modifier.onGloballyPositioned { me ->
+                        coords?.takeIf { it.isAttached && me.isAttached }?.let { page.bodyTop = it.localPositionOf(me, Offset.Zero).y }
+                    },
+                    onSticker = onSticker, onCheckTap = { haptics.tap() },
+                    onFull = {
+                        android.widget.Toast.makeText(context, "Catatan ini sudah sangat panjang. Lanjutkan di catatan baru.", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                )
+                Spacer(Modifier.height(24.dp))
+            }
+            StickerLayer(editor, page, selection, onSelectSticker, animatedKeys)
+            InkLayer(editor, page, highlight = false, layer)
+            LiveInk(live, brush, highlight = false, layer)
+        }
+    }
+}
+
+/** Tanggal, judul, lalu folder dan tag. */
+@Composable
+private fun NoteHead(session: NoteSession, zoom: Float, titleFocus: FocusRequester, onTitleFocus: (Boolean) -> Unit, onInfo: () -> Unit) {
+    val c = Nt.colors
+    val inter by remember(session) { derivedStateOf { session.editor.ink.look.inter } }
+    val style = TextStyle(
+        fontFamily = if (inter) Nt.font.serif else androidx.compose.ui.text.font.FontFamily.Default, fontWeight = FontWeight.Bold,
+        fontSize = Nt.size.display * zoom, lineHeight = 34.sp * zoom, color = c.label
+    )
+    Text(
+        Fmt.capitalized(Fmt.fullDate(session.updatedAt)) + ", " + Fmt.time(session.updatedAt),
+        fontSize = Nt.size.footnote * zoom, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp)
+    )
+    Box {
+        if (session.title.text.isEmpty()) Text("Judul", style = style, color = c.tertiaryLabel)
+        BasicTextField(
+            value = session.title,
+            onValueChange = {
+                // Enter di judul: lanjut menulis isi.
+                if (it.text.contains('\n')) {
+                    session.title = it.copy(text = it.text.replace("\n", ""))
+                    session.editor.view?.openKeyboard()
+                } else session.title = it
+            },
+            textStyle = style, cursorBrush = SolidColor(c.accent),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
+            modifier = Modifier.fillMaxWidth().focusRequester(titleFocus).onFocusChanged { onTitleFocus(it.isFocused) }
+        )
+    }
+    val parts = listOf(session.folder, session.category).map { it.trim() }.filter { it.isNotEmpty() } +
+        session.tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { "#$it" }
+    if (parts.isNotEmpty()) Text(
+        parts.joinToString("   "), fontSize = Nt.size.small * zoom, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.clip(Nt.shape.small).bounceClick(onClick = onInfo).padding(vertical = 4.dp)
+    )
+    val (done, total) = session.progress
+    if (total > 0) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        StemProgress(done.toFloat() / total, Modifier.width(96.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            if (done == total) "Semua selesai" else "$done dari $total selesai", fontSize = Nt.size.footnote * zoom,
+            color = if (done == total) c.accent else c.secondaryLabel
+        )
+    }
+}
+
+/** Keterangan simpan otomatis: muncul sebentar setelah tersimpan, menetap bila gagal. */
+@Composable
+private fun SaveLabel(session: NoteSession, modifier: Modifier, onRetry: () -> Unit) {
+    val c = Nt.colors
+    val status = session.status
+    LaunchedEffect(status, session.updatedAt) {
+        if (status == SaveStatus.SAVED) { delay(1_800); if (session.status == SaveStatus.SAVED) session.status = SaveStatus.IDLE }
+    }
+    // Selama masih mengetik, keterangannya diam saja.
+    val quiet by remember(session) { derivedStateOf { session.status == SaveStatus.SAVED && session.dirty } }
+    val shown = if (quiet) SaveStatus.IDLE else status
+    AnimatedContent(shown, modifier, transitionSpec = { fadeIn(Nt.motion.move()) togetherWith fadeOut(Nt.motion.move()) }, label = "save", contentAlignment = Alignment.CenterStart) { s ->
+        val bad = s == SaveStatus.FAILED || s == SaveStatus.INK_FULL
+        val text = when (s) {
+            SaveStatus.IDLE -> ""
+            SaveStatus.SAVED -> "Tersimpan"
+            SaveStatus.FAILED -> "Belum tersimpan, ketuk untuk coba lagi"
+            SaveStatus.INK_FULL -> "Coretan penuh, hapus sebagian"
+        }
+        Text(
+            text, fontSize = Nt.size.footnote, lineHeight = 16.sp, color = if (bad) c.red else c.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.then(if (bad) Modifier.bounceClick(onClick = onRetry) else Modifier)
+        )
+    }
+}
+
+@Composable
+private fun NoteMenu(session: NoteSession, onShare: () -> Unit, onInfo: () -> Unit, onDelete: () -> Unit) {
+    val haptics = rememberHaptics()
+    var open by remember { mutableStateOf(false) }
+    Box {
+        BarIconButton(Icons.Rounded.MoreHoriz, "Pilihan catatan") { open = true }
+        val checks = if (session.progress.second == 0) emptyList() else listOf(
+            MenuAction("Hapus semua centang", Icons.Rounded.CheckCircleOutline) { session.editor.uncheckAll(); haptics.tap() },
+            MenuAction("Pindah yang selesai ke bawah", Icons.Rounded.Checklist) { session.editor.checkedToBottom(); haptics.tap() }
+        )
+        NtContextMenu(
+            expanded = open, onDismiss = { open = false },
+            actions = listOf(
+                MenuAction("Info catatan", Icons.Rounded.Info, onClick = onInfo),
+                MenuAction(if (session.pinned) "Lepas sematan" else "Sematkan", if (session.pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin) {
+                    session.pinned = !session.pinned
+                    haptics.tap()
+                },
+                MenuAction("Bagikan sebagai teks", Icons.Rounded.Share, onClick = onShare)
+            ) + checks + MenuAction("Hapus catatan", Icons.Rounded.Delete, destructive = true, onClick = onDelete)
+        )
+    }
+}
+
+@Composable
+private fun PhotoTool(onGallery: () -> Unit, onCamera: () -> Unit, onSystem: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        ToolIcon(Icons.Rounded.AddPhotoAlternate, "Tambah foto") { open = true }
+        NtContextMenu(
+            expanded = open, onDismiss = { open = false },
+            actions = listOf(
+                MenuAction("Galeri HP", Icons.Rounded.PhotoLibrary, onClick = onGallery),
+                MenuAction("Ambil foto", Icons.Rounded.PhotoCamera, onClick = onCamera),
+                MenuAction("Pemilih foto sistem", Icons.Rounded.Image, onClick = onSystem)
+            )
+        )
+    }
 }
 
 /** Kerangka siap isi, hanya tampil selama catatan baru masih kosong. */
 @Composable
 private fun TemplateChips(onPick: (NoteTemplate) -> Unit) {
-    val c = Nt.colors
-    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        NoteTemplate.entries.forEach { t ->
-            Text(
-                t.label, fontSize = Nt.size.callout, color = c.accent,
-                modifier = Modifier.clip(CircleShape).background(c.accent.copy(alpha = 0.12f)).bounceClick { onPick(t) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            )
-        }
+    Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        NoteTemplate.entries.forEach { t -> NtChip(t.label, selected = false, onClick = { onPick(t) }) }
     }
-}
-
-@Composable
-fun UndoButtons(editor: NoteEditorState, visible: Boolean, onUse: () -> Unit) {
-    val c = Nt.colors
-    AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
-        Row {
-            BarIconButton(Icons.AutoMirrored.Rounded.Undo, "Urungkan", tint = if (editor.canUndo) c.accent else c.tertiaryLabel) { onUse(); editor.undo() }
-            BarIconButton(Icons.AutoMirrored.Rounded.Redo, "Ulangi", tint = if (editor.canRedo) c.accent else c.tertiaryLabel) { onUse(); editor.redo() }
-        }
-    }
-}
-
-// ------------------------------------------------------------ Bilah alat
-
-@Composable
-fun ToolIcon(icon: ImageVector, label: String, on: Boolean = false, accent: Boolean = false, onClick: () -> Unit) {
-    val c = Nt.colors
-    Box(
-        Modifier
-            .size(42.dp)
-            .clip(Nt.shape.small)
-            .background(if (on) c.accent.copy(alpha = 0.2f) else if (accent) c.accent.copy(alpha = 0.13f) else Color.Transparent)
-            .bounceClick(pressedScale = 0.85f, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) { Icon(icon, contentDescription = if (on) "$label, aktif" else label, tint = if (on || accent) c.accent else c.label, modifier = Modifier.size(24.dp)) }
 }
 
 /**
- * Bilah di bawah halaman catatan: satu baris saja. "Aa" menukar isinya dengan tombol format;
- * memilih teks juga langsung memunculkan format. Tombol menyala bila formatnya aktif di kursor.
+ * Simpan otomatis: sesaat setelah berhenti menulis atau mencoret, dan paling lama lima detik sekali
+ * selama terus menulis. Juga saat aplikasi masuk latar dan saat halaman ditutup dengan cara lain.
  */
 @Composable
-fun NoteToolbar(
-    editor: NoteEditorState, formatOnly: Boolean, onCommand: () -> Unit, modifier: Modifier = Modifier,
-    extras: @Composable () -> Unit = {}
-) {
-    val c = Nt.colors
-    var open by rememberSaveable { mutableStateOf(formatOnly) }
-    val selecting = editor.selStart != editor.selEnd
-    LaunchedEffect(selecting) { if (selecting) open = true }
-    val format = open || formatOnly
-    val kind = editor.activeKind
-    val style = editor.activeStyle
-    // Tombol jenis baris hanya menyala saat menulis, supaya halaman baca tetap tenang.
-    val lit = editor.focused
-    Column(Modifier.fillMaxWidth().background(c.bar).then(modifier)) {
-        Hairline()
-        AnimatedContent(format, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tools") { formatting ->
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (formatting) {
-                    if (!formatOnly) ToolIcon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Tutup format") { onCommand(); open = false }
-                    ToolIcon(Icons.Rounded.FormatBold, "Tebal", style and RichStyle.BOLD != 0) { onCommand(); editor.toggleStyle(RichStyle.BOLD) }
-                    ToolIcon(Icons.Rounded.FormatItalic, "Miring", style and RichStyle.ITALIC != 0) { onCommand(); editor.toggleStyle(RichStyle.ITALIC) }
-                    ToolIcon(Icons.Rounded.FormatStrikethrough, "Coret teks", style and RichStyle.STRIKE != 0) { onCommand(); editor.toggleStyle(RichStyle.STRIKE) }
-                    ToolIcon(Icons.Rounded.Title, "Judul", lit && kind.isHeading) { onCommand(); editor.cycleHeading() }
-                    ToolIcon(Icons.AutoMirrored.Rounded.FormatListBulleted, "Daftar", lit && kind == LineKind.BULLET) { onCommand(); editor.toggleKind(LineKind.BULLET) }
-                    if (formatOnly) ToolIcon(Icons.Rounded.CheckCircleOutline, "Checklist", lit && kind.isCheck) { onCommand(); editor.toggleKind(LineKind.CHECK) }
-                    ToolIcon(Icons.Rounded.FormatQuote, "Kutipan", lit && kind == LineKind.QUOTE) { onCommand(); editor.toggleKind(LineKind.QUOTE) }
-                    ToolIcon(Icons.Rounded.Code, "Kode", style and RichStyle.CODE != 0) { onCommand(); editor.toggleStyle(RichStyle.CODE) }
-                } else {
-                    ToolIcon(Icons.Rounded.TextFormat, "Format teks") { onCommand(); open = true }
-                    ToolIcon(Icons.Rounded.CheckCircleOutline, "Checklist", lit && kind.isCheck) {
-                        onCommand()
-                        editor.toggleKind(LineKind.CHECK)
-                        if (!editor.focused) editor.view?.openKeyboard()
-                    }
-                    extras()
-                }
-            }
+private fun AutoSave(session: NoteSession, save: () -> Unit) {
+    val latest by rememberUpdatedState(save)
+    DisposableEffect(session) {
+        session.editor.onTouchChange = { latest() }
+        onDispose { session.editor.onTouchChange = {}; latest() }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { latest() }
+    LaunchedEffect(session) {
+        val clock = SaveClock()
+        snapshotFlow {
+            // Yang dibaca di sini yang memicu simpan.
+            session.title.text; session.editor.rich; session.editor.ink; session.category; session.folder; session.tags; session.pinned
+            Any()
+        }.collectLatest {
+            // Catatan yang sedang dikosongkan tidak disimpan di tengah menulis (nanti saat ditutup).
+            if (session.blank || !session.dirty) { clock.saved(); return@collectLatest }
+            delay(clock.touched(android.os.SystemClock.uptimeMillis()))
+            clock.saved()
+            latest()
         }
     }
 }
 
-/** Progres checklist: "3 dari 5 selesai" + batang kecil. */
+/** Kursor selalu terlihat di atas papan ketik. */
 @Composable
-private fun ChecklistProgress(done: Int, total: Int, modifier: Modifier = Modifier) {
-    val c = Nt.colors
-    val fraction = if (total == 0) 0f else done.toFloat() / total
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            Icons.Rounded.CheckCircleOutline,
-            null,
-            tint = if (done == total) c.green else c.secondaryLabel,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            if (done == total) "Semua selesai ($total)" else "$done dari $total selesai",
-            fontSize = Nt.size.small,
-            color = if (done == total) c.green else c.secondaryLabel
-        )
-        Spacer(Modifier.width(10.dp))
-        Box(
-            Modifier
-                .width(80.dp)
-                .height(5.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(c.fill)
-        ) {
-            if (fraction > 0f) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(fraction.coerceIn(0.05f, 1f))
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(if (done == total) c.green else c.accent)
-                )
+private fun KeepCaretVisible(editor: NoteEditorState, page: PageGeometry, scroll: ScrollState) {
+    val margin = with(LocalDensity.current) { 28.dp.toPx() }
+    LaunchedEffect(editor, page) {
+        snapshotFlow { editor.rich; editor.selStart; Triple(editor.focused, editor.selEnd, page.viewport) to editor.layoutTick }.collectLatest { (now, _) ->
+            if (!now.first || now.third == 0) return@collectLatest
+            androidx.compose.runtime.withFrameNanos { }
+            val (top, bottom) = editor.view?.caretSpan() ?: return@collectLatest
+            val a = page.bodyTop + top - margin
+            val b = page.bodyTop + bottom + margin
+            when {
+                b > scroll.value + page.viewport -> scroll.animateScrollTo((b - page.viewport).roundToInt())
+                a < scroll.value -> scroll.animateScrollTo(a.roundToInt().coerceAtLeast(0))
             }
-        }
-    }
-}
-
-/** Folder, kategori, dan tag dalam satu baris kecil di bawah judul (diubah lewat Info catatan). */
-@Composable
-private fun NoteMetaLine(category: String, folder: String, tags: String) {
-    val parts = listOf(folder, category).map { it.trim() }.filter { it.isNotEmpty() } +
-        tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { "#$it" }
-    if (parts.isEmpty()) return
-    Text(
-        parts.joinToString("  ·  "),
-        fontSize = Nt.size.small,
-        color = Nt.colors.secondaryLabel,
-        maxLines = 1,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 4.dp)
-    )
-}
-
-@Composable
-fun SheetTextRow(label: String, value: String, placeholder: String, onChange: (String) -> Unit) {
-    val c = Nt.colors
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 16.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, fontSize = Nt.size.body, color = c.label, modifier = Modifier.width(96.dp))
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(placeholder, fontSize = Nt.size.body, color = c.tertiaryLabel)
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                singleLine = true,
-                textStyle = TextStyle(fontSize = Nt.size.body, color = c.label),
-                cursorBrush = SolidColor(c.accent),
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }

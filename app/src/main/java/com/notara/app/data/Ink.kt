@@ -81,18 +81,47 @@ class InkFrame(val width: Int, val topOf: (Int) -> Float) {
     fun scale(item: InkItem): Float = if (item.page in 1..Int.MAX_VALUE && width in 1 until item.page) width.toFloat() / item.page else 1f
 }
 
-class InkDoc(val items: List<InkItem>) {
+/**
+ * v2.9: huruf yang dipakai halaman saat dicoret. Coretan menempel pada kata tertentu, jadi catatan
+ * yang sudah dicoret harus terus ditata dengan huruf dan ukuran yang sama walau pengaturan HP berubah.
+ * [scale] = ukuran huruf dalam persen (0 = belum tercatat, ikut HP).
+ */
+data class InkLook(val inter: Boolean, val scale: Int = 0) {
+    companion object {
+        val NEW = InkLook(inter = true)
+        /** Catatan bercoret dari Notara 2.8: huruf bawaan HP. */
+        val V28 = InkLook(inter = false)
+    }
+}
+
+class InkDoc(val items: List<InkItem>, val look: InkLook = InkLook.NEW) {
 
     val isEmpty: Boolean get() = items.isEmpty()
+    /** Lebar halaman (dp) tempat coretan dibuat; 0 = belum ada coretan. */
+    val pageWidth: Int = items.maxOfOrNull { it.page } ?: 0
     val strokes: Int get() = items.count { it is InkStroke }
     val stickers: List<InkSticker> get() = items.filterIsInstance<InkSticker>()
 
-    override fun equals(other: Any?) = other is InkDoc && items == other.items
+    override fun equals(other: Any?) = other is InkDoc && look == other.look && items == other.items
     override fun hashCode() = items.hashCode()
 
-    operator fun plus(item: InkItem) = InkDoc(items + item)
+    private fun with(items: List<InkItem>) = InkDoc(items, look)
+
+    operator fun plus(item: InkItem) = with(items + item)
+
+    /** Tambah benda pertama atau berikutnya; ukuran huruf saat itu ikut dicatat sekali. */
+    fun plus(item: InkItem, textScale: Int): InkDoc =
+        InkDoc(items + item, if (look.scale == 0 && items.isEmpty()) look.copy(scale = textScale) else look)
+
     fun replace(old: InkItem, new: InkItem?): InkDoc =
-        InkDoc(items.mapNotNull { if (it === old) new else it })
+        with(items.mapNotNull { if (it === old) new else it })
+
+    /** Pindahkan ke lapisan paling depan atau paling belakang. */
+    fun restack(item: InkItem, front: Boolean): InkDoc {
+        val rest = items.filter { it !== item }
+        if (rest.size == items.size) return this
+        return with(if (front) rest + item else listOf(item) + rest)
+    }
 
     /**
      * Teks disunting di baris [line]: [removed] ganti baris hilang, [inserted] ditambah.
@@ -101,7 +130,7 @@ class InkDoc(val items: List<InkItem>) {
      */
     fun spliced(line: Int, removed: Int, inserted: Int, atLineStart: Boolean, drop: (Int) -> Float = { 0f }): InkDoc {
         if ((removed == 0 && inserted == 0) || items.isEmpty()) return this
-        return InkDoc(items.map { item ->
+        return with(items.map { item ->
             val p = item.para
             when {
                 p < line -> item
@@ -117,7 +146,7 @@ class InkDoc(val items: List<InkItem>) {
     fun reordered(order: List<Int>): InkDoc {
         val target = HashMap<Int, Int>()
         order.forEachIndexed { new, old -> target[old] = new }
-        return InkDoc(items.map { it.moved(target[it.para] ?: it.para, 0f) })
+        return with(items.map { it.moved(target[it.para] ?: it.para, 0f) })
     }
 
     /** Isi diganti dari luar editor (laptop, backup): cocokkan baris awal & akhir yang tetap sama. */
@@ -129,7 +158,7 @@ class InkDoc(val items: List<InkItem>) {
         while (pre < a.size && pre < b.size && a[pre] == b[pre]) pre++
         var suf = 0
         while (suf < a.size - pre && suf < b.size - pre && a[a.size - 1 - suf] == b[b.size - 1 - suf]) suf++
-        return InkDoc(items.map { item ->
+        return with(items.map { item ->
             val p = item.para
             when {
                 p < pre -> item
@@ -153,7 +182,7 @@ class InkDoc(val items: List<InkItem>) {
             val pieces = cut(item, px * 10, py * 10, r * 10)
             if (pieces == null) out += item else { changed = true; out += pieces }
         }
-        return if (changed) InkDoc(out) else this
+        return if (changed) with(out) else this
     }
 
     private fun cut(s: InkStroke, px: Float, py: Float, r: Float): List<InkStroke>? {
@@ -186,6 +215,8 @@ class InkDoc(val items: List<InkItem>) {
     /** Bentuk teks ringkas untuk disimpan (baris per benda, titik ditulis sebagai selisih). */
     fun encode(): String {
         val sb = StringBuilder("ink1")
+        // Baris ini dilewati Notara 2.8, jadi formatnya tetap bisa dibaca versi lama.
+        if (look != InkLook.V28) sb.append("\nv ").append(if (look.inter) 'i' else 's').append(' ').append(look.scale)
         items.forEach { item ->
             sb.append('\n')
             when (item) {
@@ -213,7 +244,8 @@ class InkDoc(val items: List<InkItem>) {
         /** Baca [encode]. Baris yang rusak atau tidak dikenal dilewati, sisanya tetap terbaca. */
         fun decode(text: String?): InkDoc {
             if (text.isNullOrEmpty() || !text.startsWith("ink1")) return EMPTY
-            return InkDoc(text.lineSequence().drop(1).mapNotNull { line ->
+            var look = InkLook.V28
+            val items = text.lineSequence().drop(1).mapNotNull { line ->
                 runCatching {
                     val f = line.split(' ')
                     when (f[0]) {
@@ -230,10 +262,24 @@ class InkDoc(val items: List<InkItem>) {
                             InkStroke(InkTool.of(f[1]), f[2].toInt(), f[3].toInt() / 10f, f[4].toInt(), f[5].toInt(), xs, ys)
                         }
                         "k" -> InkSticker(f[1], f[2].toInt() / 10f, f[3].toInt() / 10f, f[4].toInt() / 10f, f[5].toInt() / 10f, f[6].toInt(), f[7].toInt())
+                        "v" -> { look = InkLook(f[1] == "i", f[2].toInt()); null }
                         else -> null
                     }
                 }.getOrNull()
-            }.toList())
+            }.toList()
+            return if (items.isEmpty()) EMPTY else InkDoc(items, look)
+        }
+
+        /** Stabilo yang ditarik hampir mendatar dirapikan jadi lurus, seperti menandai dengan penggaris. */
+        fun straightened(points: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
+            if (points.size < 2) return points
+            val x = points.map { it.first }
+            val y = points.map { it.second }
+            val w = x.max() - x.min()
+            val h = y.max() - y.min()
+            if (w < 36f || h > 16f || h > w * 0.22f) return points
+            val mid = y.average().toFloat()
+            return listOf(x.min() to mid, x.max() to mid)
         }
 
         /** Goresan selesai: titik yang terlalu rapat dibuang, lalu ditambatkan ke baris terdekat. */

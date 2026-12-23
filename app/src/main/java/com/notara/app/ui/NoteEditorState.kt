@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import com.notara.app.data.EditHistory
 import com.notara.app.data.InkDoc
+import com.notara.app.data.InkItem
 import com.notara.app.data.LineAttr
 import com.notara.app.data.LineKind
 import com.notara.app.data.RichStyle
@@ -27,8 +28,8 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
         private set
     var ink by mutableStateOf(ink)
         private set
-    private var original = markdown
-    private var originalRich = rich
+    /** Isi saat dibuka: selama belum disunting, yang disimpan persis teks aslinya. */
+    @Volatile private var opened: Pair<String, RichText> = markdown to rich
 
     var selStart by mutableIntStateOf(rich.text.length)
         private set
@@ -45,7 +46,9 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     var layoutTick by mutableIntStateOf(0)
         internal set
 
-    private val history = EditHistory<Snapshot>(weight = { it.rich.text.length * 3 + it.ink.items.size * 400 + 64 })
+    private val history = EditHistory<Snapshot>(
+        limit = 300, weight = { it.rich.text.length * 2 + it.rich.lines.size * 4 + it.ink.items.size * 8 + 256 }, maxWeight = 12_000_000
+    )
     var canUndo by mutableStateOf(false)
         private set
     var canRedo by mutableStateOf(false)
@@ -59,8 +62,12 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     fun snapshot() = Snapshot(rich, ink, selStart, selEnd)
 
     /** Isi untuk disimpan. Selama belum disunting, persis teks aslinya. */
-    fun markdown(): String {
-        if (rich === originalRich || rich == originalRich) return original
+    fun markdown(): String = markdownOf(rich)
+
+    /** Seperti [markdown], untuk isi yang ditangkap sebelumnya; aman dijalankan di luar thread layar. */
+    fun markdownOf(rich: RichText): String {
+        val (source, parsed) = opened
+        if (rich === parsed || rich == parsed) return source
         // Baris kosong polos di akhir dibuang; baris daftar kosong dipertahankan.
         var text = rich
         while (text.lines.size > 1 && text.lines.last().kind == LineKind.TEXT && text.text.substring(text.text.lastIndexOf('\n') + 1).isBlank()) {
@@ -73,14 +80,15 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
 
     /** Ganti seluruh isi (data baru dari luar editor). Riwayat dimulai lagi. */
     fun load(markdown: String, ink: InkDoc) {
-        original = markdown
+        val caret = selStart
+        val first = rich.isBlank
         rich = RichText.parse(markdown)
-        originalRich = rich
+        opened = markdown to rich
         this.ink = ink
         pending = null
         history.clear()
         refreshHistory()
-        selStart = rich.text.length
+        selStart = if (first) rich.text.length else caret.coerceIn(0, rich.text.length)
         selEnd = selStart
         view?.render()
     }
@@ -138,6 +146,12 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
         if (next !== ink) commit(snapshot(), rich, next, null)
     }
 
+    /** Tambah goresan atau stiker; ukuran huruf halaman ikut dicatat supaya letaknya tetap pas. */
+    fun addInk(item: InkItem) = changeInk(ink.plus(item, textScale))
+
+    /** Ukuran huruf di layar ini (persen dari ukuran dasar). */
+    internal var textScale: Int = 100
+
     /** Selama menghapus coretan: hasil sementara tanpa langkah baru (langkahnya dicatat di awal). */
     internal fun previewInk(next: InkDoc) { ink = next }
 
@@ -168,6 +182,14 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
         val same = range.all { i -> rich.lines[i].kind.let { it == kind || (kind.isCheck && it.isCheck) } }
         change(rich.withLines(range) { if (same) LineAttr() else LineAttr(kind, if (kind.isHeading || it.kind.isHeading) 0 else it.indent) })
     }
+
+    /** Jadikan baris terpilih [kind]; bila sudah begitu, kembali jadi teks biasa. */
+    fun setKind(kind: LineKind) = change(rich.withLines(lineRange) { LineAttr(if (activeKind == kind) LineKind.TEXT else kind) })
+
+    /** Geser baris daftar ke dalam ([by] > 0) atau ke luar. */
+    fun indent(by: Int) = change(rich.withLines(lineRange) {
+        if (it.kind == LineKind.TEXT || it.kind.isHeading) it else it.copy(indent = (it.indent + by).coerceIn(0, 8))
+    })
 
     /** Tombol judul: besar, sedang, lalu kembali biasa. */
     fun cycleHeading() {
