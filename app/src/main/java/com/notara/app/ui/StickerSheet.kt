@@ -25,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,8 +68,7 @@ fun StickerSheet(
     onPickFolder: () -> Unit
 ) {
     val c = Nt.colors
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    NtSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+    NtSheet(onDismissRequest = onDismiss) {
         InSheet { StickerSheetContent(stickers, onDismiss, onPick, onPickFile, onStar, onStarFile, onPickFolder) }
     }
 }
