@@ -3,6 +3,8 @@ package com.notara.app.ui
 import android.annotation.SuppressLint
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -85,6 +87,17 @@ class RichEditText(context: Context) : EditText(context) {
 
     /** Tinggi kotak selalu mengikuti isi, jadi tidak pernah menggulir sendiri. */
     override fun scrollTo(x: Int, y: Int) = super.scrollTo(0, 0)
+
+    private val codeBackground = CodeBackground()
+    private val clip = Rect()
+
+    override fun onDraw(canvas: Canvas) {
+        val l = layout
+        val k = look
+        val t = text
+        if (l != null && k != null && t != null && canvas.getClipBounds(clip)) codeBackground.draw(canvas, l, t, k, clip.top, clip.bottom)
+        super.onDraw(canvas)
+    }
 
     fun bind(state: NoteEditorState, look: RichLook) {
         val fresh = editor !== state

@@ -29,6 +29,8 @@ data class RichLook(
 
 /** Gaya huruf (tebal, miring, coret, kode) untuk satu potongan teks. */
 internal class RunSpan(private val bits: Int, private val look: RichLook) : MetricAffectingSpan() {
+    val isCode get() = bits and RichStyle.CODE != 0
+
     private fun font(p: Paint) {
         val bold = bits and RichStyle.BOLD != 0
         val italic = bits and RichStyle.ITALIC != 0
@@ -50,7 +52,36 @@ internal class RunSpan(private val bits: Int, private val look: RichLook) : Metr
     override fun updateDrawState(p: TextPaint) {
         font(p)
         if (bits and RichStyle.STRIKE != 0) p.isStrikeThruText = true
-        if (bits and RichStyle.CODE != 0) p.bgColor = look.codeFill
+    }
+}
+
+/**
+ * Alas potongan kode setinggi hurufnya saja. Latar bawaan Android mengisi seluruh tinggi baris,
+ * jadi kotaknya menjuntai ke jarak antarbaris.
+ */
+internal class CodeBackground {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val box = RectF()
+
+    fun draw(canvas: Canvas, layout: Layout, text: Spanned, look: RichLook, clipTop: Int, clipBottom: Int) {
+        val from = layout.getLineStart(layout.getLineForVertical(clipTop))
+        val to = layout.getLineEnd(layout.getLineForVertical(clipBottom))
+        paint.color = look.codeFill
+        for (span in text.getSpans(from, to, RunSpan::class.java)) {
+            if (!span.isCode) continue
+            val start = text.getSpanStart(span)
+            val end = text.getSpanEnd(span)
+            if (start >= end) continue
+            val last = layout.getLineForOffset(end)
+            for (line in layout.getLineForOffset(start)..last) {
+                val left = if (start > layout.getLineStart(line)) layout.getPrimaryHorizontal(start) else layout.getLineLeft(line)
+                val right = if (line == last) layout.getPrimaryHorizontal(end) else layout.getLineRight(line)
+                if (right <= left) continue
+                val base = layout.getLineBaseline(line)
+                box.set(left - look.unit, base - look.textPx * 0.98f, right + look.unit, base + look.textPx * 0.32f)
+                canvas.drawRoundRect(box, 4 * look.unit, 4 * look.unit, paint)
+            }
+        }
     }
 }
 
