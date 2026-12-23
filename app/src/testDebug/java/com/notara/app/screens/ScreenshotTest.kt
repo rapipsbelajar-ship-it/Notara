@@ -79,7 +79,7 @@ open class ScreenshotTest {
      * pertama dalam satu JVM, jadi layar diganti lewat intent "buka tab" seperti notifikasi.
      */
     @Test
-    fun screens() {
+    open fun screens() {
         Preferences(app).themeMode = ThemeMode.DARK
         controller = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
         val activity = controller.get()
