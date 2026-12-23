@@ -125,8 +125,26 @@ open class ScreenshotTest {
         }
     }
 
+    /** v2.9: kembali satu langkah seperti tombol Kembali HP. */
+    protected fun back(activity: MainActivity) {
+        activity.onBackPressedDispatcher.onBackPressed()
+        settle()
+    }
+
+    /** v2.9: jumlah komponen yang bisa diketuk dengan teks/deskripsi [label], tanpa mengetuknya. */
+    protected fun count(activity: MainActivity, label: String): Int = nodes(activity, label)
+        .count { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null }
+
     /** v2.7: ketuk semua komponen yang teks/deskripsinya sama dengan [label] (diawali, bila [label] berakhir spasi); hasilnya jumlah yang diketuk. */
     protected fun tap(activity: MainActivity, label: String): Int {
+        var tapped = 0
+        nodes(activity, label).forEach { n -> if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke() == true) tapped++ }
+        settle()
+        println("KETUK '$label': $tapped")
+        return tapped
+    }
+
+    private fun nodes(activity: MainActivity, label: String): List<androidx.compose.ui.semantics.SemanticsNode> {
         val roots = mutableListOf<androidx.compose.ui.node.RootForTest>()
         fun walk(v: android.view.View) {
             if (v is androidx.compose.ui.node.RootForTest) roots += v
@@ -134,15 +152,10 @@ open class ScreenshotTest {
         }
         walk(activity.window.decorView)
         val props = androidx.compose.ui.semantics.SemanticsProperties
-        val nodes = roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }.filter { n ->
+        return roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }.filter { n ->
             val texts = n.config.getOrNull(props.Text).orEmpty().map { it.text } + n.config.getOrNull(props.ContentDescription).orEmpty()
             texts.any { it == label || (label.endsWith(" ") && it.startsWith(label)) }
         }
-        var tapped = 0
-        nodes.forEach { n -> if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke() == true) tapped++ }
-        settle()
-        println("KETUK '$label': $tapped")
-        return tapped
     }
 
     protected fun settle(rounds: Int = 30) {

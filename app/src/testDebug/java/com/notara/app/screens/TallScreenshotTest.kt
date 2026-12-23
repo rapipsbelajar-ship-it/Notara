@@ -16,7 +16,7 @@ class TallScreenshotTest : ScreenshotTest() {
     override val prefix = "panjang-"
     override val lightToo = false
 
-    /** v2.7: penjelasan & rincian yang dilipat tetap bisa dibuka. */
+    /** v2.7: penjelasan & rincian yang dilipat tetap bisa dibuka. v2.9: semua halaman Pengaturan. */
     override fun extra(activity: MainActivity, vm: com.notara.app.ui.AppViewModel, shot: (String) -> Unit) {
         openTab(MainActivity.SCREEN_GUARD)
         org.junit.Assert.assertTrue(tap(activity, "Atur pemblokir") > 0)
@@ -24,14 +24,12 @@ class TallScreenshotTest : ScreenshotTest() {
         shot("panjang-09-jaga-diri-terbuka")
         openTab(MainActivity.SCREEN_TODAY)
         openTab(MainActivity.SCREEN_SETTINGS)
-        // Sentuhan sungguhan di tombol (i) "Keamanan & privasi".
-        val t = android.os.SystemClock.uptimeMillis()
-        listOf(android.view.MotionEvent.ACTION_DOWN to 0L, android.view.MotionEvent.ACTION_UP to 60L).forEach { (a, dt) ->
-            activity.window.decorView.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + dt, a, 349f, 162f, 0))
+        // v2.9: setiap halaman Pengaturan bisa dibuka dari daftarnya dan kembali lagi.
+        com.notara.app.ui.SettingsPage.entries.forEachIndexed { i, page ->
+            org.junit.Assert.assertTrue("halaman ${page.title}", tap(activity, page.title) >= 1)
+            shot("panjang-2$i-pengaturan-${page.name.lowercase()}")
+            back(activity)
         }
-        shot("panjang-11-pengaturan-sentuh")
-        val opened = tap(activity, "Penjelasan ")
-        shot("panjang-10-pengaturan-terbuka")
-        org.junit.Assert.assertTrue("penjelasan Pengaturan: $opened", opened >= 5)
+        org.junit.Assert.assertTrue(count(activity, com.notara.app.ui.SettingsPage.LOOK.title) >= 1)
     }
 }

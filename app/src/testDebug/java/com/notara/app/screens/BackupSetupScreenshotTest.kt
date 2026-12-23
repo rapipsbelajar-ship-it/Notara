@@ -23,16 +23,16 @@ class BackupSetupScreenshotTest : ScreenshotTest() {
         // Geser ke atas berkali-kali: isi terakhir harus lepas dari menu bawah.
         scrollUp(activity, 6)
         shot("v26-hari-ini-bawah")
-        // v2.7: + bawah dimatikan, jadi + pindah ke kanan atas Keuangan; bila menyala, tidak ada di atas.
+        // v2.7: + bawah dimatikan, jadi + pindah ke kanan atas Keuangan. Selalu tepat satu tombol.
         openTab(MainActivity.SCREEN_FINANCE)
-        val doubled = tap(activity, "Transaksi baru")
+        val shown = count(activity, "Transaksi baru")
         com.notara.app.finance.FinanceUiPrefs.setPlusMode(app, com.notara.app.finance.PlusMode.HIDDEN)
         openTab(MainActivity.SCREEN_TODAY)
         openTab(MainActivity.SCREEN_FINANCE)
         shot("v27-keuangan-tanpa-plus")
-        val single = tap(activity, "Transaksi baru")
+        val hidden = count(activity, "Transaksi baru")
         com.notara.app.finance.FinanceUiPrefs.setPlusMode(app, com.notara.app.finance.PlusMode.CONTEXT)
-        org.junit.Assert.assertEquals("+ atas saat + bawah menyala/mati", 0 to 1, doubled to single)
+        org.junit.Assert.assertEquals("tombol tambah saat + bawah menyala/mati", 1 to 1, shown to hidden)
         // v2.7: isi yang tergulir tidak boleh tembus di belakang judul atas & menu bawah.
         listOf(
             "catatan" to MainActivity.SCREEN_NOTES, "pengingat" to MainActivity.SCREEN_REMINDERS,
