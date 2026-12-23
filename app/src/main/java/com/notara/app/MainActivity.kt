@@ -348,7 +348,7 @@ class MainActivity : FragmentActivity() {
     /** v3.1: nomor pemilik curhatan memakai rentangnya sendiri ([com.notara.app.data.Diary.ownerOf]). */
     private suspend fun attach(repo: NotaraRepository, owner: Long, uri: Uri) {
         val page = com.notara.app.data.Diary.pageOf(owner)
-        if (page != 0L) repo.diary.addPhoto(page, uri) else repo.addAttachment(owner, uri)
+        if (page != null) repo.diary.addPhoto(page, uri) else repo.addAttachment(owner, uri)
     }
 
     private fun addPhoto(noteId: Long, uri: Uri, tempFile: String?) {

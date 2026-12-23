@@ -236,7 +236,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         viewModelScope.launch(NonCancellable) {
             val page = com.notara.app.data.Diary.pageOf(noteId)
-            val ok = runCatching { if (page != 0L) repo.diary.addVoice(page, file, durationMs) else repo.addVoice(noteId, file, durationMs) }
+            val ok = runCatching { if (page != null) repo.diary.addVoice(page, file, durationMs) else repo.addVoice(noteId, file, durationMs) }
                 .onFailure { CrashReporter.logError(app, "Rekaman gagal disimpan", it) }
                 .isSuccess
             withContext(Dispatchers.IO) { runCatching { file.delete() } }

@@ -158,7 +158,7 @@ class JournalViewModel(app: Application) : AndroidViewModel(app) {
     val choicesFlow: StateFlow<Map<String, String>> get() = personal
     fun choices(values: Map<String, String>) = EditorChoices(values, PersonalKeys.JOURNAL_SHEET, START, "curhatan") { k, v -> safe("Pilihan gagal disimpan") { repo.book.put(k, v) } }
     /** Huruf dan kertas curhatan baru, dibaca langsung supaya tidak menunggu daftar pilihan. */
-    suspend fun newSheet(): NoteSheet = EditorChoices(mapOf(PersonalKeys.JOURNAL_SHEET to (repo.book.value(PersonalKeys.JOURNAL_SHEET) ?: return START))) { _, _ -> }.sheet
+    suspend fun newSheet(): NoteSheet = repo.book.value(PersonalKeys.JOURNAL_SHEET)?.let { choices(mapOf(PersonalKeys.JOURNAL_SHEET to it)).sheet } ?: START
 
     /**
      * Simpan [s]. Satu halaman selalu menulis ke baris yang sama: simpan berikutnya menunggu yang sebelumnya selesai.
