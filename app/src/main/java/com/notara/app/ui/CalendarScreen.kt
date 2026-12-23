@@ -51,7 +51,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -936,7 +935,6 @@ private fun EventEditorSheet(
     var color by rememberSaveable { mutableStateOf(initial.colorIndex) }
 
     val endValid = !hasEnd || endAt > startAt || (!allDay && endAt == startAt)
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     fun changeStart(newStart: Long) {
         val duration = endAt - startAt
@@ -945,8 +943,7 @@ private fun EventEditorSheet(
     }
 
     NtSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(

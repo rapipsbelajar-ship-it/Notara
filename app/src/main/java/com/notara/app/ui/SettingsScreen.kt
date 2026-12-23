@@ -201,6 +201,8 @@ private fun SettingsHub(vm: AppViewModel, backupVm: BackupViewModel, bottomPaddi
     LaunchedEffect(Unit) { vm.refreshEncryptionStatus(); backupVm.refresh() }
     val themeName = when (theme) { ThemeMode.SYSTEM -> "Ikut sistem"; ThemeMode.LIGHT -> "Terang"; ThemeMode.DARK -> "Gelap" }
 
+    val backupLine = if (backupLoaded) backupSummary(backup).first else null
+
     LargeTitleScreen(title = "Pengaturan", bottomPadding = bottomPadding, modifier = Modifier.imePadding(), leading = { BackButton(onClick = onBack) }) {
         item(key = "search") { NtSearchField(query, { query = it }, Modifier.padding(top = 4.dp), placeholder = "Cari pengaturan") }
         val q = query.trim().lowercase()
@@ -248,7 +250,7 @@ private fun SettingsHub(vm: AppViewModel, backupVm: BackupViewModel, bottomPaddi
         }
         group("use", SettingsPage.LOOK to "$themeName, ${AccentChoices.getOrNull(accent)?.name.orEmpty()}", SettingsPage.HOME to null, SettingsPage.NOTES to draw.label)
         group("features", SettingsPage.ALERTS to null, SettingsPage.MONEY to null, SettingsPage.EXTRAS to null)
-        group("safe", SettingsPage.SECURITY to (if (hasPin) "PIN aktif" else "Tanpa PIN"), SettingsPage.BACKUP to if (backupLoaded) backupSummary(backup).first else null) {
+        group("safe", SettingsPage.SECURITY to (if (hasPin) "PIN aktif" else "Tanpa PIN"), SettingsPage.BACKUP to backupLine) {
             NtRow("Tempat sampah", icon = Icons.Rounded.DeleteOutline, value = "30 hari", chevron = true, onClick = onOpenTrash)
         }
         group("about", SettingsPage.ABOUT to BuildConfig.VERSION_NAME)

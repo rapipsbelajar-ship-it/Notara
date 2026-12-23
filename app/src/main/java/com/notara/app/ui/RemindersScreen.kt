@@ -42,7 +42,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,7 +64,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Note
 import com.notara.app.data.Reminder
 import com.notara.app.data.RepeatType
-import com.notara.app.ui.kit.SectionRadius
 import com.notara.app.ui.kit.BarIconButton
 import com.notara.app.ui.kit.CheckCircle
 import com.notara.app.ui.kit.EmptyState
@@ -481,8 +479,6 @@ private fun ReminderEditorSheet(
     var alarm by rememberSaveable { mutableStateOf(initial?.alarm ?: false) }
     var pickSound by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // v2.6: tanggal asli pengulangan (tanggal 31 tetap 31 walau bunyi berikutnya 28 Februari).
     val anchorAt = remember(initial, triggerAt, repeat) {
         com.notara.app.data.ReminderRepeat.anchorAfterEdit(initial, triggerAt, repeat)
@@ -490,8 +486,7 @@ private fun ReminderEditorSheet(
     val past = repeat == RepeatType.NONE && triggerAt < System.currentTimeMillis()
 
     NtSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(

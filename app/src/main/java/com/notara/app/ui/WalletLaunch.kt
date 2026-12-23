@@ -41,7 +41,6 @@ import com.notara.app.finance.WalletApps
 import com.notara.app.ui.kit.NtAlert
 import com.notara.app.ui.kit.SectionFooter
 import com.notara.app.ui.kit.SectionHeader
-import com.notara.app.ui.kit.SectionRadius
 import com.notara.app.ui.kit.bounceClick
 import com.notara.app.ui.kit.cellColor
 import com.notara.app.ui.kit.rememberHaptics

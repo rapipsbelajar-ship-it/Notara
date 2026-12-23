@@ -21,7 +21,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -47,14 +46,13 @@ fun NtSheet(
     onDismissRequest: () -> Unit,
     /** False = tidak bisa ditutup selama pekerjaannya berjalan. */
     dismissable: Boolean = true,
-    sheetState: SheetState? = null,
     containerColor: Color = if (Nt.colors.dark) Nt.colors.cell else Nt.colors.groupedBackground,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val open by rememberUpdatedState(dismissable)
     val own = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = remember { { open || it != SheetValue.Hidden } })
     ModalBottomSheet(
-        onDismissRequest = { if (open) onDismissRequest() }, sheetState = sheetState ?: own, shape = Nt.shape.sheet, containerColor = containerColor,
+        onDismissRequest = { if (open) onDismissRequest() }, sheetState = own, shape = Nt.shape.sheet, containerColor = containerColor,
         contentColor = Nt.colors.label, tonalElevation = 0.dp, scrimColor = Color(0xFF11140F).copy(alpha = if (Nt.colors.dark) 0.62f else 0.38f),
         dragHandle = {
             Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {

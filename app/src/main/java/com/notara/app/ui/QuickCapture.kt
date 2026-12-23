@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -135,7 +134,6 @@ fun QuickPreviewSheet(
     var allDay by rememberSaveable { mutableStateOf(initial.allDay) }
     var repeat by rememberSaveable { mutableStateOf(initial.repeat) }
     var category by rememberSaveable { mutableStateOf(initial.category) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val isMoney = kind == QuickParser.Kind.EXPENSE || kind == QuickParser.Kind.INCOME
     val amount = Money.parseInput(amountText)
@@ -145,8 +143,7 @@ fun QuickPreviewSheet(
     val canSave = title.isNotBlank() && (!isMoney || (amount != null && amount > 0))
 
     NtSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(

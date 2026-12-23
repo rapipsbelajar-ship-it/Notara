@@ -27,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -167,7 +166,6 @@ fun VoiceRecorderSheet(
     var level by remember { mutableFloatStateOf(0f) }
     var failed by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     fun finish(save: Boolean) {
         if (done) return
@@ -203,8 +201,7 @@ fun VoiceRecorderSheet(
     DisposableEffect(Unit) { onDispose { if (!done) { done = true; recorder.cancel() } } }
 
     NtSheet(
-        onDismissRequest = { finish(save = !failed) },
-        sheetState = sheetState
+        onDismissRequest = { finish(save = !failed) }
     ) {
         InSheet {
             Column(

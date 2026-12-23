@@ -62,7 +62,6 @@ import androidx.compose.material3.Icon
 import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,7 +106,6 @@ import androidx.compose.material.icons.rounded.EventRepeat
 import com.notara.app.data.Money
 import com.notara.app.data.TxType
 import com.notara.app.data.WalletNotificationParser
-import com.notara.app.ui.kit.SectionRadius
 import com.notara.app.ui.kit.BarIconButton
 import com.notara.app.ui.kit.EmptyState
 import com.notara.app.ui.kit.IconSquare
@@ -1213,12 +1211,10 @@ private fun TxEditorSheet(
 
     val amount = Money.parseInput(amountField.text) ?: 0L
     val valid = amount > 0L && (type != TxType.TRANSFER || wallet.trim() != toWallet.trim())
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isPending = initial?.pending == true
 
     NtSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(
@@ -1452,12 +1448,10 @@ private fun AutoLogSheet(
     onDismiss: () -> Unit
 ) {
     val c = Nt.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var sample by rememberSaveable { mutableStateOf("") }
 
     NtSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(

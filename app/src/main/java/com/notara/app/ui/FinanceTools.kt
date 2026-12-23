@@ -28,7 +28,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -102,10 +101,8 @@ fun ReceiptSourceSheet(
     onDismiss: () -> Unit
 ) {
     val c = Nt.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     NtSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
@@ -180,11 +177,9 @@ fun ReportSheet(
     val haptics = rememberHaptics()
     var month by rememberSaveable { mutableLongStateOf(FinanceMath.monthStart(initialMonth)) }
     val report = remember(month, transactions, budgets) { FinanceReport.build(transactions, budgets, month) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     NtSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(

@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.NotaraColors
 import com.notara.app.ui.kit.Nt
 import android.widget.ImageView
 import androidx.compose.foundation.Canvas

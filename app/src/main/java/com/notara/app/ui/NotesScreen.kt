@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.PushPin
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Draw
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PushPin
@@ -48,19 +46,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Note
 import com.notara.app.data.NoteInkInfo
 import com.notara.app.data.NoteText
 import com.notara.app.data.RichText
-import com.notara.app.ui.kit.SectionRadius
+import com.notara.app.ui.kit.topDivider
+import com.notara.app.ui.kit.PageHeader
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.foundation.border
 import com.notara.app.ui.kit.BarIconButton
-import com.notara.app.ui.kit.BoldSectionHeader
 import com.notara.app.ui.kit.EmptyState
 import com.notara.app.ui.kit.NtChip
 import com.notara.app.ui.kit.NtContextMenu
@@ -71,16 +69,11 @@ import com.notara.app.ui.kit.SectionHeader
 import com.notara.app.ui.kit.SwipeAction
 import com.notara.app.ui.kit.SwipeRow
 import com.notara.app.ui.kit.bounceClick
-import com.notara.app.ui.kit.cellColor
-import com.notara.app.ui.kit.groupedCell
 import com.notara.app.ui.kit.rowClick
 
 /**
- * Tab "Catatan" v1.4, bergaya aplikasi Catatan/Pengingat iOS:
- * judul besar + sapaan, kolom cari, chip filter, kartu ringkas 2x2,
- * "Lanjutkan" (catatan terakhir diubah) yang bisa digeser, lalu daftar
- * berkelompok: Disematkan dan per tanggal. Baris bisa digeser (sematkan /
- * hapus) atau ditekan lama untuk menu konteks.
+ * Daftar catatan di atas kertas: judul serif, dua baris isi, dan garis tipis di antaranya. Baris bisa
+ * digeser (sematkan, bagikan, hapus) atau ditahan untuk menu.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -114,67 +107,41 @@ fun NotesScreen(
 
     val notes = allNotes.orEmpty()
     val browsing = query.isBlank() && filter == null
-    val count = notes.size
+
+    val plusUi by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
+    val plusHidden = remember(plusUi) { com.notara.app.finance.FinanceUiPrefs.plusMode(context) == com.notara.app.finance.PlusMode.HIDDEN }
 
     LargeTitleScreen(
         title = "Catatan",
-                subtitle = if (count == 0) Fmt.greeting() else "$count catatan",
         bottomPadding = bottomPadding,
         onTitleLongClick = onOpenVault,
         trailing = {
-            if (showVaultShortcut) {
-                BarIconButton(Icons.Rounded.Lock, "Catatan rahasia", onClick = onOpenVault)
-            }
-            // v1.8: cari di semua data (catatan, pengingat, acara, transaksi).
+            if (showVaultShortcut) BarIconButton(Icons.Rounded.Lock, "Catatan rahasia", onClick = onOpenVault)
             BarIconButton(Icons.Rounded.Search, "Cari di semua data", onClick = onSearchAll)
-            BarIconButton(Icons.Outlined.EditNote, "Catatan baru", onClick = onNewNote)
+            if (plusHidden) BarIconButton(Icons.Rounded.Add, "Catatan baru", tint = c.accent, onClick = onNewNote)
         }
     ) {
-        item(key = "search") {
-            NtSearchField(
-                query = query,
-                onQueryChange = { vm.query.value = it },
-                placeholder = "Cari catatan",
-                modifier = Modifier.padding(bottom = 10.dp)
-            )
+        if (notes.isNotEmpty() || !browsing) item(key = "search") {
+            NtSearchField(query, { vm.query.value = it }, Modifier.padding(top = 4.dp, bottom = 12.dp), placeholder = "Cari di ${notes.size} catatan")
         }
-
-        item(key = "chips") {
+        if (filterOptions.isNotEmpty() || notes.any { it.pinned } || filter != null) item(key = "chips") {
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Nt.space.sheet),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 NtChip("Semua", filter == null, { vm.filter.value = null })
-                NtChip("Disematkan", filter == FILTER_PINNED, {
-                    vm.filter.value = if (filter == FILTER_PINNED) null else FILTER_PINNED
-                })
-                filterOptions.forEach { f ->
-                    NtChip(f.substringAfter(": "), filter == f, {
-                        vm.filter.value = if (filter == f) null else f
-                    })
-                }
+                NtChip("Disematkan", filter == FILTER_PINNED, { vm.filter.value = if (filter == FILTER_PINNED) null else FILTER_PINNED })
+                filterOptions.forEach { f -> NtChip(f.substringAfter(": "), filter == f, { vm.filter.value = if (filter == f) null else f }) }
             }
         }
 
-        if (browsing && allNotes != null) {
-            // v2.3: kotak ringkasan (Semua/Disematkan/Hari ini/Berikutnya) dibuang: isinya
-            // sudah ada di chip di atas dan di Hari ini/Jadwal. Catatan jadi lebih lega.
-            val recent = notes.sortedByDescending { it.updatedAt }.take(8)  // daftar kecil, murah
-            // v2.8: di koleksi kecil isinya sama persis dengan daftar di bawahnya.
-            if (notes.size >= 5) {
-                item(key = "continue-title") { BoldSectionHeader("Lanjutkan") }
-                item(key = "continue") {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(recent, key = { "r${it.id}" }) { note ->
-                            RecentCard(note, photoCounts[note.id] ?: 0, inkInfo[note.id]) { onOpenNote(note.id) }
-                        }
-                    }
+        // Lembar yang terakhir disentuh. Di koleksi kecil isinya sama dengan daftar di bawahnya, jadi tidak tampil.
+        if (browsing && allNotes != null && notes.size >= RECENT_FROM) {
+            val recent = notes.sortedByDescending { it.updatedAt }.take(6)
+            item(key = "continue-title") { PageHeader("Lanjutkan") }
+            item(key = "continue") {
+                LazyRow(contentPadding = PaddingValues(horizontal = Nt.space.sheet), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(recent, key = { "r${it.id}" }) { note -> RecentCard(note, photoCounts[note.id] ?: 0, inkInfo[note.id]) { onOpenNote(note.id) } }
                 }
             }
         }
@@ -183,13 +150,10 @@ fun NotesScreen(
         when {
             list == null -> Unit
             notes.isEmpty() -> item(key = "empty") {
-                EmptyState(
-                    "Belum ada catatan",
-                    "Ketuk ikon pena di kanan atas untuk menulis catatan pertama."
-                )
+                EmptyState("Halaman pertama masih kosong", "Tulis apa saja: daftar belanja, rangkuman, atau ide yang lewat.", action = "Tulis catatan", onAction = onNewNote)
             }
             list.isEmpty() -> item(key = "no-result") {
-                EmptyState("Tidak ada hasil", "Coba kata kunci atau filter lain.")
+                EmptyState("Tidak ketemu", "Coba kata lain, atau cari di semua data lewat kaca pembesar di atas.")
             }
             else -> {
                 val groups: List<Pair<String, List<Note>>> = if (browsing) {
@@ -203,15 +167,11 @@ fun NotesScreen(
                     listOf("${list.size} hasil" to list)
                 }
                 groups.forEach { (header, groupNotes) ->
-                    item(key = "h-$header") {
-                        SectionHeader(header, Modifier.animateItem())
-                    }
+                    item(key = "h-$header") { SectionHeader(header, Modifier.animateItem()) }
                     itemsIndexed(groupNotes, key = { _, n -> "n${n.id}" }) { index, note ->
                         NoteRow(
                             note = note,
-                            modifier = Modifier
-                                .animateItem()
-                                .groupedCell(index, groupNotes.size),
+                            modifier = Modifier.animateItem().then(if (index > 0) Modifier.topDivider(Nt.space.page) else Modifier),
                             photoCount = photoCounts[note.id] ?: 0,
                             ink = inkInfo[note.id],
                             onOpen = { onOpenNote(note.id) },
@@ -224,21 +184,22 @@ fun NotesScreen(
             }
         }
 
-        // v2.8: Tempat sampah, hanya muncul bila ada isinya.
+        // Hanya muncul bila ada isinya.
         if (browsing && trash.isNotEmpty()) item(key = "trash") {
             Row(
-                Modifier.animateItem().padding(top = 22.dp).groupedCell(0, 1)
-                    .rowClick(onClick = onOpenTrash).padding(horizontal = 16.dp, vertical = 13.dp),
+                Modifier.animateItem().padding(top = 26.dp).fillMaxWidth().rowClick(onClick = onOpenTrash).padding(horizontal = Nt.space.page, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Outlined.Delete, null, tint = c.secondaryLabel, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(12.dp))
-                Text("Tempat sampah", fontSize = Nt.size.body, color = c.label, modifier = Modifier.weight(1f))
-                Text(trash.size.toString(), fontSize = Nt.size.body, color = c.secondaryLabel)
+                Icon(Icons.Outlined.Delete, null, tint = c.secondaryLabel, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Tempat sampah", fontSize = Nt.size.callout, color = c.secondaryLabel, modifier = Modifier.weight(1f))
+                Text(trash.size.toString(), style = Nt.text.number, fontSize = Nt.size.callout, color = c.secondaryLabel)
             }
         }
     }
 }
+
+private const val RECENT_FROM = 7
 
 /** Bagikan catatan sebagai teks lewat lembar bagikan Android. */
 fun shareNote(context: Context, note: Note) {
@@ -254,10 +215,10 @@ fun shareNote(context: Context, note: Note) {
     runCatching { context.startActivity(Intent.createChooser(send, "Bagikan catatan")) }
 }
 
-/** Baris pertama isi catatan tanpa tanda markdown (untuk pratinjau). */
+/** Awal isi catatan tanpa tanda markdown, untuk pratinjau dua baris. */
 fun notePreview(note: Note): String =
-    RichText.parse(note.content.lineSequence().take(30).joinToString("\n")).text.lineSequence()
-        .map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "Tidak ada teks tambahan"
+    RichText.parse(note.content.take(1_200).lineSequence().take(30).joinToString("\n")).text.lineSequence()
+        .map { it.trim() }.filter { it.isNotEmpty() }.take(3).joinToString("  ").take(220).ifEmpty { "Tidak ada teks" }
 
 @Composable
 private fun NoteRow(
@@ -281,7 +242,7 @@ private fun NoteRow(
                 SwipeAction(
                     if (note.pinned) "Lepas" else "Sematkan",
                     Icons.Rounded.PushPin,
-                    c.orange,
+                    c.accent,
                     onTogglePin
                 )
             ),
@@ -290,64 +251,25 @@ private fun NoteRow(
                 SwipeAction("Bagikan", Icons.Rounded.Share, c.blue, onShare)
             )
         ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(cellColor())
-                    .rowClick(onLongClick = { menu = true }, onClick = onOpen)
-                    .padding(horizontal = 16.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                Modifier.fillMaxWidth().background(c.groupedBackground).rowClick(onLongClick = { menu = true }, onClick = onOpen)
+                    .padding(horizontal = Nt.space.page, vertical = 13.dp)
             ) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (note.pinned) {
-                            Icon(
-                                Icons.Rounded.PushPin,
-                                contentDescription = "Disematkan",
-                                tint = c.orange,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                        }
-                        Text(
-                            note.title.ifBlank { "Tanpa judul" },
-                            fontSize = Nt.size.body,
-                            fontWeight = FontWeight.SemiBold,
-                            color = c.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Row(Modifier.padding(top = 2.dp)) {
-                        Text(
-                            Fmt.noteDate(note.updatedAt),
-                            fontSize = Nt.size.callout,
-                            color = c.label.copy(alpha = 0.85f)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            preview,
-                            fontSize = Nt.size.callout,
-                            color = c.secondaryLabel,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    // v1.6: progres checklist & jumlah foto ikut tampil. v2.8: satu ikon per isi.
-                    val (done, total) = progress
-                    val place = listOf(note.folder, note.category).filter { it.isNotBlank() } + note.tagList.map { "#$it" }
-                    if (total > 0 || photoCount > 0 || ink != null || place.isNotEmpty()) {
-                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            NoteBadges(done, total, photoCount, ink)
-                            if (place.isNotEmpty()) Text(
-                                place.joinToString("  ·  "),
-                                fontSize = Nt.size.footnote,
-                                color = c.secondaryLabel,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        note.title.ifBlank { "Tanpa judul" }, style = Nt.text.own, color = if (note.title.isBlank()) c.secondaryLabel else c.label,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                    )
+                    if (note.pinned) Icon(Icons.Rounded.PushPin, "Disematkan", tint = c.accent, modifier = Modifier.padding(start = 8.dp).size(15.dp))
+                }
+                Text(preview, fontSize = Nt.size.callout, color = c.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                val (done, total) = progress
+                val place = listOf(note.folder, note.category).filter { it.isNotBlank() } + note.tagList.map { "#$it" }
+                Row(Modifier.padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(Fmt.noteDate(note.updatedAt), fontSize = Nt.size.footnote, color = c.secondaryLabel)
+                    Spacer(Modifier.width(12.dp))
+                    NoteBadges(done, total, photoCount, ink)
+                    if (place.isNotEmpty()) Text(place.joinToString("  "), fontSize = Nt.size.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -383,41 +305,21 @@ private fun NoteBadges(done: Int, total: Int, photos: Int, ink: NoteInkInfo?) {
     if (ink != null && ink.stickers > 0) badge(Icons.Outlined.EmojiEmotions, null, "Ada stiker")
 }
 
-/** Kartu catatan terbaru (gulir horizontal) dengan pratinjau isi yang sudah jadi. */
+/** Lembar kecil catatan terbaru dengan isi yang sudah jadi. */
 @Composable
 private fun RecentCard(note: Note, photos: Int, ink: NoteInkInfo?, onClick: () -> Unit) {
     val c = Nt.colors
-    val preview = remember(note.content, c) { previewText(note.content, c.label, c.tertiaryLabel) }
+    val preview = remember(note.content, c) { previewText(note.content.take(600), c.label, c.tertiaryLabel) }
     Column(
-        Modifier
-            .width(158.dp)
-            .height(164.dp)
-            .clip(Nt.shape.large)
-            .background(cellColor())
-            .bounceClick(onClick = onClick)
-            .padding(14.dp)
+        Modifier.width(150.dp).height(176.dp).bounceClick(onClick = onClick).clip(Nt.shape.medium).background(c.cell).border(1.dp, c.separator, Nt.shape.medium).padding(14.dp)
     ) {
-        Text(
-            note.title.ifBlank { "Tanpa judul" },
-            fontSize = Nt.size.callout,
-            fontWeight = FontWeight.SemiBold,
-            color = c.label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Text(note.title.ifBlank { "Tanpa judul" }, style = Nt.text.own, fontSize = Nt.size.body, color = c.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Box(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) {
-            if (preview.isNotEmpty()) Text(
-                preview,
-                fontSize = Nt.size.caption,
-                lineHeight = 17.sp,
-                color = c.secondaryLabel,
-                maxLines = 5,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (preview.isNotEmpty()) Text(preview, fontSize = Nt.size.caption, color = c.secondaryLabel, maxLines = 5, overflow = TextOverflow.Ellipsis)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             NoteBadges(0, 0, photos, ink)
-            Text(Fmt.noteDate(note.updatedAt), fontSize = Nt.size.caption, color = c.tertiaryLabel, maxLines = 1)
+            Text(Fmt.noteDate(note.updatedAt), fontSize = Nt.size.caption, color = c.secondaryLabel, maxLines = 1)
         }
     }
 }
