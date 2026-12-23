@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.TextFormat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -166,6 +167,8 @@ private fun DiaryPage(session: DiarySession, wasLocked: Boolean, vm: JournalView
     var open by remember { mutableStateOf<DiaryOpen?>(null) }
     /** Panel huruf terbuka di tab ini; -1 = tertutup. */
     var panel by rememberSaveable { mutableIntStateOf(-1) }
+    /** Sedang ngomong jadi tulisan. */
+    var dictating by remember { mutableStateOf(false) }
     var calm by rememberSaveable { mutableStateOf(false) }
     var titleFocused by remember { mutableStateOf(false) }
     var causesOpen by rememberSaveable { mutableStateOf(false) }
@@ -218,6 +221,8 @@ private fun DiaryPage(session: DiarySession, wasLocked: Boolean, vm: JournalView
     val ime = WindowInsets.isImeVisible
     var settled by remember(panel >= 0) { mutableStateOf(false) }
     LaunchedEffect(ime, panel) { if (panel >= 0) { if (!ime) settled = true else if (settled) panel = -1 } }
+    var hushed by remember(dictating) { mutableStateOf(false) }
+    LaunchedEffect(ime, dictating) { if (dictating) { if (!ime) hushed = true else if (hushed) dictating = false } }
     KeepCaretVisible(editor, page, scroll)
     CalmBars(calm)
     LaunchedEffect(panel) { if (panel < 0) leaveFontTrial(editor, userFonts, vm::say) }
@@ -276,12 +281,15 @@ private fun DiaryPage(session: DiarySession, wasLocked: Boolean, vm: JournalView
             }
             if (calm) BarIconButton(Icons.Rounded.Close, "Keluar dari mode fokus", Modifier.align(Alignment.TopEnd).padding(6.dp), tint = c.tertiaryLabel) { calm = false }
         }
-        if (!calm || editing) Column(Modifier.background(c.bar).navigationBarsPadding()) {
+        if (dictating) DictationBar(
+            editor, private = true, mic = actions.onMic, onRecord = { attach(actions.onRecordVoice) }, onSay = vm::say, onClose = { dictating = false }, Modifier.navigationBarsPadding()
+        ) else if (!calm || editing) Column(Modifier.background(c.bar).navigationBarsPadding()) {
             val left = remember(editor.rich, guide) { guide.questions.filter { !editor.rich.text.contains(it) } }
             if (guide.questions.isNotEmpty() && left.isNotEmpty() && panel < 0) NextQuestion(left.first(), onSkip = { session.template = "" }) { haptics.tap(); ask(left.first()) }
             DiaryBar(
                 editor, panel >= 0, onPanel = { haptics.tick(); showPanel(if (panel >= 0) panel else 0) }, onGallery = { closeKeyboard(); attach(actions.onPickPhoto) }, onCamera = { closeKeyboard(); attach(actions.onTakePhoto) },
-                onVoice = { closeKeyboard(); attach(actions.onRecordVoice) }, onGuide = { closeKeyboard(); open = DiaryOpen.Guide }, onFocus = { panel = -1; calm = !calm; haptics.tick() }, calm = calm
+                onVoice = { closeKeyboard(); attach(actions.onRecordVoice) },
+                onDictate = { haptics.tick(); if (!editor.focused) editor.view?.requestFocus(); editor.view?.hideKeyboard(); panel = -1; dictating = true }, onGuide = { closeKeyboard(); open = DiaryOpen.Guide }, onFocus = { panel = -1; calm = !calm; haptics.tick() }, calm = calm
             )
             if (panel >= 0) FormatPanel(editor, choices, userFonts, panel, onAllFonts = { open = DiaryOpen.Fonts(it) }, onTools = null, onSay = vm::say, onClose = { panel = -1; editor.view?.openKeyboard() })
         }
@@ -463,7 +471,7 @@ private fun NextQuestion(question: String, onSkip: () -> Unit, onUse: () -> Unit
 /** Bilah menulis: huruf dan kertas, foto, suara, format ringan, bantuan menulis, dan mode fokus. */
 @Composable
 private fun DiaryBar(
-    editor: NoteEditorState, panelOpen: Boolean, onPanel: () -> Unit, onGallery: () -> Unit, onCamera: () -> Unit, onVoice: () -> Unit, onGuide: () -> Unit, onFocus: () -> Unit, calm: Boolean
+    editor: NoteEditorState, panelOpen: Boolean, onPanel: () -> Unit, onGallery: () -> Unit, onCamera: () -> Unit, onVoice: () -> Unit, onDictate: () -> Unit, onGuide: () -> Unit, onFocus: () -> Unit, calm: Boolean
 ) {
     val none = remember { EditorCommands() }
     val haptics = rememberHaptics()
@@ -476,6 +484,7 @@ private fun DiaryBar(
             NtContextMenu(pick, { pick = false }, listOf(MenuAction("Pilih dari galeri", Icons.Rounded.Image, onClick = onGallery), MenuAction("Ambil foto", Icons.Rounded.PhotoCamera, onClick = onCamera)))
         }
         ToolIcon(Icons.Rounded.Mic, "Rekam suara", onClick = onVoice)
+        ToolIcon(Icons.Rounded.RecordVoiceOver, "Ngomong jadi tulisan", onClick = onDictate)
         ToolIcon(Icons.Rounded.AutoStories, "Bantu menulis", onClick = onGuide)
         ToolIcon(Icons.Rounded.CenterFocusWeak, if (calm) "Keluar dari mode fokus" else "Mode fokus", on = calm, onClick = onFocus)
         ToolDivider()

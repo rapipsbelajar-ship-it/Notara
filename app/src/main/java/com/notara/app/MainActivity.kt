@@ -272,6 +272,13 @@ class MainActivity : FragmentActivity() {
             }
             return
         }
+        if (requestCode == REQUEST_DICTATION) {
+            val then = micThen
+            micThen = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) then?.invoke()
+            else Toast.makeText(this, "Izin mikrofon ditolak. Nyalakan di Pengaturan HP › Aplikasi › Notara › Izin.", Toast.LENGTH_LONG).show()
+            return
+        }
         if (requestCode != REQUEST_MEDIA_PERMISSION) return
         val noteId = pendingPhotoNoteId
         if (DeviceGallery.hasAnyAccess(this)) {
@@ -438,6 +445,16 @@ class MainActivity : FragmentActivity() {
     }
 
     // ------------------------------------------------------------------ v3.2
+
+    private var micThen: (() -> Unit)? = null
+
+    /** Jalankan [then] bila mikrofon boleh dipakai; minta izinnya dulu bila belum. */
+    fun withMic(then: () -> Unit) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { then(); return }
+        micThen = then
+        runCatching { ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_DICTATION) }
+            .onFailure { micThen = null; Toast.makeText(this, "Izin mikrofon tidak bisa diminta", Toast.LENGTH_SHORT).show() }
+    }
 
     private var pendingBoardFile: String? = null
     private var pendingBoardNote: Long = 0L
@@ -851,6 +868,7 @@ class MainActivity : FragmentActivity() {
         private const val REQUEST_STICKER_FOLDER = 1015
         // v3.2 (1012 pernah dipakai, jangan dipakai lagi)
         private const val REQUEST_BOARD_CAMERA = 1016
+        private const val REQUEST_DICTATION = 1017
         private const val STATE_BOARD_FILE = "pending_board_file"
         private const val STATE_BOARD_NOTE = "pending_board_note"
         private const val STATE_PHOTO_NOTE = "pending_photo_note"
@@ -880,6 +898,8 @@ class MainActivity : FragmentActivity() {
         const val FILE_AUTHORITY = "com.notara.app.fileprovider"
         /** v1.9: widget catat cepat ("EXPENSE", "INCOME", "SCAN"). */
         const val EXTRA_QUICK_ADD = "quick_add"
+        /** Isi [EXTRA_QUICK_ADD] untuk membuka halaman curhatan baru. */
+        const val QUICK_JOURNAL = "JOURNAL"
         /** v3.0: buka satu catatan (id), atau -1 untuk catatan baru. */
         const val EXTRA_OPEN_NOTE = "open_note"
     }

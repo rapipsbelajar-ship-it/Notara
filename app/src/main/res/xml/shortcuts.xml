@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.2: muncul saat ikon Notara ditahan. Lewat ShortcutActivity karena Android mengosongkan tugas yang
+     dituju pintasan; tanpa perantara, halaman yang sedang ditulis ikut tertutup. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_journal"
+        android:shortcutId="journal"
+        android:shortcutLongLabel="@string/shortcut_journal_long"
+        android:shortcutShortLabel="@string/shortcut_journal">
+        <intent
+            android:action="com.notara.app.shortcut.JOURNAL"
+            android:targetClass="com.notara.app.ShortcutActivity"
+            android:targetPackage="com.notara.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_note"
+        android:shortcutId="note"
+        android:shortcutLongLabel="@string/shortcut_note_long"
+        android:shortcutShortLabel="@string/shortcut_note">
+        <intent
+            android:action="com.notara.app.shortcut.NOTE"
+            android:targetClass="com.notara.app.ShortcutActivity"
+            android:targetPackage="com.notara.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_expense"
+        android:shortcutId="expense"
+        android:shortcutLongLabel="@string/shortcut_expense_long"
+        android:shortcutShortLabel="@string/shortcut_expense">
+        <intent
+            android:action="com.notara.app.shortcut.EXPENSE"
+            android:targetClass="com.notara.app.ShortcutActivity"
+            android:targetPackage="com.notara.app" />
+    </shortcut>
+</shortcuts>

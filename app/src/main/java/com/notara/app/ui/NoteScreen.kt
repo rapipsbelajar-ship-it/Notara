@@ -102,6 +102,8 @@ class NoteActions(
     val onRecordVoice: (Long) -> Unit = {},
     /** v3.2: foto papan tulis baru, dan meluruskan foto yang sudah ada. */
     val onBoard: (Long) -> Unit = {},
+    /** Jalankan setelah izin mikrofon ada. */
+    val onMic: (then: () -> Unit) -> Unit = { it() },
     val onStraighten: (NoteAttachment, Long) -> Unit = { _, _ -> },
     val onPickStickerFolder: () -> Unit = {},
     /** Buka catatan [to] dari tautan di catatan [from]. */
@@ -211,6 +213,8 @@ private fun NoteEditor(
     var open by remember { mutableStateOf<Open?>(null) }
     /** Panel huruf terbuka di tab ini; -1 = tertutup. */
     var panel by rememberSaveable { mutableIntStateOf(-1) }
+    /** Sedang ngomong jadi tulisan. */
+    var dictating by remember { mutableStateOf(false) }
     var finding by rememberSaveable { mutableStateOf(false) }
     var reading by rememberSaveable { mutableStateOf(false) }
     var calm by rememberSaveable { mutableStateOf(false) }
@@ -270,6 +274,7 @@ private fun NoteEditor(
     fun finish() {
         draw(false)
         calmDown()
+        dictating = false
         panel = -1
         closeKeyboard()
         save()
@@ -303,6 +308,14 @@ private fun NoteEditor(
 
     fun seek() { scope.launch { editor.found.getOrNull(editor.foundAt)?.let { r -> editor.view?.span(r.first)?.let { (top, _) -> scroll.animateScrollTo((page.bodyTop + top - page.viewport * 0.3f).roundToInt().coerceAtLeast(0)) } } } }
 
+    /** Bilah di tempat papan ketik; kursornya tetap di tulisan. */
+    fun dictate() {
+        if (!editor.focused) editor.view?.requestFocus()
+        editor.view?.hideKeyboard()
+        panel = -1
+        dictating = true
+    }
+
     fun showPanel(tab: Int) {
         if (panel == tab) { panel = -1; editor.view?.openKeyboard(); return }
         if (!editor.focused) editor.view?.requestFocus()
@@ -312,7 +325,7 @@ private fun NoteEditor(
 
     val commands = remember(editor) {
         EditorCommands(
-            photo = { open = Open.Insert }, voice = { withNoteId(actions.onRecordVoice) }, sticker = { closeKeyboard(); open = Open.Stickers }, table = { open = Open.Table(null) },
+            photo = { open = Open.Insert }, voice = { withNoteId(actions.onRecordVoice) }, dictate = ::dictate, sticker = { closeKeyboard(); open = Open.Stickers }, table = { open = Open.Table(null) },
             math = { open = Open.Math(null) }, link = { open = Open.Link }, note = { open = Open.NotePick }, find = { panel = -1; finding = true }, colors = { showPanel(1) }
         )
     }
@@ -339,6 +352,8 @@ private fun NoteEditor(
     val ime = WindowInsets.isImeVisible
     var settled by remember(panel >= 0) { mutableStateOf(false) }
     LaunchedEffect(ime, panel) { if (panel >= 0) { if (!ime) settled = true else if (settled) panel = -1 } }
+    var hushed by remember(dictating) { mutableStateOf(false) }
+    LaunchedEffect(ime, dictating) { if (dictating) { if (!ime) hushed = true else if (hushed) dictating = false } }
     KeepCaretVisible(editor, page, scroll)
     CalmBars(calm)
 
@@ -349,6 +364,8 @@ private fun NoteEditor(
         objects.id != 0 && editor.ink.obj(objects.id) != null -> NoteMode.OBJECT
         else -> NoteMode.TYPE
     }
+    // Mencoret atau memilih gambar mengakhiri mendengar, supaya mikrofon tidak menyala lagi tanpa diminta.
+    LaunchedEffect(mode) { if (mode != NoteMode.TYPE) dictating = false }
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().imePadding()) {
         if (!calm) Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             BackButton("Kembali ke daftar catatan") { leave() }
@@ -449,7 +466,9 @@ private fun NoteEditor(
                         onDelete = { o -> objects.clear(); editor.removeObject(o) }
                     ), Modifier.navigationBarsPadding()
                 )
-                NoteMode.TYPE -> if (!calm || editing) Column(Modifier.navigationBarsPadding()) {
+                NoteMode.TYPE -> if (dictating) DictationBar(
+                    editor, private = false, mic = actions.onMic, onRecord = { withNoteId(actions.onRecordVoice) }, onSay = vm::say, onClose = { dictating = false }, Modifier.navigationBarsPadding()
+                ) else if (!calm || editing) Column(Modifier.navigationBarsPadding()) {
                     NoteToolbar(
                         editor, choices.tools, commands, panel >= 0, onPanel = { showPanel(if (panel >= 0) panel else 0) },
                         onInsert = { open = Open.Insert }, onDraw = { haptics.tap(); brush.active = true }, onCommand = { haptics.tick() }

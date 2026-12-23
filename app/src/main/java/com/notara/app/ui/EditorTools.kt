@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.HorizontalRule
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NoteAlt
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Terminal
@@ -56,6 +57,7 @@ enum class EditorTool(val key: String, val label: String, val icon: ImageVector)
     DIVIDER("line", "Garis pemisah", Icons.Rounded.HorizontalRule),
     PHOTO("photo", "Foto", Icons.Rounded.AddPhotoAlternate),
     VOICE("voice", "Rekam suara", Icons.Rounded.Mic),
+    DICTATE("dictate", "Ngomong jadi tulisan", Icons.Rounded.RecordVoiceOver),
     STICKER("sticker", "Stiker", Icons.Rounded.EmojiEmotions),
     TABLE("table", "Tabel", Icons.Rounded.TableChart),
     MATH("math", "Rumus", Icons.Rounded.Functions),
@@ -63,7 +65,7 @@ enum class EditorTool(val key: String, val label: String, val icon: ImageVector)
     CLEAR("clear", "Hapus format", Icons.Rounded.FormatClear);
 
     companion object {
-        val DEFAULT = listOf(CHECK, PHOTO, MARK, BULLET, STICKER, VOICE)
+        val DEFAULT = listOf(CHECK, PHOTO, DICTATE, MARK, BULLET, STICKER, VOICE)
         const val MAX = 12
     }
 }
@@ -95,7 +97,7 @@ class EditorChoices(
 
 /** Yang dibuka alat di luar kotak tulis. */
 class EditorCommands(
-    val photo: () -> Unit = {}, val voice: () -> Unit = {}, val sticker: () -> Unit = {}, val table: () -> Unit = {}, val math: () -> Unit = {},
+    val photo: () -> Unit = {}, val voice: () -> Unit = {}, val dictate: () -> Unit = {}, val sticker: () -> Unit = {}, val table: () -> Unit = {}, val math: () -> Unit = {},
     val link: () -> Unit = {}, val note: () -> Unit = {}, val find: () -> Unit = {}, val colors: () -> Unit = {}
 )
 
@@ -147,6 +149,7 @@ fun EditorTool.use(e: NoteEditorState, open: EditorCommands) {
         EditorTool.DIVIDER -> e.insertDivider()
         EditorTool.PHOTO -> open.photo()
         EditorTool.VOICE -> open.voice()
+        EditorTool.DICTATE -> open.dictate()
         EditorTool.STICKER -> open.sticker()
         EditorTool.TABLE -> open.table()
         EditorTool.MATH -> open.math()

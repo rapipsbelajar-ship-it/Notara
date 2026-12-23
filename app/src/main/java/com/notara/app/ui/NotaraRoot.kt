@@ -469,7 +469,7 @@ private fun JournalBehindLock(vm: AppViewModel, journal: JournalViewModel, onBac
 private fun noteActions(vm: AppViewModel, activity: MainActivity, follow: (Long, Long) -> Unit, openDoc: (Long, Long) -> Unit, what: String = "catatan", needLock: (() -> Unit) -> Unit): NoteActions = remember(activity) {
     NoteActions(
         onPickPhoto = activity::launchPickImage, onTakePhoto = activity::launchCamera, onPickPhotoSystem = activity::launchSystemPhotoPicker,
-        onBoard = { vm.boardAsk.value = it }, onStraighten = { photo, id -> vm.boardRequest.value = BoardRequest(id, photo = photo) },
+        onMic = activity::withMic, onBoard = { vm.boardAsk.value = it }, onStraighten = { photo, id -> vm.boardRequest.value = BoardRequest(id, photo = photo) },
         onSharePhoto = activity::shareAttachment, onRecordVoice = activity::launchRecordVoice, onPickStickerFolder = activity::launchPickStickerFolder,
         onFollow = follow, onOpenDoc = openDoc, onNeedLock = { then -> if (vm.hasPin.value) then() else needLock(then) },
         gate = { title, onOpen, onClose -> NoteGate(vm, title, onOpen, onClose, what) }
@@ -568,6 +568,13 @@ private fun OutsideRequests(vm: AppViewModel, activity: MainActivity, nav: RootN
     LaunchedEffect(quickAdd) {
         val kind = quickAdd ?: return@LaunchedEffect
         vm.quickAddRequest.value = null
+        // v3.2: pintasan ikon. Curhatan baru boleh ditulis tanpa membuka kunci jurnal.
+        if (kind == MainActivity.QUICK_JOURNAL) {
+            selfVm.section.value = 0
+            nav.go(MainActivity.SCREEN_SELF)
+            nav.writeDiary(CalendarMath.dayKey(System.currentTimeMillis()))
+            return@LaunchedEffect
+        }
         nav.go(MainActivity.SCREEN_FINANCE)
         if (kind == "SCAN") activity.startReceiptScan(ReceiptSource.CAMERA)
         else { asks.txType = if (kind == "INCOME") TxType.INCOME else TxType.EXPENSE; asks.tx++ }

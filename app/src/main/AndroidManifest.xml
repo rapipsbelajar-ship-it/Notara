@@ -76,6 +76,10 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
         </intent>
+        <!-- v3.2: ngomong jadi tulisan memakai pengenal suara bawaan HP. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 
     <application
@@ -121,7 +125,20 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
+            <!-- v3.2: tahan ikon Notara untuk langsung menulis curhatan, catatan, atau pengeluaran. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- v3.2: perantara pintasan ikon, tanpa tampilan dan dengan tugas sendiri. -->
+        <activity
+            android:name=".ShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <!-- Layar laporan crash (stack trace yang bisa disalin pengguna). -->
         <!-- v1.9: proses terpisah agar layar ini tetap tampil walau proses utama berhenti. -->

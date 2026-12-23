@@ -117,7 +117,7 @@ fun InsertSheet(photos: PhotoSources, onTool: (EditorTool) -> Unit, onTemplates:
             SheetTitle("Sisipkan")
             TileGrid(listOf(
                 Tile(Icons.Rounded.PhotoLibrary, "Galeri") { onDismiss(); photos.onGallery() }, Tile(Icons.Rounded.PhotoCamera, "Kamera") { onDismiss(); photos.onCamera() },
-                Tile(Icons.Rounded.Image, "Foto lewat sistem") { onDismiss(); photos.onSystem() }, tool(EditorTool.VOICE),
+                Tile(Icons.Rounded.Image, "Foto lewat sistem") { onDismiss(); photos.onSystem() }, tool(EditorTool.VOICE), tool(EditorTool.DICTATE),
                 Tile(Icons.Rounded.CoPresent, "Papan tulis") { onDismiss(); photos.onBoard() }
             ))
             SectionHeader("Isi")

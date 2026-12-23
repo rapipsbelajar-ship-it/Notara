@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Notara</string>
+    <!-- v3.2: pilihan saat ikon Notara ditahan. -->
+    <string name="shortcut_journal">Curhat</string>
+    <string name="shortcut_journal_long">Tulis curhatan</string>
+    <string name="shortcut_note">Catatan</string>
+    <string name="shortcut_note_long">Catatan baru</string>
+    <string name="shortcut_expense">Pengeluaran</string>
+    <string name="shortcut_expense_long">Catat pengeluaran</string>
     <!-- v2.1: layanan Aksesibilitas (fokus & pemblokir). -->
     <string name="guard_service_label">Notara: fokus &amp; pemblokir</string>
     <string name="guard_service_description">Dipakai Notara untuk dua hal yang kamu nyalakan sendiri: menutup aplikasi yang kamu kunci selama timer fokus belajar, dan menutup situs, pencarian, atau aplikasi dewasa saat pemblokir menyala. Yang dibaca: nama aplikasi yang dibuka, isi kolom alamat browser, teks yang diketik di kolom cari, dan (bila \"Cek isi layar\" nyala) teks yang tampil di browser, halaman web di dalam aplikasi, dan aplikasi media sosial. Semuanya dicek di HP ini, tidak disimpan selain catatan alasan blokir, dan tidak dikirim ke mana pun.</string>

@@ -298,6 +298,18 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     /** Sisipkan tulisan jadi di baris baru di bawah kursor. */
     fun insertRich(piece: RichText) = insertAt(rich.lineEnd(maxOf(selStart, selEnd)), piece)
 
+    /** v3.2: sisipkan yang diucapkan di kursor (menggantikan teks terpilih), dengan gaya huruf di situ. */
+    fun dictate(heard: String) {
+        val a = minOf(selStart, selEnd)
+        val b = maxOf(selStart, selEnd)
+        val text = com.notara.app.speech.SpeechText.next(rich.text.substring(0, a), heard)
+        if (text.isEmpty()) return
+        val done = rich.replace(a, b - a, text, pending ?: rich.styleBefore(a))
+        val keep = pending
+        change(done.text, a + text.length, a + text.length, ink.spliced(done.line, done.removedLines, done.insertedLines, done.atLineStart))
+        pending = keep
+    }
+
     /** Tambahkan tulisan di akhir halaman, dipisah satu baris kosong dari yang sudah ada. */
     fun append(markdown: String) {
         val now = rich.text
