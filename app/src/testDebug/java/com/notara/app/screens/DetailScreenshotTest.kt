@@ -77,7 +77,7 @@ class DetailScreenshotTest : ScreenshotTest() {
         must("Transaksi baru"); both("31-transaksi-baru"); closeSheet(activity)
         must("Rencana"); both("32-rencana")
         scrollUp(activity, 2); shot("33-rencana-bawah")
-        openTab(MainActivity.SCREEN_TODAY); openTab(MainActivity.SCREEN_FINANCE)
+        scrollUp(activity, 4, -0.5f)
         must("Analisis"); both("34-analisis")
         scrollUp(activity, 2); shot("35-analisis-bawah")
 

@@ -155,9 +155,13 @@ open class ScreenshotTest {
 
     /** v2.9: semua jendela yang tampil: layar, lembar, dialog, menu. */
     @Suppress("UNCHECKED_CAST")
-    private fun windows(): List<android.view.View> {
+    private fun allWindows(): List<android.view.View> {
         val global = Class.forName("android.view.WindowManagerGlobal")
-        val all = global.getDeclaredField("mViews").apply { isAccessible = true }.get(global.getMethod("getInstance").invoke(null)) as List<android.view.View>
+        return (global.getDeclaredField("mViews").apply { isAccessible = true }.get(global.getMethod("getInstance").invoke(null)) as List<android.view.View>).toList()
+    }
+
+    private fun windows(): List<android.view.View> {
+        val all = allWindows()
         val main = controller.get().window.decorView
         return listOf(main) + all.filter { it !== main && it.isAttachedToWindow && it.isShown && it.width > 0 }
     }
@@ -167,6 +171,7 @@ open class ScreenshotTest {
         val path = "build/screens/$name.png"
         runCatching {
             val all = windows()
+            if (name.contains("transaksi")) println("JENDELA $name: ${allWindows().map { "${it.javaClass.simpleName} ${it.width}x${it.height} pasang=${it.isAttachedToWindow} tampil=${it.isShown}" }} batal=${nodes(controller.get(), "Batal").size}")
             all.first().captureRoboImage(path)
             if (all.size > 1) {
                 val base = android.graphics.BitmapFactory.decodeFile(path).copy(android.graphics.Bitmap.Config.ARGB_8888, true)
