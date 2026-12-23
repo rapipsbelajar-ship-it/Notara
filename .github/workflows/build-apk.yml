@@ -60,6 +60,12 @@ jobs:
             tes: TallScreenshotTest DetailScreenshotTest
           - nama: ukuran
             tes: BigTextTest SmallScreenTest TabletTest LandscapeTest EmptyTest
+          - nama: jurnal
+            tes: JournalWriteTest JournalLockTest
+          - nama: jurnal-lihat
+            tes: JournalLookTest
+          - nama: jurnal-ukuran
+            tes: JournalBigTextTest JournalSmallTest
           - nama: data
             tes: MigrationRealTest BackupRestoreTest Upgrade28Test ManyDataTest HabitNotificationTest
     name: layar ${{ matrix.nama }}
@@ -72,8 +78,12 @@ jobs:
         with: { path: ~/.m2/repository/org/robolectric, key: robolectric-4.13-14 }
       - name: Gambar layar dan tes tampilan
         shell: bash
+        env: { PESAN: "${{ github.event.head_commit.message }}", NAMA: "${{ matrix.nama }}" }
         run: |
           set +e
+          # v3.1: [hanya:jurnal] = cukup kelompok yang namanya diawali itu.
+          HANYA=$(printf %s "$PESAN" | sed -n 's/.*\[hanya:\([a-z0-9-]*\)\].*/\1/p' | head -1)
+          case "$NAMA" in "$HANYA"*) ;; *) echo "dilewati"; exit 0;; esac
           chmod +x ./gradlew
           PILIH=""; for t in ${{ matrix.tes }}; do PILIH="$PILIH --tests com.notara.app.screens.$t"; done
           # v3.0: tes yang macet dihentikan setelah 12 menit, dan letak macetnya dicetak.
