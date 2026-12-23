@@ -1,8 +1,0 @@
-# v2.9: kode layar Notara dikompilasi lebih dulu oleh Android, supaya layar pertama dan guliran awal
-# tidak tersendat setelah dipasang di luar Play Store.
-HSPLcom/notara/app/MainActivity**->**(**)**
-HSPLcom/notara/app/NotaraApp**->**(**)**
-HSPLcom/notara/app/ui/**->**(**)**
-HSPLcom/notara/app/data/**->**(**)**
-Lcom/notara/app/ui/**;
-Lcom/notara/app/data/**;
