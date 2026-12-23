@@ -135,6 +135,8 @@ fun JournalEditor(pageId: Long, dayKey: Int, template: String, mood: Int, emotio
     // Halaman, kunci, dan huruf bawaannya dibaca sekali sebelum bisa ditulisi.
     val first by produceState<com.notara.app.data.JournalPage?>(null) {
         value = runCatching { if (currentId != 0L) vm.load(currentId) else null }.getOrNull()
+            // Jurnal dari versi lama dan dari laptop belum punya pilihan huruf: tampil seperti buku harian, bukan seperti catatan.
+            ?.let { if (it.format.isEmpty()) it.copy(format = NoteFormat.encode(RichText.EMPTY, JournalViewModel.START)) else it }
             ?: Diary.blank(dayKey).copy(template = template, mood = mood, emotions = emotions, format = NoteFormat.encode(RichText.EMPTY, runCatching { vm.newSheet() }.getOrDefault(JournalViewModel.START)))
         ready = true
     }
@@ -245,7 +247,7 @@ private fun DiaryPage(session: DiarySession, wasLocked: Boolean, vm: JournalView
                                 }
                                 DiaryTitle(session, calm, Modifier.padding(horizontal = Nt.space.page)) { titleFocused = it }
                                 RichTextBox(
-                                    state = editor, placeholder = if (guide.questions.isEmpty()) Guides.PLACEHOLDER else guide.placeholder, minHeight = with(density) { (page.viewport * 0.36f).toDp() }.coerceAtLeast(160.dp),
+                                    state = editor, placeholder = if (guide.questions.isEmpty()) Guides.PLACEHOLDER else guide.placeholder, minHeight = if (photos.isEmpty() && voices.isEmpty()) with(density) { (page.viewport * 0.36f).toDp() }.coerceAtLeast(160.dp) else 96.dp,
                                     modifier = Modifier.padding(horizontal = Nt.space.page).padding(top = 6.dp).onGloballyPositioned { me ->
                                         coords?.takeIf { it.isAttached && me.isAttached }?.let {
                                             val at = it.localPositionOf(me, Offset.Zero)

@@ -77,14 +77,15 @@ internal fun WeekVine(days: Map<Int, MoodDay>, todayKey: Int, modifier: Modifier
     val grow = remember { Animatable(0f) }
     val still = !loopsOn()
     LaunchedEffect(values) { if (still) grow.snapTo(1f) else if (grow.value < 1f) grow.animateTo(1f, tween(900, easing = Nt.motion.ease)) }
-    // Pekan yang masih kosong cukup satu garis dengan tujuh kuncup.
-    val tall = values.any { it != null }
-    Box(modifier.fillMaxWidth()) {
-        Canvas(Modifier.fillMaxWidth().height(if (tall) 132.dp else 40.dp).clearAndSetSemantics { }) {
+    // Pekan yang masih kosong cukup satu garis dengan tujuh kuncup; satu hari belum perlu ruang untuk naik turun.
+    val count = values.count { it != null }
+    Column(modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth()) {
+        Canvas(Modifier.fillMaxWidth().height(when (count) { 0 -> 34.dp; 1 -> 64.dp; else -> 132.dp }).clearAndSetSemantics { }) {
             val step = size.width / 7
             val r = 15.dp.toPx()
             fun x(i: Int) = step * (i + 0.5f)
-            fun y(v: Float) = level(v, r * 1.5f, size.height - r * 1.7f)
+            fun y(v: Float) = if (count == 1) size.height - r * 1.9f else level(v, r * 1.5f, size.height - r * 1.7f)
             val ground = size.height - 5.dp.toPx()
             drawLine(c.separator, Offset(step * 0.2f, ground), Offset(size.width - step * 0.2f, ground), 1.dp.toPx(), StrokeCap.Round)
             clipRect(right = size.width * grow.value + 1f) {
@@ -114,6 +115,7 @@ internal fun WeekVine(days: Map<Int, MoodDay>, todayKey: Int, modifier: Modifier
                 fontWeight = if (k == todayKey) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f).clearAndSetSemantics { }
             )
         }
+    }
     }
 }
 
@@ -152,7 +154,8 @@ internal fun MoodChart(points: List<MoodPoint>, span: MoodSpan, modifier: Modifi
     LaunchedEffect(span) { if (still) grow.snapTo(1f) else grow.animateTo(1f, tween(800, easing = Nt.motion.ease)) }
     val filled = points.count { it.value != null }
     val description = "Grafik suasana hati ${span.label}, $filled titik terisi dari ${points.size}"
-    Row(modifier.fillMaxWidth().height(196.dp).clearAndSetSemantics { contentDescription = description }) {
+    Column(modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().height(196.dp).clearAndSetSemantics { contentDescription = description }) {
         Canvas(Modifier.width(26.dp).fillMaxHeight()) {
             val r = 9.dp.toPx()
             for (m in 1..5) moodFace(c, m.toFloat(), Offset(r * 1.2f, level(m.toFloat(), r * 1.6f, size.height - r * 1.4f)), r)
@@ -194,6 +197,7 @@ internal fun MoodChart(points: List<MoodPoint>, span: MoodSpan, modifier: Modifi
         }
     }
     ChartDates(points, span)
+    }
 }
 
 @Composable
@@ -307,7 +311,7 @@ private fun ShareBar(fraction: Float, color: Color, modifier: Modifier) {
     Canvas(modifier.heightIn(min = 14.dp).height(14.dp)) {
         val y = size.height / 2
         val w = 8.dp.toPx()
-        drawLine(c.fill, Offset(w / 2, y), Offset(size.width - w / 2, y), 2.dp.toPx(), StrokeCap.Round)
+        if (fraction < 1f) drawLine(c.fill, Offset(w / 2 + (size.width - w) * fraction, y), Offset(size.width - w / 2, y), 2.dp.toPx(), StrokeCap.Round)
         if (fraction > 0f) drawLine(color, Offset(w / 2, y), Offset(w / 2 + (size.width - w) * fraction, y), w, StrokeCap.Round)
     }
 }

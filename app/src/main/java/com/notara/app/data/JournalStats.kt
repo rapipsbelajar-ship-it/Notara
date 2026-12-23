@@ -38,6 +38,17 @@ class MoodPoint(val from: Int, val to: Int, val value: Float?, val low: Float, v
  * - tidak ada kalimat sebab akibat, nilai, atau diagnosis.
  */
 object JournalStats {
+    /** Curhatan terkunci yang belum dibuka hanya dihitung ada: suasana hati, emosi, dan kategorinya tidak ikut ke pola mana pun. */
+    fun shielded(pages: List<JournalPage>, opened: Set<Long>): List<JournalPage> =
+        if (pages.none { it.locked && it.id !in opened }) pages else pages.map { if (it.locked && it.id !in opened) it.copy(mood = 0, emotions = "", causes = "") else it }
+
+    /** Keterangan bila ada yang sengaja tidak dihitung di [span], atau null. */
+    fun shieldNote(pages: List<JournalPage>, opened: Set<Long>, todayKey: Int, span: MoodSpan): String? {
+        val from = HabitMath.addDays(todayKey, 1 - span.days)
+        val n = pages.count { it.locked && it.id !in opened && it.deletedAt == 0L && it.dayKey in from..todayKey }
+        return if (n == 0) null else "$n curhatan terkunci tidak ikut dihitung."
+    }
+
     fun moments(pages: List<JournalPage>, logs: List<MoodLog>): List<MoodMoment> = (
         pages.filter { it.deletedAt == 0L && (it.mood in 1..5 || it.emotions.isNotEmpty() || it.causes.isNotEmpty()) }
             .map { MoodMoment(it.dayKey, it.at, it.offsetMin, it.mood, Keys.split(it.emotions), Keys.split(it.causes), pageId = it.id) } +

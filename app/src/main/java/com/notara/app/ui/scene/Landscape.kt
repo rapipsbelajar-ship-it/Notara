@@ -367,12 +367,13 @@ object LandscapeArt {
             if (mood == 1) glow(width * 0.66f, horizon, width * 0.42f, rgb(0xE2A965), 0.42f)
             return
         }
+        // Matahari di sepertiga kanan, supaya tidak pernah duduk di belakang tulisan sapaan.
         when (mood) {
             1 -> { glow(width * 0.66f, horizon - height * 0.02f, width * 0.62f, c.glow, 0.85f); glow(width * 0.66f, horizon - height * 0.02f, width * 0.26f, rgb(0xFFE3AE), 0.70f) }
             2 -> glow(width * 0.40f, height * 0.33f, width * 0.46f, c.glow, 0.75f)
-            4 -> { val y = horizon - height * 0.17f; glow(width * 0.66f, y, width * 0.60f, c.glow, 0.85f); disc(sky, width * 0.66f, y, height * 0.062f, rgb(0xFFF1CB)) }
-            5 -> { val y = horizon - height * 0.21f; glow(width * 0.62f, y, width * 0.80f, c.glow, 0.95f); glow(width * 0.62f, y, width * 0.30f, rgb(0xFFF6DA), 0.85f); disc(sky, width * 0.62f, y, height * 0.080f, rgb(0xFFF6DA)) }
-            else -> { val y = height * 0.30f; glow(width * 0.74f, y, width * 0.42f, c.glow, 0.80f); disc(sky, width * 0.74f, y, height * 0.046f, fade(rgb(0xFFF8E2), 0.85f)) }
+            4 -> { val y = horizon - height * 0.17f; glow(width * 0.84f, y, width * 0.62f, c.glow, 0.85f); disc(sky, width * 0.84f, y, height * 0.062f, rgb(0xFFF1CB)) }
+            5 -> { val y = horizon - height * 0.21f; glow(width * 0.80f, y, width * 0.84f, c.glow, 0.95f); glow(width * 0.80f, y, width * 0.30f, rgb(0xFFF6DA), 0.85f); disc(sky, width * 0.80f, y, height * 0.080f, rgb(0xFFF6DA)) }
+            else -> { val y = height * 0.30f; glow(width * 0.84f, y, width * 0.44f, c.glow, 0.80f); disc(sky, width * 0.84f, y, height * 0.046f, fade(rgb(0xFFF8E2), 0.85f)) }
         }
     }
 

@@ -39,7 +39,7 @@ class CloudTest : ScreenshotTest() {
         vm.setThemeMode(ThemeMode.LIGHT)
         vm.openTabRequest.value = MainActivity.SCREEN_SETTINGS
         settle(30)
-        tap(activity, "Backup"); settle(10)
+        scrollUp(activity, 1); assertEquals(1, tap(activity, "Backup")); settle(10)
         shot("cl-01-belum-masuk"); shot("cl-01-belum-masuk")
         assertEquals("tombol Google ditawarkan: ${labels(activity)}", 1, count(activity, "Lanjutkan dengan Google"))
 

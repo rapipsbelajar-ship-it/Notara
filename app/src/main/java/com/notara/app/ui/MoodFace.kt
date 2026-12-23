@@ -41,7 +41,6 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,13 +67,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.notara.app.data.Causes
 import com.notara.app.data.Feelings
 import com.notara.app.data.Keys
 import com.notara.app.data.Moods
-import com.notara.app.ui.kit.FitText
 import com.notara.app.ui.kit.NotaraColors
 import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.bounceClick
@@ -133,9 +132,10 @@ fun MoodPicker(mood: Int, modifier: Modifier = Modifier, size: Dp = 46.dp, onPic
             ) {
                 MoodFace(value, Modifier.graphicsLayer { scaleX = grown; scaleY = grown }, size = size, filled = on)
                 Spacer(Modifier.height(7.dp))
-                FitText(
-                    Moods.Labels[value - 1], Modifier.padding(horizontal = 2.dp), color = if (on) c.label else c.secondaryLabel, minScale = 0.8f,
-                    style = LocalTextStyle.current.copy(fontSize = Nt.size.caption, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                // Dua baris bila hurufnya besar atau layarnya sempit, supaya "Kurang baik" tidak pernah terpotong.
+                Text(
+                    Moods.Labels[value - 1], modifier = Modifier.padding(horizontal = 1.dp), color = if (on) c.label else c.secondaryLabel, fontSize = Nt.size.caption, maxLines = 2, textAlign = TextAlign.Center,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal
                 )
             }
         }
@@ -184,7 +184,7 @@ fun WordChip(label: String, on: Boolean, modifier: Modifier = Modifier, icon: Im
 fun FeelingRow(mood: Int, picked: String, modifier: Modifier = Modifier, edge: Dp = Nt.space.page, onChange: (String) -> Unit) {
     val keys = Keys.split(picked)
     // Urutannya hanya disusun saat suasana hati berganti, jadi pilihan tidak meloncat saat diketuk.
-    val words = remember(mood) { Feelings.sortedFor(mood) }
+    val words = remember(mood) { Feelings.sortedFor(mood).sortedByDescending { it.key in keys } }
     val wash = if (mood in 1..5) moodWash(Nt.colors, mood.toFloat()) else Nt.colors.accentWash
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(PaddingValues(horizontal = edge)), Arrangement.spacedBy(7.dp)) {
         words.forEach { w -> WordChip(w.label, w.key in keys, wash = wash) { onChange(Keys.toggle(picked, w.key)) } }

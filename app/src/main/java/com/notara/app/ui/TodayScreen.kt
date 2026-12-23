@@ -399,7 +399,8 @@ private fun MoodPart(vm: JournalViewModel, todayKey: Int, closed: Boolean, onWri
     val c = Nt.colors
     val pages by vm.pages.collectAsStateWithLifecycle()
     val logs by vm.logs.collectAsStateWithLifecycle()
-    val written = remember(pages, todayKey) { pages.orEmpty().filter { it.dayKey == todayKey } }
+    val opened = vm.unlocked
+    val written = remember(pages, todayKey, opened) { JournalStats.shielded(pages.orEmpty().filter { it.dayKey == todayKey }, opened) }
     val day = remember(written, logs, todayKey) { JournalStats.days(written, logs.filter { it.dayKey == todayKey })[todayKey] }
     // Jurnal yang dikunci tidak memperlihatkan apa pun di sini, hanya pilihan yang baru saja diketuk.
     var just by rememberSaveable(todayKey) { mutableIntStateOf(0) }

@@ -120,7 +120,8 @@ internal fun JournalSection(vm: JournalViewModel, todayKey: Int, closed: Boolean
     if (setup == null || pages == null) { Spacer(Modifier.height(640.dp)); return }
     if (closed) { ClosedJournal(hour, setup, { doors.onWrite(todayKey, 0, "") }, doors.onUnlock); return }
 
-    val all = pages.orEmpty()
+    val opened = vm.unlocked
+    val all = remember(pages, opened) { JournalStats.shielded(pages.orEmpty(), opened) }
     val days = remember(all, logs) { JournalStats.days(all, logs) }
     val day = days[dayKey]
     val latest = remember(day) { day?.moments?.lastOrNull { it.mood in 1..5 } }
@@ -156,7 +157,7 @@ internal fun JournalSection(vm: JournalViewModel, todayKey: Int, closed: Boolean
         if (!today) { MoreLink("Kembali ke hari ini", Modifier.padding(start = 12.dp, top = 12.dp)) { picked = 0 }; return@Column }
 
         RecentPart(all, media, todayKey, vm, doors)
-        WeekPart(all, logs, days, todayKey, doors) { picked = it }
+        WeekPart(all, logs, days, todayKey, opened, doors) { picked = it }
         CalendarPart(days, todayKey) { picked = it }
         MemoryPart(all, media, todayKey, setup, vm, doors)
         MoreLink("Privasi dan pilihan jurnal", Modifier.padding(start = 12.dp, top = 22.dp), onClick = doors.onPrivacy)
@@ -248,11 +249,12 @@ private fun RecentPart(all: List<JournalPage>, media: Map<Long, List<JournalMedi
 }
 
 @Composable
-private fun WeekPart(all: List<JournalPage>, logs: List<com.notara.app.data.MoodLog>, days: Map<Int, MoodDay>, todayKey: Int, doors: JournalDoors, onDay: (Int) -> Unit) {
+private fun WeekPart(all: List<JournalPage>, logs: List<com.notara.app.data.MoodLog>, days: Map<Int, MoodDay>, todayKey: Int, opened: Set<Long>, doors: JournalDoors, onDay: (Int) -> Unit) {
     val insight = remember(all, logs, todayKey) { JournalStats.insight(all, logs, todayKey, MoodSpan.WEEK) }
     PageHeader("Sepekan ini", action = "Perjalanan emosi") { doors.onShelf(1) }
     WeekVine(days, todayKey, Modifier.padding(horizontal = 10.dp), onDay)
-    Text(insight.headline, fontSize = Nt.size.callout, color = Nt.colors.secondaryLabel, modifier = Modifier.padding(horizontal = Nt.space.page).padding(top = 12.dp))
+    val note = JournalStats.shieldNote(all, opened, todayKey, MoodSpan.WEEK)
+    Text(listOfNotNull(insight.headline, note).joinToString(" "), fontSize = Nt.size.callout, color = Nt.colors.secondaryLabel, modifier = Modifier.padding(horizontal = Nt.space.page).padding(top = 12.dp))
 }
 
 /** Kalender sebulan, terlipat sampai dibuka. */

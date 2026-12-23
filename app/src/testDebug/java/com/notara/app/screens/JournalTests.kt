@@ -300,16 +300,16 @@ open class JournalLookTest : JournalKit() {
         for (dark in if (all) listOf(false, true) else listOf(true)) {
             val s = p + if (dark) "gelap-" else "terang-"
             vm.setThemeMode(if (dark) ThemeMode.DARK else ThemeMode.LIGHT); settle(20)
-            openTab(MainActivity.SCREEN_TODAY); openJournal()
+            openTab(MainActivity.SCREEN_TODAY); openJournal(); top()
             shot(s + "01-jurnal")
-            scrollUp(act, 1); shot(s + "02-jurnal"); scrollUp(act, 1); shot(s + "03-jurnal"); scrollUp(act, 1); shot(s + "04-jurnal")
+            scrollUp(act, 1, 0.28f); shot(s + "02-jurnal"); scrollUp(act, 1, 0.28f); shot(s + "03-jurnal"); scrollUp(act, 2); shot(s + "04-jurnal")
             tap(act, "Buka"); shot(s + "05-kalender"); tap(act, "Tutup")
             tap(act, "Semua curhatan"); shot(s + "10-riwayat"); scrollUp(act, 1); shot(s + "11-riwayat")
             tap(act, "Tampilkan sebagai kalender"); shot(s + "12-kalender"); tap(act, "Tampilkan sebagai linimasa")
-            tap(act, "Perjalanan"); settle(20); shot(s + "13-perjalanan"); scrollUp(act, 1); shot(s + "14-perjalanan"); scrollUp(act, 1); shot(s + "15-perjalanan")
-            tap(act, "30 hari"); settle(20); shot(s + "16-sebulan"); scrollUp(act, 1); shot(s + "17-sebulan"); scrollUp(act, 1); shot(s + "17b-sebulan")
-            tap(act, "3 bulan"); settle(20); shot(s + "18-tiga-bulan")
-            tap(act, "1 tahun"); settle(20); shot(s + "19-setahun")
+            tap(act, "Perjalanan"); top(); shot(s + "13-perjalanan"); scrollUp(act, 1); shot(s + "14-perjalanan"); scrollUp(act, 1); shot(s + "15-perjalanan")
+            top(); tap(act, "30 hari"); settle(20); shot(s + "16-sebulan"); scrollUp(act, 1); shot(s + "17-sebulan"); scrollUp(act, 1); shot(s + "17b-sebulan")
+            top(); tap(act, "3 bulan"); settle(20); shot(s + "18-tiga-bulan")
+            top(); tap(act, "1 tahun"); settle(20); shot(s + "19-setahun")
             back(act)
             openTab(MainActivity.SCREEN_LETTERS); shot(s + "20-surat")
             assertFalse("isi surat tersegel bocor", seen("RAHASIA SURAT"))
@@ -326,15 +326,17 @@ open class JournalLookTest : JournalKit() {
         val today = CalendarMath.dayKey(System.currentTimeMillis())
         listOf("Sedih", "Kurang baik", "Biasa", "Baik", "Bahagia").forEachIndexed { i, label ->
             runBlocking { db.diaryDao().deletePages(); db.diaryDao().deleteLogs(); db.diaryDao().addLog(MoodLog(dayKey = today, at = System.currentTimeMillis() - 30 * 60_000L, offsetMin = 0, mood = i + 1)) }
-            openTab(MainActivity.SCREEN_TODAY); openJournal(); settle(30)
+            openTab(MainActivity.SCREEN_TODAY); openJournal(); settle(30); top()
             shot("${p}suasana-${i + 1}-${label.lowercase().replace(' ', '-')}")
         }
         // Pilihan diubah berkali-kali dalam sehari: semuanya tercatat, dan tombolnya bekerja.
         assertEquals(1, tapFront("Biasa")); settle(20)
         assertEquals(listOf(5, 3), logs().sortedBy { it.at }.map { it.mood })
-        shot("${p}suasana-berubah")
+        top(); shot("${p}suasana-berubah")
         openTab(MainActivity.SCREEN_TODAY); scrollUp(act, 2); shot("${p}hari-ini")
     }
+
+    private fun top() { scrollUp(act, 5, -0.28f); settle(10) }
 
     /** Baris curhatan memuat jam, judul, dan isinya dalam satu komponen. */
     private fun openPage(title: String) {

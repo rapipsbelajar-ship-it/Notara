@@ -150,4 +150,20 @@ class JournalStatsTest {
         assertNotNull(Feelings.label("cemas"))
         assertEquals("a,b", Keys.toggle(Keys.toggle("a", "b"), "c").let { Keys.toggle(it, "c") })
     }
+
+    /** Suasana hati dari curhatan terkunci tidak boleh terbaca lewat grafik atau kalender. */
+    @Test
+    fun lockedPagesDoNotShowInPatterns() {
+        val p = JournalPage(id = 5, dayKey = 20261220, at = 1, offsetMin = 420, text = "x", mood = 1, emotions = "kecewa", causes = "teman", locked = true, createdAt = 1, updatedAt = 1)
+        val free = p.copy(id = 6, dayKey = 20261221, locked = false, mood = 4)
+        val days = JournalStats.days(JournalStats.shielded(listOf(p, free), emptySet()), emptyList())
+        assertEquals(null, days[20261220]?.average)
+        assertEquals("harinya tetap terlihat pernah ditulisi", 1, days[20261220]?.pages)
+        assertEquals(4, days[20261221]?.mood)
+        val seen = JournalStats.insight(JournalStats.shielded(listOf(p, free), emptySet()), emptyList(), 20261222, MoodSpan.WEEK)
+        assertEquals(1, seen.filled); assertEquals(0, seen.moods[0]); assertEquals(emptyList<String>(), seen.causes.filter { it.count > 1 }.map { it.key })
+        assertEquals("1 curhatan terkunci tidak ikut dihitung.", JournalStats.shieldNote(listOf(p, free), emptySet(), 20261222, MoodSpan.WEEK))
+        assertEquals(1, JournalStats.days(JournalStats.shielded(listOf(p, free), setOf(5L)), emptyList())[20261220]?.mood)
+        assertEquals(null, JournalStats.shieldNote(listOf(p, free), setOf(5L), 20261222, MoodSpan.WEEK))
+    }
 }

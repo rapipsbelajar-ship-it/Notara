@@ -84,7 +84,8 @@ fun JournalShelf(vm: JournalViewModel, bottomPadding: Dp, doors: JournalDoors, o
     val media by vm.media.collectAsStateWithLifecycle()
     val trash by vm.trash.collectAsStateWithLifecycle()
     val todayKey = remember(pages) { com.notara.app.data.CalendarMath.dayKey(System.currentTimeMillis()) }
-    val all = pages.orEmpty()
+    val opened = vm.unlocked
+    val all = remember(pages, opened) { JournalStats.shielded(pages.orEmpty(), opened) }
     val days = remember(all, logs) { JournalStats.days(all, logs) }
     var filter by rememberSaveable(stateSaver = FilterSaver) { mutableStateOf(DiaryFilter()) }
     var calendar by rememberSaveable { mutableStateOf(false) }
@@ -104,7 +105,7 @@ fun JournalShelf(vm: JournalViewModel, bottomPadding: Dp, doors: JournalDoors, o
         }
     ) {
         item(key = "tabs") { NtSegmented(listOf("Riwayat", "Perjalanan"), vm.shelf, { vm.shelf = it }, Modifier.padding(horizontal = Nt.space.sheet, vertical = 6.dp)) }
-        if (vm.shelf == 1) { item(key = "insight") { insight?.let { JourneyPage(it, days, todayKey, span, { s -> span = s }) { d -> calendar = true; picked = d; month = monthIndex(d); vm.shelf = 0 } } }; return@LargeTitleScreen }
+        if (vm.shelf == 1) { item(key = "insight") { insight?.let { JourneyPage(it, days, todayKey, JournalStats.shieldNote(all, opened, todayKey, span), span, { s -> span = s }) { d -> calendar = true; picked = d; month = monthIndex(d); vm.shelf = 0 } } }; return@LargeTitleScreen }
         if (pages == null) return@LargeTitleScreen
         if (all.isEmpty() && !calendar) {
             item(key = "empty") { EmptyState("Belum ada curhatan", "Yang kamu tulis di Jurnal akan berkumpul di sini, lengkap dengan fotonya.", action = "Tulis curhatan") { doors.onWrite(todayKey, 0, "") } }
@@ -246,7 +247,7 @@ internal fun DiaryBin(trash: List<JournalPage>, vm: JournalViewModel, onDismiss:
  * ada kesimpulan, dan hari kosong tidak dihitung sebagai apa pun.
  */
 @Composable
-private fun JourneyPage(i: JournalStats.Insight, days: Map<Int, MoodDay>, todayKey: Int, span: MoodSpan, onSpan: (MoodSpan) -> Unit, onDay: (Int) -> Unit) {
+private fun JourneyPage(i: JournalStats.Insight, days: Map<Int, MoodDay>, todayKey: Int, note: String?, span: MoodSpan, onSpan: (MoodSpan) -> Unit, onDay: (Int) -> Unit) {
     val c = Nt.colors
     var month by rememberSaveable { mutableIntStateOf(monthIndex(todayKey)) }
     val side = Modifier.padding(horizontal = Nt.space.page)
@@ -261,6 +262,7 @@ private fun JourneyPage(i: JournalStats.Insight, days: Map<Int, MoodDay>, todayK
         )
         if (i.span == MoodSpan.WEEK) { Spacer(Modifier.height(10.dp)); WeekVine(days, todayKey, Modifier.padding(horizontal = 10.dp), onDay) }
         else if (i.enough) MoodChart(i.points, i.span, side.padding(top = 14.dp))
+        note?.let { Text(it, fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = side.padding(top = 10.dp)) }
         i.compare?.let { Text(it, fontSize = Nt.size.callout, color = c.secondaryLabel, modifier = side.padding(top = 14.dp)) }
 
         PageHeader("Kalender")
