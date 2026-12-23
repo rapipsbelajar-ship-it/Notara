@@ -409,6 +409,69 @@ def timeline(label: str) -> None:
     print(journal_log()[-500:])
 
 
+def speak(name: str, times: int = 1) -> None:
+    """Putar suara buatan ke mikrofon emulator (lihat langkah "Mikrofon tiruan" di emulator.yml)."""
+    subprocess.Popen(["sh", "-c", f"for i in $(seq {times}); do paplay --device=suara /tmp/suara/{name}.wav; sleep 1; done"])
+
+
+def voice_services() -> None:
+    """Pengenal suara apa saja yang ada di emulator ini."""
+    print(sh("cmd package query-services --brief -a android.speech.RecognitionService").strip())
+    print("bawaan:", sh("settings get secure voice_recognition_service").strip())
+    for p in ("com.google.android.googlequicksearchbox", "com.google.android.tts", "com.google.android.as"):
+        print(p, sh(f"dumpsys package {p} | grep -m1 versionName").strip())
+        sh(f"pm grant {p} android.permission.RECORD_AUDIO")
+    print("internet:", sh("ping -c1 -W3 8.8.8.8 | tail -2").strip(), sh("dumpsys connectivity | grep -m1 VALIDATED").strip()[:200])
+
+
+def dictation_probe(old: str, new: str) -> None:
+    """Ngomong jadi tulisan dengan pengenal suara sungguhan dan suara buatan, di APK yang diberikan."""
+    check("terpasang", "Success" in adb("install", "-g", new, timeout=180))
+    allow()
+    voice_services()
+    launch()
+    if not tap("Langsung pakai", tries=2):
+        tap("Gunakan tanpa akun")
+    time.sleep(2)
+    for lang, voice in (("Indonesia", "id"), ("Inggris", "en")):
+        tap("Catatan")
+        tap("Catatan baru")
+        time.sleep(3)
+        write("Tes " + lang)
+        sh("input keyevent 66")
+        time.sleep(1)
+        adb("logcat", "-c")
+        tap("Ngomong jadi tulisan")
+        time.sleep(1)
+        speak(voice, 4)
+        for i in range(8):
+            now = seen()
+            print(f"  {lang} {i}:", " | ".join(v for v in now if len(v) > 3)[:420], flush=True)
+            shot(f"80-{voice}-{i}")
+            for label in ("Pakai yang lewat internet", "Setuju, kali ini saja"):
+                if label in now:
+                    tap(label)
+                    speak(voice, 4)
+                    break
+            time.sleep(2)
+            if i == 3 and lang == "Inggris":
+                tap("Inggris")
+                speak(voice, 4)
+        log = adb("logcat", "-d", "-v", "time")
+        keep = [l for l in log.splitlines() if re.search(r"speech|recogni|voice|AudioRecord|soda|Notara", l, re.I)]
+        print("\n".join("    " + l[:230] for l in keep[-90:]))
+        print(journal_log()[-1500:])
+        tap("Selesai")
+        time.sleep(1)
+        shot(f"81-{voice}-hasil")
+        print("  hasil:", " | ".join(seen())[:600])
+        sh("input keyevent 4")
+        time.sleep(1)
+        sh("input keyevent 4")
+        launch()
+    check("tidak ada yang tertutup sendiri", not crashes(), crashes()[:1500])
+
+
 def anatomy(old: str, new: str) -> None:
     """Berapa lama sampai isinya lengkap, versi lama dan baru di mesin yang sama, lima kali buka masing-masing."""
     install_old(old)
@@ -1423,6 +1486,7 @@ def main() -> int:
         "backup": ((backup, (old, new)),),
         "alat": ((tools, (old, new)),),
         "waktu": ((anatomy, (old, new)),),
+        "suara": ((dictation_probe, (old, new)),),
     }
     chosen = parts[sys.argv[3]] if len(sys.argv) > 3 else ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (motion, ()), (lock, ()), (habit, (new,)))
     sh("wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")

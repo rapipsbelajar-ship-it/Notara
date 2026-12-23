@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix: { bagian: [catatan, jurnal, kunci, kebiasaan, cepat, backup, alat, waktu] }
+      matrix: { bagian: [catatan, jurnal, kunci, kebiasaan, cepat, backup, alat, waktu, suara] }
     name: emulator ${{ matrix.bagian }}
     steps:
       # v3.2: [bagian:cepat,alat] = cukup bagian itu. Bagian "waktu" hanya jalan bila diminta.
@@ -62,12 +62,25 @@ jobs:
         env: { PESAN: "${{ github.event.head_commit.message }}", NAMA: "${{ matrix.bagian }}" }
         run: |
           B=$(printf %s "$PESAN" | sed -n 's/.*\[bagian:\([a-z,]*\)\].*/\1/p' | head -1)
-          if [ -z "$B" ]; then [ "$NAMA" = waktu ] || echo "jalan=ya" >> "$GITHUB_OUTPUT"
+          if [ -z "$B" ]; then [ "$NAMA" = waktu ] || [ "$NAMA" = suara ] || echo "jalan=ya" >> "$GITHUB_OUTPUT"
           else case ",$B," in *",$NAMA,"*) echo "jalan=ya" >> "$GITHUB_OUTPUT" ;; esac; fi
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         if: steps.pilih.outputs.jalan == 'ya'
         with: { name: apk-emulator, path: /tmp }
+
+      # Mikrofon emulator diisi suara buatan, supaya pengenal suara sungguhan bisa dicoba.
+      - name: Mikrofon tiruan
+        if: steps.pilih.outputs.jalan == 'ya' && matrix.bagian == 'suara'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio pulseaudio-utils espeak-ng mbrola mbrola-id1 mbrola-us1 2>&1 | tail -3
+          pulseaudio --start --exit-idle-time=-1 || true; sleep 2
+          pactl load-module module-null-sink sink_name=suara && pactl set-default-sink suara && pactl set-default-source suara.monitor; pactl info | tail -5
+          mkdir -p /tmp/suara
+          espeak-ng -v mb-id1 -s 130 -w /tmp/suara/id.wav "besok ada ulangan biologi tentang sel dan jaringan" || espeak-ng -v id -s 130 -w /tmp/suara/id.wav "besok ada ulangan biologi tentang sel dan jaringan"
+          espeak-ng -v mb-us1 -s 130 -w /tmp/suara/en.wav "tomorrow we have a biology test about cells" || espeak-ng -v en-us -s 130 -w /tmp/suara/en.wav "tomorrow we have a biology test about cells"
+          ls -l /tmp/suara
+          echo "SUARA=-audio pa -allow-host-audio" >> "$GITHUB_ENV"
 
       - name: Nyalakan emulator
         if: steps.pilih.outputs.jalan == 'ya'
@@ -80,7 +93,7 @@ jobs:
           "$T/sdkmanager" --install "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" < /dev/null | tail -3
           echo no | "$T/avdmanager" create avd -n hp -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
           echo "disk.dataPartition.size=4G" >> "$ANDROID_AVD_HOME/hp.avd/config.ini"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd hp -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4 > /tmp/emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd hp -no-window ${SUARA:--no-audio} -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4 > /tmp/emulator.log 2>&1 &
           ADB="$ANDROID_HOME/platform-tools/adb"
           timeout 90 "$ADB" wait-for-device || { echo "emulator tidak menyala"; tail -40 /tmp/emulator.log; exit 1; }
           for i in $(seq 80); do
