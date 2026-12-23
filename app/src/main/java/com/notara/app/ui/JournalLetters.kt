@@ -235,7 +235,7 @@ private fun LetterWriter(vm: JournalViewModel, name: String, todayKey: Int, onDo
                 saving = true
                 haptics.success()
                 val now = System.currentTimeMillis()
-                vm.saveLetter(FutureLetter(title = title.trim(), text = text.trimEnd(), openDay = day, createdAt = now, updatedAt = now)) { vm.say("Suratnya tersegel sampai ${Fmt.date(HabitMath.startOfDayKey(day))}"); onDone() }
+                vm.saveLetter(FutureLetter(title = title.trim(), text = text.trimEnd(), openDay = day, createdAt = now, updatedAt = now)) { ok -> if (ok) { vm.say("Suratnya tersegel sampai ${Fmt.date(HabitMath.startOfDayKey(day))}"); onDone() } else saving = false }
             }
         }
     }

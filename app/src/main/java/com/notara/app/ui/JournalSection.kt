@@ -192,7 +192,9 @@ private fun Hero(mood: Int, hour: Int, dayKey: Int, today: Boolean, onDay: (Int)
                 Text(title, style = Nt.text.page, fontSize = Nt.size.display, color = ink, modifier = Modifier.semantics { heading() })
                 Text(line, style = Nt.text.own.copy(fontWeight = FontWeight.Normal), fontSize = Nt.size.heading, color = ink.copy(alpha = 0.86f), modifier = Modifier.fillMaxWidth(0.76f).padding(top = 4.dp)) // Berhenti sebelum matahari.
             }
-            Spacer(Modifier.height(188.dp))
+            // Di layar pendek pemandangannya mengalah, supaya pilihan suasana hati langsung terlihat.
+            val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+            Spacer(Modifier.height(if (tall < 480) 84.dp else if (tall < 640) 132.dp else 188.dp))
         }
     }
 }

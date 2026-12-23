@@ -223,7 +223,12 @@ class JournalViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ surat
 
-    fun saveLetter(letter: FutureLetter, onDone: () -> Unit) = safe("Surat gagal disimpan") { diary.saveLetter(letter); withContext(Dispatchers.Main) { onDone() } }
+    /** [onDone] menerima false bila gagal, supaya suratnya tetap di layar dan bisa disegel lagi. */
+    fun saveLetter(letter: FutureLetter, onDone: (Boolean) -> Unit) = safe("Surat gagal disimpan") {
+        val saved = runCatching { diary.saveLetter(letter) }
+        withContext(Dispatchers.Main) { onDone(saved.isSuccess) }
+        saved.getOrThrow()
+    }
     fun openLetter(id: Long) = safe("Surat gagal dibuka") { diary.openLetter(id) }
     fun deleteLetter(id: Long) = safe("Surat gagal dihapus") { diary.deleteLetter(id) }
 
