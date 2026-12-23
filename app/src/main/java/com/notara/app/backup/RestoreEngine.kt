@@ -21,6 +21,7 @@ import com.notara.app.data.NoteVersion
 import com.notara.app.data.PdfDoc
 import com.notara.app.data.PhotoText
 import com.notara.app.data.Reminder
+import com.notara.app.data.SchoolDesk
 import com.notara.app.data.SecretVault
 import com.notara.app.data.StreamGcm
 import com.notara.app.data.UserFont
@@ -253,6 +254,7 @@ object RestoreEngine {
 
         try {
             database.withTransaction {
+                val school = SchoolDesk.keep(database)
                 // Urutan hapus mengikuti kaitan: acara -> pengingat -> catatan.
                 database.eventDao().deleteAll()
                 database.reminderDao().deleteAll()
@@ -276,6 +278,7 @@ object RestoreEngine {
                 (restoredVoices + keptVoices).forEach { database.voiceDao().insert(it) }
                 replaceFinance(database, parsed)
                 replaceSelf(database, extras)
+                SchoolDesk.replace(database, parsed.v32, school)
                 replaceJournal(database, parsed, restoredJournal)
                 // Paling akhir, karena menunjuk catatan, foto, mata pelajaran, dan tugas yang baru dipasang.
                 replaceBook(database, v30, restoredDocs, restoredFonts, kept, moved)

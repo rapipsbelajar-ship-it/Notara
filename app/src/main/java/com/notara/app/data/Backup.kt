@@ -31,13 +31,14 @@ import org.json.JSONObject
  * - 11 (Notara 3.0): lihat [Backup30].
  * - 12 (Notara 3.1): jurnal banyak halaman (journalPages, moodLogs, futureLetters, journalPhotos, journalVoices, lihat
  *   [Backup31]) menggantikan "journal". Jurnal di backup lama tetap dibaca dan diubah ke bentuk baru.
+ * - 13 (Notara 3.2): + grades, gradePlans, exams, examTopics (lihat [Backup32]).
  */
 object Backup {
 
     /** Format export JSON (media base64 di dalam teks). */
     const val FORMAT_VERSION = 9
     /** Format terbaru yang dikenal; angka lebih besar berarti file dari Notara yang lebih baru. */
-    const val NEWEST_VERSION = 12
+    const val NEWEST_VERSION = 13
 
     internal fun noteJson(n: Note): JSONObject = JSONObject()
         .put("id", n.id)
@@ -84,7 +85,8 @@ object Backup {
         val stickers: List<Sticker>? = null,
         val v30: Backup30.Content = Backup30.Content(),
         /** Null = pengguna memilih tidak menyertakan jurnal. */
-        val journal: Backup31.Content? = Backup31.Content()
+        val journal: Backup31.Content? = Backup31.Content(),
+        val v32: Backup32.Content = Backup32.Content()
     )
 
     /** Penulis JSON bagian demi bagian: satu baris data jadi teks lalu langsung ditulis. */
@@ -266,6 +268,7 @@ object Backup {
         Backup28.write(s, c.trash, c.inks)
         Backup30.write(s, c.v30)
         Backup31.write(s, c.journal)
+        Backup32.write(s, c.v32)
     }
 
     /**
@@ -365,7 +368,8 @@ object Backup {
         // v2.8
         val v28: Backup28.Data = Backup28.Data(),
         val v30: Backup30.Data = Backup30.Data(),
-        val v31: Backup31.Data = Backup31.Data()
+        val v31: Backup31.Data = Backup31.Data(),
+        val v32: Backup32.Data = Backup32.Data()
     )
 
     /** Untuk teks kecil yang sudah ada di memori. File backup dibaca lewat BackupReader. */
@@ -630,7 +634,8 @@ object Backup {
             voices = Backup20.parseVoices(root, noteIds),
             v28 = Backup28.parse(root, trash, noteIds, now),
             v30 = Backup30.parse(root, noteIds, attachments.map { it.meta.id }.toSet(), extras.v21.subjects.map { it.id }.toSet(), extras.v21.tasks.map { it.id }.toSet(), now),
-            v31 = Backup31.parse(root, reminderIds, now)
+            v31 = Backup31.parse(root, reminderIds, now),
+            v32 = Backup32.parse(root, now)
         )
     }
 }

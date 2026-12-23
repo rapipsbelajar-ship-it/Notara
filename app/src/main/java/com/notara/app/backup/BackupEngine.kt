@@ -9,6 +9,7 @@ import com.notara.app.data.Backup21
 import com.notara.app.data.Backup28
 import com.notara.app.data.Backup30
 import com.notara.app.data.Backup31
+import com.notara.app.data.Backup32
 import com.notara.app.data.JournalMedia
 import com.notara.app.data.BackupCrypto
 import com.notara.app.data.NotaraRepository
@@ -201,7 +202,8 @@ object BackupEngine {
                 val pages = db.diaryDao().pages().filter { includeTrash || it.deletedAt == 0L }
                 val ids = pages.map { it.id }.toSet()
                 Backup31.Content(pages, db.diaryDao().logs(), db.diaryDao().letters(), db.diaryDao().media().filter { it.pageId in ids })
-            }
+            },
+            v32 = db.schoolDao().let { Backup32.Content(it.grades(), it.plans(), it.exams(), it.topics()) }
         )
     }
 

@@ -29,6 +29,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
  * v2.8: versi 10 (tempat sampah, coretan, stiker) dengan migrasi 9 -> 10.
  * v3.0: versi 11 (tabel baru saja, lihat Entities30) dengan migrasi 10 -> 11.
  * v3.1: versi 12 (jurnal banyak halaman, lihat Entities31) dengan migrasi 11 -> 12.
+ * v3.2: versi 13 (nilai dan rencana ujian, lihat Entities32) dengan migrasi 12 -> 13.
  */
 @Database(
     entities = [
@@ -46,9 +47,11 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         NoteMeta::class, NoteVersion::class, UserTemplate::class, NoteLink::class, PhotoText::class, Flashcard::class,
         PdfDoc::class, PdfInk::class, PersonalValue::class, Memory::class, UsageStat::class, UserFont::class,
         // v3.1 (JournalEntry tetap ada sebagai tabel asal pindahan, isinya kosong sesudah migrasi)
-        JournalPage::class, MoodLog::class, JournalMedia::class, FutureLetter::class
+        JournalPage::class, MoodLog::class, JournalMedia::class, FutureLetter::class,
+        // v3.2
+        Grade::class, GradePlan::class, Exam::class, ExamTopic::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -74,6 +77,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun learnDao(): LearnDao
     abstract fun personalDao(): PersonalDao
     abstract fun fontDao(): FontDao
+    abstract fun schoolDao(): SchoolDao
 
     companion object {
         @Volatile

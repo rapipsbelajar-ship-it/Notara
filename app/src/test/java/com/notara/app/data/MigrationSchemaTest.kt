@@ -190,7 +190,7 @@ class MigrationSchemaTest {
     @Test
     fun migrationsChainToCurrentVersion() {
         val versions = Migrations.ALL.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10, 10 to 11, 11 to 12), versions)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10, 10 to 11, 11 to 12, 12 to 13), versions)
     }
 
     /** v3.0: hanya tabel baru, dan semuanya sama persis dengan yang diharapkan Room. */
@@ -223,7 +223,18 @@ class MigrationSchemaTest {
         assertEquals(expected, made.toSet())
     }
 
+    /** v3.2: nilai dan ujian. Hanya membuat tabel baru, dan sama persis dengan yang diharapkan Room. */
+    @Test
+    fun migration12to13MatchesRoomSchema() {
+        val all = capture(Migrations.MIGRATION_12_13).map(::norm)
+        assertTrue(all.all { it.startsWith("CREATE ") })
+        val database = currentSchema() ?: return
+        val expected = expectedSql(database, listOf("exams", "exam_topics", "grades", "grade_plans"))
+        assertEquals(expected.size, all.size)
+        assertEquals(expected, all.toSet())
+    }
+
     private companion object {
-        const val CURRENT_VERSION = 12
+        const val CURRENT_VERSION = 13
     }
 }

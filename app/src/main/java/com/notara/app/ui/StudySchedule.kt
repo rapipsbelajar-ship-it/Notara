@@ -312,7 +312,7 @@ private fun SubjectEditorSheet(initial: Subject?, onDismiss: () -> Unit, onSave:
                 }
             }
             if (initial != null) {
-                NtSection(footer = "Jam pelajarannya ikut terhapus. Tugasnya tetap ada tanpa mata pelajaran.") {
+                NtSection(footer = "Jam pelajaran dan nilainya ikut terhapus. Tugas dan ujiannya tetap ada tanpa mata pelajaran.") {
                     NtActionRow("Hapus mata pelajaran", color = c.red, centered = true) { confirmDelete = true }
                 }
             }
@@ -321,7 +321,7 @@ private fun SubjectEditorSheet(initial: Subject?, onDismiss: () -> Unit, onSave:
     if (confirmDelete && initial != null) {
         NtAlert(
             title = "Hapus ${initial.name}?",
-            message = "Jam pelajarannya ikut terhapus.",
+            message = "Jam pelajaran dan nilai mapel ini ikut terhapus.",
             confirmText = "Hapus",
             destructive = true,
             onConfirm = { onDelete(initial) },

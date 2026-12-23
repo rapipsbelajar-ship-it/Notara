@@ -533,5 +533,39 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+    /** v3.2: nilai dan rencana ujian. Hanya tabel baru, isi yang sudah ada tidak disentuh. */
+    val MIGRATION_12_13 = object : Migration(12, 13) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `exams` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `subjectId` INTEGER, `title` TEXT NOT NULL, `at` INTEGER NOT NULL, " +
+                    "`days` INTEGER NOT NULL, `remind` INTEGER NOT NULL, `eventId` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`eventId`) REFERENCES `events`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_exams_subjectId` ON `exams` (`subjectId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_exams_eventId` ON `exams` (`eventId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `exam_topics` (`taskId` INTEGER NOT NULL, `examId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `review` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`taskId`), " +
+                    "FOREIGN KEY(`taskId`) REFERENCES `school_tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`examId`) REFERENCES `exams`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_exam_topics_examId` ON `exam_topics` (`examId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `grades` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `subjectId` INTEGER NOT NULL, `title` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
+                    "`score` REAL NOT NULL, `maxScore` REAL NOT NULL, `at` INTEGER NOT NULL, `examId` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`examId`) REFERENCES `exams`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_grades_subjectId` ON `grades` (`subjectId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_grades_examId` ON `grades` (`examId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `grade_plans` (`subjectId` INTEGER NOT NULL, `target` REAL NOT NULL, `weights` TEXT NOT NULL, `upcoming` TEXT NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`subjectId`), " +
+                    "FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
 }

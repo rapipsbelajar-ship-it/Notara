@@ -100,6 +100,9 @@ class NotaraRepository private constructor(private val app: Context) {
 
     /** v3.1: jurnal, suasana hati, dan surat untuk diri sendiri. */
     val diary = Diary(app, dataMutex, this)
+
+    /** v3.2: nilai per mapel dan rencana ujian. */
+    val school = SchoolDesk(app, this)
     /** v3.1: pengingat untuk ditampilkan. Pengingat surat diurus dari halaman Surat, jadi tidak ikut daftar. */
     val shownReminders: Flow<List<Reminder>> = kotlinx.coroutines.flow.combine(reminders, diary.letters) { all, letters ->
         val hidden = letters.mapNotNullTo(HashSet()) { it.reminderId }
@@ -433,6 +436,7 @@ class NotaraRepository private constructor(private val app: Context) {
             saved = saved.copy(reminderId = null)
             eventDao.update(saved)
         }
+        if (event.id != 0L) school.follow(saved)
         WidgetUpdater.updateAll(app)
         saved.id
     }
