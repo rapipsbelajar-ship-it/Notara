@@ -70,10 +70,11 @@ fun QuickActionMenu(open: Boolean, actions: List<QuickAction>, onDismiss: () -> 
             BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = NavBarSpec.Bottom + NavBarSpec.Height)) {
                 // Lurus dengan daun "+", yang di layar lebar ikut ke tengah bersama menunya.
                 val side = NavBarSpec.Side + ((maxWidth - NavBarSpec.MaxWidth) / 2).coerceAtLeast(0.dp)
-                // Layar pendek (HP dimiringkan): sisanya jadi batang kedua di sebelahnya.
-                val fit = ((maxHeight - StemFoot) / RowHeight).toInt().coerceIn(minOf(3, actions.size), actions.size)
+                // Layar pendek (HP kecil atau dimiringkan): dibagi rata jadi dua batang bersebelahan.
+                val fit = ((maxHeight - StemFoot) / RowHeight).toInt().coerceAtLeast(1)
+                val stems = ((actions.size + fit - 1) / fit).coerceIn(1, 2)
                 Row(Modifier.align(Alignment.BottomEnd).padding(end = side), horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.Bottom) {
-                    actions.chunked(fit).asReversed().forEach { part -> QuickStem(part, { grow.value }) { onDismiss(); it.run() } }
+                    actions.chunked((actions.size + stems - 1) / stems).asReversed().forEach { part -> QuickStem(part, { grow.value }) { onDismiss(); it.run() } }
                 }
             }
         }

@@ -1,5 +1,7 @@
 package com.notara.app.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -172,20 +174,20 @@ internal fun TxEditorSheet(
                 val options = (categoriesFor(type) + listOf(category)).filter { it.isNotBlank() }.distinct()
                 ChipFlow {
                     options.forEach { name -> NtChip(name, selected = name == category, onClick = { category = name }) }
-                    NtChip("Lainnya…", selected = false, onClick = { prompt = "category" })
+                    NtChip("Baru", icon = Icons.Rounded.Add, selected = false, onClick = { prompt = "category" })
                 }
             }
             val walletOptions = (wallets + listOf(wallet, toWallet)).filter { it.isNotBlank() }.distinct()
             SectionHeader(if (type == TxType.TRANSFER) "Dari" else "Dompet")
             ChipFlow {
                 walletOptions.forEach { name -> NtChip(name, selected = name == wallet, onClick = { wallet = name }) }
-                NtChip("Lainnya…", selected = false, onClick = { prompt = "wallet" })
+                NtChip("Baru", icon = Icons.Rounded.Add, selected = false, onClick = { prompt = "wallet" })
             }
             if (type == TxType.TRANSFER) {
                 SectionHeader("Ke")
                 ChipFlow {
                     walletOptions.forEach { name -> NtChip(name, selected = name == toWallet, onClick = { toWallet = name }) }
-                    NtChip("Lainnya…", selected = false, onClick = { prompt = "toWallet" })
+                    NtChip("Baru", icon = Icons.Rounded.Add, selected = false, onClick = { prompt = "toWallet" })
                 }
                 if (!valid && amount > 0L) Text(
                     "Dompet asal dan tujuannya sama.", fontSize = Nt.size.footnote, color = c.red,

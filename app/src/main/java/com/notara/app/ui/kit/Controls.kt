@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -99,10 +100,9 @@ fun NtSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
                         .semantics { this.selected = i == selected },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        label, fontSize = Nt.size.small, fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (i == selected) c.label else c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                    FitText(
+                        label, Modifier.padding(horizontal = 4.dp, vertical = 6.dp), color = if (i == selected) c.label else c.secondaryLabel,
+                        style = LocalTextStyle.current.copy(fontSize = Nt.size.small, fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Medium)
                     )
                 }
             }
@@ -183,7 +183,7 @@ fun NtFilledButton(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
     ) {
         if (icon != null) { Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
-        FitText(text, color = fg, style = androidx.compose.material3.LocalTextStyle.current.copy(fontSize = if (compact) Nt.size.callout else Nt.size.body, fontWeight = FontWeight.SemiBold))
+        FitText(text, color = fg, style = LocalTextStyle.current.copy(fontSize = if (compact) Nt.size.callout else Nt.size.body, fontWeight = FontWeight.SemiBold))
     }
 }
 
