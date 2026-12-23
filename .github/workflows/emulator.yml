@@ -14,10 +14,11 @@ permissions:
   actions: read
 
 jobs:
-  emulator:
+  # Tiap bagian memakai emulator sendiri dan jalan bersamaan, jadi hasilnya lebih cepat dan tidak saling mengganggu.
+  apk:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[emu]')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
       LAMA: "51291112765"
@@ -32,17 +33,33 @@ jobs:
         if: contains(github.event.head_commit.message, '[bangun]')
         run: |
           chmod +x ./gradlew && ./gradlew --no-daemon assembleRelease 2>&1 | grep -vE "^w: |^$" | tail -20
-          mkdir -p /tmp/baru && cp app/build/outputs/apk/release/app-release.apk /tmp/baru/Notara.apk
+          mkdir -p /tmp/apk/baru && cp app/build/outputs/apk/release/app-release.apk /tmp/apk/baru/Notara.apk
 
       - name: Ambil APK lama dan baru
         run: |
-          gh run download "$LAMA" -n Notara-apk -D /tmp/lama
-          [ -f /tmp/baru/Notara.apk ] && { ls -l /tmp/lama /tmp/baru; exit 0; }
-          for id in $(gh run list -w "Build APK" -L 20 --json databaseId -q '.[].databaseId'); do
-            [ "$id" = "$LAMA" ] && continue
-            if gh run download "$id" -n Notara-apk -D /tmp/baru 2>/dev/null; then echo "APK baru dari run $id"; break; fi
-          done
-          ls -l /tmp/lama /tmp/baru; sha256sum /tmp/lama/*.apk /tmp/baru/*.apk
+          gh run download "$LAMA" -n Notara-apk -D /tmp/apk/lama
+          if [ ! -f /tmp/apk/baru/Notara.apk ]; then
+            for id in $(gh run list -w "Build APK" -L 20 --json databaseId -q '.[].databaseId'); do
+              [ "$id" = "$LAMA" ] && continue
+              if gh run download "$id" -n Notara-apk -D /tmp/apk/baru 2>/dev/null; then echo "APK baru dari run $id"; break; fi
+            done
+          fi
+          ls -l /tmp/apk/*; sha256sum /tmp/apk/*/*.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk-emulator, path: /tmp/apk, retention-days: 3 }
+
+  emulator:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix: { bagian: [catatan, jurnal, kunci, kebiasaan] }
+    name: emulator ${{ matrix.bagian }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk-emulator, path: /tmp }
 
       - name: Nyalakan emulator
         run: |
@@ -65,9 +82,7 @@ jobs:
       - name: Coba seperti di HP
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          python3 .github/scripts/emulator.py /tmp/lama/Notara.apk /tmp/baru/Notara.apk
-          RESULT=$?
-          exit $RESULT
+          python3 .github/scripts/emulator.py /tmp/lama/Notara.apk /tmp/baru/Notara.apk ${{ matrix.bagian }}
 
       - name: Foto layar
         if: always()

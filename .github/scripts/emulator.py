@@ -269,6 +269,38 @@ def digits(pin: str) -> None:
     time.sleep(2.5)
 
 
+def letter() -> None:
+    """Surat 7 hari; notifikasinya diperiksa di lock() setelah jam HP dimajukan."""
+    start("--ei open_tab 9")
+    time.sleep(2)
+    tap("Tulis surat")
+    time.sleep(1)
+    tap("Isi surat")
+    write(LETTER)
+    sh("input keyevent 4")
+    time.sleep(1)
+    tap("7 hari")
+    shot("63-surat")
+    tap("Segel surat")
+    time.sleep(2)
+    shot("64-surat-tersegel")
+    check("isi surat tersegel tidak terlihat", find(LETTER, exact=False) is None and find("Tersegel") is not None)
+
+
+def seed() -> None:
+    """Isi secukupnya untuk bagian kunci bila dijalankan sendiri: satu curhatan dan satu surat."""
+    start("--ei open_tab 6")
+    time.sleep(2)
+    tap("Tulis curhatan", last=True)
+    time.sleep(2)
+    write("Curhatan kedua di hari yang sama")
+    tap("Selesai")
+    time.sleep(1)
+    tap("Simpan curhatan")
+    time.sleep(3)
+    letter()
+
+
 def journal() -> None:
     """v3.1: jurnal lama pindah, curhatan dari tombol +, proses dimatikan saat menulis, foto dan suara, lalu kunci dan bocoran."""
     start("--ei open_tab 6")
@@ -364,21 +396,7 @@ def journal() -> None:
     shot("62b-tiga-curhatan")
     check("aplikasi tetap jalan setelah jurnal", not crashes(), crashes()[:1500])
 
-    # Surat 7 hari; notifikasinya diperiksa paling akhir setelah jam HP dimajukan.
-    start("--ei open_tab 9")
-    time.sleep(2)
-    tap("Tulis surat")
-    time.sleep(1)
-    tap("Isi surat")
-    write(LETTER)
-    sh("input keyevent 4")
-    time.sleep(1)
-    tap("7 hari")
-    shot("63-surat")
-    tap("Segel surat")
-    time.sleep(2)
-    shot("64-surat-tersegel")
-    check("isi surat tersegel tidak terlihat", find(LETTER, exact=False) is None and find("Tersegel") is not None)
+    letter()
 
     # Notara dibuka dari notifikasi, menulis, lalu keluar dan ikonnya ditekan: halaman tulisnya harus masih di depan.
     sh(f"am force-stop {PKG}")
@@ -703,6 +721,14 @@ def habit(new: str) -> None:
 
 def main() -> int:
     old, new = sys.argv[1:3]
+    # Bagian yang dijalankan di emulator ini; tanpa pilihan = semuanya berurutan.
+    parts = {
+        "catatan": ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ())),
+        "jurnal": ((upgrade, (old, new)), (journal, ())),
+        "kunci": ((upgrade, (old, new)), (motion, ()), (seed, ()), (lock, ())),
+        "kebiasaan": ((habit, (new,)),),
+    }
+    chosen = parts[sys.argv[3]] if len(sys.argv) > 3 else ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (motion, ()), (lock, ()), (habit, (new,)))
     sh("wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
     adb("root")
     time.sleep(3)
@@ -710,7 +736,7 @@ def main() -> int:
     sh("cmd alarm set-timezone Asia/Jakarta")
     print("pengguna", sh("id -un").strip(), "zona", sh("getprop persist.sys.timezone").strip())
     print("ABI", sh("getprop ro.product.cpu.abilist").strip(), "Android", sh("getprop ro.build.version.release").strip())
-    for part, args in ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (motion, ()), (lock, ()), (habit, (new,))):
+    for part, args in chosen:
         try:
             part(*args)
         except Exception as e:  # noqa: BLE001 - satu bagian gagal tidak menghentikan yang lain
