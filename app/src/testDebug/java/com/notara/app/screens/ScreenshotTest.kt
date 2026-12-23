@@ -59,6 +59,8 @@ open class ScreenshotTest {
     )
     protected open val prefix = ""
     protected open val lightToo = true
+    /** v3.0: perkenalan dilewati kecuali tes yang memang mengujinya. */
+    protected open val setupState: com.notara.app.data.Setup? = com.notara.app.data.Setup.DONE
 
     /** v2.9: isi database contoh; kelas turunan bisa mengosongkan atau membanjirinya. */
     protected open suspend fun seedAll(db: AppDatabase) = seed(db)
@@ -81,6 +83,7 @@ open class ScreenshotTest {
     @Test
     open fun screens() {
         Preferences(app).themeMode = ThemeMode.DARK
+        Preferences(app).setup = setupState
         controller = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
         val activity = controller.get()
         val appVm = androidx.lifecycle.ViewModelProvider(activity)[com.notara.app.ui.AppViewModel::class.java]
@@ -210,6 +213,25 @@ open class ScreenshotTest {
         var tapped = 0
         nodes(activity, label).forEach { n -> if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke() == true) tapped++ }
         return tapped
+    }
+
+    /** v3.0: ketuk hanya di jendela paling atas (lembar, dialog, atau halaman penuh), bukan yang di belakangnya. */
+    protected fun tapTop(activity: MainActivity, label: String): Int {
+        val top = composeRoots().lastOrNull() ?: return 0
+        val props = androidx.compose.ui.semantics.SemanticsProperties
+        val n = top.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true).filter { n ->
+            (n.config.getOrNull(props.Text).orEmpty().map { it.text } + n.config.getOrNull(props.ContentDescription).orEmpty()).any { it == label }
+        }.count { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke() == true }
+        settle()
+        return n
+    }
+
+    /** v3.0: isi kolom teks ke-[index] (dari atas) di jendela teratas. */
+    protected fun type(index: Int, text: String) {
+        val top = composeRoots().last()
+        val fields = top.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false).filter { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.SetText) != null }.sortedBy { it.boundsInWindow.top }
+        fields[index].config[androidx.compose.ui.semantics.SemanticsActions.SetText].action!!.invoke(androidx.compose.ui.text.AnnotatedString(text))
+        settle(8)
     }
 
     private fun composeRoots(): Set<androidx.compose.ui.node.RootForTest> {

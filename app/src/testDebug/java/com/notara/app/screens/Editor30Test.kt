@@ -197,11 +197,17 @@ class Editor30Test : ScreenshotTest() {
         assertEquals(TextAlign.END, image(photoNote).align)
         assertEquals("coretannya tidak diubah, hanya ikut gambarnya", hosted, ink(photoNote).items.last())
         shot("e30-16-rata-kanan")
-        tap(activity, "Potong gambar"); shot("e30-17-potong"); tap(activity, "Selesai")
-        tap(activity, "Keterangan"); shot("e30-18-keterangan"); tap(activity, "Batal")
-        tap(activity, "Pilihan lain"); shot("e30-19-pilihan-gambar"); back(activity)
+        tap(activity, "Potong gambar"); tapTop(activity, "1:1"); shot("e30-17-potong"); assertEquals(1, tapTop(activity, "Selesai"))
+        assertEquals("dipotong persegi", 1f, image(photoNote).aspect, 0.02f)
+        tap(activity, "Urungkan")
+        assertEquals(1.6f, image(photoNote).aspect, 0.01f)
+        fun pick() { if (count(activity, "Hapus dari halaman") == 0) tap(activity, "Gambar, ketuk untuk mengatur") }
+        pick(); tap(activity, "Keterangan"); shot("e30-18-keterangan"); tapTop(activity, "Batal")
+        pick(); tap(activity, "Pilihan lain"); shot("e30-19-pilihan-gambar"); tapTop(activity, "Gandakan")
+        assertEquals("digandakan", 2, ink(photoNote).objects.size)
+        tap(activity, "Urungkan")
         // Dihapus dari halaman lalu diurungkan: kembali bersama coretannya.
-        tap(activity, "Gambar, ketuk untuk mengatur"); tap(activity, "Hapus dari halaman")
+        pick(); tap(activity, "Hapus dari halaman")
         assertTrue(ink(photoNote).objects.isEmpty())
         tap(activity, "Urungkan")
         assertEquals(2, ink(photoNote).items.size)
@@ -212,8 +218,8 @@ class Editor30Test : ScreenshotTest() {
         shot("e30-20-huruf"); shot("e30-20-huruf")
         scrollUp(activity, 1); shot("e30-21-tabel")
         assertEquals(1, tap(activity, "Tabel: Contoh faktor, ketuk untuk mengatur")); shot("e30-22-tabel-dipilih")
-        tap(activity, "Edit tabel"); shot("e30-23-edit-tabel"); tap(activity, "Batal")
-        tap(activity, "Rumus, ketuk untuk mengatur"); tap(activity, "Edit rumus"); shot("e30-24-edit-rumus"); tap(activity, "Batal")
+        tap(activity, "Edit tabel"); shot("e30-23-edit-tabel"); tapTop(activity, "Batal")
+        tap(activity, "Rumus, ketuk untuk mengatur"); tap(activity, "Edit rumus"); shot("e30-24-edit-rumus"); tapTop(activity, "Batal")
         tap(activity, "Selesai")
 
         // 5. Panel huruf: hasilnya langsung di teks terpilih.
@@ -228,7 +234,7 @@ class Editor30Test : ScreenshotTest() {
         assertEquals("lora", RichStyle.look(now.styles[0]).font); assertEquals(18, RichStyle.look(now.styles[13]).size); assertEquals("", RichStyle.look(now.styles[14]).font)
         shot("e30-31-huruf-diganti")
         tap(activity, "Warna"); shot("e30-32-panel-warna")
-        tap(activity, "Warna sendiri"); shot("e30-33-warna-sendiri"); tap(activity, "Batal")
+        tap(activity, "Warna sendiri"); shot("e30-33-warna-sendiri"); tapTop(activity, "Batal")
         tap(activity, "Paragraf"); shot("e30-34-panel-paragraf")
         tap(activity, "Halaman"); shot("e30-35-panel-halaman")
         listOf("Kotak", "Titik", "Cornell").forEach { tap(activity, it); shot("e30-36-kertas-${it.lowercase()}") }

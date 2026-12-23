@@ -85,6 +85,7 @@ import com.notara.app.data.CalendarMath
 import com.notara.app.data.Event
 import com.notara.app.data.FinanceTx
 import com.notara.app.data.Reminder
+import com.notara.app.data.Setup
 import com.notara.app.data.TxType
 import com.notara.app.features.Extras
 import com.notara.app.finance.FinanceUiPrefs
@@ -117,6 +118,9 @@ private class Requests {
     var openReminder by mutableStateOf<Reminder?>(null)
     var openEvent by mutableStateOf<Event?>(null)
     var openTx by mutableStateOf<FinanceTx?>(null)
+    /** Pengaturan dibuka langsung ke halaman ini. */
+    var settings by mutableStateOf<SettingsPage?>(null)
+    var profile by mutableStateOf(ProfilePage.MAIN)
 }
 
 /** Seluruh isi aplikasi: layar kunci, lima tab, halaman di atasnya, menu bawah, dan lembar global. */
@@ -130,9 +134,11 @@ fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     // Isi aplikasi baru disusun setelah kunci pertama kali dibuka.
     var everUnlocked by rememberSaveable { mutableStateOf(!locked) }
 
-    LaunchedEffect(locked) {
+    val setup by vm.setup.collectAsStateWithLifecycle()
+    val greeting = setup == Setup.NEW
+    LaunchedEffect(locked, greeting) {
         if (locked) focusManager.clearFocus(force = true)
-        else {
+        else if (!greeting) {
             everUnlocked = true
             // Diminta sekali per sesi, setelah layarnya sempat tampil.
             if (!vm.notificationAsked) {
@@ -149,7 +155,14 @@ fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     // jadi akan tampil di atas layar kunci. State-nya disimpan di sini dan kembali saat kunci dibuka.
     val holder = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize().background(Nt.colors.groupedBackground)) {
-        if (everUnlocked && !locked) holder.SaveableStateProvider("root") { Shell(vm, activity, nav, asks) }
+        if (everUnlocked && !locked) holder.SaveableStateProvider("root") {
+            androidx.compose.animation.Crossfade(greeting, animationSpec = tween(320), label = "setup") { new ->
+                if (new) SetupScreen(
+                    vm, viewModel(), viewModel(), fresh = true, onClose = { vm.setSetup(Setup.DONE) },
+                    onRestore = { vm.setSetup(Setup.DONE); asks.settings = SettingsPage.BACKUP; nav.open(Layer.SETTINGS) }
+                ) else Shell(vm, activity, nav, asks)
+            }
+        }
         AnimatedVisibility(locked, enter = fadeIn(tween(120)), exit = fadeOut(tween(220)) + slideOutVertically(tween(260, easing = Nt.motion.ease)) { -it / 8 }) {
             // Menelan semua sentuhan agar isi di bawahnya tak tersentuh.
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) { LockScreen(vm) }
@@ -171,6 +184,9 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     val studyVm: StudyViewModel = viewModel()
     val vaultVm: VaultViewModel = viewModel()
     val backupVm: BackupViewModel = viewModel()
+    val personalVm: PersonalViewModel = viewModel()
+    val setup by vm.setup.collectAsStateWithLifecycle()
+    var setupOpen by rememberSaveable { mutableStateOf(false) }
 
     val extras by Extras.changes(context).collectAsStateWithLifecycle()
     val studyOn = remember(extras) { Extras.study(context) }
@@ -184,6 +200,15 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leftAt = System.currentTimeMillis() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { if (leftAt > 0 && System.currentTimeMillis() - leftAt > 60_000) notesVm.unlocked = emptySet() }
 
+    // Hanya nama bagian dan jamnya yang dihitung, untuk usulan susunan Hari ini.
+    LaunchedEffect(nav.tab) {
+        when (nav.tab) {
+            MainActivity.SCREEN_NOTES -> "tab.notes"; MainActivity.SCREEN_REMINDERS, MainActivity.SCREEN_CALENDAR -> "tab.calendar"
+            MainActivity.SCREEN_FINANCE -> "tab.finance"; MainActivity.SCREEN_SELF -> "tab.self"; else -> null
+        }?.let(personalVm::used)
+    }
+    val studying = nav.isOpen(Layer.STUDY)
+    LaunchedEffect(studying) { if (studying) personalVm.used("study") }
     OutsideRequests(vm, activity, nav, asks, notesVm, selfVm, studyOn)
     BackHandler(enabled = !nav.covered && nav.tab != MainActivity.SCREEN_TODAY) { nav.show(MainActivity.SCREEN_TODAY) }
 
@@ -261,6 +286,8 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
                         onOpenCalendar = { nav.show(MainActivity.SCREEN_CALENDAR) }, onOpenFinance = { nav.show(MainActivity.SCREEN_FINANCE) },
                         onOpenSelf = { section -> if (section >= 0) selfVm.section.value = section; nav.show(MainActivity.SCREEN_SELF) },
                         onOpenStudy = { section -> studyVm.section.value = section; nav.open(Layer.STUDY) },
+                        personal = personalVm, onProfile = { asks.profile = it; nav.open(Layer.PROFILE) },
+                        offer = setup == Setup.OFFER, onOffer = { setupOpen = true }, onOfferClose = { vm.setSetup(Setup.DONE) },
                         backupCard = backupPromptCard(backupVm, activity, nav.tab)
                     )
                 }
@@ -295,11 +322,23 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
         )
 
         // ------------------------------------------------ halaman di atas tab
+        LayerPage(nav, Layer.PROFILE, holder) {
+            ProfileScreen(
+                vm = personalVm, backupVm = backupVm, account = null, bottomPadding = navBottom, start = asks.profile,
+                onSettings = { asks.settings = null; nav.open(Layer.SETTINGS) }, onBackup = { asks.settings = SettingsPage.BACKUP; nav.open(Layer.SETTINGS) },
+                onSetup = { setupOpen = true }, onOpenHabits = { selfVm.section.value = 1; nav.go(MainActivity.SCREEN_SELF) }, onBack = { nav.close(Layer.PROFILE) }
+            )
+        }
         LayerPage(nav, Layer.SETTINGS, holder) {
+            val profile by personalVm.profile.collectAsStateWithLifecycle()
+            val avatar by personalVm.avatar.collectAsStateWithLifecycle()
             SettingsScreen(
+                startPage = asks.settings, profile = profile, avatar = avatar,
+                // Profil ada di bawah Pengaturan, jadi cukup dibuka lalu Pengaturan digeser pergi.
+                onOpenProfile = { asks.profile = ProfilePage.MAIN; nav.open(Layer.PROFILE); nav.close(Layer.SETTINGS) },
                 vm = vm, backupVm = backupVm, bottomPadding = navBottom,
                 onExport = activity::launchExportDocument, onImport = activity::launchImportDocument, onPickBackupFolder = activity::launchPickBackupFolder,
-                onBack = { nav.close(Layer.SETTINGS) }, onOpenVault = { nav.open(Layer.VAULT) },
+                onBack = { nav.close(Layer.SETTINGS); asks.settings = null }, onOpenVault = { nav.open(Layer.VAULT) },
                 onOpenSync = { if (syncOn) nav.open(Layer.SYNC) }, onOpenTrash = { nav.open(Layer.TRASH) }
             )
         }
@@ -337,6 +376,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
             }
         }
     }
+    Page(setupOpen) { SetupScreen(vm, personalVm, todayVm, fresh = false, onRestore = {}) { setupOpen = false; vm.setSetup(Setup.DONE) } }
     BackupHost(backupVm)
     lockFirst?.let { then ->
         PinFlowSheet(PinFlow.SET, vm) { message ->

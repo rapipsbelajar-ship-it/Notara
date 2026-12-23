@@ -30,6 +30,12 @@ object PersonalKeys {
     /** Sejak kapan centang kebiasaan ikut menyiram tanaman (epoch millis). */
     const val PLANT_HABITS = "plant.habitsFrom"
     const val NOTES_VIEW = "notes.view"
+    /** Saklar saran ([SmartSettings]). */
+    const val SMART = "smart"
+    /** Awal pekan yang ringkasannya sudah dilihat atau ditutup. */
+    const val WEEK_SEEN = "smart.week"
+    /** Saran yang ditolak: "kunci@waktu" per baris. */
+    const val REFUSED = "smart.refused"
 }
 
 /**
@@ -52,6 +58,8 @@ class Notebook internal constructor(private val app: Context, private val mutex:
     val docs: Flow<List<PdfDoc>> = watch(emptyList()) { it.learnDao().observeDocs() }
     val fonts: Flow<List<UserFont>> = watch(emptyList()) { it.fontDao().observeAll() }
     val personal: Flow<Map<String, String>> = watch(emptyList()) { it.personalDao().observeAll() }.map { l -> l.associate { it.key to it.value } }
+    val memories: Flow<Map<String, Memory>> = watch(emptyList()) { it.personalDao().observeMemories() }.map { l -> l.associateBy { it.key } }
+    val usage: Flow<List<UsageStat>> = watch(emptyList()) { it.personalDao().observeUsage() }
     fun versions(noteId: Long): Flow<List<NoteVersionInfo>> = watch(emptyList()) { it.metaDao().observeVersions(noteId) }
 
     // ------------------------------------------------------------ keterangan catatan
@@ -158,6 +166,31 @@ class Notebook internal constructor(private val app: Context, private val mutex:
 
     suspend fun value(key: String): String? = io { it.personalDao().get(key) }
     suspend fun put(key: String, value: String) = io { if (value.isEmpty()) it.personalDao().delete(key) else it.personalDao().put(PersonalValue(key, value)) }
+
+    // ------------------------------------------------------------ ingatan lokal
+
+    suspend fun putMemory(m: Memory) = io { it.personalDao().putMemory(m.copy(updatedAt = System.currentTimeMillis())) }
+
+    /** Hapus semua yang dipelajari. Hitungan berikutnya hanya memakai data mulai sekarang; kebiasaan dan riwayatnya tidak disentuh. */
+    suspend fun forgetAll(now: Long = System.currentTimeMillis()) = io { d ->
+        d.withTransaction {
+            d.personalDao().deleteMemories(); d.personalDao().deleteUsage(); d.personalDao().delete(PersonalKeys.REFUSED)
+            val s = SmartSettings.decode(d.personalDao().get(PersonalKeys.SMART))
+            d.personalDao().put(PersonalValue(PersonalKeys.SMART, s.copy(since = now).encode()))
+        }
+    }
+
+    /** Hitung satu kali [kind] dibuka. Hanya nama bagian dan jamnya, disimpan 90 hari. */
+    suspend fun countUse(kind: String, now: Long = System.currentTimeMillis()) = io { d ->
+        if (!SmartSettings.decode(d.personalDao().get(PersonalKeys.SMART)).learn) return@io
+        val day = CalendarMath.dayKey(now)
+        val hour = StudyMath.minuteOfDay(now) / 60
+        d.withTransaction {
+            val dao = d.personalDao()
+            dao.putUsage(UsageStat(kind, day.toLong(), hour, (dao.usageCount(kind, day.toLong(), hour) ?: 0) + 1))
+            dao.pruneUsage(HabitMath.addDays(day, -90).toLong())
+        }
+    }
 
     suspend fun addFont(uri: Uri): UserFont = io { d -> mutex.withLock { FontStore.import(app, uri).also { d.fontDao().put(it) } } }
     suspend fun deleteFont(font: UserFont) = io { d -> d.fontDao().delete(font.key); FontStore.file(app, font.key).delete() }

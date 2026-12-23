@@ -44,7 +44,20 @@ class Preferences(context: Context) {
     /** v2.9: urutan dan bagian tersembunyi di Hari ini. */
     var todayLayout: TodayLayout
         get() = TodayLayout.parse(prefs.getString(KEY_TODAY, null))
-        set(value) = prefs.edit().putString(KEY_TODAY, value.encode()).apply()
+        set(value) = prefs.edit().putString(KEY_TODAY, value.encode()).putLong(KEY_TODAY_AT, System.currentTimeMillis()).apply()
+
+    /** v3.0: kapan susunan terakhir diatur sendiri (0 = belum pernah). Susunan dari 2.9 dianggap baru diatur saat pertama dibaca. */
+    val todayArrangedAt: Long
+        get() = when {
+            prefs.contains(KEY_TODAY_AT) -> prefs.getLong(KEY_TODAY_AT, 0L)
+            prefs.contains(KEY_TODAY) -> System.currentTimeMillis().also { prefs.edit().putLong(KEY_TODAY_AT, it).apply() }
+            else -> 0L
+        }
+
+    /** v3.0: perkenalan. null = belum pernah diperiksa. */
+    var setup: Setup?
+        get() = Setup.entries.firstOrNull { it.name == prefs.getString(KEY_SETUP, null) }
+        set(value) = prefs.edit().putString(KEY_SETUP, value?.name).apply()
 
     /** v2.9: apa yang boleh menggambar di catatan. */
     var drawInput: DrawInput
@@ -160,6 +173,8 @@ class Preferences(context: Context) {
         const val KEY_ACCENT = "accent_index"
         const val KEY_GLASS_BLUR = "glass_blur"
         private const val KEY_TODAY = "today_layout"
+        private const val KEY_TODAY_AT = "today_layout_at"
+        private const val KEY_SETUP = "setup_state"
         private const val KEY_DRAW_INPUT = "draw_input"
         const val KEY_PIN_HASH = "pin_hash"
         const val KEY_PIN_SALT = "pin_salt"
@@ -174,6 +189,9 @@ class Preferences(context: Context) {
         const val KEY_AUTO_LOG_SOURCES = "finance_auto_log_sources"
     }
 }
+
+/** v3.0: NEW = pemasangan baru, tampilkan perkenalan. OFFER = pengguna lama, cukup ditawari. DONE = sudah atau tidak mau. */
+enum class Setup { NEW, OFFER, DONE }
 
 /** Siapa yang menggambar saat kanvas aktif; yang lain menggulir. */
 enum class DrawInput(val label: String, val hint: String) {

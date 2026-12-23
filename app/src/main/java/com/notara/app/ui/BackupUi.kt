@@ -200,31 +200,22 @@ private fun BackupStatus(state: AutoBackup.State) {
 @Composable
 fun BackupPromptCard(kind: BackupPrompt.Kind, message: String?, onSetup: () -> Unit, onLater: () -> Unit) {
     val c = Nt.colors
-    NtSection {
-        NtRow(
-            title = when (kind) {
-                BackupPrompt.Kind.SETUP -> "Datamu belum punya backup"
-                BackupPrompt.Kind.FAILED -> "Backup terakhir gagal"
-                BackupPrompt.Kind.PARTIAL -> "Backup terakhir tidak lengkap"
-            },
-            subtitle = when (kind) {
-                BackupPrompt.Kind.SETUP -> "Kalau HP hilang atau rusak, isi Notara ikut hilang"
-                BackupPrompt.Kind.FAILED -> message ?: "Cek folder dan kata sandinya"
-                BackupPrompt.Kind.PARTIAL -> "${message ?: "Sebagian media"} tidak ikut karena filenya tidak bisa dibaca"
-            },
-            icon = if (kind == BackupPrompt.Kind.SETUP) Icons.Rounded.CloudOff else Icons.Rounded.ErrorOutline,
-            iconColor = if (kind == BackupPrompt.Kind.FAILED) c.red else c.orange,
-            onClick = onSetup
-        )
-        SectionDivider()
-        Row(Modifier.fillMaxWidth()) {
-            NtActionRow(if (kind == BackupPrompt.Kind.PARTIAL) "Mengerti" else "Nanti", Modifier.weight(1f), color = c.secondaryLabel, centered = true, onClick = onLater)
-            NtActionRow(
-                when (kind) { BackupPrompt.Kind.SETUP -> "Atur sekarang"; BackupPrompt.Kind.FAILED -> "Perbaiki"; BackupPrompt.Kind.PARTIAL -> "Lihat" },
-                Modifier.weight(1f), centered = true, onClick = onSetup
-            )
-        }
-    }
+    SlimCard(
+        icon = if (kind == BackupPrompt.Kind.SETUP) Icons.Rounded.CloudOff else Icons.Rounded.ErrorOutline,
+        tint = if (kind == BackupPrompt.Kind.FAILED) c.red else c.orange,
+        title = when (kind) {
+            BackupPrompt.Kind.SETUP -> "Datamu belum punya backup"
+            BackupPrompt.Kind.FAILED -> "Backup terakhir gagal"
+            BackupPrompt.Kind.PARTIAL -> "Backup terakhir tidak lengkap"
+        },
+        message = when (kind) {
+            BackupPrompt.Kind.SETUP -> "Kalau HP hilang, isi Notara ikut hilang"
+            BackupPrompt.Kind.FAILED -> message ?: "Cek folder dan kata sandinya"
+            BackupPrompt.Kind.PARTIAL -> "${message ?: "Sebagian media"} tidak ikut karena filenya tidak bisa dibaca"
+        },
+        action = when (kind) { BackupPrompt.Kind.SETUP -> "Atur sekarang"; BackupPrompt.Kind.FAILED -> "Perbaiki"; BackupPrompt.Kind.PARTIAL -> "Lihat" },
+        onAction = onSetup, close = if (kind == BackupPrompt.Kind.PARTIAL) "Mengerti" else "Nanti", onClose = onLater
+    )
 }
 
 // ------------------------------------------------------------------ menyiapkan backup otomatis

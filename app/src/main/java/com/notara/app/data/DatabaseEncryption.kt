@@ -33,6 +33,9 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object DatabaseEncryption {
 
+    /** Sudah ada database Notara di HP ini, dari versi mana pun. */
+    fun exists(context: Context): Boolean = context.getDatabasePath(SECURE_NAME).exists() || context.getDatabasePath(PLAIN_NAME).exists()
+
     const val PLAIN_NAME = "notara.db"
     const val SECURE_NAME = "notara-secure.db"
     private const val TMP_NAME = "notara-secure.tmp"

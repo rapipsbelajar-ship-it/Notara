@@ -118,6 +118,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val drawInput: StateFlow<DrawInput> = _drawInput.asStateFlow()
     fun setDrawInput(v: DrawInput) { prefs.drawInput = v; _drawInput.value = v }
 
+    /**
+     * v3.0: perkenalan. Pemasangan baru yang database-nya belum ada langsung melihat sambutan; yang datang
+     * dari versi lama, atau yang datanya sudah ada, cukup ditawari lewat kartu di Hari ini.
+     */
+    private val _setup = MutableStateFlow(prefs.setup ?: firstSetup(app).also { prefs.setup = it })
+    val setup: StateFlow<com.notara.app.data.Setup> = _setup.asStateFlow()
+    fun setSetup(s: com.notara.app.data.Setup) { prefs.setup = s; _setup.value = s }
+
+    private fun firstSetup(app: Application): com.notara.app.data.Setup {
+        val fresh = runCatching {
+            val info = app.packageManager.getPackageInfo(app.packageName, 0)
+            info.firstInstallTime == info.lastUpdateTime && !com.notara.app.data.DatabaseEncryption.exists(app) && !prefs.hasPin
+        }.getOrDefault(false)
+        return if (fresh) com.notara.app.data.Setup.NEW else com.notara.app.data.Setup.OFFER
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.themeMode = mode
         _themeMode.value = mode
@@ -559,10 +575,12 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
                         editorIds.remove(job.session)
                         EditorResult.Cleared
                     } else {
-                        // Merapikan tulisan jadi teks simpanan dikerjakan di luar thread layar.
-                        val note = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { job.build(id) }
-                        val format = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { job.format() }
-                        val saved = repo.saveFromEditor(note, job.ink, job.base(), format)
+                        // Satu kali pindah thread untuk semuanya: simpan saat aplikasi ditutup tidak bergantung pada
+                        // thread layar yang mungkin sudah berhenti.
+                        val (note, saved) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val note = job.build(id)
+                            note to repo.saveFromEditor(note, job.ink, job.base(), job.format())
+                        }
                         if (id == 0L) editorIds.put(job.session, saved.note.id)
                         EditorResult.Saved(note, saved.note, saved.inkFull, saved.copyId != 0L)
                     }

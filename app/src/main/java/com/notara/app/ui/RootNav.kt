@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 import com.notara.app.MainActivity
 
 /** Halaman yang menutupi tab. Urutannya = urutan tumpukan (yang belakangan di atas). */
-enum class Layer { SETTINGS, STUDY, VAULT, SYNC, TRASH, SEARCH }
+enum class Layer { PROFILE, SETTINGS, STUDY, VAULT, SYNC, TRASH, SEARCH }
 
 /** Posisi pengguna di dalam aplikasi: tab, halaman di atasnya, dan catatan yang terbuka. */
 @Stable

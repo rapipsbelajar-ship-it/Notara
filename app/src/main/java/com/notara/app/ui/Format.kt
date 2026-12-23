@@ -30,6 +30,9 @@ object Fmt {
     fun dayMonthLong(millis: Long): String = fmt("d MMMM", millis)
     fun fullDate(millis: Long): String = fmt("EEEE, d MMMM yyyy", millis)
     fun mediumDate(millis: Long): String = fmt("EEE, d MMM yyyy", millis)
+    fun date(millis: Long): String = fmt("d MMMM yyyy", millis)
+    /** 1234 menjadi "1.234". */
+    fun count(n: Int): String = java.text.NumberFormat.getIntegerInstance(locale).format(n)
     fun monthYear(millis: Long): String = fmt("MMMM yyyy", millis)
     fun monthName(millis: Long): String = fmt("MMMM", millis)
     fun monthShort(millis: Long): String = fmt("MMM", millis)

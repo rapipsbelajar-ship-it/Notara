@@ -14,10 +14,17 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Draw
@@ -29,6 +36,8 @@ import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,9 +46,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -57,6 +68,7 @@ import com.notara.app.ui.kit.NtRow
 import com.notara.app.ui.kit.NtSearchField
 import com.notara.app.ui.kit.NtSection
 import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.rowClick
 import kotlinx.coroutines.delay
 
 /** Halaman-halaman Pengaturan. [words] = kata lain yang mungkin diketik orang saat mencari. */
@@ -75,6 +87,7 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
 private class Findable(val title: String, val page: SettingsPage, val words: String = "")
 
 private val Index = listOf(
+    Findable("Tombol tunda di notifikasi", SettingsPage.ALERTS, "snooze menit pengingat kebiasaan"),
     Findable("Tema terang atau gelap", SettingsPage.LOOK, "dark mode malam sistem"),
     Findable("Warna aksen", SettingsPage.LOOK, "hijau biru hutan"),
     Findable("Efek kaca di menu bawah", SettingsPage.LOOK, "blur transparan"),
@@ -149,9 +162,10 @@ fun SettingsScreen(
     onOpenVault: () -> Unit = {},
     onOpenSync: () -> Unit = {},
     onOpenTrash: () -> Unit = {},
-    startPage: SettingsPage? = null
+    startPage: SettingsPage? = null,
+    onOpenProfile: (() -> Unit)? = null, profile: com.notara.app.data.Profile = com.notara.app.data.Profile(), avatar: com.notara.app.data.Avatar = com.notara.app.data.Avatar.Plant(0)
 ) {
-    var page by rememberSaveable { mutableStateOf(startPage) }
+    var page by rememberSaveable(startPage) { mutableStateOf(startPage) }
     val access = rememberAlertAccess()
     BackHandler { if (page != null) page = null else onBack() }
     AnimatedContent(
@@ -164,7 +178,7 @@ fun SettingsScreen(
         },
         modifier = Modifier.fillMaxSize(), label = "settings"
     ) { current ->
-        if (current == null) SettingsHub(vm, backupVm, bottomPadding, access, onBack, onOpenTrash) { page = it }
+        if (current == null) SettingsHub(vm, backupVm, bottomPadding, access, onBack, onOpenTrash, onOpenProfile, profile, avatar) { page = it }
         else LargeTitleScreen(
             title = current.title, bottomPadding = bottomPadding, modifier = Modifier.imePadding(),
             leading = { BackButton { page = null } }
@@ -187,7 +201,9 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsHub(vm: AppViewModel, backupVm: BackupViewModel, bottomPadding: Dp, access: AlertAccess, onBack: () -> Unit, onOpenTrash: () -> Unit, onOpen: (SettingsPage) -> Unit) {
+private fun SettingsHub(vm: AppViewModel, backupVm: BackupViewModel, bottomPadding: Dp, access: AlertAccess, onBack: () -> Unit, onOpenTrash: () -> Unit,
+    onOpenProfile: (() -> Unit)?, profile: com.notara.app.data.Profile, avatar: com.notara.app.data.Avatar, onOpen: (SettingsPage) -> Unit
+) {
     val c = Nt.colors
     val context = LocalContext.current
     val theme by vm.themeMode.collectAsStateWithLifecycle()
@@ -218,6 +234,20 @@ private fun SettingsHub(vm: AppViewModel, backupVm: BackupViewModel, bottomPaddi
                 }
             }
             return@LargeTitleScreen
+        }
+
+        if (onOpenProfile != null) item(key = "profile") {
+            NtSection(Modifier.padding(top = 6.dp)) {
+                Row(Modifier.fillMaxWidth().rowClick(onClick = onOpenProfile).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AvatarView(avatar, 52.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(profile.name.trim().ifEmpty { "Profil kamu" }, style = Nt.text.own, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Profil, saran pintar, dan ringkasan pekan", fontSize = Nt.size.footnote, color = c.secondaryLabel)
+                    }
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.tertiaryLabel, modifier = Modifier.size(20.dp))
+                }
+            }
         }
 
         val warnings = buildList<Triple<String, String, () -> Unit>> {

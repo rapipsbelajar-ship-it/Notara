@@ -24,9 +24,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +73,7 @@ import com.notara.app.data.Money
 import com.notara.app.data.PlantMath
 import com.notara.app.data.Reminder
 import com.notara.app.data.RepeatType
+import com.notara.app.data.Smart
 import com.notara.app.data.StudyMath
 import com.notara.app.data.TodayPart
 import com.notara.app.features.Extras
@@ -106,9 +110,17 @@ fun TodayScreen(
     /** Bagian Diri: 0 jurnal, 1 kebiasaan, 2 jaga diri. */
     onOpenSelf: (Int) -> Unit,
     onOpenStudy: (Int) -> Unit = {},
+    personal: PersonalViewModel,
+    onProfile: (ProfilePage) -> Unit = {},
+    /** Pengguna versi lama yang belum pernah ditawari perkenalan. */
+    offer: Boolean = false, onOffer: () -> Unit = {}, onOfferClose: () -> Unit = {},
     backupCard: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val avatar by personal.avatar.collectAsStateWithLifecycle()
+    val smart by personal.view.collectAsStateWithLifecycle()
+    val smartOn by personal.settings.collectAsStateWithLifecycle()
+    val weekSeen by personal.weekSeen.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
     val reminders by vm.reminders.collectAsStateWithLifecycle()
     val owned by vm.ownedReminderIds.collectAsStateWithLifecycle()
@@ -143,8 +155,22 @@ fun TodayScreen(
 
     Box(Modifier.fillMaxSize().background(Nt.colors.groupedBackground).imePadding()) {
         LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = statusTop + 8.dp, bottom = bottomPadding + 24.dp)) {
-            item(key = "head") { DayHead(vm, dayStart, now, items, loaded = reminders != null, showPlant = TodayPart.PLANT !in layout.hidden, onOpenPlant = { onOpenSelf(2) }) }
-            if (backupCard != null) item(key = "backup") { backupCard() }
+            item(key = "head") { DayHead(vm, personal, studyOn, dayStart, now, items, loaded = reminders != null, showPlant = TodayPart.PLANT !in layout.hidden, onOpenPlant = { onOpenSelf(2) }) }
+            // Paling banyak satu kartu, yang paling penting dulu, supaya rencana hari ini tetap terlihat.
+            val week = smart?.let { v -> weekCard(v, now) }?.takeIf { smartOn.weekly && weekSeen != null && it.from != weekSeen }
+            val idea = smart?.ideas?.firstOrNull()
+            when {
+                backupCard != null -> item(key = "backup") { backupCard() }
+                offer -> item(key = "offer") {
+                    SlimCard(Icons.Rounded.Spa, "Mau Notara lebih pas buat kamu?", "Isi nama, ritme hari, dan kebiasaan. Data dan susunanmu tidak berubah.", "Atur sebentar", onOffer, "Tidak usah", onOfferClose)
+                }
+                week != null -> item(key = "week") {
+                    SlimCard(Icons.Rounded.Insights, Smart.headline(week), "Ringkasan pekanmu sudah siap", "Lihat", { personal.seeWeek(week.from); onProfile(ProfilePage.WEEK) }, "Tutup ringkasan", { personal.seeWeek(week.from) })
+                }
+                idea != null -> item(key = idea.key) {
+                    SlimCard(Icons.Rounded.Lightbulb, idea.text, idea.why, "Ya, atur", { personal.accept(idea, vm::setLayout) }, "Jangan sarankan ini", { personal.refuse(idea) })
+                }
+            }
             layout.visible.forEach { part ->
                 if (part == TodayPart.PLANT || part == TodayPart.STUDY && !studyOn) return@forEach
                 item(key = part.name) {
@@ -183,15 +209,23 @@ fun TodayScreen(
             trailing = {
                 BarIconButton(Icons.Rounded.Search, "Cari di semua data", onClick = onSearch)
                 BarIconButton(Icons.Rounded.Settings, "Pengaturan", onClick = onOpenSettings)
+                Box(Modifier.size(44.dp).clip(CircleShape).bounceClick(pressedScale = 0.9f) { onProfile(ProfilePage.MAIN) }.semantics { contentDescription = "Profil" }, contentAlignment = Alignment.Center) { AvatarView(avatar, 32.dp) }
             }
         )
     }
     if (arranging) TodayLayoutSheet(vm) { arranging = false }
 }
 
+/** Kartu ringkasan muncul dari Minggu sore sampai Selasa, untuk pekan yang baru saja lewat. */
+private fun weekCard(v: PersonalViewModel.View, now: Long): Smart.Week? {
+    val day = StudyMath.dayOfWeek(now)
+    val w = when { day == 7 && StudyMath.minuteOfDay(now) >= 17 * 60 -> v.week; day <= 2 -> v.lastWeek; else -> return null }
+    return w.takeIf { !it.isEmpty }
+}
+
 /** Tanggal, sapaan, dan ringkasan; tanamannya berdiri di garis tanah di kanan. */
 @Composable
-private fun DayHead(vm: TodayViewModel, dayStart: Long, now: Long, items: List<DayItem>, loaded: Boolean, showPlant: Boolean, onOpenPlant: () -> Unit) {
+private fun DayHead(vm: TodayViewModel, personal: PersonalViewModel, studyOn: Boolean, dayStart: Long, now: Long, items: List<DayItem>, loaded: Boolean, showPlant: Boolean, onOpenPlant: () -> Unit) {
     val c = Nt.colors
     val clean by vm.cleanEvents.collectAsStateWithLifecycle()
     val waters by vm.plantWaters.collectAsStateWithLifecycle()
@@ -202,14 +236,42 @@ private fun DayHead(vm: TodayViewModel, dayStart: Long, now: Long, items: List<D
         val next = open.firstOrNull()?.let { DaySummary.Next(it.title, if (it.allDay) null else Fmt.time(it.at), if (it.allDay) null else ((it.at - now) / 60_000L).toInt()) }
         DaySummary.of(open.size, items.count { it.state == DayItem.State.DONE }, items.count { it.state == DayItem.State.LATE }, next)
     }
+    val profile by personal.profile.collectAsStateWithLifecycle()
+    val settings by personal.settings.collectAsStateWithLifecycle()
+    val habits by vm.habits.collectAsStateWithLifecycle()
+    val checks by vm.habitChecks.collectAsStateWithLifecycle()
+    val tasks by vm.schoolTasks.collectAsStateWithLifecycle()
+    val slots by vm.classSlots.collectAsStateWithLifecycle()
+    val line = remember(profile, settings.greeting, items, habits, checks, tasks, slots, studyOn, now) {
+        if (!settings.greeting) summary else {
+            val key = CalendarMath.dayKey(dayStart)
+            val open = items.filter { it.state == DayItem.State.NEXT || it.state == DayItem.State.LATER }
+            val active = habits.filter { !it.archived }.map { it.id }.toSet()
+            val minute = StudyMath.minuteOfDay(now)
+            Smart.line(
+                profile,
+                Smart.Facts(
+                    tasksDue = if (studyOn) tasks.count { !it.done && it.hasDue && it.dueAt < CalendarMath.addDays(dayStart, 1) } else 0,
+                    lessons = if (studyOn) StudyMath.slotsOn(slots, StudyMath.dayOfWeek(now)).count { it.endMinute > minute } else 0,
+                    plans = open.size, habitsDone = checks.count { it.dayKey == key && it.habitId in active }, habits = active.size, focusMinutes = 0,
+                    next = open.firstOrNull()?.let { i ->
+                        val left = ((i.at - now) / 60_000L).toInt()
+                        i.title.trim().trimEnd('.', '!', '?') + if (i.allDay) ", sepanjang hari" else if (left <= 0) ", sekarang" else if (left < 60) ", $left menit lagi" else ", pukul ${Fmt.time(i.at)}"
+                    },
+                    late = items.count { it.state == DayItem.State.LATE }
+                ), minute / 60, minute % 60
+            )
+        }
+    }
+    val hello = Fmt.greeting().let { g -> profile.firstName.let { if (it.isEmpty()) g else "$g, $it" } }
     Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page)) {
         Text(Fmt.capitalized(Fmt.weekdayLong(dayStart)) + ", " + Fmt.dayMonthLong(dayStart), fontSize = Nt.size.callout, fontWeight = FontWeight.Medium, color = c.secondaryLabel, modifier = Modifier.heightIn(min = 40.dp).padding(top = 9.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f).padding(bottom = 14.dp)) {
-                com.notara.app.ui.kit.FitText(Fmt.greeting(), style = MaterialTheme.typography.displaySmall, color = c.label, modifier = Modifier.semantics { heading() })
+                Text(hello, style = MaterialTheme.typography.displaySmall, color = c.label, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                 Spacer(Modifier.height(6.dp))
                 // Tinggi dua baris disediakan sejak awal supaya isi di bawahnya tidak melompat saat data termuat.
-                Text(if (loaded) summary else " ", fontSize = Nt.size.body, color = c.secondaryLabel, minLines = 2, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                Text(if (loaded) line else " ", fontSize = Nt.size.body, color = c.secondaryLabel, minLines = 2, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
             if (plant != null) PlantCanvas(
                 species = plant.species, growth = plant.growth, stage = plant.stage, wilt = plant.wilt,

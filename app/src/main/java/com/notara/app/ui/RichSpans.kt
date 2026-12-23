@@ -192,6 +192,12 @@ internal class BlockSpan(val attr: LineAttr, private val look: RichLook, var num
     /** Sela kecil: judul terpisah dari paragraf di atasnya, isi daftar tidak berdempetan. */
     override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
         val s = text as? Spanned ?: return
+        LineMetrics.begin(fm, start, end)
+        measure(s, start, end, fm)
+        LineMetrics.wrote(fm)
+    }
+
+    private fun measure(s: Spanned, start: Int, end: Int, fm: Paint.FontMetricsInt) {
         if (look.snapPx > 0f) {
             // Buku bergaris: setiap baris setinggi kelipatan jarak garis, hurufnya duduk di garisnya.
             val rows = ceil((fm.descent - fm.ascent) / look.snapPx - 0.12f).toInt().coerceAtLeast(1)
@@ -317,6 +323,39 @@ internal class BlockSpan(val attr: LineAttr, private val look: RichLook, var num
     }
 }
 
+/**
+ * Android meneruskan ukuran baris yang sudah diubah ke baris berikutnya di paragraf yang sama, jadi
+ * tambahan jarak menumpuk di paragraf panjang. Ukuran aslinya dicatat di sini dan dikembalikan
+ * sebelum baris berikutnya dihitung.
+ */
+internal class LineMetrics private constructor() {
+    private var fm: Paint.FontMetricsInt? = null
+    private var end = -1
+    private val raw = IntArray(4)
+    private val out = IntArray(4)
+
+    companion object {
+        private val local = object : ThreadLocal<LineMetrics>() { override fun initialValue() = LineMetrics() }
+
+        fun begin(fm: Paint.FontMetricsInt, start: Int, lineEnd: Int) {
+            val m = local.get()!!
+            if (m.fm === fm && m.end == start) {
+                if (fm.ascent == m.out[0]) fm.ascent = m.raw[0]
+                if (fm.descent == m.out[1]) fm.descent = m.raw[1]
+                if (fm.top == m.out[2]) fm.top = m.raw[2]
+                if (fm.bottom == m.out[3]) fm.bottom = m.raw[3]
+            }
+            m.fm = fm; m.end = lineEnd
+            m.raw[0] = fm.ascent; m.raw[1] = fm.descent; m.raw[2] = fm.top; m.raw[3] = fm.bottom
+        }
+
+        fun wrote(fm: Paint.FontMetricsInt) {
+            val m = local.get()!!
+            if (m.fm === fm) { m.out[0] = fm.ascent; m.out[1] = fm.descent; m.out[2] = fm.top; m.out[3] = fm.bottom }
+        }
+    }
+}
+
 /** v3.0: ruang kosong untuk gambar, tabel, atau rumus di bawah satu paragraf ([above] = di atas baris pertama). */
 internal class ReserveSpan(val px: Int, val above: Boolean) : LineHeightSpan, UpdateLayout {
     override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
@@ -324,6 +363,7 @@ internal class ReserveSpan(val px: Int, val above: Boolean) : LineHeightSpan, Up
         if (above) {
             if (start <= s.getSpanStart(this)) { fm.ascent -= px; fm.top = fm.ascent }
         } else if (end >= s.getSpanEnd(this)) { fm.descent += px; fm.bottom = fm.descent }
+        LineMetrics.wrote(fm)
     }
 }
 

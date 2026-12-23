@@ -52,6 +52,8 @@ jobs:
             tes: NoteEditorTest EditorLifeTest
           - nama: editor30
             tes: Editor30Test
+          - nama: pribadi
+            tes: PersonalTest
           - nama: panjang
             tes: TallScreenshotTest DetailScreenshotTest
           - nama: ukuran

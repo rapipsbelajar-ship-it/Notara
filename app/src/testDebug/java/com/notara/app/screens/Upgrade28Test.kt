@@ -134,6 +134,13 @@ class Upgrade28Test : ScreenshotTest() {
         assertTrue("layar kunci tampil: ${labels(controller.get())}", labels(controller.get()).any { it == "Notara terkunci" })
         "2580".forEach { tapQuick(controller.get(), it.toString()); settle(2) }
         settle(60)
+        // v3.0: pengguna lama tidak dipaksa lewat perkenalan, hanya ditawari satu kartu yang bisa ditutup.
+        assertEquals(com.notara.app.data.Setup.OFFER, prefs.setup)
+        tap(controller.get(), "Nanti")
+        assertTrue("tawaran perkenalan: ${labels(controller.get())}", labels(controller.get()).any { it.startsWith("Mau Notara lebih pas") })
+        photo("naik-01b-ditawari")
+        assertEquals(1, tap(controller.get(), "Tidak usah"))
+        assertEquals(com.notara.app.data.Setup.DONE, prefs.setup)
         listOf(
             "02-hari-ini" to MainActivity.SCREEN_TODAY, "03-catatan" to MainActivity.SCREEN_NOTES, "04-pengingat" to MainActivity.SCREEN_REMINDERS,
             "05-kalender" to MainActivity.SCREEN_CALENDAR, "06-keuangan" to MainActivity.SCREEN_FINANCE, "07-diri" to MainActivity.SCREEN_SELF,
@@ -154,6 +161,10 @@ class Upgrade28Test : ScreenshotTest() {
         room.close()
         val after = rows()
         before.forEach { (table, old) -> assertEquals("tabel $table berubah setelah dibuka 2.9", old, after[table]) }
-        assertEquals(before.keys, after.keys)
+        // Tabel 3.0 ada dan kosong; hanya awal siraman tanaman dan hitungan pemakaian yang boleh terisi.
+        val added = after.keys - before.keys
+        assertTrue("tabel lama hilang: ${before.keys - after.keys}", after.keys.containsAll(before.keys))
+        assertEquals(setOf("note_meta", "note_versions", "note_templates", "note_links", "photo_texts", "flashcards", "pdf_docs", "pdf_ink", "personal", "memories", "usage_stats", "fonts"), added)
+        (added - setOf("personal", "usage_stats")).forEach { assertTrue("$it terisi sendiri: ${after[it]}", after[it]!!.isEmpty()) }
     }
 }
