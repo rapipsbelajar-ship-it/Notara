@@ -1,0 +1,46 @@
+# Sekali jalan: mengambil font catatan (semua berlisensi SIL OFL 1.1) dari repo resmi google/fonts,
+# apa adanya, lalu menyimpannya ke branch ini. Jalan hanya bila file ini berubah.
+name: Ambil font
+on:
+  push:
+    branches: ["dev-3.0"]
+    paths: [".github/workflows/ambil-font.yml"]
+permissions:
+  contents: write
+jobs:
+  ambil:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unduh
+        shell: bash
+        run: |
+          set -e
+          D=app/src/main/assets/fonts; L=app/src/main/assets/licenses/fonts; mkdir -p $D $L
+          BASE=https://raw.githubusercontent.com/google/fonts/main/ofl
+          get() { curl -fsSL --retry 3 "$BASE/$1" -o "$2"; ls -l "$2"; }
+          get "poppins/Poppins-Regular.ttf" $D/poppins-400.ttf
+          get "poppins/Poppins-Medium.ttf" $D/poppins-500.ttf
+          get "poppins/Poppins-Bold.ttf" $D/poppins-700.ttf
+          get "manrope/Manrope%5Bwght%5D.ttf" $D/manrope.ttf
+          get "lora/Lora%5Bwght%5D.ttf" $D/lora.ttf
+          get "playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf" $D/playfair.ttf
+          get "nunito/Nunito%5Bwght%5D.ttf" $D/nunito.ttf
+          get "caveat/Caveat%5Bwght%5D.ttf" $D/caveat.ttf
+          get "jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf" $D/jetbrains.ttf
+          get "notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" $D/naskh.ttf
+          for f in poppins manrope lora playfairdisplay nunito caveat jetbrainsmono notonaskharabic; do get "$f/OFL.txt" "$L/$f.txt"; done
+          head -3 $L/*.txt
+          sha256sum $D/*.ttf
+          python3 -m pip -q install fonttools
+          python3 - <<'P'
+          import glob
+          from fontTools.ttLib import TTFont
+          for f in sorted(glob.glob('app/src/main/assets/fonts/*.ttf')):
+              t=TTFont(f); ax=[(a.axisTag,a.minValue,a.defaultValue,a.maxValue) for a in t['fvar'].axes] if 'fvar' in t else []
+              cm=t.getBestCmap(); print(f, t['name'].getDebugName(1), ax, len(cm), 'arab' if 0x628 in cm else '-', 'math' if 0x2211 in cm else '-')
+          P
+      - name: Simpan
+        run: |
+          git config user.name "Claude"; git config user.email "noreply@anthropic.com"
+          git add app/src/main/assets && git commit -m "3.0: font catatan (SIL OFL) [skip ci]" && git push
