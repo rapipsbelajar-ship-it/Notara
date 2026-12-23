@@ -80,9 +80,24 @@ def look(label: str, swipes: int = 5):
         if n is not None:
             return n
         if i < swipes:
-            sh("input swipe 360 1200 360 600 350")
-            time.sleep(0.8)
+            sh("input swipe 360 1150 360 750 900")
+            time.sleep(0.6)
     return None
+
+
+def all_seen(labels, swipes: int = 7) -> list[str]:
+    """Mana saja dari [labels] yang tidak pernah terlihat selama digulir pelan dari atas ke bawah."""
+    for _ in range(4):
+        sh("input swipe 360 600 360 1400 200")
+    left = list(labels)
+    for _ in range(swipes):
+        text = " | ".join(seen())
+        left = [v for v in left if v not in text]
+        if not left:
+            break
+        sh("input swipe 360 1150 360 750 900")
+        time.sleep(0.6)
+    return left
 
 
 def seen() -> list[str]:
@@ -392,7 +407,8 @@ def journal() -> None:
     shot("61-tersimpan")
     time.sleep(3)
     shot("62-dua-curhatan")
-    check("dua curhatan dan jurnal lama di hari yang sama", all(look(t, 3) is not None for t in (OLD_PAGE, "Kalimat pertama", "Curhatan kedua di hari yang sama")))
+    gone = all_seen((OLD_PAGE, "Kalimat pertama", "Curhatan kedua di hari yang sama"))
+    check("dua curhatan dan jurnal lama di hari yang sama", not gone, ", ".join(gone))
     shot("62b-tiga-curhatan")
     check("aplikasi tetap jalan setelah jurnal", not crashes(), crashes()[:1500])
 
@@ -411,6 +427,15 @@ def journal() -> None:
     time.sleep(2.5)
     shot("64b-kembali-dari-ikon")
     check("ikon Notara membuka lagi halaman yang tadi", find("Ditulis dari notifikasi", exact=False) is not None and find("Isi curhatan") is not None)
+    sh("input keyevent 3")
+    time.sleep(2)
+    sh(f"am kill {PKG}")
+    time.sleep(1.5)
+    check("prosesnya mati lagi", sh(f"pidof {PKG}").strip() == "")
+    sh(f"am start {ICON}")
+    time.sleep(5)
+    shot("64c-dibangun-lagi")
+    check("halaman tulis kembali walau dulu dibuka dari notifikasi", find("Ditulis dari notifikasi", exact=False) is not None and find("Isi curhatan") is not None)
     tap("Pilihan curhatan")
     tap("Hapus curhatan")
     tap("Hapus", last=True)

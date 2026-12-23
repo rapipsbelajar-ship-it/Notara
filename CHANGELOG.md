@@ -51,6 +51,7 @@ jadi APK-nya dipasang menimpa 3.0 tanpa menghapus apa pun.
 - Setelah memulihkan backup, pengingat kebiasaan, tugas, tabungan, dan utang bisa jadi dobel dan berbunyi dua kali.
 - Kalau Notara dibuka dari notifikasi atau widget lalu ditinggal, menekan ikonnya membuka layar baru, dan halaman yang tadi ditulis
   seperti hilang. Sekarang halaman itu yang tampil.
+- Kalau Notara dibuka dari notifikasi lalu ditutup sistem di latar, halaman yang sedang ditulis tergantikan halaman dari notifikasi itu.
 - Halaman Diri yang dibiarkan terbuka melewati tengah malam, atau saat jam HP diubah, masih menganggap kemarin sebagai hari ini.
 - TalkBack ikut membacakan halaman yang sedang tertutup halaman lain.
 
@@ -65,6 +66,8 @@ jadi APK-nya dipasang menimpa 3.0 tanpa menghapus apa pun.
 - Di Android 12 ke bawah, menyembunyikan jurnal di daftar aplikasi terakhir juga berarti layar jurnalnya tidak bisa difoto. Pilihannya
   bisa dimatikan di Pengaturan, Jurnal.
 - File backup dari 3.1 hanya bisa dipulihkan di Notara 3.1 atau yang lebih baru. Backup dari versi lama tetap bisa dipulihkan di 3.1.
+- Pilihan "Sembunyikan di aplikasi terakhir" mengosongkan kartu Notara setelah pindah ke layar utama atau aplikasi lain. Kalau
+  daftarnya dibuka langsung dari halaman Jurnal, Android masih menampilkan halaman yang sedang terbuka itu.
 - Kategori dan emosi dibandingkan sebagai jumlah saja. Notara tidak menyimpulkan apa yang menyebabkan apa.
 
 ---

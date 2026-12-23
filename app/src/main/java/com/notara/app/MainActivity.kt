@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -61,7 +60,6 @@ class MainActivity : FragmentActivity() {
     }
     /** v3.1: halaman yang sedang tampil berisi jurnal dan pratinjaunya harus kosong. Diatur NotaraRoot. */
     var privatePage by mutableStateOf(false)
-    private var veilColor = AndroidColor.BLACK
     private val backupViewModel: BackupViewModel by lazy { ViewModelProvider(this)[BackupViewModel::class.java] }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,9 +78,13 @@ class MainActivity : FragmentActivity() {
             pendingReportFormat = it.getString(STATE_REPORT_FORMAT)
             pendingVoiceNoteId = it.getLong(STATE_VOICE_NOTE, 0L)
         }
-        handleOpenTab(intent)
-        // v1.8: isi dari menu Bagikan aplikasi lain (sekali saja, bukan saat layar dibuat ulang).
-        if (savedInstanceState == null) handleShareIntent(intent)
+        // Sekali saja, bukan saat layar dibangun lagi setelah aplikasi ditutup sistem: intent lamanya ikut kembali, dan
+        // tanpa syarat ini halaman yang sedang ditulis tergantikan tab dari notifikasi yang dulu membuka Notara.
+        if (savedInstanceState == null) {
+            handleOpenTab(intent)
+            // v1.8: isi dari menu Bagikan aplikasi lain.
+            handleShareIntent(intent)
+        }
 
         setContent {
             val vm = appViewModel
@@ -104,27 +106,11 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(hasPin, privatePage) { applySecureFlag(hasPin, privatePage) }
 
             NotaraTheme(themeMode = themeMode, accentIndex = accent) {
-                veilColor = Nt.colors.groupedBackground.toArgb()
                 CompositionLocalProvider(LocalContentColor provides Nt.colors.label) {
                     NotaraRoot(vm = vm, activity = this@MainActivity)
                 }
             }
         }
-    }
-
-    /** v3.1: penutup polos di atas jurnal selama Notara tidak di depan, supaya isinya tidak terlihat di daftar aplikasi terakhir. */
-    private var veil: android.view.View? = null
-
-    override fun onPause() {
-        super.onPause()
-        if (!privatePage || isInMultiWindowMode || veil != null) return
-        veil = android.view.View(this).apply { setBackgroundColor(veilColor) }.also { addContentView(it, android.view.ViewGroup.LayoutParams(-1, -1)) }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        veil?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
-        veil = null
     }
 
     override fun onStart() {
