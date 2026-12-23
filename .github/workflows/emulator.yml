@@ -54,14 +54,22 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix: { bagian: [catatan, jurnal, kunci, kebiasaan, cepat, alat] }
+      matrix: { bagian: [catatan, jurnal, kunci, kebiasaan, cepat, alat, waktu] }
     name: emulator ${{ matrix.bagian }}
     steps:
+      # v3.2: [bagian:cepat] = cukup bagian yang namanya diawali itu. Bagian "waktu" hanya jalan bila diminta.
+      - id: pilih
+        env: { PESAN: "${{ github.event.head_commit.message }}", NAMA: "${{ matrix.bagian }}" }
+        run: |
+          B=$(printf %s "$PESAN" | sed -n 's/.*\[bagian:\([a-z]*\)\].*/\1/p' | head -1)
+          case "$NAMA" in waktu) [ "$B" = waktu ] && echo "jalan=ya" >> "$GITHUB_OUTPUT" ;; "$B"*) echo "jalan=ya" >> "$GITHUB_OUTPUT" ;; esac; true
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: steps.pilih.outputs.jalan == 'ya'
         with: { name: apk-emulator, path: /tmp }
 
       - name: Nyalakan emulator
+        if: steps.pilih.outputs.jalan == 'ya'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -80,13 +88,14 @@ jobs:
           [ "$(timeout 10 "$ADB" shell getprop sys.boot_completed | tr -d '\r')" = "1" ] || { tail -40 /tmp/emulator.log; exit 1; }
 
       - name: Coba seperti di HP
+        if: steps.pilih.outputs.jalan == 'ya'
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
           python3 .github/scripts/emulator.py /tmp/lama/Notara.apk /tmp/baru/Notara.apk ${{ matrix.bagian }}
 
       - name: Foto layar
-        if: always()
+        if: always() && steps.pilih.outputs.jalan == 'ya'
         run: |
           mkdir -p /tmp/kemas/screens && cp /tmp/emu/*.png /tmp/kemas/screens/ 2>/dev/null || true
           tar czf /tmp/screens.tgz -C /tmp/kemas screens

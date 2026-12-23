@@ -358,6 +358,95 @@ def content_time() -> float:
     return done
 
 
+def timeline(label: str) -> None:
+    """Satu pembukaan dari nol, dibedah: kapan layarnya berubah, dan apa yang dikerjakan Notara di saat itu."""
+    from PIL import Image
+    sh(f"am force-stop {PKG}")
+    sh("input keyevent 3")
+    time.sleep(2)
+    adb("logcat", "-c")
+    ahead = float(sh("date +%s.%N").strip()) - time.time()
+    begin = time.time()
+    subprocess.Popen(["adb", "shell", f"am start {ICON}"], stdout=subprocess.DEVNULL)
+    last, k = b"", 0
+    while time.time() - begin < 9:
+        t = time.time() - begin
+        raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=30).stdout
+        part = raw[720 * 4 * 70:720 * 4 * 1500:389]
+        moved = 1.0 if len(part) != len(last) else sum(x != y for x, y in zip(part, last)) / max(1, len(part))
+        if moved > 0.004:
+            print(f"  layar berubah {moved * 100:5.1f}% di {t:.2f} detik", flush=True)
+            Image.frombytes("RGBA", (720, 1600), raw[-720 * 1600 * 4:]).convert("RGB").save(OUT / f"75-{label}-{int(t * 1000):05d}.png")
+        last, k = part, k + 1
+    print(f"  {k} foto dalam 9 detik")
+    words = r"keying operation|Displayed|START u0.*notara|Choreographer|Skipped|Davey|GC freed|PRAGMA|notara"
+    for line in adb("logcat", "-d", "-v", "epoch").splitlines():
+        m = re.match(r"\s*(\d+\.\d+)\s+(\d+)\s+(\d+) \w (.*)", line)
+        if m and re.search(words, line, re.I):
+            print(f"  {float(m.group(1)) - ahead - begin:6.2f} thread {m.group(3)} {m.group(4)[:150]}")
+    print(journal_log()[-500:])
+
+
+def anatomy(old: str, new: str) -> None:
+    """Hanya untuk mencari penyebab isi yang telat muncul."""
+    install_old(old)
+    timeline("lama")
+    install_new(new)
+    launch()
+    learned()
+    timeline("baru")
+    timeline("baru2")
+    # Fungsi apa yang paling lama berjalan selama pembukaan.
+    sh(f"am force-stop {PKG}")
+    time.sleep(1)
+    print(sh(f"am start {ICON} --start-profiler /data/local/tmp/notara.trace --sampling 1000").strip())
+    time.sleep(7)
+    print(sh(f"am profile stop {PKG}").strip())
+    time.sleep(3)
+    adb("pull", "/data/local/tmp/notara.trace", str(OUT / "notara.trace"))
+    profile(OUT / "notara.trace")
+
+
+def profile(path: Path) -> None:
+    """Ringkasan rekaman fungsi Android: waktu di tiap thread, dan fungsi yang paling lama."""
+    import struct
+    if not path.exists():
+        print("rekaman fungsi tidak ada")
+        return
+    data = path.read_bytes()
+    head, body = data.split(b"*end\n", 1)
+    text = head.decode("utf-8", "replace")
+    threads = dict(l.split("\t", 1) for l in text.split("*threads\n", 1)[1].split("*methods")[0].splitlines() if "\t" in l)
+    methods = {}
+    for l in text.split("*methods\n", 1)[1].splitlines():
+        c = l.split("\t")
+        if len(c) >= 3:
+            methods[int(c[0], 16)] = f"{c[1]}.{c[2]}"
+    size, version, offset = struct.unpack_from("<IHH", body, 0)[0], *struct.unpack_from("<HH", body, 4)
+    step = struct.unpack_from("<H", body, 16)[0] if version >= 3 else 9
+    wall = 10 if version >= 3 else 5
+    print(f"rekaman versi {version}, {(len(body) - offset) // step} catatan")
+    total, stacks, spans = {}, {}, {}
+    for at in range(offset, len(body) - step + 1, step):
+        tid, mark = struct.unpack_from("<HI", body, at)
+        t = struct.unpack_from("<I", body, at + wall)[0]
+        kind, mid = mark & 3, mark & ~3
+        stack = stacks.setdefault(tid, [])
+        spans.setdefault(tid, [t, t])[1] = t
+        if kind == 0:
+            stack.append((mid, t))
+        elif stack:
+            m, t0 = stack.pop()
+            if all(x[0] != m for x in stack):
+                total[(tid, m)] = total.get((tid, m), 0) + t - t0
+    for tid in sorted(stacks, key=lambda i: spans[i][0]):
+        rows = sorted(((v, m) for (i, m), v in total.items() if i == tid), reverse=True)
+        print(f"thread {tid} {threads.get(str(tid), '?')}: {spans[tid][0] / 1000:.0f} sampai {spans[tid][1] / 1000:.0f} ms")
+        for v, m in rows[:45 if threads.get(str(tid)) == "main" else 14]:
+            if v > 60_000:
+                print(f"    {v / 1000:7.0f} ms {methods.get(m, hex(m))}")
+
+
 def times(label: str) -> float:
     adb("logcat", "-c")
     got = sorted(content_time() for _ in range(7))
@@ -466,7 +555,7 @@ def fast(old: str, new: str) -> None:
     bring("satu")
     forget_log()
     put_prefs("notara_secure", {"db_raw_wrapped": two["db_raw_wrapped"], "db_raw_iv": two["db_raw_iv"]})
-    hash_before = sh(f"md5sum {DB}").split()[0]
+    size_before, salt_before = int(sh(f"stat -c %s {DB}").strip()), sh(f"head -c 16 {DB} | xxd -p").strip()
     old_data("data utuh dengan kunci jadi milik database lain")
     check("kunci yang salah ketahuan sebelum dipakai", "tidak bisa membuka berkas" in journal_log(), journal_log()[-300:])
 
@@ -478,7 +567,10 @@ def fast(old: str, new: str) -> None:
     shot("71-kunci-salah")
     print("dengan kunci utama yang salah:", seen()[:20])
     sh(f"am force-stop {PKG}")
-    check("berkas database tidak berubah sebyte pun dengan kunci salah", sh(f"md5sum {DB}").split()[0] == hash_before, sh(f"ls -l {DATA}/databases"))
+    # Isi WAL boleh digabung ke berkas utamanya, tetapi berkasnya tidak boleh hilang, menyusut, atau dibuat ulang.
+    now = sh(f"stat -c %s {DB}").strip()
+    salt = sh(f"head -c 16 {DB} | xxd -p").strip()
+    check("berkas database tetap ada dengan kunci yang salah", now.isdigit() and int(now) >= size_before and salt == salt_before, f"{size_before} menjadi {now} byte, garam {'sama' if salt == salt_before else 'beda'}")
     adb("logcat", "-b", "crash", "-c")
     put_prefs("notara_secure", {k: one[k] for k in ("db_key_wrapped", "db_key_iv", "db_raw_wrapped", "db_raw_iv", "db_raw_salt")})
     old_data("data kembali terbaca setelah kuncinya benar")
@@ -496,10 +588,12 @@ def backup() -> None:
     shot("72-halaman-backup")
     tap("Buat file backup")
     time.sleep(1.5)
-    tap("Kata sandi baru")
-    write(secret)
-    tap("Tulis sekali lagi")
-    write(secret)
+    boxes = [spot(n) for n in nodes() if n.get("class") == "android.widget.EditText"]
+    print("kolom sandi:", boxes)
+    for x, y in boxes[:2]:
+        sh(f"input tap {x} {y}")
+        time.sleep(1)
+        write(secret)
     sh("input keyevent 4")
     time.sleep(1)
     for _ in range(3):
@@ -542,8 +636,11 @@ def backup() -> None:
         time.sleep(1.5)
         tap("otara", exact=False, last=True)
     time.sleep(3)
-    tap("Kata sandi")
-    write(secret)
+    for n in [n for n in nodes() if n.get("class") == "android.widget.EditText"][:1]:
+        x, y = spot(n)
+        sh(f"input tap {x} {y}")
+        time.sleep(1)
+        write(secret)
     tap("Buka", last=True)
     time.sleep(6)
     shot("77-bandingkan")
@@ -1307,6 +1404,7 @@ def main() -> int:
         "kebiasaan": ((habit, (new,)),),
         "cepat": ((fast, (old, new)), (backup, ())),
         "alat": ((tools, (old, new)),),
+        "waktu": ((anatomy, (old, new)),),
     }
     chosen = parts[sys.argv[3]] if len(sys.argv) > 3 else ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (motion, ()), (lock, ()), (habit, (new,)))
     sh("wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
