@@ -180,7 +180,7 @@ fun SettingsScreen(
         },
         modifier = Modifier.fillMaxSize(), label = "settings"
     ) { current ->
-        if (current == null) SettingsHub(vm, backupVm, bottomPadding, access, onBack, onOpenTrash, onOpenProfile, profile, avatar) { page = it }
+        if (current == null) SettingsHub(vm, backupVm, cloudVm, bottomPadding, access, onBack, onOpenTrash, onOpenProfile, profile, avatar) { page = it }
         else LargeTitleScreen(
             title = current.title, bottomPadding = bottomPadding, modifier = Modifier.imePadding(),
             leading = { BackButton { page = null } }
@@ -203,7 +203,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsHub(vm: AppViewModel, backupVm: BackupViewModel, bottomPadding: Dp, access: AlertAccess, onBack: () -> Unit, onOpenTrash: () -> Unit,
+private fun SettingsHub(vm: AppViewModel, backupVm: BackupViewModel, cloudVm: CloudViewModel, bottomPadding: Dp, access: AlertAccess, onBack: () -> Unit, onOpenTrash: () -> Unit,
     onOpenProfile: (() -> Unit)?, profile: com.notara.app.data.Profile, avatar: com.notara.app.data.Avatar, onOpen: (SettingsPage) -> Unit
 ) {
     val c = Nt.colors
@@ -213,7 +213,9 @@ private fun SettingsHub(vm: AppViewModel, backupVm: BackupViewModel, bottomPaddi
     val hasPin by vm.hasPin.collectAsStateWithLifecycle()
     val encrypted by vm.encrypted.collectAsStateWithLifecycle()
     val draw by vm.drawInput.collectAsStateWithLifecycle()
-    val backup by backupVm.state.collectAsStateWithLifecycle()
+    val local by backupVm.state.collectAsStateWithLifecycle()
+    val drive by cloudVm.state.collectAsStateWithLifecycle()
+    val backup = drive.over(local)
     val backupLoaded by backupVm.loaded.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) { vm.refreshEncryptionStatus(); backupVm.refresh() }

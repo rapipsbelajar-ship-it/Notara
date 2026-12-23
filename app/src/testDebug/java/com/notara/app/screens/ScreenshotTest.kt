@@ -143,6 +143,16 @@ open class ScreenshotTest {
         settle()
     }
 
+    /** v3.0: tombol kembali untuk lembar paling atas, seperti di HP. Bilah di bawahnya tidak ikut tersentuh. */
+    protected fun sheetBack(activity: MainActivity) {
+        check(windows().size > 1) { "tidak ada lembar yang terbuka: ${labels(activity)}" }
+        val before = windows().size
+        val top = windows().last()
+        for (a in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) top.dispatchKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_BACK))
+        settle()
+        check(windows().size < before) { "lembar tidak tertutup: ${labels(activity)}" }
+    }
+
     /** v2.9: jumlah komponen yang bisa diketuk dengan teks/deskripsi [label], tanpa mengetuknya. */
     protected fun count(activity: MainActivity, label: String): Int = nodes(activity, label)
         .count { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null }

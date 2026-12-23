@@ -213,15 +213,15 @@ class Editor30Test : ScreenshotTest() {
         tap(activity, "Halaman"); shot("e30-35-panel-halaman")
         listOf("Kotak", "Titik", "Cornell").forEach { tap(activity, it); shot("e30-36-kertas-${it.lowercase()}") }
         tap(activity, "Warna kertas Gelap"); shot("e30-37-kertas-gelap")
-        tap(activity, "Jenis huruf"); shot("e30-38-semua-huruf"); back(activity)
+        tap(activity, "Jenis huruf"); shot("e30-38-semua-huruf"); sheetBack(activity)
         tap(activity, "Tutup panel"); tap(activity, "Selesai")
 
         // 6. Lembar-lembarnya.
-        tap(activity, "Sisipkan"); shot("e30-40-sisipkan"); back(activity)
+        tap(activity, "Sisipkan"); shot("e30-40-sisipkan"); sheetBack(activity)
         tap(activity, "Pilihan catatan"); shot("e30-41-menu-catatan")
         tap(activity, "Cari dan ganti"); shot("e30-42-cari"); tap(activity, "Tutup pencarian")
-        tap(activity, "Pilihan catatan"); tap(activity, "Riwayat versi"); shot("e30-43-versi"); back(activity)
-        tap(activity, "Pilihan catatan"); tap(activity, "Bagikan atau ekspor"); shot("e30-44-ekspor"); back(activity)
+        tap(activity, "Pilihan catatan"); tap(activity, "Riwayat versi"); shot("e30-43-versi"); sheetBack(activity)
+        tap(activity, "Pilihan catatan"); tap(activity, "Bagikan atau ekspor"); shot("e30-44-ekspor"); sheetBack(activity)
         tap(activity, "Pilihan catatan"); tap(activity, "Mode baca"); shot("e30-45-mode-baca"); tap(activity, "Tulis")
         tap(activity, "Pilihan catatan"); tap(activity, "Mode fokus"); shot("e30-46-mode-fokus"); tap(activity, "Keluar dari mode fokus")
 

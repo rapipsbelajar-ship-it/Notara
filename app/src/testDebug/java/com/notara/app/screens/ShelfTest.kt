@@ -57,8 +57,8 @@ class ShelfTest : ScreenshotTest() {
             notes.setShelf(ShelfView(grid = true, sort = NoteSort.TITLE)); notes.folder.value = null; settle(20); shot(p + "03-kisi")
         }
         vm.setThemeMode(ThemeMode.LIGHT); notes.setShelf(ShelfView()); settle(10)
-        tap(activity, "Tampilan dan saringan"); shot("ra-04-tampilan"); back(activity)
-        hold(activity, "Limit fungsi"); shot("ra-05-menu-catatan"); back(activity)
+        tap(activity, "Tampilan dan saringan"); shot("ra-04-tampilan"); sheetBack(activity)
+        assertTrue("menu catatan terbuka", hold(activity, "Limit fungsi") > 0); shot("ra-05-menu-catatan"); sheetBack(activity)
 
         // Catatan terkunci tidak bocor lewat pencarian.
         val all = runBlocking { db.noteDao().getAll() }

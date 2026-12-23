@@ -103,7 +103,8 @@ fun BackupPage(vm: BackupViewModel, cloud: CloudViewModel, onPickFolder: () -> U
     val scheduled = ready && state.frequency != AutoBackup.Frequency.OFF
 
     Column {
-        BackupStatus(state)
+        val drive by cloud.state.collectAsStateWithLifecycle()
+        BackupStatus(drive.over(state), inDrive = drive.over(state) !== state)
 
         NtSection(header = "File backup", footer = "Memulihkan akan mengganti isi Notara di HP ini. Isi filenya diperiksa dan dibandingkan dulu.") {
             NtRow("Buat file backup", icon = Icons.Rounded.Save, subtitle = "Simpan di mana saja: HP, kartu SD, atau Drive", chevron = true, onClick = { creating = true })
@@ -173,7 +174,7 @@ fun backupSummary(state: AutoBackup.State): Pair<String, Color> {
 }
 
 @Composable
-private fun BackupStatus(state: AutoBackup.State) {
+private fun BackupStatus(state: AutoBackup.State, inDrive: Boolean) {
     val c = Nt.colors
     val (_, tint) = backupSummary(state)
     val icon: ImageVector
@@ -183,7 +184,7 @@ private fun BackupStatus(state: AutoBackup.State) {
         state.lastAt <= 0L -> { icon = Icons.Rounded.CloudOff; title = "Belum ada backup"; body = "Isi Notara hanya ada di HP ini. Kalau HP hilang, semuanya ikut hilang." }
         !state.lastOk -> { icon = Icons.Rounded.ErrorOutline; title = "Backup terakhir gagal"; body = state.lastMessage ?: "Cek folder dan kata sandinya." }
         state.lastMissing != null -> { icon = Icons.Rounded.ErrorOutline; title = "Backup terakhir tidak lengkap"; body = "${state.lastMissing} tidak ikut karena filenya tidak bisa dibaca lagi. Sisanya tersimpan." }
-        else -> { icon = Icons.Rounded.CheckCircle; title = "Backup terakhir lengkap"; body = "Sudah dibuka lagi dan isinya cocok." }
+        else -> { icon = Icons.Rounded.CheckCircle; title = "Backup terakhir lengkap"; body = if (inDrive) "Tersimpan di Google Drive, ukuran dan sidiknya cocok." else "Sudah dibuka lagi dan isinya cocok." }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page, vertical = 12.dp)) {
         Icon(icon, null, tint = tint, modifier = Modifier.padding(top = 2.dp).size(26.dp))

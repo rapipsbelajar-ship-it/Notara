@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.notara.app.cloud.CloudBackup
 import com.notara.app.data.Activity
 import com.notara.app.data.Improve
 import com.notara.app.data.Memory
@@ -89,7 +90,7 @@ enum class ProfilePage { MAIN, WEEK, MEMORY }
 /** Profil (v3.0). Jalan tanpa akun dan tanpa internet; semuanya dari database di HP. */
 @Composable
 fun ProfileScreen(
-    vm: PersonalViewModel, backupVm: BackupViewModel, account: String?, bottomPadding: Dp, start: ProfilePage,
+    vm: PersonalViewModel, backupVm: BackupViewModel, cloud: CloudBackup.State, bottomPadding: Dp, start: ProfilePage,
     onSettings: () -> Unit, onBackup: () -> Unit, onSetup: () -> Unit, onOpenHabits: () -> Unit, onBack: () -> Unit
 ) {
     var page by rememberSaveable(start) { mutableStateOf(start) }
@@ -104,7 +105,7 @@ fun ProfileScreen(
         }, modifier = Modifier.fillMaxSize(), label = "profile"
     ) { p ->
         when (p) {
-            ProfilePage.MAIN -> ProfileMain(vm, backupVm, account, bottomPadding, onSettings, onBackup, onSetup, onOpenHabits, ::back) { page = it }
+            ProfilePage.MAIN -> ProfileMain(vm, backupVm, cloud, bottomPadding, onSettings, onBackup, onSetup, onOpenHabits, ::back) { page = it }
             ProfilePage.WEEK -> WeekPage(vm, bottomPadding, ::back)
             ProfilePage.MEMORY -> MemoryPage(vm, bottomPadding, ::back)
         }
@@ -113,7 +114,7 @@ fun ProfileScreen(
 
 @Composable
 private fun ProfileMain(
-    vm: PersonalViewModel, backupVm: BackupViewModel, account: String?, bottomPadding: Dp, onSettings: () -> Unit, onBackup: () -> Unit, onSetup: () -> Unit, onOpenHabits: () -> Unit, onBack: () -> Unit, onOpen: (ProfilePage) -> Unit
+    vm: PersonalViewModel, backupVm: BackupViewModel, cloud: CloudBackup.State, bottomPadding: Dp, onSettings: () -> Unit, onBackup: () -> Unit, onSetup: () -> Unit, onOpenHabits: () -> Unit, onBack: () -> Unit, onOpen: (ProfilePage) -> Unit
 ) {
     val c = Nt.colors
     val profile by vm.profile.collectAsStateWithLifecycle()
@@ -121,7 +122,8 @@ private fun ProfileMain(
     val totals by vm.totals.collectAsStateWithLifecycle()
     val view by vm.view.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val backup by backupVm.state.collectAsStateWithLifecycle()
+    val local by backupVm.state.collectAsStateWithLifecycle()
+    val backup = cloud.over(local)
     val backupLoaded by backupVm.loaded.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -192,7 +194,7 @@ private fun ProfileMain(
         }
         item(key = "more") {
             NtSection(header = "Data dan akun") {
-                if (account != null) { NtRow("Akun Google", icon = Icons.Rounded.CloudDone, subtitle = account, chevron = true, onClick = onBackup); SectionDivider(56.dp) }
+                if (cloud.email != null) { NtRow("Akun Google", icon = Icons.Rounded.CloudDone, subtitle = cloud.email, chevron = true, onClick = onBackup); SectionDivider(56.dp) }
                 NtRow(
                     "Backup terakhir", icon = if (backupLoaded && backup.lastAt <= 0L) Icons.Rounded.CloudOff else Icons.Rounded.Backup,
                     value = if (backupLoaded) backupSummary(backup).first else null, chevron = true, onClick = onBackup

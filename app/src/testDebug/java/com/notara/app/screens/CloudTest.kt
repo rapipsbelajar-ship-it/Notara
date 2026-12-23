@@ -60,12 +60,14 @@ class CloudTest : ScreenshotTest() {
         assertEquals(1, drive.files.size)
         settle(20)
         shot("cl-04-selesai")
+        assertEquals("backup Drive dihitung sebagai backup", 0, count(activity, "Belum ada backup"))
 
         // Gagal: versi lama tetap ada dan pesannya jelas.
         drive.trouble = { m, _, _ -> if (m == "GET") 0 else 403 }
         tap(activity, "Backup ke Drive sekarang")
         waitFor("gagal", activity) { !CloudBackup.state(app).lastOk }
         settle(10); shot("cl-05-gagal"); assertEquals(1, drive.files.size)
+        assertEquals("yang lama masih ada, jadi tetap punya backup", 0, count(activity, "Belum ada backup"))
         tapTop(activity, "Mengerti"); drive.trouble = { _, _, _ -> 0 }
 
         // Pulihkan dari Drive: isi diperiksa dulu, data baru berganti setelah disetujui.

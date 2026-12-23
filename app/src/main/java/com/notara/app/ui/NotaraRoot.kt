@@ -332,7 +332,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
         // ------------------------------------------------ halaman di atas tab
         LayerPage(nav, Layer.PROFILE, holder) {
             ProfileScreen(
-                vm = personalVm, backupVm = backupVm, account = cloud.email, bottomPadding = navBottom, start = asks.profile,
+                vm = personalVm, backupVm = backupVm, cloud = cloud, bottomPadding = navBottom, start = asks.profile,
                 onSettings = { asks.settings = null; nav.open(Layer.SETTINGS) }, onBackup = { asks.settings = SettingsPage.BACKUP; nav.open(Layer.SETTINGS) },
                 onSetup = { setupOpen = true }, onOpenHabits = { selfVm.section.value = 1; nav.go(MainActivity.SCREEN_SELF) }, onBack = { nav.close(Layer.PROFILE) }
             )

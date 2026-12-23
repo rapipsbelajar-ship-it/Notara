@@ -53,10 +53,16 @@ object CloudBackup {
         /** Media yang tidak ikut karena filenya di HP tidak bisa dibaca; null = lengkap. */
         val lastMissing: String? = null,
         /** Google minta persetujuan ulang; hanya bisa dilakukan pengguna. */
-        val needsConsent: Boolean = false
+        val needsConsent: Boolean = false,
+        /** Backup Drive terakhir yang berhasil; tidak hilang walau yang sesudahnya gagal. */
+        val goodAt: Long = 0, val goodMissing: String? = null
     ) {
-        /** Backup Drive jalan sendiri dan yang terakhir berhasil belum lama. */
-        fun protects(now: Long): Boolean = drive && frequency != AutoBackup.Frequency.OFF && lastOk && lastAt > 0 && now - lastAt < 21 * 86_400_000L
+        /** Ada backup di Drive yang masih baru: tiga minggu bila terjadwal, seminggu bila dibuat sendiri. */
+        fun protects(now: Long): Boolean = drive && goodAt > 0 && now - goodAt < (if (frequency != AutoBackup.Frequency.OFF) 21 else 7) * 86_400_000L
+
+        /** Status backup keseluruhan: yang berhasil di Drive dipakai bila lebih baru daripada backup di HP. */
+        fun over(local: AutoBackup.State): AutoBackup.State =
+            if (drive && goodAt > local.lastAt) local.copy(lastAt = goodAt, lastOk = true, lastMessage = null, lastMissing = goodMissing) else local
     }
 
     /** Diganti di tes. */
@@ -70,7 +76,8 @@ object CloudBackup {
     fun state(c: Context): State = prefs(c).let { p ->
         State(
             p.getString("email", null), p.getString("name", "").orEmpty(), p.getBoolean("drive", false), AutoBackup.Frequency.fromName(p.getString("frequency", null)),
-            p.getBoolean("wifi", true), p.getInt("keep", 5), p.getLong("last_at", 0), p.getBoolean("last_ok", true), p.getString("last_message", null), p.getLong("last_size", 0), p.getString("last_missing", null), p.getBoolean("consent", false)
+            p.getBoolean("wifi", true), p.getInt("keep", 5), p.getLong("last_at", 0), p.getBoolean("last_ok", true), p.getString("last_message", null), p.getLong("last_size", 0), p.getString("last_missing", null), p.getBoolean("consent", false),
+            p.getLong("good_at", 0), p.getString("good_missing", null)
         )
     }
 
@@ -144,7 +151,7 @@ object CloudBackup {
             val error = result.exceptionOrNull()
             if (error is CancellationException) throw error
             p.edit().putLong("last_at", System.currentTimeMillis()).putBoolean("last_ok", error == null).putString("last_message", error?.let(::friendly))
-                .apply { result.getOrNull()?.let { putLong("last_size", it.size) } }.apply()
+                .apply { result.getOrNull()?.let { putLong("last_size", it.size).putLong("good_at", System.currentTimeMillis()).putString("good_missing", p.getString("last_missing", null)) } }.apply()
             if (error != null) CrashReporter.logError(c, "Backup Drive gagal", error) else CrashReporter.log(c, "Backup Drive selesai: ${result.getOrNull()?.name}")
             result
         }
