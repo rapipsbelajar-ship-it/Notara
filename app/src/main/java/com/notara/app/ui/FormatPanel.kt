@@ -211,7 +211,7 @@ fun ColorRow(selected: Int, allowNone: Boolean, modifier: Modifier = Modifier, o
             ) {
                 if (on) Box(Modifier.size(38.dp).border(2.dp, c.accent, CircleShape))
                 if (i == 0 && allowNone) Icon(Icons.Rounded.Block, null, tint = c.secondaryLabel, modifier = Modifier.size(26.dp))
-                else Box(Modifier.size(28.dp).clip(CircleShape).background(inkColor(c, i).let { if (allowNone) it.copy(alpha = 0.45f) else it }))
+                else Box(Modifier.size(28.dp).clip(CircleShape).background(if (allowNone) markColor(c, i).copy(alpha = 0.6f) else inkColor(c, i)))
             }
         }
         val own = selected !in -1..7

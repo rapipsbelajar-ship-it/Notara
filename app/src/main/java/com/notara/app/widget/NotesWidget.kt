@@ -30,6 +30,7 @@ class NotesWidget : AppWidgetProvider() {
             ROWS.forEachIndexed { i, row ->
                 val note = top.getOrNull(i)
                 setTextViewText(row, note?.second.orEmpty())
+                setViewVisibility(row, if (note == null) View.GONE else View.VISIBLE)
                 if (note != null) setOnClickPendingIntent(row, open(context, 9301 + i, note.first))
             }
         }

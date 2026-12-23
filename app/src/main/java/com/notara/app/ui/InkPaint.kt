@@ -117,7 +117,7 @@ class InkPaths {
 }
 
 internal fun DrawScope.inkStroke(s: InkStroke, path: Path, k: Float, c: NotaraColors) =
-    inkPath(path, s.tool, inkColor(c, s.color), s.width * k, s.opacity, s.ws != null)
+    inkPath(path, s.tool, toolColor(c, s.tool, s.color), s.width * k, s.opacity, s.ws != null)
 
 /**
  * Tebal pena tinta dan pensil di satu titik, dalam persen. Dengan stylus mengikuti tekanan; dengan jari

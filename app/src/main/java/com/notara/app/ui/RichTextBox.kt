@@ -62,12 +62,13 @@ fun RichTextBox(
     val base = sheet.base
     val sizeUnit = unit * (if (ink.scale > 0) ink.scale else scale) / 100f
     val palette = remember(c) { InkColorNames.indices.map { inkColor(c, it).toArgb() } }
+    val marks = remember(c) { InkColorNames.indices.map { markColor(c, it).toArgb() } }
     val look = RichLook(
         text = if (base.color != 0) inkColor(c, base.color).toArgb() else c.label.toArgb(),
         muted = c.secondaryLabel.toArgb(), faint = c.tertiaryLabel.toArgb(),
         accent = c.accent.toArgb(), onAccent = c.onTint.toArgb(), rule = c.accent.copy(alpha = 0.55f).toArgb(), codeFill = c.fill.toArgb(),
         unit = unit, textPx = (if (base.size > 0) base.size.toFloat() else baseSize(ink)) * sizeUnit,
-        leadingPx = (if (ink.inter) 5f else 4f) * unit, sizeUnit = sizeUnit, base = base, legacy = !ink.inter, palette = palette,
+        leadingPx = (if (ink.inter) 5f else 4f) * unit, sizeUnit = sizeUnit, base = base, legacy = !ink.inter, palette = palette, marks = marks,
         snapPx = if (sheet.paper.sits) paperGapPx(sheet.paper, unit).toFloat() else 0f
     )
     val minPx = with(density) { minHeight.roundToPx() }

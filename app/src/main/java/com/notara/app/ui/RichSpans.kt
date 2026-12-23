@@ -34,11 +34,14 @@ data class RichLook(
     val legacy: Boolean,
     /** Warna 0..7 di halaman ini. */
     val palette: List<Int>,
+    /** Warna stabilo 0..7. */
+    val marks: List<Int>,
     /** Jarak garis kertas bila tulisan duduk di atasnya; 0 = bebas. */
     val snapPx: Float = 0f
 ) {
     val fontKey: String get() = base.font.ifEmpty { if (legacy) "system" else "" }
     fun color(c: Int): Int = if (c in palette.indices) palette[c] else c
+    fun markColor(c: Int): Int = if (c in marks.indices) marks[c] else c
     val body: Typeface get() = NoteFonts.get(fontKey, if (base.weight > 0) base.weight else 400, false)
 }
 
@@ -49,7 +52,7 @@ internal class RunSpan(val style: Int, private val look: RichLook, private val h
     val isCode get() = style and RichStyle.CODE != 0
     val isLink get() = own.link.isNotEmpty()
     /** Warna stabilo teks, 0 = tidak ada. */
-    val mark: Int get() = if (own.mark == 0) 0 else (look.color(own.mark) and 0x00FFFFFF) or (if (own.mark in 0..7) 0x4D000000 else 0x80000000.toInt())
+    val mark: Int get() = if (own.mark == 0) 0 else (look.markColor(own.mark) and 0x00FFFFFF) or (if (own.mark in 0..7) 0x5C000000 else 0x80000000.toInt())
 
     private fun font(p: Paint) {
         val italic = style and RichStyle.ITALIC != 0

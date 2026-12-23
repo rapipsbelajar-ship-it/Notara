@@ -294,7 +294,7 @@ fun LiveInk(live: LiveStroke, brush: InkBrush, highlight: Boolean, modifier: Mod
             live.tick
             val tool = live.tool
             if (tool != null && (tool == InkTool.HIGHLIGHT) == highlight && live.points.isNotEmpty()) {
-                val color = inkColor(c, brush.colorOf(tool))
+                val color = toolColor(c, tool, brush.colorOf(tool))
                 val w = brush.width * density
                 if (live.points.size == 1 && !tool.varies && !highlight) drawCircle(color, w / 2, live.points[0], alpha = brush.opacityOf(tool) / 100f)
                 else inkPath(live.path, tool, color, w, brush.opacityOf(tool), tool.varies)

@@ -104,7 +104,7 @@ fun InkToolbar(
         val tools: @Composable (Modifier) -> Unit = { m ->
             Row(m.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 InkTool.entries.forEach { t ->
-                    ToolButton(t.label, brush.tool == t && !brush.lasso, { pick(t) }) { toolArt(t, inkColor(c, brush.colorOf(t)), c) }
+                    ToolButton(t.label, brush.tool == t && !brush.lasso, { pick(t) }) { toolArt(t, toolColor(c, t, brush.colorOf(t)), c) }
                 }
                 ToolButton("Penghapus", brush.tool == null && !brush.lasso, { pick(null) }) { eraserArt(c) }
                 if (commands.lasso) ToolButton("Laso, pilih coretan", brush.lasso, { haptics.tick(); sizing = false; brush.useLasso() }) { lassoArt(c) }
@@ -112,7 +112,7 @@ fun InkToolbar(
                     ToolDivider()
                     brush.presets.forEach { p ->
                         val on = !brush.lasso && brush.asPreset == p
-                        ToolButton("Favorit: ${p.tool.label.lowercase()}", on, { haptics.tick(); sizing = false; brush.apply(p) }, small = true) { toolArt(p.tool, inkColor(c, p.color).copy(alpha = 1f), c) }
+                        ToolButton("Favorit: ${p.tool.label.lowercase()}", on, { haptics.tick(); sizing = false; brush.apply(p) }, small = true) { toolArt(p.tool, toolColor(c, p.tool, p.color).copy(alpha = 1f), c) }
                     }
                 }
             }
@@ -157,7 +157,7 @@ fun InkToolbar(
                             var custom by remember { mutableStateOf(false) }
                             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                                 val dot = Modifier.width(41.dp)
-                                InkColorNames.forEachIndexed { i, name -> InkDot(inkColor(c, i), name, brush.color == i, dot) { haptics.tick(); brush.color = i } }
+                                InkColorNames.forEachIndexed { i, name -> InkDot(if (brush.tool == InkTool.HIGHLIGHT) markColor(c, i) else inkColor(c, i), name, brush.color == i, dot) { haptics.tick(); brush.color = i } }
                                 brush.customs.forEach { v -> InkDot(inkColor(c, v), "Warna sendiri", brush.color == v, dot) { haptics.tick(); brush.color = v } }
                                 Box(
                                     dot.height(44.dp).bounceClick(pressedScale = 0.85f) { custom = true }.semantics { contentDescription = "Buat warna sendiri" },
@@ -215,7 +215,7 @@ private fun InkDot(color: Color, name: String, on: Boolean, modifier: Modifier, 
 @Composable
 private fun SizeDot(brush: InkBrush, open: Boolean, onClick: () -> Unit) {
     val c = Nt.colors
-    val color = brush.tool?.let { inkColor(c, brush.colorOf(it)) } ?: c.secondaryLabel
+    val color = brush.tool?.let { toolColor(c, it, brush.colorOf(it)) } ?: c.secondaryLabel
     Box(
         Modifier.size(44.dp).bounceClick(pressedScale = 0.85f, onClick = onClick)
             .semantics { contentDescription = if (open) "Kembali ke warna" else "Tebal goresan" },
@@ -235,7 +235,7 @@ private fun ThicknessSlider(brush: InkBrush, modifier: Modifier = Modifier) {
     val c = Nt.colors
     NtSlider(
         value = brush.level, description = if (brush.tool == null) "Besar penghapus" else "Tebal goresan", modifier = modifier, wedge = true,
-        color = brush.tool?.let { inkColor(c, brush.colorOf(it)) } ?: c.secondaryLabel, onChange = { brush.level = it }, onDone = { brush.keepLevel() }
+        color = brush.tool?.let { toolColor(c, it, brush.colorOf(it)) } ?: c.secondaryLabel, onChange = { brush.level = it }, onDone = { brush.keepLevel() }
     )
 }
 
@@ -245,7 +245,7 @@ private fun OpacitySlider(brush: InkBrush, modifier: Modifier = Modifier) {
     val c = Nt.colors
     NtSlider(
         value = (brush.opacity - 10) / 90f, description = "Kepekatan ${brush.opacity} persen", modifier = modifier,
-        color = brush.tool?.let { inkColor(c, brush.colorOf(it)).copy(alpha = brush.opacity / 100f) } ?: c.secondaryLabel,
+        color = brush.tool?.let { toolColor(c, it, brush.colorOf(it)).copy(alpha = brush.opacity / 100f) } ?: c.secondaryLabel,
         onChange = { brush.opacity = 10 + (it * 90).roundToInt() }, onDone = { brush.keepLevel() }
     )
 }

@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.notara.app.data.InkTool
 import com.notara.app.ui.kit.NotaraColors
 import kotlin.math.pow
@@ -26,6 +27,16 @@ fun inkColor(c: NotaraColors, index: Int): Color = when (index) {
     // v3.0: warna pilihan sendiri, disimpan sebagai ARGB.
     else -> Color(index or 0xFF000000.toInt())
 }
+
+private val MarkLight = listOf(0xFF000000, 0xFFE8604A, 0xFFF08A24, 0xFFF5BE00, 0xFF45AF63, 0xFF3A93E0, 0xFFA565C6, 0xFFE8598F).map { Color(it) }
+
+/**
+ * Warna stabilo. Di kertas terang warna tulisan terlalu tua untuk ditembuspandangkan: kuningnya jadi cokelat
+ * dan hurufnya kusam. Jadi nomornya sama, tetapi rupanya cerah seperti stabilo asli.
+ */
+fun markColor(c: NotaraColors, index: Int): Color = if (index in 1..7 && c.label.luminance() < 0.5f) MarkLight[index] else inkColor(c, index)
+
+fun toolColor(c: NotaraColors, tool: InkTool, index: Int): Color = if (tool == InkTool.HIGHLIGHT) markColor(c, index) else inkColor(c, index)
 
 /**
  * Alat yang dipilih di bilah coret. Warna & tebal diingat per alat, juga setelah aplikasi ditutup

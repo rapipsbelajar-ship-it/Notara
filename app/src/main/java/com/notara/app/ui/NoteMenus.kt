@@ -145,12 +145,16 @@ fun NoteMenuSheet(session: NoteSession, favorite: Boolean, locked: Boolean, read
                 Tile(if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorit", favorite) { haptics.tick(); actions.onFavorite() },
                 Tile(Icons.Rounded.MenuBook, if (reading) "Mode tulis" else "Mode baca", reading, then(actions.onRead)),
                 Tile(Icons.Rounded.CenterFocusStrong, "Mode fokus", false, then(actions.onFocus))
-            ) + extra)
+            ))
             NtSection {
                 NtRow("Info, folder, dan tag", icon = Icons.Rounded.Info, value = "$words kata", chevron = true, onClick = then(actions.onInfo))
                 SectionDivider(56.dp)
                 NtRow("Cari dan ganti", icon = Icons.Rounded.Search, onClick = then(actions.onFind))
                 SectionDivider(56.dp)
+                extra.forEach { x ->
+                    NtRow(x.label, icon = x.icon, chevron = true, onClick = x.onClick)
+                    SectionDivider(56.dp)
+                }
                 NtRow("Riwayat versi", icon = Icons.Rounded.History, chevron = true, onClick = then(actions.onVersions))
                 SectionDivider(56.dp)
                 NtRow(if (locked) "Lepas kunci catatan" else "Kunci catatan ini", icon = if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock, onClick = then(actions.onLock))

@@ -141,7 +141,7 @@ class NotePdf(private val context: Context, private val job: NoteExport.Job) {
             text = if (base.color != 0) inkColor(colors, base.color).toArgb() else colors.label.toArgb(), muted = colors.secondaryLabel.toArgb(), faint = colors.tertiaryLabel.toArgb(),
             accent = colors.accent.toArgb(), onAccent = colors.onTint.toArgb(), rule = colors.accent.copy(alpha = 0.55f).toArgb(), codeFill = colors.fill.toArgb(), unit = d,
             textPx = (if (base.size > 0) base.size.toFloat() else if (ink.inter) 16.5f else 17f) * sizeUnit, leadingPx = (if (ink.inter) 5f else 4f) * d, sizeUnit = sizeUnit, base = base,
-            legacy = !ink.inter, palette = InkColorNames.indices.map { inkColor(colors, it).toArgb() }, snapPx = if (job.sheet.paper.sits) paperGapPx(job.sheet.paper, d).toFloat() else 0f
+            legacy = !ink.inter, palette = InkColorNames.indices.map { inkColor(colors, it).toArgb() }, marks = InkColorNames.indices.map { markColor(colors, it).toArgb() }, snapPx = if (job.sheet.paper.sits) paperGapPx(job.sheet.paper, d).toFloat() else 0f
         )
         val inner = ((wide - side * 2) * d).roundToInt()
         about = plain(Fmt.fullDate(job.note.updatedAt).replaceFirstChar { it.uppercase() }, 13f, colors.secondaryLabel, inner, NoteFonts.get("", 400, false))
