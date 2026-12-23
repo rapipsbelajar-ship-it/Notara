@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.room.Room
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.notara.app.MainActivity
 import com.notara.app.data.AppDatabase
@@ -72,8 +73,18 @@ open class ScreenshotTest {
 
     protected lateinit var controller: org.robolectric.android.controller.ActivityController<MainActivity>
 
+    /**
+     * v3.0: menu tarik-turun bawaan Compose memeriksa letaknya di tiap bingkai tanpa henti. Di HP itu wajar, tetapi
+     * Robolectric menunggu semua bingkai habis, jadi tesnya macet. Gerak tanpa ujung dihentikan khusus di tes.
+     */
+    private object NoEndless : androidx.compose.ui.platform.InfiniteAnimationPolicy {
+        override suspend fun <R> onInfiniteOperation(block: suspend () -> R): R = throw kotlinx.coroutines.CancellationException("tidak ada gerak tanpa ujung di tes")
+    }
+
+    @OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
     @Before
     open fun setUp() {
+        androidx.compose.ui.platform.WindowRecomposerPolicy.setFactory { root -> root.createLifecycleAwareWindowRecomposer(NoEndless) }
         val db = Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java).allowMainThreadQueries().build()
         AppDatabase.useForTests(db)
         runBlocking { seedAll(db) }
