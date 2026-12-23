@@ -49,7 +49,7 @@ enum class StudyTab(val id: Int, val label: String, val add: String?) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun StudyScreen(vm: StudyViewModel, learn: LearnViewModel, bottomPadding: Dp, onOpenDoc: (Long) -> Unit, onClose: () -> Unit) {
+fun StudyScreen(vm: StudyViewModel, learn: LearnViewModel, bottomPadding: Dp, onOpenDoc: (Long) -> Unit, onBoard: () -> Unit, onClose: () -> Unit) {
     val c = Nt.colors
     val section by vm.section.collectAsStateWithLifecycle()
     val part = StudyTab.of(section)
@@ -79,7 +79,7 @@ fun StudyScreen(vm: StudyViewModel, learn: LearnViewModel, bottomPadding: Dp, on
         item(key = part.name) {
             when (part) {
                 StudyTab.FOCUS -> FocusSection(vm)
-                StudyTab.SCHEDULE -> ScheduleSection(vm)
+                StudyTab.SCHEDULE -> ScheduleSection(vm, onBoard)
                 StudyTab.TASKS -> TasksSection(vm, add)
                 StudyTab.EXAMS -> ExamsSection(vm, learn, add)
                 StudyTab.GRADES -> GradesSection(vm, add)

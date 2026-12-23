@@ -254,6 +254,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Catatan yang dibuka setelah kunci dibuka (mis. hasil Simpan cepat dari aplikasi lain). 0 = tidak ada. */
     val openNoteRequest = MutableStateFlow(0L)
+    /** v3.2: minta sumber foto papan tulis untuk catatan ini (0 = catatannya dipilih nanti). Null = tidak ada. */
+    val boardAsk = MutableStateFlow<Long?>(null)
+    /** Foto papan tulis yang siap diluruskan. */
+    val boardRequest = MutableStateFlow<BoardRequest?>(null)
     /** v3.0: PDF dari menu Bagikan, menunggu disimpan. */
     val pdfRequest = MutableStateFlow<android.net.Uri?>(null)
 

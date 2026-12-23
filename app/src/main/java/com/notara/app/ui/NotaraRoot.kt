@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CoPresent
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.EditNote
@@ -376,7 +377,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
                 journal = journalVm, onUnlockJournal = { journalGate = true }
             )
         }
-        LayerPage(nav, Layer.STUDY, holder) { StudyScreen(vm = studyVm, learn = learnVm, bottomPadding = navBottom, onOpenDoc = { nav.openDoc(it) }, onClose = { nav.close(Layer.STUDY) }) }
+        LayerPage(nav, Layer.STUDY, holder) { StudyScreen(vm = studyVm, learn = learnVm, bottomPadding = navBottom, onOpenDoc = { nav.openDoc(it) }, onBoard = { vm.boardAsk.value = 0L }, onClose = { nav.close(Layer.STUDY) }) }
         LayerPage(nav, Layer.PDF, null) {
             val drawInput by vm.drawInput.collectAsStateWithLifecycle()
             val notes by notesVm.allNotes.collectAsStateWithLifecycle()
@@ -430,12 +431,25 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     Page(journalGate) { NoteGate(vm, "Jurnal terkunci", { journalVm.opened = true; journalGate = false }, { journalGate = false }, what = "jurnal") }
     Page(setupOpen) { SetupScreen(vm, personalVm, todayVm, cloudVm, fresh = false, onRestore = {}) { setupOpen = false; vm.setSetup(Setup.DONE) } }
     BackupHost(backupVm)
+    BoardHost(vm, activity, studyVm, nav)
     lockFirst?.let { then ->
         PinFlowSheet(PinFlow.SET, vm) { message ->
             lockFirst = null
             if (message != null) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show(); then() }
         }
     }
+}
+
+/** v3.2: foto papan tulis dari catatan, Belajar, atau menu +, sampai tersimpan. */
+@Composable
+private fun BoardHost(vm: AppViewModel, activity: MainActivity, studyVm: StudyViewModel, nav: RootNav) {
+    val board: BoardViewModel = viewModel()
+    val ask by vm.boardAsk.collectAsStateWithLifecycle()
+    ask?.let { id -> BoardSourceSheet({ vm.boardAsk.value = null; activity.startBoard(id, it) }) { vm.boardAsk.value = null } }
+    val request by vm.boardRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(request) { request?.let { vm.boardRequest.value = null; board.open(it) } }
+    val subjects by studyVm.subjects.collectAsStateWithLifecycle()
+    BoardDialog(board, subjects) { id -> if (id != null) nav.openNote(id) }
 }
 
 /** v3.1: isi jurnal baru disusun setelah pilihannya terbaca dan, bila seluruh jurnal dikunci, PIN-nya benar. */
@@ -455,6 +469,7 @@ private fun JournalBehindLock(vm: AppViewModel, journal: JournalViewModel, onBac
 private fun noteActions(vm: AppViewModel, activity: MainActivity, follow: (Long, Long) -> Unit, openDoc: (Long, Long) -> Unit, what: String = "catatan", needLock: (() -> Unit) -> Unit): NoteActions = remember(activity) {
     NoteActions(
         onPickPhoto = activity::launchPickImage, onTakePhoto = activity::launchCamera, onPickPhotoSystem = activity::launchSystemPhotoPicker,
+        onBoard = { vm.boardAsk.value = it }, onStraighten = { photo, id -> vm.boardRequest.value = BoardRequest(id, photo = photo) },
         onSharePhoto = activity::shareAttachment, onRecordVoice = activity::launchRecordVoice, onPickStickerFolder = activity::launchPickStickerFolder,
         onFollow = follow, onOpenDoc = openDoc, onNeedLock = { then -> if (vm.hasPin.value) then() else needLock(then) },
         gate = { title, onOpen, onClose -> NoteGate(vm, title, onOpen, onClose, what) }
@@ -514,6 +529,7 @@ private fun quickActions(
     add(QuickAction("Acara", Icons.Rounded.Event) { nav.go(MainActivity.SCREEN_CALENDAR); asks.event++ })
     add(QuickAction("Jurnal", Icons.Rounded.MenuBook) { selfVm.section.value = 0; nav.go(MainActivity.SCREEN_SELF); write() })
     if (studyOn) add(QuickAction("Fokus belajar", Icons.Rounded.Timer) { studyVm.section.value = 0; nav.open(Layer.STUDY) })
+    if (studyOn) add(QuickAction("Papan tulis", Icons.Rounded.CoPresent) { activity.startBoard(0L, ReceiptSource.CAMERA) })
     add(QuickAction("Pemasukan", Icons.Rounded.SouthWest) { newTx(TxType.INCOME) })
     add(QuickAction("Scan struk", Icons.Rounded.DocumentScanner) { nav.go(MainActivity.SCREEN_FINANCE); activity.startReceiptScan(ReceiptSource.CAMERA) })
 }
@@ -594,11 +610,12 @@ private fun GlobalSheets(vm: AppViewModel, activity: MainActivity) {
     val galleryVersion by vm.galleryVersion.collectAsStateWithLifecycle()
     if (galleryFor != 0L) key(galleryVersion) {
         val receipt = galleryFor == MainActivity.RECEIPT_GALLERY
+        val board = galleryFor == MainActivity.BOARD_GALLERY
         DeviceGalleryDialog(
             partialAccess = DeviceGallery.hasPartialAccess(context), onDismiss = { vm.galleryRequest.value = 0L },
             onPicked = { uris -> activity.addPhotos(galleryFor, uris) }, onRequestMore = activity::requestMorePhotos,
-            onUseSystemPicker = { activity.launchSystemPhotoPicker(galleryFor) }, maxSelection = if (receipt) 1 else 10,
-            title = if (receipt) "Pilih foto struk" else "Galeri HP", confirmText = if (receipt) "Baca" else "Tambah"
+            onUseSystemPicker = { activity.launchSystemPhotoPicker(galleryFor) }, maxSelection = if (receipt || board) 1 else 10,
+            title = if (receipt) "Pilih foto struk" else if (board) "Pilih foto papan" else "Galeri HP", confirmText = if (receipt) "Baca" else if (board) "Pilih" else "Tambah"
         )
     }
 

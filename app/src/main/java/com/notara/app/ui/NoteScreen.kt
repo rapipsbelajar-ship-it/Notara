@@ -100,6 +100,9 @@ class NoteActions(
     val onPickPhotoSystem: (Long) -> Unit = {},
     val onSharePhoto: (NoteAttachment) -> Unit = {},
     val onRecordVoice: (Long) -> Unit = {},
+    /** v3.2: foto papan tulis baru, dan meluruskan foto yang sudah ada. */
+    val onBoard: (Long) -> Unit = {},
+    val onStraighten: (NoteAttachment, Long) -> Unit = { _, _ -> },
     val onPickStickerFolder: () -> Unit = {},
     /** Buka catatan [to] dari tautan di catatan [from]. */
     val onFollow: (from: Long, to: Long) -> Unit = { _, _ -> },
@@ -274,7 +277,7 @@ private fun NoteEditor(
 
     /** Pastikan catatan sudah tersimpan (punya id) lalu jalankan [action]. */
     fun withNoteId(action: (Long) -> Unit) = session.ensure(vm::saveFromEditor) { id -> onId(id); if (id != 0L) action(id) }
-    fun addPhoto(action: (Long) -> Unit) { photoPara = editor.insertPara; withNoteId(action) }
+    fun addPhoto(action: (Long) -> Unit) { photoPara = editor.insertPara; replacing = 0; withNoteId(action) }
 
     /** Tempel stiker di tengah bagian halaman yang terlihat (atau di kursor bila sedang menulis). */
     fun place(sticker: Sticker, atCaret: Boolean = false) {
@@ -441,6 +444,7 @@ private fun NoteEditor(
                             page.zoomTo(page.box(o, density.density), density.density)
                         },
                         onReplace = { o -> replacing = o.id; withNoteId(actions.onPickPhoto) }, onText = { open = Open.PhotoText(it) },
+                        onStraighten = { o -> photoById[o.ref]?.let { photo -> replacing = o.id; withNoteId { id -> actions.onStraighten(photo, id) } } },
                         onEdit = { open = if (it.kind == ObjectKind.TABLE) Open.Table(it) else Open.Math(it) },
                         onDelete = { o -> objects.clear(); editor.removeObject(o) }
                     ), Modifier.navigationBarsPadding()
@@ -463,7 +467,7 @@ private fun NoteEditor(
     when (val o = open) {
         null -> Unit
         Open.Insert -> InsertSheet(
-            PhotoSources({ addPhoto(actions.onPickPhoto) }, { addPhoto(actions.onTakePhoto) }, { addPhoto(actions.onPickPhotoSystem) }),
+            PhotoSources({ addPhoto(actions.onPickPhoto) }, { addPhoto(actions.onTakePhoto) }, { addPhoto(actions.onPickPhotoSystem) }, { addPhoto(actions.onBoard) }),
             onTool = { it.use(editor, commands) }, onTemplates = { open = Open.Templates }, onDismiss = close
         )
         Open.Menu -> NoteMenuSheet(

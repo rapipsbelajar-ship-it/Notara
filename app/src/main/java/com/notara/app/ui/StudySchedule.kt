@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CoPresent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,7 +59,7 @@ import com.notara.app.ui.kit.topDivider
 import java.util.Calendar
 
 @Composable
-internal fun ScheduleSection(vm: StudyViewModel) {
+internal fun ScheduleSection(vm: StudyViewModel, onBoard: () -> Unit) {
     val c = Nt.colors
     val subjects by vm.subjects.collectAsStateWithLifecycle()
     val slots by vm.slots.collectAsStateWithLifecycle()
@@ -95,7 +97,10 @@ internal fun ScheduleSection(vm: StudyViewModel) {
                 SlotLine(s, subjects.firstOrNull { it.id == s.subjectId }, states[s]) { editing = s }
             }
         }
-        NtSection(Modifier.padding(top = 18.dp)) {
+        NtSection(Modifier.padding(top = 18.dp), footer = "Foto miring diluruskan, bayangannya dibuang, lalu masuk ke catatan pelajaran yang sedang berlangsung.") {
+            NtRow("Foto papan tulis", icon = Icons.Rounded.CoPresent, chevron = true, onClick = onBoard)
+        }
+        NtSection {
             NtActionRow("Tambah jam pelajaran") { creating = true }
             SectionDivider()
             NtRow("Mata pelajaran", value = "${subjects.size}", chevron = true) { managing = true }

@@ -1,6 +1,7 @@
 package com.notara.app.data
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.notara.app.CrashReporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -121,6 +122,38 @@ class SchoolDesk internal constructor(private val app: Context, private val repo
         if (exam.at != event.startAt) dao.updateExam(exam.copy(at = event.startAt, updatedAt = System.currentTimeMillis()))
     }
 
+    // ------------------------------------------------------------ foto papan tulis
+
+    /**
+     * Masukkan foto papan ke catatan pelajaran hari ini: catatan yang sama dipakai seharian, tiap foto di bawah
+     * yang sebelumnya dengan jamnya. Hasilnya id catatannya.
+     */
+    suspend fun addBoard(subjectId: Long?, file: java.io.File): Long = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val subject = subjectId?.let { id -> db().studyDao().getSubjects().firstOrNull { it.id == id } }
+        val title = boardTitle(subject?.name, now)
+        val old = db().noteDao().getAll().firstOrNull { it.title == title && CalendarMath.dayKey(it.createdAt) == CalendarMath.dayKey(now) }
+        val noteId = old?.id ?: repo.saveNote(Note(title = title, content = "", createdAt = now, updatedAt = now))
+        if (old == null && subject != null) repo.book.changeMeta(noteId) { it.copy(subjectId = subject.id) }
+        val photoId = try { repo.addAttachmentFromFile(noteId, file) } catch (e: Throwable) {
+            if (old == null) db().noteDao().getById(noteId)?.let { db().noteDao().delete(it) }
+            throw e
+        }
+        val photo = db().attachmentDao().getAll().first { it.id == photoId }
+        val note = db().noteDao().getById(noteId) ?: return@withContext noteId
+        val content = (if (note.content.isBlank()) "" else note.content.trimEnd() + "\n\n") + "Papan tulis, " + java.text.SimpleDateFormat("HH.mm", java.util.Locale("id", "ID")).format(java.util.Date(now))
+        val shape = if (photo.width > 0 && photo.height > 0) (photo.width.toFloat() / photo.height).coerceIn(0.05f, 20f) else 1f
+        val ink = repo.inkOf(noteId)
+        val drawn = NoteInk.of(noteId, ink + InkObject(ink.nextId, ObjectKind.IMAGE, aspect = shape, native = shape, ref = photoId, para = RichText.parse(content).lines.size - 1))
+        // Catatan yang coretannya sudah penuh: fotonya tetap masuk, dan ditata saat catatannya dibuka.
+        if (drawn.data.size > NoteInk.MAX_BYTES) return@withContext noteId
+        db().withTransaction {
+            db().noteDao().update(note.copy(content = content, updatedAt = now))
+            db().inkDao().put(drawn)
+        }
+        noteId
+    }
+
     // ------------------------------------------------------------ pemulihan backup
 
     /** Yang ada di HP sebelum pemulihan, dipasang lagi bila backupnya dibuat sebelum 3.2. */
@@ -129,6 +162,9 @@ class SchoolDesk internal constructor(private val app: Context, private val repo
     )
 
     companion object {
+        /** "Matematika, 23 Des". */
+        fun boardTitle(subject: String?, at: Long): String = (subject ?: "Papan tulis") + ", " + java.text.SimpleDateFormat("d MMM", java.util.Locale("id", "ID")).format(java.util.Date(at))
+
         internal suspend fun keep(db: AppDatabase): Kept {
             val dao = db.schoolDao()
             val topics = dao.topics()

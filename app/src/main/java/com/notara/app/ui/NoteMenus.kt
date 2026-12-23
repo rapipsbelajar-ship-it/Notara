@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CoPresent
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -105,7 +106,7 @@ fun TileGrid(tiles: List<Tile>, columns: Int = 4, modifier: Modifier = Modifier)
     }
 }
 
-class PhotoSources(val onGallery: () -> Unit, val onCamera: () -> Unit, val onSystem: () -> Unit)
+class PhotoSources(val onGallery: () -> Unit, val onCamera: () -> Unit, val onSystem: () -> Unit, val onBoard: () -> Unit)
 
 /** Semua yang bisa disisipkan ke halaman, dikelompokkan. */
 @Composable
@@ -116,7 +117,8 @@ fun InsertSheet(photos: PhotoSources, onTool: (EditorTool) -> Unit, onTemplates:
             SheetTitle("Sisipkan")
             TileGrid(listOf(
                 Tile(Icons.Rounded.PhotoLibrary, "Galeri") { onDismiss(); photos.onGallery() }, Tile(Icons.Rounded.PhotoCamera, "Kamera") { onDismiss(); photos.onCamera() },
-                Tile(Icons.Rounded.Image, "Foto lewat sistem") { onDismiss(); photos.onSystem() }, tool(EditorTool.VOICE)
+                Tile(Icons.Rounded.Image, "Foto lewat sistem") { onDismiss(); photos.onSystem() }, tool(EditorTool.VOICE),
+                Tile(Icons.Rounded.CoPresent, "Papan tulis") { onDismiss(); photos.onBoard() }
             ))
             SectionHeader("Isi")
             TileGrid(listOf(tool(EditorTool.TABLE), tool(EditorTool.MATH), tool(EditorTool.STICKER), tool(EditorTool.DIVIDER)))

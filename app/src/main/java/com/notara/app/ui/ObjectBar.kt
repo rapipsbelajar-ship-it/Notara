@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.RotateRight
 import androidx.compose.material.icons.rounded.ShortText
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Transform
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +59,7 @@ import kotlin.math.abs
 /** Yang dibuka dari bilah benda. */
 class ObjectActions(
     val onOpen: (InkObject) -> Unit, val onCrop: (InkObject) -> Unit, val onCaption: (InkObject) -> Unit, val onAnnotate: (InkObject) -> Unit,
-    val onReplace: (InkObject) -> Unit, val onText: (InkObject) -> Unit, val onEdit: (InkObject) -> Unit, val onDelete: (InkObject) -> Unit
+    val onReplace: (InkObject) -> Unit, val onText: (InkObject) -> Unit, val onStraighten: (InkObject) -> Unit, val onEdit: (InkObject) -> Unit, val onDelete: (InkObject) -> Unit
 )
 
 /** Bilah saat gambar, tabel, atau rumus dipilih: ukuran di atas, letak dan tindakan di bawah. */
@@ -116,6 +117,7 @@ fun ObjectBar(state: NoteEditorState, page: PageGeometry, selection: ObjectSelec
                         selection.select(state.insertObject(copy).id)
                     },
                     if (image) MenuAction("Ganti gambar", Icons.Rounded.SwapHoriz) { actions.onReplace(o) } else null,
+                    if (image) MenuAction("Luruskan foto papan", Icons.Rounded.Transform) { actions.onStraighten(o) } else null,
                     if (image) MenuAction("Ambil teks dari gambar", Icons.Rounded.DocumentScanner) { actions.onText(o) } else null,
                     if (image) MenuAction(if (o.free) "Kunci perbandingan sisi" else "Lepas perbandingan sisi", if (o.free) Icons.Rounded.Lock else Icons.Rounded.LockOpen) {
                         put(if (o.free) o.copy(free = false, aspect = o.natural) else o.copy(free = true))

@@ -77,6 +77,8 @@ class MainActivity : FragmentActivity() {
             pendingReportMonth = it.getLong(STATE_REPORT_MONTH, 0L)
             pendingReportFormat = it.getString(STATE_REPORT_FORMAT)
             pendingVoiceNoteId = it.getLong(STATE_VOICE_NOTE, 0L)
+            pendingBoardFile = it.getString(STATE_BOARD_FILE)
+            pendingBoardNote = it.getLong(STATE_BOARD_NOTE, 0L)
         }
         // Sekali saja, bukan saat layar dibangun lagi setelah aplikasi ditutup sistem: intent lamanya ikut kembali, dan
         // tanpa syarat ini halaman yang sedang ditulis tergantikan tab dari notifikasi yang dulu membuka Notara.
@@ -131,6 +133,8 @@ class MainActivity : FragmentActivity() {
         pendingReceiptFile?.let { outState.putString(STATE_RECEIPT_FILE, it) }
         outState.putLong(STATE_REPORT_MONTH, pendingReportMonth)
         outState.putLong(STATE_VOICE_NOTE, pendingVoiceNoteId)
+        pendingBoardFile?.let { outState.putString(STATE_BOARD_FILE, it) }
+        outState.putLong(STATE_BOARD_NOTE, pendingBoardNote)
         pendingReportFormat?.let { outState.putString(STATE_REPORT_FORMAT, it) }
     }
 
@@ -286,6 +290,10 @@ class MainActivity : FragmentActivity() {
             uris.firstOrNull()?.let { appViewModel.scanReceipt(it, null) }
             return
         }
+        if (noteId == BOARD_GALLERY) {
+            uris.firstOrNull()?.let { appViewModel.boardRequest.value = com.notara.app.ui.BoardRequest(pendingBoardNote, uri = it) }
+            return
+        }
         if (noteId == 0L || uris.isEmpty()) return
         val repo = NotaraRepository.get(this)
         lifecycleScope.launch {
@@ -426,6 +434,34 @@ class MainActivity : FragmentActivity() {
                     if (!ok) launchReceiptSystemPicker()
                 }
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ v3.2
+
+    private var pendingBoardFile: String? = null
+    private var pendingBoardNote: Long = 0L
+
+    /** Foto papan tulis untuk catatan [noteId]; 0 = catatannya dipilih setelah fotonya diluruskan. */
+    fun startBoard(noteId: Long, source: ReceiptSource) {
+        pendingBoardNote = noteId
+        when (source) {
+            ReceiptSource.CAMERA -> {
+                val ok = runCatching {
+                    val dir = java.io.File(cacheDir, "camera").apply { mkdirs() }
+                    val file = java.io.File(dir, "PAPAN_${System.currentTimeMillis()}.jpg")
+                    val uri = androidx.core.content.FileProvider.getUriForFile(this, FILE_AUTHORITY, file)
+                    pendingBoardFile = file.absolutePath
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(
+                        Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION), REQUEST_BOARD_CAMERA
+                    )
+                }.isSuccess
+                if (!ok) Toast.makeText(this, "Aplikasi kamera tidak tersedia", Toast.LENGTH_SHORT).show()
+            }
+            ReceiptSource.GALLERY -> launchPickImage(BOARD_GALLERY)
+            ReceiptSource.SYSTEM_PICKER -> launchSystemPhotoPicker(BOARD_GALLERY)
         }
     }
 
@@ -666,6 +702,18 @@ class MainActivity : FragmentActivity() {
             }
             return
         }
+        if (requestCode == REQUEST_BOARD_CAMERA) {
+            val file = pendingBoardFile?.let { java.io.File(it) }
+            pendingBoardFile = null
+            val returned = data?.data ?: data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+            when {
+                resultCode != RESULT_OK -> file?.delete()
+                file != null && file.length() > 0 -> appViewModel.boardRequest.value = com.notara.app.ui.BoardRequest(pendingBoardNote, file = file)
+                returned != null -> { file?.delete(); appViewModel.boardRequest.value = com.notara.app.ui.BoardRequest(pendingBoardNote, uri = returned) }
+                else -> { file?.delete(); Toast.makeText(this, "Aplikasi kamera tidak mengirim foto. Coba lewat Galeri HP.", Toast.LENGTH_LONG).show() }
+            }
+            return
+        }
         if (requestCode == REQUEST_RECEIPT_PICK) {
             val uri = data?.data ?: data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
             if (resultCode == RESULT_OK && uri != null) appViewModel.scanReceipt(uri, null)
@@ -733,7 +781,8 @@ class MainActivity : FragmentActivity() {
             }
             REQUEST_PICK_IMAGE -> {
                 val noteId = pendingPhotoNoteId
-                if (noteId != 0L) addPhoto(noteId, uri, null)
+                if (noteId == BOARD_GALLERY) appViewModel.boardRequest.value = com.notara.app.ui.BoardRequest(pendingBoardNote, uri = uri)
+                else if (noteId != 0L) addPhoto(noteId, uri, null)
             }
         }
     }
@@ -800,6 +849,10 @@ class MainActivity : FragmentActivity() {
         private const val REQUEST_AUDIO_FILE = 1014
         // v2.8
         private const val REQUEST_STICKER_FOLDER = 1015
+        // v3.2 (1012 pernah dipakai, jangan dipakai lagi)
+        private const val REQUEST_BOARD_CAMERA = 1016
+        private const val STATE_BOARD_FILE = "pending_board_file"
+        private const val STATE_BOARD_NOTE = "pending_board_note"
         private const val STATE_PHOTO_NOTE = "pending_photo_note"
         private const val STATE_CAMERA_FILE = "pending_camera_file"
         private const val STATE_RECEIPT_FILE = "pending_receipt_file"
@@ -823,6 +876,7 @@ class MainActivity : FragmentActivity() {
 
         /** Penanda galeri Notara sedang dipakai untuk scan struk (bukan id catatan). */
         const val RECEIPT_GALLERY = -1L
+        const val BOARD_GALLERY = -2L
         const val FILE_AUTHORITY = "com.notara.app.fileprovider"
         /** v1.9: widget catat cepat ("EXPENSE", "INCOME", "SCAN"). */
         const val EXTRA_QUICK_ADD = "quick_add"
