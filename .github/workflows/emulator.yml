@@ -1,0 +1,63 @@
+# v3.0: APK rilis dicoba di emulator Android sungguhan: naik dari versi lama, PDF asli, dan notifikasi kebiasaan.
+# Jalan bila pesan commit di dev-* berisi [emu], atau manual lewat tab Actions.
+# APK-nya diambil dari hasil "Build APK" yang sudah ada, jadi yang dites persis yang dibagikan.
+name: Tes di emulator
+
+on:
+  push:
+    branches: ["dev-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  emulator:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[emu]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LAMA: "51227832896"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ambil APK lama dan baru
+        run: |
+          gh run download "$LAMA" -n Notara-apk -D /tmp/lama
+          for id in $(gh run list -w "Build APK" -L 20 --json databaseId -q '.[].databaseId'); do
+            [ "$id" = "$LAMA" ] && continue
+            if gh run download "$id" -n Notara-apk -D /tmp/baru 2>/dev/null; then echo "APK baru dari run $id"; break; fi
+          done
+          ls -l /tmp/lama /tmp/baru; sha256sum /tmp/lama/*.apk /tmp/baru/*.apk
+
+      - name: Nyalakan emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          T="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$T/sdkmanager" --install "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" < /dev/null | tail -3
+          echo no | "$T/avdmanager" create avd -n hp -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+          nohup "$ANDROID_HOME/emulator/emulator" -avd hp -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4 > /tmp/emulator.log 2>&1 &
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          for i in $(seq 60); do
+            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 3
+          done
+          "$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed || (tail -40 /tmp/emulator.log; exit 1)
+
+      - name: Coba seperti di HP
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          python3 .github/scripts/emulator.py /tmp/lama/Notara.apk /tmp/baru/Notara.apk
+          RESULT=$?
+          exit $RESULT
+
+      - name: Foto layar
+        if: always()
+        run: |
+          mkdir -p /tmp/kemas/screens && cp /tmp/emu/*.png /tmp/kemas/screens/ 2>/dev/null || true
+          tar czf /tmp/screens.tgz -C /tmp/kemas screens
+          echo "SCREENS_BEGIN"
+          base64 -w 2000 /tmp/screens.tgz
+          echo "SCREENS_END"
