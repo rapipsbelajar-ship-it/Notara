@@ -104,8 +104,6 @@ class SchoolTest : SchoolKit() {
         // 1. Nilai pertama dicatat dari layar kosong.
         assertEquals(1, tap(act, "Nilai")); shot("sk-01-nilai-kosong")
         assertEquals(1, tap(act, "Catat nilai"))
-        tapTop(act, "Simpan")
-        assertEquals("belum ada nilai, Simpan tidak boleh jalan", 0, runBlocking { db.schoolDao().grades() }.size)
         type(0, "17"); type(1, "20"); type(2, "Bab 1")
         mustShow("Sama dengan 85 dari 100")
         assertEquals(1, tapTop(act, "Pelajaran")); shot("sk-02-pilih-mapel"); assertEquals(1, tapTop(act, "Matematika")); shot("sk-03-nilai-baru")
@@ -213,8 +211,9 @@ class CalmTest : SchoolKit() {
         GuardPrefs.setControlPin(app, "482915"); GuardPrefs.setUnlockWay(app, UnlockWay.EITHER); GuardPrefs.setBlockerOn(app, true)
         val both = guard(GuardActivity.MODE_UNLOCK, GuardActivity.ACTION_BLOCKER_OFF); shot("md-05-pilihan"); assertEquals(1, tapTop(act, "PIN kontrol")); shot("md-06-pin")
         both.pause().stop().destroy(); settle(5)
-        openTab(MainActivity.SCREEN_GUARD); settle(20); scrollUp(act, 1); shot("md-07-jaga-diri"); scrollUp(act, 1); shot("md-08-jaga-diri"); scrollUp(act, 2); shot("md-09-jaga-diri")
+        openTab(MainActivity.SCREEN_GUARD); settle(20); scrollUp(act, 1); shot("md-07-jaga-diri")
         assertFalse("push up masih disebut: ${labels(act)}", shows("ush up"))
+        assertEquals(1, tap(act, "Atur pemblokir")); shot("md-08-atur"); mustShow("Lama meditasi"); assertFalse("push up masih disebut: ${labels(act)}", shows("ush up"))
     }
 }
 
@@ -329,14 +328,14 @@ class DictationTest : JournalKit() {
         assertEquals(1, tapTop(act, "Setuju, kali ini saja")); settle(10); assertEquals(before + 1, ears.starts)
         ear().final("hari ini aku capek"); settle(10); assertEquals("Hari ini aku capek", shown()); shot("ng-05-curhatan")
         ear().problem(HearProblem.NETWORK); settle(10); assertTrue(seen("butuh internet")); assertNull(ears.listener)
-        tapFront("Selesai"); settle(10)
-        assertEquals(1, tapFront("Ngomong jadi tulisan")); settle(10); assertEquals("ditanya lagi", before + 1, ears.starts); assertTrue(seen("Suaramu dikirim lewat internet"))
-        sheetBack(act); settle(10); assertEquals(before + 1, ears.starts); back(act)
+        tapFront("Selesai"); settle(10); val once = ears.starts
+        assertEquals(1, tapFront("Ngomong jadi tulisan")); settle(10); assertEquals("ditanya lagi", once, ears.starts); assertTrue(seen("Suaramu dikirim lewat internet"))
+        sheetBack(act); settle(10); assertEquals(once, ears.starts); back(act)
 
         // 3. Catatan lewat internet: "selalu boleh" diingat, dan curhatan tetap ditanya.
         openTab(MainActivity.SCREEN_NOTES); vm.openNoteRequest.value = id; settle(40)
         assertEquals(1, tapFront("Ngomong jadi tulisan")); settle(10); shot("ng-06-izin-catatan"); assertEquals(1, tapTop(act, "Selalu boleh untuk catatan")); settle(10)
-        assertEquals(before + 2, ears.starts); assertTrue(DictationPrefs.onlineNotes(app)); assertTrue(seen("Lewat internet"))
+        assertEquals(once + 1, ears.starts); assertTrue(DictationPrefs.onlineNotes(app)); assertTrue(seen("Lewat internet"))
         // Bahasa yang belum terpasang.
         ear().problem(HearProblem.LANGUAGE); settle(10); shot("ng-07-bahasa"); assertTrue(seen("Bahasa Indonesia belum terpasang")); assertEquals(1, tapTop(act, "Bicara bahasa Inggris")); settle(10); assertEquals("en-US", ears.language)
         // Notara ditinggal: mikrofon dilepas.

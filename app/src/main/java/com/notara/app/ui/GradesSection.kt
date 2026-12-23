@@ -226,7 +226,7 @@ private fun WeightsSheet(r: SubjectGrades, onDismiss: () -> Unit, onSave: (Strin
     val total = values.values.sumOf { it.value.toIntOrNull() ?: 0 }
     NtSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {
-            SheetHeader("Bobot ${r.subject.name}", confirmEnabled = !on || total > 0, onCancel = onDismiss, onConfirm = {
+            SheetHeader("Bobot nilai", confirmEnabled = !on || total > 0, onCancel = onDismiss, onConfirm = {
                 onSave(if (on) GradeMath.encode(values.mapValues { it.value.value.toIntOrNull() ?: 0 }) else "")
             })
             NtSection(footer = if (on) null else "Semua nilai dihitung sama. Nyalakan kalau gurumu memakai bobot, misalnya tugas 40 dan UAS 60.") {

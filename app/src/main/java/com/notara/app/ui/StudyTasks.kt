@@ -130,7 +130,7 @@ fun TaskLine(task: SchoolTask, subject: Subject?, now: Long, onToggle: () -> Uni
             )
             Text(
                 listOfNotNull(subject?.name, dueLabel(task)).joinToString(" · ") + if (task.hasReminder && !task.done) ", diingatkan" else "",
-                fontSize = Nt.size.footnote, color = if (late) c.red else c.secondaryLabel, maxLines = 1
+                fontSize = Nt.size.footnote, color = if (late) c.red else c.secondaryLabel, maxLines = 2
             )
         }
     }

@@ -13,6 +13,7 @@ import kotlin.math.roundToInt
 /** v3.2: luruskan dan jelaskan foto papan tulis di HP, tanpa internet dan tanpa pustaka tambahan. Berat: thread latar. */
 object BoardScanner {
     private const val ROWS = 48
+    private const val TRIM = 0.008f
 
     fun load(file: File): Bitmap = AttachmentStore.decodeUpright(file, AttachmentStore.MAX_SIDE)
 
@@ -32,7 +33,9 @@ object BoardScanner {
     fun straighten(photo: Bitmap, quad: BoardMath.Quad): Bitmap {
         val (w, h) = BoardMath.outputSize(quad, photo.width, photo.height, AttachmentStore.MAX_SIDE)
         val from = FloatArray(8) { i -> quad.points[i / 2].let { if (i % 2 == 0) it.x * photo.width else it.y * photo.height } }
-        val to = floatArrayOf(0f, 0f, w.toFloat(), 0f, w.toFloat(), h.toFloat(), 0f, h.toFloat())
+        // Dilebihkan sedikit ke luar, supaya bingkai papannya tidak tersisa sebagai garis tipis di tepi.
+        val t = if (quad == BoardMath.Quad.FULL) 0f else TRIM * minOf(w, h)
+        val to = floatArrayOf(-t, -t, w + t, -t, w + t, h + t, -t, h + t)
         val matrix = Matrix()
         check(matrix.setPolyToPoly(from, 0, to, 0, 4)) { "Sudutnya tidak bisa diluruskan" }
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

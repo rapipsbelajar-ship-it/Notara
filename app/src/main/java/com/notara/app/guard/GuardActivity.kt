@@ -265,6 +265,7 @@ class GuardActivity : ComponentActivity() {
                 onSelect = { chosen = options[it] },
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
             )
+            Spacer(Modifier.height(16.dp))
         }
         if (chosen == UnlockWay.PIN) {
             Spacer(Modifier.height(12.dp))

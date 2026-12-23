@@ -111,16 +111,18 @@ fun DateTimeRows(
         icon = icon,
         iconColor = iconColor,
         trailing = {
-            androidx.compose.foundation.layout.Row {
-                Box(Modifier.clip(Nt.shape.small).bounceClick(pressedScale = 0.92f) { haptics.tick(); open = if (open == 1) 0 else 1 }) {
-                    PillValue(Fmt.mediumDate(millis), open == 1)
-                }
-                if (showTime) {
-                    androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
-                    Box(Modifier.clip(Nt.shape.small).bounceClick(pressedScale = 0.92f) { haptics.tick(); open = if (open == 2) 0 else 2 }) {
-                        PillValue(Fmt.time(millis), open == 2)
-                    }
-                }
+            val date: @Composable () -> Unit = {
+                Box(Modifier.clip(Nt.shape.small).bounceClick(pressedScale = 0.92f) { haptics.tick(); open = if (open == 1) 0 else 1 }) { PillValue(Fmt.mediumDate(millis), open == 1) }
+            }
+            val clock: @Composable () -> Unit = {
+                Box(Modifier.clip(Nt.shape.small).bounceClick(pressedScale = 0.92f) { haptics.tick(); open = if (open == 2) 0 else 2 }) { PillValue(Fmt.time(millis), open == 2) }
+            }
+            // HP kecil atau huruf besar: jamnya turun ke bawah tanggal, supaya nama barisnya tidak terpotong.
+            val config = androidx.compose.ui.platform.LocalConfiguration.current
+            when {
+                !showTime -> date()
+                config.screenWidthDp / config.fontScale < 340 -> Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp), horizontalAlignment = androidx.compose.ui.Alignment.End) { date(); clock() }
+                else -> androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) { date(); clock() }
             }
         }
     )
