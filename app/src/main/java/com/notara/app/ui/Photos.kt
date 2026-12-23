@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,14 +55,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.notara.app.data.NoteAttachment
 import com.notara.app.media.AttachmentStore
+import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtAlert
 import com.notara.app.ui.kit.NtContextMenu
-import com.notara.app.ui.kit.MenuAction
 import com.notara.app.ui.kit.bounceClick
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -298,9 +296,9 @@ fun TagEditor(
                     Row(
                         Modifier
                             .clip(Nt.shape.small)
-                            .background(c.accent.copy(alpha = 0.14f))
+                            .background(c.accentWash)
                             .bounceClick { onChange(tags - tag) }
-                            .padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                            .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("#$tag", fontSize = Nt.size.callout, color = c.accent)
@@ -319,7 +317,7 @@ fun TagEditor(
                     if (v.contains(',') || v.contains('\n')) commit(v) else input = v.take(30)
                 },
                 singleLine = true,
-                textStyle = TextStyle(fontSize = Nt.size.body, color = c.label),
+                textStyle = TextStyle(fontSize = Nt.size.body, color = c.label, fontFamily = Nt.font.sans),
                 cursorBrush = SolidColor(c.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { commit(input) }),
@@ -339,14 +337,14 @@ fun TagEditor(
             ) {
                 shown.forEach { s ->
                     Text(
-                        "+ #$s",
+                        "#$s",
                         fontSize = Nt.size.small,
                         color = c.secondaryLabel,
                         modifier = Modifier
                             .clip(Nt.shape.small)
                             .background(c.fill)
                             .bounceClick { onChange(tags + s); input = "" }
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                            .padding(horizontal = 11.dp, vertical = 8.dp)
                     )
                 }
             }

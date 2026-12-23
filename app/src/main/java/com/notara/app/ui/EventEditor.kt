@@ -17,7 +17,6 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +30,6 @@ import com.notara.app.data.CalendarMath
 import com.notara.app.data.Event
 import com.notara.app.data.RepeatType
 import com.notara.app.ui.kit.ColorDotChoice
-import com.notara.app.ui.kit.InSheet
 import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtActionRow
 import com.notara.app.ui.kit.NtRow
@@ -58,7 +56,6 @@ private fun alertText(minutes: Int, allDay: Boolean): String =
     if (allDay) AllDayAlertOptions.firstOrNull { it.first == minutes }?.second ?: Fmt.alertLabel(minutes)
     else Fmt.alertLabel(minutes)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EventEditorSheet(
     initial: Event,
@@ -89,131 +86,127 @@ internal fun EventEditorSheet(
         if (hasEnd) endAt = startAt + duration.coerceAtLeast(if (allDay) CalendarMath.DAY_MS else 0L)
     }
 
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .imePadding()
-                    .padding(bottom = 32.dp)
-            ) {
-                SheetHeader(
-                    title = if (isNew) "Acara baru" else "Ubah acara",
-                    confirmText = "Simpan",
-                    confirmEnabled = endValid,
-                    onCancel = onDismiss,
-                    onConfirm = {
-                        onSave(
-                            initial.copy(
-                                title = title.trim().ifBlank { "Acara baru" },
-                                location = location.trim(),
-                                notes = notes.trim(),
-                                allDay = allDay,
-                                startAt = startAt,
-                                endAt = if (hasEnd) endAt else null,
-                                repeat = repeat.name,
-                                alertMinutes = alert,
-                                colorIndex = color
-                            )
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(bottom = 32.dp)
+        ) {
+            SheetHeader(
+                title = if (isNew) "Acara baru" else "Ubah acara",
+                confirmText = "Simpan",
+                confirmEnabled = endValid,
+                onCancel = onDismiss,
+                onConfirm = {
+                    onSave(
+                        initial.copy(
+                            title = title.trim().ifBlank { "Acara baru" },
+                            location = location.trim(),
+                            notes = notes.trim(),
+                            allDay = allDay,
+                            startAt = startAt,
+                            endAt = if (hasEnd) endAt else null,
+                            repeat = repeat.name,
+                            alertMinutes = alert,
+                            colorIndex = color
                         )
+                    )
+                }
+            )
+            NtSection {
+                CellTextField(title, { title = it }, "Judul", big = true)
+                SectionDivider()
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
+                    Icon(Icons.Rounded.LocationOn, null, tint = c.secondaryLabel, modifier = Modifier.size(18.dp))
+                    CellTextField(location, { location = it }, "Lokasi", modifier = Modifier.weight(1f))
+                }
+            }
+            NtSection(footer = if (!endValid) "Waktu selesai harus setelah waktu mulai." else null) {
+                NtRow(
+                    title = "Sepanjang hari",
+                    icon = Icons.Rounded.WbSunny,
+                    trailing = {
+                        NtSwitch(allDay, { on ->
+                            allDay = on
+                            if (on) {
+                                startAt = CalendarMath.startOfDay(startAt)
+                                endAt = maxOf(CalendarMath.startOfDay(endAt), startAt) + CalendarMath.DAY_MS
+                                if (alert >= 0) alert = 900
+                            } else {
+                                startAt = withTime(startAt, 9, 0)
+                                endAt = startAt + HOUR_MS
+                                if (alert >= 0) alert = 15
+                            }
+                        })
                     }
                 )
-                NtSection {
-                    CellTextField(title, { title = it }, "Judul", big = true)
-                    SectionDivider()
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
-                        Icon(Icons.Rounded.LocationOn, null, tint = c.secondaryLabel, modifier = Modifier.size(18.dp))
-                        CellTextField(location, { location = it }, "Lokasi", modifier = Modifier.weight(1f))
+                SectionDivider(56.dp)
+                DateTimeRows("Mulai", startAt, { changeStart(it) }, showTime = !allDay)
+                SectionDivider(56.dp)
+                NtRow(
+                    title = "Waktu selesai",
+                    icon = Icons.Rounded.Schedule,
+                    trailing = { NtSwitch(hasEnd, { hasEnd = it }) }
+                )
+                if (hasEnd) {
+                    SectionDivider(56.dp)
+                    if (allDay) {
+                        DateTimeRows(
+                            "Sampai",
+                            endAt - CalendarMath.DAY_MS,
+                            { d -> endAt = CalendarMath.startOfDay(d) + CalendarMath.DAY_MS },
+                            showTime = false,
+                            icon = Icons.Rounded.EventAvailable
+                        )
+                    } else {
+                        DateTimeRows("Selesai", endAt, { endAt = it }, icon = Icons.Rounded.EventAvailable)
                     }
                 }
-                NtSection(footer = if (!endValid) "Waktu selesai harus setelah waktu mulai." else null) {
-                    NtRow(
-                        title = "Sepanjang hari",
-                        icon = Icons.Rounded.WbSunny,
-                        trailing = {
-                            NtSwitch(allDay, { on ->
-                                allDay = on
-                                if (on) {
-                                    startAt = CalendarMath.startOfDay(startAt)
-                                    endAt = maxOf(CalendarMath.startOfDay(endAt), startAt) + CalendarMath.DAY_MS
-                                    if (alert >= 0) alert = 900
-                                } else {
-                                    startAt = withTime(startAt, 9, 0)
-                                    endAt = startAt + HOUR_MS
-                                    if (alert >= 0) alert = 15
-                                }
-                            })
-                        }
-                    )
-                    SectionDivider(56.dp)
-                    DateTimeRows("Mulai", startAt, { changeStart(it) }, showTime = !allDay)
-                    SectionDivider(56.dp)
-                    NtRow(
-                        title = "Waktu selesai",
-                        icon = Icons.Rounded.Schedule,
-                        trailing = { NtSwitch(hasEnd, { hasEnd = it }) }
-                    )
-                    if (hasEnd) {
-                        SectionDivider(56.dp)
-                        if (allDay) {
-                            DateTimeRows(
-                                "Sampai",
-                                endAt - CalendarMath.DAY_MS,
-                                { d -> endAt = CalendarMath.startOfDay(d) + CalendarMath.DAY_MS },
-                                showTime = false,
-                                icon = Icons.Rounded.EventAvailable
-                            )
-                        } else {
-                            DateTimeRows("Selesai", endAt, { endAt = it }, icon = Icons.Rounded.EventAvailable)
-                        }
+            }
+            NtSection(
+                footer = buildString {
+                    if (alert >= 0) append("Peringatan muncul sebagai notifikasi dan bisa ditunda, sama seperti pengingat.")
+                    if (!isNew && repeat != RepeatType.NONE) {
+                        if (isNotEmpty()) append(" ")
+                        append("Perubahan berlaku untuk semua kemunculan.")
                     }
-                }
-                NtSection(
-                    footer = buildString {
-                        if (alert >= 0) append("Peringatan muncul sebagai notifikasi dan bisa ditunda, sama seperti pengingat.")
-                        if (!isNew && repeat != RepeatType.NONE) {
-                            if (isNotEmpty()) append(" ")
-                            append("Perubahan berlaku untuk semua kemunculan.")
-                        }
-                    }.ifBlank { null }
+                }.ifBlank { null }
+            ) {
+                MenuPickerRow(
+                    title = "Ulangi",
+                    value = repeatLabel(repeat),
+                    options = RepeatOptions,
+                    onPick = { repeat = it },
+                    icon = Icons.Rounded.Repeat
+                )
+                SectionDivider(56.dp)
+                MenuPickerRow(
+                    title = "Peringatan",
+                    value = alertText(alert, allDay),
+                    options = if (allDay) AllDayAlertOptions else TimedAlertOptions.map { it to Fmt.alertLabel(it) },
+                    onPick = { alert = it },
+                    icon = Icons.Rounded.Notifications
+                )
+            }
+            NtSection {
+                NtRow(title = "Warna", icon = Icons.Rounded.Palette, iconColor = eventColor(color), value = EventColorNames[color.mod(EventColorNames.size)])
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    MenuPickerRow(
-                        title = "Ulangi",
-                        value = repeatLabel(repeat),
-                        options = RepeatOptions,
-                        onPick = { repeat = it },
-                        icon = Icons.Rounded.Repeat
-                    )
-                    SectionDivider(56.dp)
-                    MenuPickerRow(
-                        title = "Peringatan",
-                        value = alertText(alert, allDay),
-                        options = if (allDay) AllDayAlertOptions else TimedAlertOptions.map { it to Fmt.alertLabel(it) },
-                        onPick = { alert = it },
-                        icon = Icons.Rounded.Notifications
-                    )
-                }
-                NtSection {
-                    NtRow(title = "Warna", icon = Icons.Rounded.Palette, iconColor = eventColor(color), value = EventColorNames[color.mod(EventColorNames.size)])
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        EventColorNames.indices.forEach { i ->
-                            ColorDotChoice(eventColor(i), selected = i == color) { color = i }
-                        }
+                    EventColorNames.indices.forEach { i ->
+                        ColorDotChoice(eventColor(i), selected = i == color) { color = i }
                     }
                 }
+            }
+            NtSection {
+                CellTextField(notes, { notes = it }, "Catatan", singleLine = false, minHeight = 90)
+            }
+            if (!isNew) {
                 NtSection {
-                    CellTextField(notes, { notes = it }, "Catatan", singleLine = false, minHeight = 90)
-                }
-                if (!isNew) {
-                    NtSection {
-                        NtActionRow("Hapus acara", color = c.red, centered = true) { onDelete(initial) }
-                    }
+                    NtActionRow("Hapus acara", color = c.red, centered = true) { onDelete(initial) }
                 }
             }
         }

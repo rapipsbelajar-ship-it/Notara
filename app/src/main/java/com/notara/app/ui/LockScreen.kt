@@ -1,12 +1,10 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,10 +15,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,12 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,8 +41,10 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.CrashReporter
 import com.notara.app.ui.kit.BarTextButton
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.PinDots
 import com.notara.app.ui.kit.PinKeypad
+import com.notara.app.ui.kit.Sprout
 import com.notara.app.ui.kit.rememberHaptics
 import kotlinx.coroutines.delay
 
@@ -142,10 +136,10 @@ fun PinEntryPage(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (topIcon != null) {
-            Icon(topIcon, null, tint = c.label, modifier = Modifier.size(30.dp))
+            Icon(topIcon, null, tint = c.accent, modifier = Modifier.size(28.dp))
             Spacer(Modifier.height(14.dp))
         }
-        Text(title, fontSize = Nt.size.title, fontWeight = FontWeight.SemiBold, color = c.label, textAlign = TextAlign.Center)
+        Text(title, style = Nt.text.own, fontSize = Nt.size.display, lineHeight = 34.sp, color = c.label, textAlign = TextAlign.Center)
         if (subtitle != null) {
             Spacer(Modifier.height(6.dp))
             Text(subtitle, fontSize = Nt.size.callout, color = c.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
@@ -248,29 +242,17 @@ fun LockScreen(vm: AppViewModel) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(c.accent.copy(alpha = if (c.dark) 0.28f else 0.16f), c.groupedBackground, c.groupedBackground)
-                )
-            )
+            .background(c.groupedBackground)
             .statusBarsPadding()
             .navigationBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier
-                    .size(64.dp)
-                    .clip(Nt.shape.large)
-                    .background(Brush.linearGradient(listOf(c.accent, c.indigo))),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Lock, null, tint = Nt.colors.onTint, modifier = Modifier.size(30.dp))
-            }
-            Spacer(Modifier.height(16.dp))
+            Sprout(size = 76.dp)
+            Spacer(Modifier.height(10.dp))
             PinEntryPage(
-                title = "Masukkan PIN",
-                subtitle = "Notara terkunci",
+                title = "Notara terkunci",
+                subtitle = "Masukkan PIN",
                 length = vm.pinLength,
                 resetKey = resetKey,
                 shakeKey = shakeKey,

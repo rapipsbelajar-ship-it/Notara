@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.LocalDrink
 import androidx.compose.material.icons.rounded.Medication
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,7 +62,6 @@ import com.notara.app.data.Habit
 import com.notara.app.data.HabitMath
 import com.notara.app.ui.kit.EmptyState
 import com.notara.app.ui.kit.Hairline
-import com.notara.app.ui.kit.InSheet
 import com.notara.app.ui.kit.MoreLink
 import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtActionRow
@@ -205,83 +204,79 @@ private fun HabitEditorSheet(
     var archived by rememberSaveable { mutableStateOf(initial?.archived ?: false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {
-                SheetHeader(
-                    title = if (initial == null) "Kebiasaan baru" else "Kebiasaan",
-                    confirmText = if (initial == null) "Tambah" else "Simpan",
-                    confirmEnabled = name.isNotBlank(),
-                    onCancel = onDismiss,
-                    onConfirm = {
-                        val base = initial ?: Habit(name = "")
-                        onSave(
-                            base.copy(
-                                name = name.trim(),
-                                iconIndex = icon,
-                                remindMinutes = if (remind) minutes else Habit.NO_REMINDER,
-                                archived = archived
-                            )
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {
+            SheetHeader(
+                title = if (initial == null) "Kebiasaan baru" else "Kebiasaan",
+                confirmText = if (initial == null) "Tambah" else "Simpan",
+                confirmEnabled = name.isNotBlank(),
+                onCancel = onDismiss,
+                onConfirm = {
+                    val base = initial ?: Habit(name = "")
+                    onSave(
+                        base.copy(
+                            name = name.trim(),
+                            iconIndex = icon,
+                            remindMinutes = if (remind) minutes else Habit.NO_REMINDER,
+                            archived = archived
                         )
-                    }
-                )
-                NtSection {
-                    CellTextField(name, { name = it.take(80) }, "Nama kebiasaan", big = true)
+                    )
                 }
-                NtSection(header = "Ikon") {
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        HabitIcons.indices.forEach { i ->
-                            val selected = i == icon
-                            val color = habitColor(i)
-                            Box(
-                                Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(if (selected) color else color.copy(alpha = 0.15f))
-                                    .bounceClick(pressedScale = 0.85f) { icon = i },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(habitIcon(i), null, tint = if (selected) Nt.colors.onTint else color, modifier = Modifier.size(22.dp))
-                            }
+            )
+            NtSection {
+                CellTextField(name, { name = it.take(80) }, "Nama kebiasaan", big = true)
+            }
+            NtSection(header = "Ikon") {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HabitIcons.indices.forEach { i ->
+                        val selected = i == icon
+                        val color = habitColor(i)
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) color else color.copy(alpha = 0.15f))
+                                .bounceClick(pressedScale = 0.85f) { icon = i },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(habitIcon(i), null, tint = if (selected) Nt.colors.onTint else color, modifier = Modifier.size(22.dp))
                         }
                     }
                 }
-                NtSection(footer = if (remind) "Berbunyi setiap hari, kecuali sudah dicentang." else null) {
-                    NtRow(
-                        title = "Pengingat harian",
-                        icon = Icons.Rounded.Notifications,
-                        trailing = { NtSwitch(remind, { remind = it }) }
+            }
+            NtSection(footer = if (remind) "Berbunyi setiap hari, kecuali sudah dicentang." else null) {
+                NtRow(
+                    title = "Pengingat harian",
+                    icon = Icons.Rounded.Notifications,
+                    trailing = { NtSwitch(remind, { remind = it }) }
+                )
+                if (remind) {
+                    SectionDivider()
+                    val base = remember { CalendarMath.startOfDay(System.currentTimeMillis()) }
+                    TimeWheels(
+                        millis = base + minutes * 60_000L,
+                        onChange = { t ->
+                            val cal = Calendar.getInstance().apply { timeInMillis = t }
+                            minutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+                        },
+                        modifier = Modifier.padding(vertical = 8.dp)
                     )
-                    if (remind) {
-                        SectionDivider()
-                        val base = remember { CalendarMath.startOfDay(System.currentTimeMillis()) }
-                        TimeWheels(
-                            millis = base + minutes * 60_000L,
-                            onChange = { t ->
-                                val cal = Calendar.getInstance().apply { timeInMillis = t }
-                                minutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-                            },
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    }
                 }
-                if (initial != null) {
-                    NtSection {
-                        NtRow(
-                            title = "Arsipkan",
-                            subtitle = "Disembunyikan dari beranda, riwayat tetap ada",
-                            icon = Icons.Rounded.Archive,
-                            trailing = { NtSwitch(archived, { archived = it }) }
-                        )
-                    }
-                    NtSection {
-                        NtActionRow("Hapus kebiasaan", color = c.red, centered = true) { confirmDelete = true }
-                    }
+            }
+            if (initial != null) {
+                NtSection {
+                    NtRow(
+                        title = "Arsipkan",
+                        subtitle = "Disembunyikan dari beranda, riwayat tetap ada",
+                        icon = Icons.Rounded.Archive,
+                        trailing = { NtSwitch(archived, { archived = it }) }
+                    )
+                }
+                NtSection {
+                    NtActionRow("Hapus kebiasaan", color = c.red, centered = true) { confirmDelete = true }
                 }
             }
         }

@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,13 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,9 +44,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Sticker
 import com.notara.app.media.StickerFolder
 import com.notara.app.ui.kit.BarTextButton
-import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtFilledButton
 import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.NtSheet
 import com.notara.app.ui.kit.SheetHeader
 import com.notara.app.ui.kit.bounceClick
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +67,7 @@ fun StickerSheet(
 ) {
     val c = Nt.colors
     NtSheet(onDismissRequest = onDismiss) {
-        InSheet { StickerSheetContent(stickers, onDismiss, onPick, onPickFile, onStar, onStarFile, onPickFolder) }
+        StickerSheetContent(stickers, onDismiss, onPick, onPickFile, onStar, onStarFile, onPickFolder)
     }
 }
 
@@ -124,7 +122,7 @@ private fun WhatsAppStickers(onPick: (Uri) -> Unit, onStar: (Uri) -> Unit, onPic
         chosen == null -> SheetMessage(
             "Ambil stiker WhatsApp",
             "Cukup sekali. Setelah pemilih folder terbuka, tekan \"Gunakan folder ini\" di folder WhatsApp Stickers.\n\n" +
-                "Kalau yang terbuka folder lain, masuk ke Android › media › com.whatsapp › WhatsApp › Media › WhatsApp Stickers.",
+                "Kalau yang terbuka folder lain, masuk ke Android, media, com.whatsapp, WhatsApp, Media, lalu WhatsApp Stickers.",
             "Pilih folder", onPickFolder
         )
         list == null -> SheetMessage("Membaca stiker…", "")
@@ -163,7 +161,7 @@ private fun StickerCell(onClick: () -> Unit, starred: Boolean, onStar: () -> Uni
     val c = Nt.colors
     Box(Modifier.aspectRatio(1f).bounceClick(pressedScale = 0.9f, onLongClick = onStar, onClick = onClick)) {
         Box(Modifier.fillMaxSize().padding(10.dp)) { image() }
-        Box(Modifier.align(Alignment.TopEnd).size(30.dp).bounceClick(pressedScale = 0.8f, onClick = onStar), contentAlignment = Alignment.Center) {
+        Box(Modifier.align(Alignment.TopEnd).size(36.dp).bounceClick(pressedScale = 0.8f, onClick = onStar), contentAlignment = Alignment.Center) {
             Icon(
                 if (starred) Icons.Rounded.Star else Icons.Outlined.StarOutline,
                 if (starred) "Berbintang" else "Beri bintang",

@@ -1,36 +1,31 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,7 +46,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Event
 import com.notara.app.data.FinanceTx
@@ -59,14 +53,14 @@ import com.notara.app.data.GlobalSearch
 import com.notara.app.data.Money
 import com.notara.app.data.Reminder
 import com.notara.app.data.TxType
-import com.notara.app.ui.kit.BarTextButton
+import com.notara.app.ui.kit.BackButton
+import com.notara.app.ui.kit.BarIconButton
 import com.notara.app.ui.kit.EmptyState
-import com.notara.app.ui.kit.Hairline
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtRow
-import com.notara.app.ui.kit.SectionHeader
-import com.notara.app.ui.kit.groupedCell
-import com.notara.app.ui.kit.bounceClick
+import com.notara.app.ui.kit.PageHeader
 import com.notara.app.ui.kit.rememberHaptics
+import com.notara.app.ui.kit.topDivider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -110,62 +104,30 @@ fun GlobalSearchScreen(
     }
 
     Column(Modifier.fillMaxSize().background(c.groupedBackground)) {
-        Column(Modifier.background(c.bar).statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 6.dp, end = Nt.space.sheet, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackButton { focusManager.clearFocus(); onClose() }
             Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 8.dp),
+                Modifier.weight(1f).heightIn(min = 46.dp).clip(Nt.shape.medium).background(c.fill).padding(start = 14.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .height(38.dp)
-                        .clip(Nt.shape.small)
-                        .background(c.fill)
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.Search, contentDescription = null, tint = c.secondaryLabel, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) {
-                            Text("Cari catatan, acara, transaksi", color = c.secondaryLabel, fontSize = Nt.size.body, maxLines = 1)
-                        }
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            textStyle = TextStyle(color = c.label, fontSize = Nt.size.body),
-                            cursorBrush = SolidColor(c.accent),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
-                        )
-                    }
-                    if (query.isNotEmpty()) {
-                        Icon(
-                            Icons.Rounded.Cancel,
-                            contentDescription = "Hapus pencarian",
-                            tint = c.tertiaryLabel,
-                            modifier = Modifier
-                                .size(20.dp)
-                                .clip(Nt.shape.small)
-                                .bounceClick { query = "" }
-                        )
-                    }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) Text("Cari di semua data", color = c.secondaryLabel, fontSize = Nt.size.body, maxLines = 1)
+                    BasicTextField(
+                        value = query, onValueChange = { query = it }, singleLine = true,
+                        textStyle = TextStyle(color = c.label, fontSize = Nt.size.body, fontFamily = Nt.font.sans), cursorBrush = SolidColor(c.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
+                    )
                 }
-                BarTextButton("Tutup", onClick = {
-                    focusManager.clearFocus()
-                    onClose()
-                })
+                if (query.isNotEmpty()) BarIconButton(Icons.Rounded.Close, "Hapus pencarian", tint = c.secondaryLabel) { query = "" }
             }
-            Hairline()
         }
 
         Box(Modifier.weight(1f).fillMaxWidth().imePadding()) {
             when {
                 query.isBlank() -> EmptyState(
-                    "Cari di semua data",
-                    "Catatan, pengingat, acara kalender, dan transaksi. Nominal bisa dicari, mis. 25000.",
+                    "Mau cari apa?",
+                    "Catatan, pengingat, acara, dan transaksi sekaligus. Nominal juga bisa, misalnya 25000.",
                     Modifier.align(Alignment.Center)
                 )
                 results.isEmpty -> EmptyState(
@@ -232,22 +194,16 @@ private fun LazyListScope.hits(
     onClick: (GlobalSearch.Hit) -> Unit
 ) {
     if (items.isEmpty()) return
-    item(key = "h-$title") { SectionHeader("$title · ${items.size}") }
+    item(key = "h-$title") { PageHeader(title, detail = items.size.toString()) }
     itemsIndexed(items, key = { _, hit -> "${hit.kind}-${hit.id}" }) { index, hit ->
         val c = Nt.colors
-        val iconColor = when (hit.kind) {
-            GlobalSearch.Kind.NOTE -> c.orange
-            GlobalSearch.Kind.REMINDER -> c.blue
-            GlobalSearch.Kind.EVENT -> c.red
-            GlobalSearch.Kind.TRANSACTION -> c.green
-        }
         val tx = amount(hit)
         val trailing: (@Composable () -> Unit)? = if (tx == null) null else {
             {
                 Text(
                     when (tx.txType) {
                         TxType.INCOME -> Money.format(tx.amount, withSign = true)
-                        TxType.EXPENSE -> "-" + Money.format(tx.amount)
+                        TxType.EXPENSE -> "−" + Money.format(tx.amount)
                         TxType.TRANSFER -> Money.format(tx.amount)
                     },
                     fontSize = Nt.size.body,
@@ -259,9 +215,8 @@ private fun LazyListScope.hits(
             title = hit.title,
             subtitle = subtitle(hit),
             icon = icon,
-            iconColor = iconColor,
             trailing = trailing,
-            modifier = Modifier.groupedCell(index, items.size, dividerInset = 59.dp),
+            modifier = if (index > 0) Modifier.topDivider(58.dp) else Modifier,
             onClick = { onClick(hit) }
         )
     }

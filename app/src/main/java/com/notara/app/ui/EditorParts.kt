@@ -63,14 +63,14 @@ fun CellTextField(
     big: Boolean = false
 ) {
     val c = Nt.colors
-    val size = if (big) 20.sp else 17.sp
+    val size = if (big) Nt.size.heading else Nt.size.body
     Box(modifier.fillMaxWidth().heightIn(min = minHeight.dp).padding(horizontal = 16.dp, vertical = 12.dp)) {
         if (value.isEmpty()) Text(placeholder, fontSize = size, color = c.tertiaryLabel)
         BasicTextField(
             value = value,
             onValueChange = onChange,
             singleLine = singleLine,
-            textStyle = TextStyle(fontSize = size, color = c.label, lineHeight = 22.sp),
+            textStyle = TextStyle(fontSize = size, color = c.label, lineHeight = 24.sp, fontFamily = Nt.font.sans),
             cursorBrush = SolidColor(c.accent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth()

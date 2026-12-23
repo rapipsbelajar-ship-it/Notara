@@ -1,6 +1,6 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -10,21 +10,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Lock
@@ -33,7 +30,6 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -42,31 +38,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.notara.app.ui.kit.BackButton
 import com.notara.app.ui.kit.BarIconButton
 import com.notara.app.ui.kit.BarTextButton
 import com.notara.app.ui.kit.EmptyState
+import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtAlert
 import com.notara.app.ui.kit.NtContextMenu
-import com.notara.app.ui.kit.MenuAction
-import com.notara.app.ui.kit.bounceClick
-import com.notara.app.ui.kit.groupedCell
 import com.notara.app.ui.kit.rememberHaptics
-import android.widget.Toast
+import com.notara.app.ui.kit.rowClick
+import com.notara.app.ui.kit.topDivider
 
 private const val SECRET_PIN_LENGTH = 6
 
@@ -105,18 +98,8 @@ fun VaultScreen(vm: VaultViewModel, onClose: () -> Unit) {
 
 @Composable
 private fun VaultTopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
-    val c = Nt.colors
-    Row(
-        Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            Modifier.clip(Nt.shape.small).bounceClick { onBack() }.padding(end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
-            Text(title, color = c.accent, fontSize = Nt.size.body)
-        }
+    Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        BackButton(title, onBack)
         Spacer(Modifier.weight(1f))
         trailing()
     }
@@ -136,7 +119,7 @@ private fun VaultSetup(vm: VaultViewModel, onClose: () -> Unit) {
         Spacer(Modifier.weight(1f))
         PinEntryPage(
             title = if (first == null) "Buat PIN rahasia" else "Ulangi PIN rahasia",
-            subtitle = if (first == null) "6 angka, BERBEDA dari PIN aplikasi. Kalau lupa, isi brankas tidak bisa dibuka lagi." else null,
+            subtitle = if (first == null) "Enam angka, beda dari PIN aplikasi. Kalau lupa, isinya tidak bisa dibuka lagi oleh siapa pun." else null,
             length = SECRET_PIN_LENGTH,
             resetKey = reset,
             shakeKey = shake,
@@ -212,7 +195,7 @@ private fun VaultUnlock(vm: VaultViewModel, onClose: () -> Unit) {
     if (forgot) {
         NtAlert(
             title = "Hapus brankas?",
-            message = "PIN rahasia tidak bisa dipulihkan. Brankas bisa dibuat ulang, tapi SEMUA catatan rahasia di dalamnya dihapus permanen.",
+            message = "PIN rahasia tidak bisa dipulihkan. Brankas bisa dibuat ulang, tapi semua catatan rahasia di dalamnya dihapus permanen.",
             confirmText = "Hapus semua",
             destructive = true,
             onConfirm = { forgot = false; vm.reset { } },
@@ -267,22 +250,22 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             VaultTopBar("Catatan rahasia", { trashOpen = false })
             Text(
-                "Sampah brankas", fontSize = Nt.size.hero, fontWeight = FontWeight.Bold, color = c.label,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                "Sampah brankas", style = Nt.text.page, color = c.label,
+                modifier = Modifier.padding(horizontal = Nt.space.page, vertical = 4.dp)
             )
-            if (trashed.isEmpty()) EmptyState("Sampahnya kosong", "Catatan rahasia yang dihapus bisa dibalikin dari sini selama 30 hari.")
+            if (trashed.isEmpty()) EmptyState("Sampahnya kosong", "Catatan rahasia yang dihapus bisa dipulihkan dari sini selama 30 hari.")
             LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 32.dp)) {
                 itemsIndexed(trashed, key = { _, n -> n.note.id }) { i, n ->
                     TrashRow(
                         n.title.ifBlank { "Tanpa judul" }, com.notara.app.data.RichText.plain(n.body), n.note.deletedAt,
-                        Modifier.groupedCell(i, trashed.size), onRestore = { vm.restore(n.note) }, onPurge = { purge = n }
+                        if (i > 0) Modifier.topDivider(Nt.space.page) else Modifier, onRestore = { vm.restore(n.note) }, onPurge = { purge = n }
                     )
                 }
             }
         }
         purge?.let { n ->
             NtAlert(
-                title = "Hapus permanen?", message = "\"${n.title.ifBlank { "Tanpa judul" }}\" tidak bisa dibalikin lagi.",
+                title = "Hapus permanen?", message = "\"${n.title.ifBlank { "Tanpa judul" }}\" tidak bisa dipulihkan lagi.",
                 confirmText = "Hapus", destructive = true, onConfirm = { vm.delete(n.note) }, onDismiss = { purge = null }
             )
         }
@@ -311,34 +294,29 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
             }
         }
         Text(
-            "Catatan rahasia",
-            fontSize = Nt.size.hero, fontWeight = FontWeight.Bold, color = c.label,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            "Catatan rahasia", style = Nt.text.page, color = c.label,
+            modifier = Modifier.padding(horizontal = Nt.space.page, vertical = 4.dp)
         )
         Text(
             "Terkunci PIN rahasia dan dienkripsi lagi di HP ini. Tidak ikut pencarian, widget, atau sinkron laptop.",
-            fontSize = Nt.size.footnote, color = c.secondaryLabel,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            fontSize = Nt.size.callout, color = c.secondaryLabel,
+            modifier = Modifier.padding(horizontal = Nt.space.page, vertical = 4.dp)
         )
         val notes = notesOrNull?.filter { it.note.deletedAt == 0L }
         if (notes != null && notes.isEmpty()) {
-            EmptyState("Brankas kosong", "Ketuk + untuk menulis catatan rahasia pertama.")
+            EmptyState("Brankasnya kosong", "Yang ditulis di sini hanya bisa dibuka dengan PIN rahasia.", action = "Tulis catatan rahasia", onAction = { editingId = 0L })
         }
         LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 32.dp)) {
             val list = notes.orEmpty()
             itemsIndexed(list, key = { _, n -> n.note.id }) { i, n ->
                 Column(
-                    Modifier
-                        .groupedCell(i, list.size)
-                        .bounceClick(pressedScale = 0.98f) { editingId = n.note.id }
-                        .padding(horizontal = 16.dp, vertical = 11.dp)
-                        .fillMaxWidth()
+                    Modifier.fillMaxWidth().then(if (i > 0) Modifier.topDivider(Nt.space.page) else Modifier).rowClick { editingId = n.note.id }
+                        .padding(horizontal = Nt.space.page, vertical = 13.dp)
                 ) {
-                    Text(n.title.ifBlank { "Tanpa judul" }, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        Fmt.noteDate(n.note.updatedAt) + (if (n.body.isNotBlank()) "  " + com.notara.app.data.RichText.plain(n.body).trim().replace('\n', ' ') else ""),
-                        fontSize = Nt.size.small, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
+                    Text(n.title.ifBlank { "Tanpa judul" }, style = Nt.text.own, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val preview = remember(n.body) { com.notara.app.data.RichText.plain(n.body.take(400)).trim().replace('\n', ' ') }
+                    if (preview.isNotEmpty()) Text(preview, fontSize = Nt.size.callout, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(Fmt.noteDate(n.note.updatedAt), fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(top = 3.dp))
                 }
             }
         }
@@ -364,15 +342,17 @@ private fun SecretEditor(
     fun finish() {
         if (finished) return
         finished = true
-        onDone(title.trim(), editor.markdown().take(100_000), changed || editor.rich !== firstRich)
+        onDone(title.trim(), editor.markdown(), changed || editor.rich !== firstRich)
     }
     BackHandler { finish() }
     // Simpan otomatis 1 detik setelah berhenti mengetik (brankas bisa tertutup paksa
     // saat aplikasi ke latar, dan kuncinya ikut dibuang).
+    val clock = remember { com.notara.app.data.SaveClock(idle = 1_000, max = 4_000) }
     LaunchedEffect(title, editor.rich, changed) {
         if (!changed) return@LaunchedEffect
-        kotlinx.coroutines.delay(1_000)
-        if (title.isNotBlank() || !editor.isEmpty) onSave(title.trim(), editor.markdown().take(100_000))
+        kotlinx.coroutines.delay(clock.touched(android.os.SystemClock.uptimeMillis()))
+        clock.saved()
+        if (title.isNotBlank() || !editor.isEmpty) onSave(title.trim(), editor.markdown())
     }
     DisposableEffect(Unit) { onDispose { finish() } }
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().imePadding()) {
@@ -383,11 +363,12 @@ private fun SecretEditor(
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Box {
-                if (title.isEmpty()) Text("Judul", fontSize = Nt.size.display, fontWeight = FontWeight.Bold, color = c.tertiaryLabel)
+                val head = Nt.text.own.copy(fontSize = Nt.size.display, lineHeight = 34.sp)
+                if (title.isEmpty()) Text("Judul", style = head, color = c.tertiaryLabel)
                 BasicTextField(
                     value = title,
                     onValueChange = { title = it.replace("\n", "").take(200); changed = true },
-                    textStyle = TextStyle(fontSize = Nt.size.display, fontWeight = FontWeight.Bold, color = c.label),
+                    textStyle = head.copy(color = c.label),
                     cursorBrush = SolidColor(c.accent),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth()
@@ -402,7 +383,7 @@ private fun SecretEditor(
     if (confirmDelete && existing != null) {
         NtAlert(
             title = "Hapus catatan rahasia?",
-            message = "Masuk ke sampah brankas dan bisa dibalikin dalam 30 hari.",
+            message = "Masuk ke sampah brankas dan bisa dipulihkan dalam 30 hari.",
             confirmText = "Hapus",
             destructive = true,
             onConfirm = { confirmDelete = false; finished = true; onDelete() },

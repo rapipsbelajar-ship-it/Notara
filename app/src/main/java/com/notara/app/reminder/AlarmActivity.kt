@@ -1,6 +1,5 @@
 package com.notara.app.reminder
 
-import com.notara.app.ui.kit.Nt
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
@@ -24,37 +23,40 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.notara.app.ui.kit.bounceClick
-import kotlinx.coroutines.delay
+import com.notara.app.data.ThemeMode
+import com.notara.app.ui.NotaraTheme
+import com.notara.app.ui.kit.Nt
+import com.notara.app.ui.kit.NtFilledButton
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /**
  * v2.4: layar penuh saat pengingat mode alarm berbunyi (juga di atas layar kunci).
@@ -73,12 +75,9 @@ class AlarmActivity : ComponentActivity() {
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "Alarm" }
         val description = intent.getStringExtra(EXTRA_DESC).orEmpty()
         setContent {
-            AlarmScreen(
-                title = title,
-                description = description,
-                onDismiss = { dismiss() },
-                onSnooze = { snooze(it) }
-            )
+            NotaraTheme(themeMode = ThemeMode.DARK) {
+                AlarmScreen(title = title, description = description, onDismiss = { dismiss() }, onSnooze = { snooze(it) })
+            }
         }
     }
 
@@ -146,6 +145,10 @@ class AlarmActivity : ComponentActivity() {
     }
 }
 
+/**
+ * v2.9: satu matahari (atau bulan) di atas garis tanah, jamnya, dan apa yang diingatkan. Warnanya
+ * ikut waktu, selalu gelap supaya tidak menyilaukan saat bangun.
+ */
 @Composable
 private fun AlarmScreen(title: String, description: String, onDismiss: () -> Unit, onSnooze: (Int) -> Unit) {
     BackHandler { /* tombol kembali tidak mematikan alarm; pakai Matikan atau Tunda */ }
@@ -156,65 +159,61 @@ private fun AlarmScreen(title: String, description: String, onDismiss: () -> Uni
             now = System.currentTimeMillis()
         }
     }
-    val scale = if (com.notara.app.ui.Motion.infinite) {
-        val pulse = rememberInfiniteTransition(label = "alarmPulse")
-        pulse.animateFloat(
-            initialValue = 0.92f, targetValue = 1.08f,
-            animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "alarmScale"
-        ).value
-    } else 1f
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF1B1F3B), Color(0xFF3A1C4A), Color(0xFF6B2B3A))))
+    val breath = if (com.notara.app.ui.Motion.infinite) {
+        rememberInfiniteTransition(label = "alarm").animateFloat(
+            initialValue = 0f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(1_600), RepeatMode.Reverse), label = "breath"
+        )
+    } else remember { mutableFloatStateOf(0.5f) }
+    val c = Nt.colors
+    val hour = java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY)
+    val disc = when (hour) {
+        in 4..7 -> Color(0xFFC77B52)
+        in 8..15 -> Color(0xFFC9A45C)
+        in 16..18 -> Color(0xFFB56A4A)
+        else -> Color(0xFF8E9A86)
+    }
+    Column(
+        Modifier.fillMaxSize().background(c.groupedBackground).statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Box(
+            Modifier.fillMaxWidth().weight(1f).drawBehind {
+                // Matahari terbit dari garis tanah; lingkarannya bernapas pelan selama alarm berbunyi.
+                val ground = size.height - 1.dp.toPx()
+                val r = minOf(size.width * 0.36f, size.height * 0.42f)
+                clipRect(bottom = ground) {
+                    val center = Offset(size.width / 2, ground - r * 0.42f)
+                    drawCircle(disc, r * (1.12f + 0.06f * breath.value), center, alpha = 0.16f)
+                    drawCircle(disc, r, center, alpha = 0.92f)
+                }
+                drawLine(c.separator, Offset(0f, ground), Offset(size.width, ground), 1.5.dp.toPx())
+            },
+            contentAlignment = Alignment.TopCenter
         ) {
-            Spacer(Modifier.height(48.dp))
-            Text(
-                SimpleDateFormat("HH.mm", Locale("id")).format(Date(now)),
-                color = Color.White, fontSize = 76.sp, fontWeight = FontWeight.Light
-            )
-            Text(
-                SimpleDateFormat("EEEE, d MMMM", Locale("id")).format(Date(now)),
-                color = Color.White.copy(alpha = 0.75f), fontSize = Nt.size.body
-            )
-            Spacer(Modifier.height(40.dp))
-            Box(
-                Modifier.size(96.dp).scale(scale).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Alarm, null, tint = Color.White, modifier = Modifier.size(52.dp))
+            Column(Modifier.padding(top = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(SimpleDateFormat("EEEE, d MMMM", Locale("id")).format(Date(now)), color = c.secondaryLabel, fontSize = Nt.size.body)
+                Text(
+                    SimpleDateFormat("HH.mm", Locale("id")).format(Date(now)), color = c.label, fontSize = 84.sp, lineHeight = 96.sp, maxLines = 1,
+                    style = Nt.text.number, fontWeight = FontWeight.Medium, letterSpacing = (-0.03).em
+                )
             }
-            Spacer(Modifier.height(28.dp))
-            Text(title, color = Color.White, fontSize = Nt.size.display, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            if (description.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(description, color = Color.White.copy(alpha = 0.8f), fontSize = Nt.size.body, textAlign = TextAlign.Center, maxLines = 4)
-            }
-            Spacer(Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(30.dp))
+            Text(title, style = Nt.text.page, color = c.label, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (description.isNotBlank()) Text(
+                description, color = c.secondaryLabel, fontSize = Nt.size.body, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            Spacer(Modifier.height(36.dp))
+            Text("Tunda", color = c.secondaryLabel, fontSize = Nt.size.callout)
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(5, 10, 30).forEach { m ->
-                    Box(
-                        Modifier.weight(1f).clip(Nt.shape.large).background(Color.White.copy(alpha = 0.16f))
-                            .bounceClick { onSnooze(m) }.padding(vertical = 16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Tunda $m mnt", color = Color.White, fontSize = Nt.size.body, fontWeight = FontWeight.Medium)
-                    }
+                    NtFilledButton("$m menit", Modifier.weight(1f), quiet = true) { onSnooze(m) }
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Box(
-                Modifier.fillMaxWidth().clip(Nt.shape.large).background(Color(0xFFFF453A))
-                    .bounceClick { onDismiss() }.padding(vertical = 20.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Matikan", color = Color.White, fontSize = Nt.size.title, fontWeight = FontWeight.SemiBold)
-            }
             Spacer(Modifier.height(12.dp))
+            NtFilledButton("Matikan", Modifier.fillMaxWidth().heightIn(min = 64.dp), onClick = onDismiss)
+            Spacer(Modifier.height(20.dp))
         }
     }
 }

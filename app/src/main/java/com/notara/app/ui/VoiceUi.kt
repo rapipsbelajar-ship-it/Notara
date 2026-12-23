@@ -1,8 +1,7 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import android.widget.Toast
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,44 +14,41 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.VoiceNote
 import com.notara.app.media.VoicePlayer
 import com.notara.app.media.VoiceRecorder
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtAlert
-import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtFilledButton
+import com.notara.app.ui.kit.NtSheet
+import com.notara.app.ui.kit.StemProgress
 import com.notara.app.ui.kit.bounceClick
 import com.notara.app.ui.kit.cellColor
 import com.notara.app.ui.kit.rememberHaptics
@@ -93,7 +89,7 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
             ) {
                 Box(
                     Modifier
-                        .size(38.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(c.accent)
                         .bounceClick(pressedScale = 0.85f) {
@@ -110,20 +106,15 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
                     Text("Rekaman ${i + 1}", fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.label)
                     if (active && state.durationMs > 0) {
                         Spacer(Modifier.height(4.dp))
-                        LinearProgressIndicator(
-                            progress = { (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) },
-                            color = c.accent,
-                            trackColor = c.fill,
-                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
-                        )
+                        StemProgress((state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f))
                         Spacer(Modifier.height(2.dp))
                         Text(durationLabel(state.positionMs.toLong()) + " / " + durationLabel(state.durationMs.toLong()), fontSize = Nt.size.caption, color = c.secondaryLabel)
                     } else {
-                        Text(durationLabel(v.durationMs) + " · " + Fmt.noteDate(v.createdAt), fontSize = Nt.size.caption, color = c.secondaryLabel)
+                        Text(durationLabel(v.durationMs) + ", " + Fmt.noteDate(v.createdAt), fontSize = Nt.size.footnote, color = c.secondaryLabel)
                     }
                 }
                 Box(
-                    Modifier.size(34.dp).clip(CircleShape).bounceClick(pressedScale = 0.85f) { pendingDelete = v },
+                    Modifier.size(44.dp).clip(CircleShape).bounceClick(pressedScale = 0.9f) { pendingDelete = v },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Rounded.Close, "Hapus rekaman", tint = c.tertiaryLabel, modifier = Modifier.size(18.dp))
@@ -152,7 +143,6 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
  * terenkripsi ke catatan. Bila aplikasi ditinggal saat merekam, rekaman
  * yang sudah ada tetap disimpan.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoiceRecorderSheet(
     onDismiss: () -> Unit,
@@ -163,7 +153,7 @@ fun VoiceRecorderSheet(
     val haptics = rememberHaptics()
     val recorder = remember { VoiceRecorder(context.applicationContext) }
     var elapsed by remember { mutableLongStateOf(0L) }
-    var level by remember { mutableFloatStateOf(0f) }
+    val levels = remember { mutableStateListOf<Float>() }
     var failed by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
 
@@ -192,7 +182,8 @@ fun VoiceRecorderSheet(
         if (!failed) haptics.press()
         while (!done && !failed) {
             elapsed = recorder.elapsedMs()
-            level = recorder.level()
+            levels.add(recorder.level())
+            if (levels.size > LEVELS) levels.removeAt(0)
             if (elapsed >= com.notara.app.media.VoiceStore.MAX_DURATION_MS) { finish(true); break }
             delay(100)
         }
@@ -200,50 +191,43 @@ fun VoiceRecorderSheet(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (!failed) finish(true) }
     DisposableEffect(Unit) { onDispose { if (!done) { done = true; recorder.cancel() } } }
 
-    NtSheet(
-        onDismissRequest = { finish(save = !failed) }
-    ) {
-        InSheet {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 40.dp, top = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(if (failed) "Mikrofon tidak bisa dipakai" else "Merekam…", fontSize = Nt.size.heading, fontWeight = FontWeight.SemiBold, color = c.label)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    if (failed) "Mungkin aplikasi lain sedang memakai mikrofon." else "Disimpan terenkripsi di HP ini",
-                    fontSize = Nt.size.small, color = c.secondaryLabel
-                )
-                Spacer(Modifier.height(24.dp))
-                val pulse by animateFloatAsState(1f + level * 0.6f, label = "micPulse")
-                Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(90.dp).scale(if (failed) 1f else pulse).clip(CircleShape).background(c.red.copy(alpha = 0.18f)))
-                    Box(Modifier.size(70.dp).clip(CircleShape).background(if (failed) c.gray else c.red), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Mic, null, tint = Nt.colors.onTint, modifier = Modifier.size(34.dp))
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(durationLabel(elapsed), fontSize = Nt.size.hero, fontWeight = FontWeight.Light, color = c.label)
-                Spacer(Modifier.height(24.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(
-                        "Batal",
-                        color = c.red,
-                        fontSize = Nt.size.body,
-                        modifier = Modifier.clip(Nt.shape.medium).bounceClick { finish(false) }.padding(horizontal = 24.dp, vertical = 12.dp)
-                    )
-                    if (!failed) {
-                        Row(
-                            Modifier.clip(Nt.shape.medium).background(c.accent).bounceClick { finish(true) }.padding(horizontal = 24.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Rounded.Stop, null, tint = Nt.colors.onTint, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Simpan", color = Nt.colors.onTint, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
+    NtSheet(onDismissRequest = { finish(save = !failed) }) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 40.dp, top = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(if (failed) "Mikrofon tidak bisa dipakai" else "Merekam…", fontSize = Nt.size.heading, fontWeight = FontWeight.SemiBold, color = c.label)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (failed) "Mungkin aplikasi lain sedang memakai mikrofon." else "Disimpan terenkripsi di HP ini",
+                fontSize = Nt.size.small, color = c.secondaryLabel
+            )
+            Spacer(Modifier.height(26.dp))
+            LevelBars(levels, if (failed) c.gray else c.red)
+            Spacer(Modifier.height(16.dp))
+            Text(durationLabel(elapsed), style = Nt.text.number, fontSize = 52.sp, lineHeight = 60.sp, fontWeight = FontWeight.Medium, color = c.label)
+            Spacer(Modifier.height(24.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NtFilledButton("Batal", Modifier.weight(1f), quiet = true) { finish(false) }
+                if (!failed) NtFilledButton("Simpan", Modifier.weight(1f)) { finish(true) }
             }
         }
     }
 }
+
+/** Jejak suara beberapa detik terakhir, supaya terlihat mikrofonnya benar-benar menangkap suara. */
+@Composable
+private fun LevelBars(levels: List<Float>, color: Color) {
+    Canvas(Modifier.fillMaxWidth().height(72.dp)) {
+        val step = size.width / LEVELS
+        val w = step * 0.42f
+        for (i in 0 until LEVELS) {
+            val v = levels.getOrElse(levels.size - LEVELS + i) { 0f }.coerceIn(0f, 1f)
+            val h = (4.dp.toPx() + v * size.height).coerceAtMost(size.height)
+            val x = step * (i + 0.5f)
+            drawLine(color, Offset(x, (size.height - h) / 2 + w / 2), Offset(x, (size.height + h) / 2 - w / 2), w, StrokeCap.Round, alpha = 0.35f + 0.65f * i / LEVELS)
+        }
+    }
+}
+
+private const val LEVELS = 40

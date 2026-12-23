@@ -26,12 +26,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,7 +60,6 @@ import com.notara.app.data.Money
 import com.notara.app.data.QuickParser
 import com.notara.app.data.RepeatType
 import com.notara.app.data.TxType
-import com.notara.app.ui.kit.InSheet
 import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtChip
 import com.notara.app.ui.kit.NtRow
@@ -119,7 +117,6 @@ fun QuickCapture(vm: TodayViewModel, modifier: Modifier = Modifier) {
 }
 
 /** Lembar pratinjau hasil ketik bebas: jenis bisa diganti, isi bisa dikoreksi. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickPreviewSheet(
     initial: QuickParser.Result,
@@ -142,118 +139,114 @@ fun QuickPreviewSheet(
     val validCategory = if (category in categories) category else FinanceCatalog.defaultCategory(txType)
     val canSave = title.isNotBlank() && (!isMoney || (amount != null && amount > 0))
 
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)
+        ) {
+            SheetHeader(
+                title = "Cek dulu",
+                confirmText = "Simpan",
+                confirmEnabled = canSave,
+                onCancel = onDismiss,
+                onConfirm = {
+                    onSave(
+                        initial.copy(
+                            kind = kind,
+                            title = title.trim(),
+                            amount = if (isMoney) amount else null,
+                            at = if (kind == QuickParser.Kind.NOTE) null else at,
+                            hasTime = !(kind == QuickParser.Kind.EVENT && allDay),
+                            repeat = if (isMoney || kind == QuickParser.Kind.NOTE) RepeatType.NONE else repeat,
+                            category = if (isMoney) validCategory else "",
+                            input = if (kind == QuickParser.Kind.NOTE) title.trim() else initial.input
+                        )
+                    )
+                }
+            )
+            Text(
+                "\u201C${initial.input}\u201D",
+                fontSize = Nt.size.small, color = c.secondaryLabel,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SheetHeader(
-                    title = "Cek dulu",
-                    confirmText = "Simpan",
-                    confirmEnabled = canSave,
-                    onCancel = onDismiss,
-                    onConfirm = {
-                        onSave(
-                            initial.copy(
-                                kind = kind,
-                                title = title.trim(),
-                                amount = if (isMoney) amount else null,
-                                at = if (kind == QuickParser.Kind.NOTE) null else at,
-                                hasTime = !(kind == QuickParser.Kind.EVENT && allDay),
-                                repeat = if (isMoney || kind == QuickParser.Kind.NOTE) RepeatType.NONE else repeat,
-                                category = if (isMoney) validCategory else "",
-                                input = if (kind == QuickParser.Kind.NOTE) title.trim() else initial.input
-                            )
-                        )
-                    }
-                )
-                Text(
-                    "\u201C${initial.input}\u201D",
-                    fontSize = Nt.size.small, color = c.secondaryLabel,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
-                )
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    QuickParser.Kind.entries.forEach { k ->
-                        NtChip(k.label, selected = kind == k, onClick = { kind = k })
-                    }
+                QuickParser.Kind.entries.forEach { k ->
+                    NtChip(k.label, selected = kind == k, onClick = { kind = k })
                 }
-                NtSection {
-                    CellTextField(title, { title = it }, if (kind == QuickParser.Kind.NOTE) "Isi catatan" else "Judul", big = true, singleLine = kind != QuickParser.Kind.NOTE)
-                    if (isMoney) {
-                        SectionDivider()
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Rp", fontSize = Nt.size.heading, color = c.secondaryLabel)
-                            Spacer(Modifier.width(8.dp))
-                            Box(Modifier.weight(1f)) {
-                                if (amountText.isEmpty()) Text("0", fontSize = Nt.size.heading, color = c.tertiaryLabel)
-                                BasicTextField(
-                                    value = amountText,
-                                    onValueChange = { raw ->
-                                        val v = Money.parseInput(raw)
-                                        amountText = if (v == null) "" else Money.group(v)
-                                    },
-                                    textStyle = TextStyle(fontSize = Nt.size.heading, color = c.label, fontWeight = FontWeight.SemiBold),
-                                    cursorBrush = SolidColor(c.accent),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    }
-                }
-                if (kind != QuickParser.Kind.NOTE) {
-                    NtSection {
-                        if (kind == QuickParser.Kind.EVENT) {
-                            NtRow(
-                                title = "Sepanjang hari",
-                                icon = Icons.Rounded.Today,
-                                trailing = { NtSwitch(allDay, { allDay = it }) }
-                            )
-                            SectionDivider(56.dp)
-                        }
-                        DateTimeRows(
-                            label = if (isMoney) "Waktu" else if (kind == QuickParser.Kind.EVENT) "Mulai" else "Ingatkan",
-                            millis = at,
-                            onChange = { at = it },
-                            showTime = !(kind == QuickParser.Kind.EVENT && allDay),
-                            icon = Icons.Rounded.CalendarMonth
-                        )
-                        if (!isMoney) {
-                            SectionDivider(56.dp)
-                            MenuPickerRow(
-                                title = "Ulangi",
-                                value = repeatLabel(repeat),
-                                options = RepeatOptions,
-                                onPick = { repeat = it },
-                                icon = Icons.Rounded.Repeat
-                            )
-                        } else {
-                            SectionDivider(56.dp)
-                            MenuPickerRow(
-                                title = "Kategori",
-                                value = validCategory,
-                                options = categories.map { it to it },
-                                onPick = { category = it },
-                                icon = Icons.Rounded.Category
-                            )
-                        }
-                    }
-                }
-                val hint = when (kind) {
-                    QuickParser.Kind.EXPENSE, QuickParser.Kind.INCOME -> "Dicatat di Keuangan dengan dompet Tunai. Bisa diubah nanti di tab Keuangan."
-                    QuickParser.Kind.EVENT -> if (allDay) "Ditambahkan ke Kalender." else "Ditambahkan ke Kalender dengan peringatan 15 menit sebelumnya."
-                    QuickParser.Kind.REMINDER -> "Pengingat berbunyi di waktu itu."
-                    QuickParser.Kind.NOTE -> "Disimpan sebagai catatan baru."
-                }
-                Text(hint, fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp))
             }
+            NtSection {
+                CellTextField(title, { title = it }, if (kind == QuickParser.Kind.NOTE) "Isi catatan" else "Judul", big = true, singleLine = kind != QuickParser.Kind.NOTE)
+                if (isMoney) {
+                    SectionDivider()
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Rp", fontSize = Nt.size.heading, color = c.secondaryLabel)
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.weight(1f)) {
+                            if (amountText.isEmpty()) Text("0", fontSize = Nt.size.heading, color = c.tertiaryLabel)
+                            BasicTextField(
+                                value = amountText,
+                                onValueChange = { raw ->
+                                    val v = Money.parseInput(raw)
+                                    amountText = if (v == null) "" else Money.group(v)
+                                },
+                                textStyle = TextStyle(fontSize = Nt.size.heading, color = c.label, fontWeight = FontWeight.SemiBold),
+                                cursorBrush = SolidColor(c.accent),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+            if (kind != QuickParser.Kind.NOTE) {
+                NtSection {
+                    if (kind == QuickParser.Kind.EVENT) {
+                        NtRow(
+                            title = "Sepanjang hari",
+                            icon = Icons.Rounded.Today,
+                            trailing = { NtSwitch(allDay, { allDay = it }) }
+                        )
+                        SectionDivider(56.dp)
+                    }
+                    DateTimeRows(
+                        label = if (isMoney) "Waktu" else if (kind == QuickParser.Kind.EVENT) "Mulai" else "Ingatkan",
+                        millis = at,
+                        onChange = { at = it },
+                        showTime = !(kind == QuickParser.Kind.EVENT && allDay),
+                        icon = Icons.Rounded.CalendarMonth
+                    )
+                    if (!isMoney) {
+                        SectionDivider(56.dp)
+                        MenuPickerRow(
+                            title = "Ulangi",
+                            value = repeatLabel(repeat),
+                            options = RepeatOptions,
+                            onPick = { repeat = it },
+                            icon = Icons.Rounded.Repeat
+                        )
+                    } else {
+                        SectionDivider(56.dp)
+                        MenuPickerRow(
+                            title = "Kategori",
+                            value = validCategory,
+                            options = categories.map { it to it },
+                            onPick = { category = it },
+                            icon = Icons.Rounded.Category
+                        )
+                    }
+                }
+            }
+            val hint = when (kind) {
+                QuickParser.Kind.EXPENSE, QuickParser.Kind.INCOME -> "Dicatat di Keuangan dengan dompet Tunai. Bisa diubah nanti di tab Keuangan."
+                QuickParser.Kind.EVENT -> if (allDay) "Ditambahkan ke Kalender." else "Ditambahkan ke Kalender dengan peringatan 15 menit sebelumnya."
+                QuickParser.Kind.REMINDER -> "Pengingat berbunyi di waktu itu."
+                QuickParser.Kind.NOTE -> "Disimpan sebagai catatan baru."
+            }
+            Text(hint, fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp))
         }
     }
 }

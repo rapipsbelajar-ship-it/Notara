@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
@@ -28,36 +27,34 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.ExperimentalMaterial3Api
-import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.Reminder
 import com.notara.app.reminder.ReminderPrefs
 import com.notara.app.reminder.ReminderScheduler
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtFilledButton
 import com.notara.app.ui.kit.NtRow
 import com.notara.app.ui.kit.NtSection
-import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.NtSheet
 import com.notara.app.ui.kit.SectionDivider
 import com.notara.app.ui.kit.SheetHeader
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** v2.4: hasil pemeriksaan hal-hal yang bisa membuat pengingat tidak muncul. */
 data class ReminderHealth(
@@ -129,7 +126,6 @@ private fun brandTip(): String? {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReminderCheckSheet(onDismiss: () -> Unit) {
     val c = Nt.colors
@@ -164,106 +160,102 @@ fun ReminderCheckSheet(onDismiss: () -> Unit) {
         }
     }
 
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-                SheetHeader(title = "Cek pengingat", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
-                Text(
-                    if (health.problems == 0) "Semua pengaturan di HP ini sudah mendukung pengingat."
-                    else "${health.problems} hal bisa membuat pengingat telat atau tidak muncul. Ketuk untuk memperbaiki.",
-                    fontSize = Nt.size.callout,
-                    color = if (health.problems == 0) c.green else c.orange,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                )
-                NtSection(header = "Izin & pengaturan HP") {
-                    CheckRow("Izin notifikasi", health.notifications, Icons.Rounded.Notifications,
-                        if (health.notifications) "Nyala" else "Mati: pengingat tidak bisa tampil") {
-                        open(context, notificationSettings(context))
-                    }
-                    SectionDivider(56.dp)
-                    CheckRow("Kategori notifikasi", health.channelOn, Icons.Rounded.Notifications,
-                        if (health.channelOn) "Pengingat & Alarm nyala" else "Kategori Pengingat/Alarm dimatikan") {
-                        open(context, notificationSettings(context))
-                    }
-                    SectionDivider(56.dp)
-                    CheckRow("Alarm tepat waktu", health.exact, Icons.Rounded.Alarm,
-                        if (health.exact) "Diizinkan" else "Belum diizinkan: bisa telat beberapa menit") {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            open(context, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")), appDetails(context))
-                        }
-                    }
-                    SectionDivider(56.dp)
-                    CheckRow("Optimasi baterai", health.batteryFree, Icons.Rounded.BatteryAlert,
-                        if (health.batteryFree) "Notara tidak dibatasi" else "Dibatasi: pilih Notara › Jangan optimalkan") {
-                        open(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails(context))
-                    }
-                    if (health.backgroundRestricted) {
-                        SectionDivider(56.dp)
-                        CheckRow("Aktivitas latar", false, Icons.Rounded.BatteryAlert, "Dibatasi: izinkan di Info aplikasi › Baterai") {
-                            open(context, appDetails(context))
-                        }
-                    }
-                    SectionDivider(56.dp)
-                    CheckRow("Layar penuh untuk alarm", health.fullScreen, Icons.Rounded.Fullscreen,
-                        if (health.fullScreen) "Diizinkan" else "Belum: alarm hanya muncul di atas layar") {
-                        if (Build.VERSION.SDK_INT >= 34) {
-                            open(context, Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")), appDetails(context))
-                        }
-                    }
-                    if (health.dnd) {
-                        SectionDivider(56.dp)
-                        NtRow(
-                            title = "Jangan Ganggu sedang nyala",
-                            subtitle = "Pengingat biasa bisa senyap. Mode alarm tetap berbunyi bila alarm diizinkan di Jangan Ganggu.",
-                            icon = Icons.Rounded.DoNotDisturbOn
-                        )
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            SheetHeader(title = "Cek pengingat", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
+            Text(
+                if (health.problems == 0) "Semua pengaturan di HP ini sudah mendukung pengingat."
+                else "${health.problems} hal bisa membuat pengingat telat atau tidak muncul. Ketuk untuk memperbaiki.",
+                fontSize = Nt.size.callout,
+                color = if (health.problems == 0) c.green else c.orange,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+            )
+            NtSection(header = "Izin & pengaturan HP") {
+                CheckRow("Izin notifikasi", health.notifications, Icons.Rounded.Notifications,
+                    if (health.notifications) "Nyala" else "Mati: pengingat tidak bisa tampil") {
+                    open(context, notificationSettings(context))
+                }
+                SectionDivider(56.dp)
+                CheckRow("Kategori notifikasi", health.channelOn, Icons.Rounded.Notifications,
+                    if (health.channelOn) "Pengingat & Alarm nyala" else "Kategori Pengingat/Alarm dimatikan") {
+                    open(context, notificationSettings(context))
+                }
+                SectionDivider(56.dp)
+                CheckRow("Alarm tepat waktu", health.exact, Icons.Rounded.Alarm,
+                    if (health.exact) "Diizinkan" else "Belum diizinkan: bisa telat beberapa menit") {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        open(context, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")), appDetails(context))
                     }
                 }
-                brandTip()?.let { tip ->
-                    NtSection(header = "Khusus merek HP ini", footer = tip) {
-                        NtRow(title = "Buka Info aplikasi Notara", icon = Icons.Rounded.PhoneAndroid, chevron = true) {
-                            open(context, appDetails(context))
-                        }
+                SectionDivider(56.dp)
+                CheckRow("Optimasi baterai", health.batteryFree, Icons.Rounded.BatteryAlert,
+                    if (health.batteryFree) "Notara tidak dibatasi" else "Dibatasi: pilih Notara › Jangan optimalkan") {
+                    open(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails(context))
+                }
+                if (health.backgroundRestricted) {
+                    SectionDivider(56.dp)
+                    CheckRow("Aktivitas latar", false, Icons.Rounded.BatteryAlert, "Dibatasi: izinkan di Info aplikasi › Baterai") {
+                        open(context, appDetails(context))
                     }
                 }
-                NtSection(
-                    header = "Coba sekarang",
-                    footer = "Pengingat tes dipasang 1 menit lagi. Kunci layar lalu tunggu; kalau tidak muncul, cek lagi daftar di atas."
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp)) {
-                        NtFilledButton("Tes pengingat", Modifier.weight(1f)) { test(false) }
-                        Spacer(Modifier.width(10.dp))
-                        NtFilledButton("Tes alarm", Modifier.weight(1f), color = c.orange) { test(true) }
+                SectionDivider(56.dp)
+                CheckRow("Layar penuh untuk alarm", health.fullScreen, Icons.Rounded.Fullscreen,
+                    if (health.fullScreen) "Diizinkan" else "Belum: alarm hanya muncul di atas layar") {
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        open(context, Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")), appDetails(context))
                     }
                 }
-                NtSection(
-                    header = "Riwayat bunyi",
-                    footer = if (fires.isEmpty()) "Belum ada catatan. Setiap pengingat yang berbunyi (atau terlewat) dicatat di sini, hanya di HP ini."
-                    else "Telat lebih dari 1 menit biasanya tanda HP membatasi Notara di latar."
-                ) {
-                    if (fires.isEmpty()) {
-                        NtRow(title = "Kosong", titleColor = c.secondaryLabel)
-                    }
-                    fires.take(12).forEachIndexed { i, f ->
-                        if (i > 0) SectionDivider()
-                        val lateMin = if (f.scheduledAt > 0) ((f.at - f.scheduledAt) / 60_000L) else 0L
-                        val status = when (f.kind) {
-                            "terlewat" -> "Terlewat"
-                            "gagal" -> "Muncul darurat"
-                            else -> if (lateMin <= 1) "Tepat" else "Telat $lateMin mnt"
-                        }
-                        NtRow(
-                            title = f.title.ifBlank { "Pengingat" },
-                            subtitle = (if (f.kind == "alarm") "Alarm · " else "") +
-                                "jadwal " + (if (f.scheduledAt > 0) timeFmt.format(Date(f.scheduledAt)) else "-"),
-                            value = status
-                        )
-                    }
+                if (health.dnd) {
+                    SectionDivider(56.dp)
+                    NtRow(
+                        title = "Jangan Ganggu sedang nyala",
+                        subtitle = "Pengingat biasa bisa senyap. Mode alarm tetap berbunyi bila alarm diizinkan di Jangan Ganggu.",
+                        icon = Icons.Rounded.DoNotDisturbOn
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
             }
+            brandTip()?.let { tip ->
+                NtSection(header = "Khusus merek HP ini", footer = tip) {
+                    NtRow(title = "Buka Info aplikasi Notara", icon = Icons.Rounded.PhoneAndroid, chevron = true) {
+                        open(context, appDetails(context))
+                    }
+                }
+            }
+            NtSection(
+                header = "Coba sekarang",
+                footer = "Pengingat tes dipasang 1 menit lagi. Kunci layar lalu tunggu; kalau tidak muncul, cek lagi daftar di atas."
+            ) {
+                Row(Modifier.fillMaxWidth().padding(12.dp)) {
+                    NtFilledButton("Tes pengingat", Modifier.weight(1f)) { test(false) }
+                    Spacer(Modifier.width(10.dp))
+                    NtFilledButton("Tes alarm", Modifier.weight(1f), color = c.orange) { test(true) }
+                }
+            }
+            NtSection(
+                header = "Riwayat bunyi",
+                footer = if (fires.isEmpty()) "Belum ada catatan. Setiap pengingat yang berbunyi (atau terlewat) dicatat di sini, hanya di HP ini."
+                else "Telat lebih dari 1 menit biasanya tanda HP membatasi Notara di latar."
+            ) {
+                if (fires.isEmpty()) {
+                    NtRow(title = "Kosong", titleColor = c.secondaryLabel)
+                }
+                fires.take(12).forEachIndexed { i, f ->
+                    if (i > 0) SectionDivider()
+                    val lateMin = if (f.scheduledAt > 0) ((f.at - f.scheduledAt) / 60_000L) else 0L
+                    val status = when (f.kind) {
+                        "terlewat" -> "Terlewat"
+                        "gagal" -> "Muncul darurat"
+                        else -> if (lateMin <= 1) "Tepat" else "Telat $lateMin mnt"
+                    }
+                    NtRow(
+                        title = f.title.ifBlank { "Pengingat" },
+                        subtitle = (if (f.kind == "alarm") "Alarm · " else "") +
+                            "jadwal " + (if (f.scheduledAt > 0) timeFmt.format(Date(f.scheduledAt)) else "-"),
+                        value = status
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

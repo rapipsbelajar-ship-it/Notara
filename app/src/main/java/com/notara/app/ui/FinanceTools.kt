@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,16 +15,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.notara.app.data.Budget
 import com.notara.app.data.FinanceMath
@@ -48,10 +42,10 @@ import com.notara.app.data.FinanceTx
 import com.notara.app.data.Money
 import com.notara.app.data.ReceiptParser
 import com.notara.app.data.TxType
-import com.notara.app.ui.kit.BarIconButton
-import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtRow
 import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSheet
 import com.notara.app.ui.kit.SectionDivider
 import com.notara.app.ui.kit.SheetHeader
 import com.notara.app.ui.kit.rememberHaptics
@@ -92,46 +86,41 @@ fun receiptSummary(result: ReceiptParser.Result): String = buildList {
     add("Foto struk tidak disimpan.")
 }.joinToString(" ")
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReceiptSourceSheet(
     onPick: (ReceiptSource) -> Unit,
     onDismiss: () -> Unit
 ) {
     val c = Nt.colors
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
-                SheetHeader(title = "Scan Struk", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
-                NtSection(
-                    footer = "Teks struk dibaca di HP ini tanpa internet. Nominal, nama toko, dan tanggal terisi otomatis, " +
-                        "lalu kamu periksa sebelum disimpan. Fotonya tidak disimpan."
-                ) {
-                    NtRow(
-                        title = "Ambil foto struk",
-                        subtitle = "Letakkan struk di tempat terang dan foto tegak lurus",
-                        icon = Icons.Rounded.CameraAlt,
-                        iconColor = c.accent,
-                        chevron = true,
-                        onClick = { onPick(ReceiptSource.CAMERA) }
-                    )
-                    SectionDivider(59.dp)
-                    NtRow(
-                        title = "Pilih dari Galeri HP",
-                        icon = Icons.Rounded.PhotoLibrary,
-                        chevron = true,
-                        onClick = { onPick(ReceiptSource.GALLERY) }
-                    )
-                    SectionDivider(59.dp)
-                    NtRow(
-                        title = "Pemilih foto sistem",
-                        icon = Icons.Rounded.Collections,
-                        chevron = true,
-                        onClick = { onPick(ReceiptSource.SYSTEM_PICKER) }
-                    )
-                }
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
+            SheetHeader(title = "Scan struk", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
+            NtSection(
+                footer = "Teks struk dibaca di HP ini tanpa internet. Nominal, nama toko, dan tanggal terisi otomatis, " +
+                    "lalu kamu periksa sebelum disimpan. Fotonya tidak disimpan."
+            ) {
+                NtRow(
+                    title = "Ambil foto struk",
+                    subtitle = "Letakkan struk di tempat terang dan foto tegak lurus",
+                    icon = Icons.Rounded.CameraAlt,
+                    iconColor = c.accent,
+                    chevron = true,
+                    onClick = { onPick(ReceiptSource.CAMERA) }
+                )
+                SectionDivider(56.dp)
+                NtRow(
+                    title = "Pilih dari Galeri HP",
+                    icon = Icons.Rounded.PhotoLibrary,
+                    chevron = true,
+                    onClick = { onPick(ReceiptSource.GALLERY) }
+                )
+                SectionDivider(56.dp)
+                NtRow(
+                    title = "Pemilih foto sistem",
+                    icon = Icons.Rounded.Collections,
+                    chevron = true,
+                    onClick = { onPick(ReceiptSource.SYSTEM_PICKER) }
+                )
             }
         }
     }
@@ -162,7 +151,6 @@ fun ReceiptReadingOverlay() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportSheet(
     initialMonth: Long,
@@ -176,76 +164,50 @@ fun ReportSheet(
     var month by rememberSaveable { mutableLongStateOf(FinanceMath.monthStart(initialMonth)) }
     val report = remember(month, transactions, budgets) { FinanceReport.build(transactions, budgets, month) }
 
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 32.dp)
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 32.dp)
+        ) {
+            SheetHeader(title = "Laporan bulanan", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
+
+            MonthSwitcher(month, onShift = { haptics.tick(); month = FinanceMath.addMonths(month, it) }, onToday = { month = FinanceMath.monthStart(System.currentTimeMillis()) })
+            Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page, vertical = 10.dp)) {
+                ReportLine("Pemasukan", Money.format(report.income), c.green)
+                ReportLine("Pengeluaran", Money.format(report.expense), c.label)
+                ReportLine("Selisih", Money.format(report.net, withSign = true), if (report.net < 0) c.red else c.label)
+                ReportLine("Transaksi", "${report.transactions.size}", c.secondaryLabel)
+            }
+            if (report.pendingCount > 0) {
+                Text(
+                    "${report.pendingCount} transaksi otomatis bulan ini belum dicek dan tidak ikut dihitung.",
+                    fontSize = Nt.size.footnote,
+                    color = c.orange,
+                    modifier = Modifier.padding(horizontal = Nt.space.page)
+                )
+            }
+
+            NtSection(
+                header = "Simpan sebagai",
+                footer = "Kamu memilih folder tujuan di penyimpanan HP. Isinya: ringkasan, per kategori, anggaran, dan daftar transaksi."
             ) {
-                SheetHeader(title = "Laporan Bulanan", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
-
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BarIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Bulan sebelumnya") {
-                        haptics.tick(); month = FinanceMath.addMonths(month, -1)
-                    }
-                    Text(
-                        FinanceReport.monthLabel(month),
-                        fontSize = Nt.size.body,
-                        fontWeight = FontWeight.SemiBold,
-                        color = c.label,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f)
-                    )
-                    BarIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Bulan berikutnya") {
-                        haptics.tick(); month = FinanceMath.addMonths(month, 1)
-                    }
-                }
-
-                NtSection {
-                    ReportLine("Pemasukan", Money.format(report.income), c.green)
-                    SectionDivider()
-                    ReportLine("Pengeluaran", Money.format(report.expense), c.label)
-                    SectionDivider()
-                    ReportLine("Selisih", Money.format(report.net, withSign = true), if (report.net < 0) c.red else c.label)
-                    SectionDivider()
-                    ReportLine("Transaksi", "${report.transactions.size}", c.secondaryLabel)
-                }
-                if (report.pendingCount > 0) {
-                    Text(
-                        "${report.pendingCount} transaksi otomatis bulan ini belum dicek dan tidak ikut dihitung.",
-                        fontSize = Nt.size.footnote,
-                        color = c.orange,
-                        modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp)
-                    )
-                }
-
-                NtSection(
-                    header = "Simpan sebagai",
-                    footer = "Kamu memilih folder tujuan di penyimpanan HP. Isinya: ringkasan, per kategori, anggaran, dan daftar transaksi."
-                ) {
-                    NtRow(
-                        title = "PDF",
-                        subtitle = "Siap dibaca atau dicetak",
-                        icon = Icons.Rounded.PictureAsPdf,
-                        chevron = true,
-                        onClick = { onExport(month, ReportFormat.PDF) }
-                    )
-                    SectionDivider(59.dp)
-                    NtRow(
-                        title = "Excel (.xlsx)",
-                        subtitle = "Dua lembar: Ringkasan dan Transaksi",
-                        icon = Icons.Rounded.GridOn,
-                        chevron = true,
-                        onClick = { onExport(month, ReportFormat.EXCEL) }
-                    )
-                }
+                NtRow(
+                    title = "PDF",
+                    subtitle = "Siap dibaca atau dicetak",
+                    icon = Icons.Rounded.PictureAsPdf,
+                    chevron = true,
+                    onClick = { onExport(month, ReportFormat.PDF) }
+                )
+                SectionDivider(56.dp)
+                NtRow(
+                    title = "Excel (.xlsx)",
+                    subtitle = "Dua lembar: Ringkasan dan Transaksi",
+                    icon = Icons.Rounded.GridOn,
+                    chevron = true,
+                    onClick = { onExport(month, ReportFormat.EXCEL) }
+                )
             }
         }
     }
@@ -255,12 +217,10 @@ fun ReportSheet(
 private fun ReportLine(label: String, value: String, color: Color) {
     val c = Nt.colors
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, fontSize = Nt.size.body, color = c.label)
         Spacer(Modifier.width(12.dp))
-        Text(value, fontSize = Nt.size.body, color = color, fontWeight = FontWeight.Medium)
+        Text(value, style = Nt.text.amount, fontSize = Nt.size.body, color = color)
     }
 }

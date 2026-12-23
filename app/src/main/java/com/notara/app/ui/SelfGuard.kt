@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -8,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,21 +30,19 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
-import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -83,17 +79,17 @@ import com.notara.app.guard.BlockList
 import com.notara.app.guard.FocusController
 import com.notara.app.guard.GuardActivity
 import com.notara.app.guard.GuardPrefs
+import com.notara.app.ui.kit.MonthDatePicker
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtActionRow
 import com.notara.app.ui.kit.NtAlert
 import com.notara.app.ui.kit.NtFilledButton
 import com.notara.app.ui.kit.NtRow
 import com.notara.app.ui.kit.NtSection
 import com.notara.app.ui.kit.NtSegmented
+import com.notara.app.ui.kit.NtSheet
 import com.notara.app.ui.kit.NtSwitch
-import com.notara.app.ui.kit.InSheet
-import com.notara.app.ui.kit.MonthDatePicker
 import com.notara.app.ui.kit.SectionDivider
-import com.notara.app.ui.kit.SectionFooter
 import com.notara.app.ui.kit.SheetHeader
 import com.notara.app.ui.kit.bounceClick
 import com.notara.app.ui.kit.rememberHaptics
@@ -243,70 +239,60 @@ private fun ReasonsEditor(saved: String, onSave: (String) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UrgeSheet(reasons: String, onDismiss: () -> Unit, onChoose: (String) -> Unit) {
     val c = Nt.colors
     var showReasons by remember { mutableStateOf(false) }
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-                SheetHeader(title = "Lagi kepengen", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
-                Text(
-                    "Wajar kok. Rasa ini datang lalu pergi. Pilih satu cara buat mengalihkannya:",
-                    fontSize = Nt.size.body, color = c.label, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
-                )
-                NtSection {
-                    NtRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(LocalContext.current)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Rounded.FitnessCenter, chevron = true) { onChoose("pushup") }
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            SheetHeader(title = "Lagi kepengen", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
+            Text(
+                "Wajar kok. Rasa ini datang lalu pergi. Pilih satu cara buat mengalihkannya:",
+                fontSize = Nt.size.body, color = c.label, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+            )
+            NtSection {
+                NtRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(LocalContext.current)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Rounded.FitnessCenter, chevron = true) { onChoose("pushup") }
+                SectionDivider(56.dp)
+                NtRow("Tarik napas 1 menit", icon = Icons.Rounded.Spa, chevron = true) { onChoose("napas") }
+                SectionDivider(56.dp)
+                NtRow("Jalan kaki 10 menit", subtitle = "Notara kabari saat selesai", icon = Icons.AutoMirrored.Rounded.DirectionsWalk, chevron = true) { onChoose("jalan") }
+                // v2.3: hanya bila fitur tambahan "Belajar & fokus" menyala.
+                if (com.notara.app.features.Extras.study(LocalContext.current)) {
                     SectionDivider(56.dp)
-                    NtRow("Tarik napas 1 menit", icon = Icons.Rounded.Spa, chevron = true) { onChoose("napas") }
-                    SectionDivider(56.dp)
-                    NtRow("Jalan kaki 10 menit", subtitle = "Notara kabari saat selesai", icon = Icons.AutoMirrored.Rounded.DirectionsWalk, chevron = true) { onChoose("jalan") }
-                    // v2.3: hanya bila fitur tambahan "Belajar & fokus" menyala.
-                    if (com.notara.app.features.Extras.study(LocalContext.current)) {
-                        SectionDivider(56.dp)
-                        NtRow("Mulai fokus belajar", icon = Icons.Rounded.Timer, iconColor = c.accent, chevron = true) { onChoose("fokus") }
-                    }
-                    SectionDivider(56.dp)
-                    NtRow("Baca alasanku", icon = Icons.AutoMirrored.Rounded.MenuBook) {
-                        if (!showReasons) onChoose("alasan")
-                        showReasons = true
-                    }
+                    NtRow("Mulai fokus belajar", icon = Icons.Rounded.Timer, iconColor = c.accent, chevron = true) { onChoose("fokus") }
                 }
-                if (showReasons) {
-                    NtSection(header = "Alasanku") {
-                        Text(
-                            reasons.ifBlank { "Belum ada. Tulis alasanmu di bagian Jaga diri, biar bisa dibaca di saat seperti ini." },
-                            fontSize = Nt.size.body, lineHeight = 24.sp, color = if (reasons.isBlank()) c.secondaryLabel else c.label,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
+                SectionDivider(56.dp)
+                NtRow("Baca alasanku", icon = Icons.AutoMirrored.Rounded.MenuBook) {
+                    if (!showReasons) onChoose("alasan")
+                    showReasons = true
+                }
+            }
+            if (showReasons) {
+                NtSection(header = "Alasanku") {
+                    Text(
+                        reasons.ifBlank { "Belum ada. Tulis alasanmu di bagian Jaga diri, biar bisa dibaca di saat seperti ini." },
+                        fontSize = Nt.size.body, lineHeight = 24.sp, color = if (reasons.isBlank()) c.secondaryLabel else c.label,
+                        modifier = Modifier.padding(16.dp)
+                    )
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StartDateSheet(onDismiss: () -> Unit, onPick: (Long) -> Unit) {
     val c = Nt.colors
     var day by remember { mutableLongStateOf(CalendarMath.startOfDay(System.currentTimeMillis())) }
     val today = CalendarMath.startOfDay(System.currentTimeMillis())
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
-                SheetHeader(title = "Bersih sejak", confirmText = "Mulai", onCancel = onDismiss, onConfirm = {
-                    // Siang hari itu, supaya tidak bergeser bila jam HP berubah.
-                    onPick(day.coerceAtMost(today) + 12 * 60 * 60_000L)
-                })
-                NtSection(footer = "Pilih hari pertama kamu bersih. Tanggal setelah hari ini diabaikan.") {
-                    MonthDatePicker(selectedDay = day, onSelect = { day = it.coerceAtMost(today) })
-                }
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
+            SheetHeader(title = "Bersih sejak", confirmText = "Mulai", onCancel = onDismiss, onConfirm = {
+                // Siang hari itu, supaya tidak bergeser bila jam HP berubah.
+                onPick(day.coerceAtMost(today) + 12 * 60 * 60_000L)
+            })
+            NtSection(footer = "Pilih hari pertama kamu bersih. Tanggal setelah hari ini diabaikan.") {
+                MonthDatePicker(selectedDay = day, onSelect = { day = it.coerceAtMost(today) })
             }
         }
     }
@@ -537,7 +523,6 @@ private fun ControlPinDialog(hasPin: Boolean, onDismiss: () -> Unit, onSet: (Str
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WordListSheet(
     title: String,
@@ -552,42 +537,38 @@ private fun WordListSheet(
     var list by remember { mutableStateOf(items.sorted()) }
     var input by remember { mutableStateOf("") }
     val context = LocalContext.current
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {
-                SheetHeader(title = title, cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
-                NtSection(footer = if (canRemove) "Ketuk × untuk menghapus." else "Saat pemblokir menyala, daftar hanya bisa ditambah.") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CellTextField(input, { input = it.take(80) }, placeholder, modifier = Modifier.weight(1f))
-                        Text(
-                            "Tambah", fontSize = Nt.size.body, color = c.accent, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(end = 12.dp).clip(CircleShape).bounceClick {
-                                val value = normalize(input)
-                                if (value == null) {
-                                    Toast.makeText(context, "Isinya belum benar", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    list = (list + value).distinct().sorted()
-                                    onChange(list.toSet())
-                                    input = ""
-                                }
-                            }.padding(8.dp)
-                        )
-                    }
-                    list.forEach { item ->
-                        SectionDivider()
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(item, fontSize = Nt.size.body, color = c.label, modifier = Modifier.weight(1f))
-                            if (canRemove) {
-                                Text(
-                                    "×", fontSize = Nt.size.title, color = c.red,
-                                    modifier = Modifier.clip(CircleShape).bounceClick {
-                                        list = list - item
-                                        onChange(list.toSet())
-                                    }.padding(horizontal = 8.dp)
-                                )
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {
+            SheetHeader(title = title, cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
+            NtSection(footer = if (canRemove) "Ketuk × untuk menghapus." else "Saat pemblokir menyala, daftar hanya bisa ditambah.") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CellTextField(input, { input = it.take(80) }, placeholder, modifier = Modifier.weight(1f))
+                    Text(
+                        "Tambah", fontSize = Nt.size.body, color = c.accent, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(end = 12.dp).clip(CircleShape).bounceClick {
+                            val value = normalize(input)
+                            if (value == null) {
+                                Toast.makeText(context, "Isinya belum benar", Toast.LENGTH_SHORT).show()
+                            } else {
+                                list = (list + value).distinct().sorted()
+                                onChange(list.toSet())
+                                input = ""
                             }
+                        }.padding(8.dp)
+                    )
+                }
+                list.forEach { item ->
+                    SectionDivider()
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(item, fontSize = Nt.size.body, color = c.label, modifier = Modifier.weight(1f))
+                        if (canRemove) {
+                            Text(
+                                "×", fontSize = Nt.size.title, color = c.red,
+                                modifier = Modifier.clip(CircleShape).bounceClick {
+                                    list = list - item
+                                    onChange(list.toSet())
+                                }.padding(horizontal = 8.dp)
+                            )
                         }
                     }
                 }

@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -33,23 +32,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.notara.app.data.Note
 import com.notara.app.data.NotaraRepository
+import com.notara.app.data.Note
 import com.notara.app.ui.kit.BackButton
 import com.notara.app.ui.kit.BarTextButton
 import com.notara.app.ui.kit.EmptyState
-import com.notara.app.ui.kit.NtAlert
-import com.notara.app.ui.kit.NtContextMenu
 import com.notara.app.ui.kit.LargeTitleScreen
 import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.Nt
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtContextMenu
 import com.notara.app.ui.kit.SwipeAction
 import com.notara.app.ui.kit.SwipeRow
 import com.notara.app.ui.kit.bounceClick
-import com.notara.app.ui.kit.cellColor
-import com.notara.app.ui.kit.groupedCell
 import com.notara.app.ui.kit.rowClick
+import com.notara.app.ui.kit.topDivider
 import kotlinx.coroutines.delay
 
 /** Sisa hari sebelum catatan di sampah dihapus permanen. */
@@ -74,12 +72,12 @@ fun TrashScreen(vm: NotesViewModel, bottomPadding: Dp, onClose: () -> Unit) {
         trailing = { if (notes.isNotEmpty()) BarTextButton("Kosongkan", color = c.red) { emptyAll = true } }
     ) {
         if (notes.isEmpty()) item(key = "empty") {
-            EmptyState("Sampahnya kosong", "Catatan yang dihapus bisa dibalikin dari sini selama ${NotaraRepository.TRASH_DAYS} hari.")
+            EmptyState("Sampahnya kosong", "Catatan yang dihapus bisa dipulihkan dari sini selama ${NotaraRepository.TRASH_DAYS} hari.")
         }
         itemsIndexed(notes, key = { _, n -> n.id }) { i, n ->
             TrashRow(
                 title = n.title.ifBlank { "Tanpa judul" }, preview = notePreview(n), deletedAt = n.deletedAt,
-                modifier = Modifier.animateItem().groupedCell(i, notes.size),
+                modifier = Modifier.animateItem().then(if (i > 0) Modifier.topDivider(Nt.space.page) else Modifier),
                 onRestore = { vm.restore(n) }, onPurge = { purge = n }
             )
         }
@@ -87,15 +85,15 @@ fun TrashScreen(vm: NotesViewModel, bottomPadding: Dp, onClose: () -> Unit) {
     purge?.let { n ->
         NtAlert(
             title = "Hapus permanen?",
-            message = "\"${n.title.ifBlank { "Tanpa judul" }}\" beserta foto, rekaman, dan coretannya tidak bisa dibalikin lagi.",
-            confirmText = "Hapus", destructive = true,
+            message = "\"${n.title.ifBlank { "Tanpa judul" }}\" beserta foto, rekaman, dan coretannya tidak bisa dipulihkan lagi.",
+            confirmText = "Hapus permanen", destructive = true,
             onConfirm = { vm.purge(n) }, onDismiss = { purge = null }
         )
     }
     if (emptyAll) {
         NtAlert(
             title = "Kosongkan Tempat sampah?",
-            message = "${notes.size} catatan dihapus permanen dan tidak bisa dibalikin lagi.",
+            message = "${notes.size} catatan dihapus permanen dan tidak bisa dipulihkan lagi.",
             confirmText = "Kosongkan", destructive = true,
             onConfirm = { vm.emptyTrash() }, onDismiss = { emptyAll = false }
         )
@@ -114,12 +112,12 @@ fun TrashRow(title: String, preview: String, deletedAt: Long, modifier: Modifier
             endActions = listOf(SwipeAction("Hapus", Icons.Rounded.DeleteForever, c.red, onPurge))
         ) {
             Row(
-                Modifier.fillMaxWidth().background(cellColor()).rowClick(onLongClick = { menu = true }) { menu = true }
-                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                Modifier.fillMaxWidth().background(c.groupedBackground).rowClick(onLongClick = { menu = true }) { menu = true }
+                    .padding(horizontal = Nt.space.page, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(title, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title, style = Nt.text.own, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(preview, fontSize = Nt.size.callout, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 }
                 Text(

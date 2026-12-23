@@ -1,8 +1,5 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -27,11 +24,10 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -55,14 +52,15 @@ import com.notara.app.data.RecurringTx
 import com.notara.app.data.TxType
 import com.notara.app.ui.kit.Hairline
 import com.notara.app.ui.kit.IconSquare
-import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.Nt
+import com.notara.app.ui.kit.NtSheet
+import com.notara.app.ui.kit.PageHeader
 import com.notara.app.ui.kit.SheetHeader
 import com.notara.app.ui.kit.bounceClick
 import com.notara.app.ui.kit.cellColor
 import com.notara.app.ui.kit.rememberHaptics
 import com.notara.app.ui.kit.rowClick
 import kotlin.math.abs
-import com.notara.app.ui.kit.PageHeader
 
 /*
  * Dompet sebagai kartu: satu warna pigmen per dompet, tanpa gradasi atau hiasan, jadi nominalnya
@@ -210,7 +208,6 @@ internal fun WalletCardView(card: WalletCard, modifier: Modifier = Modifier) {
 // -------------------------------------------------------------- Aktivitas dompet
 
 /** Lembar aktivitas satu dompet: kartu, tombol Catat/Transfer/Rutin/Analitik, dan riwayat. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WalletDetailSheet(
     card: WalletCard,
@@ -238,79 +235,77 @@ internal fun WalletDetailSheet(
         NtSheet(
             onDismissRequest = onDismiss
         ) {
-            InSheet {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-                    SheetHeader(title = "Aktivitas ${card.name}", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
-                    WalletCardView(card, Modifier.padding(horizontal = 16.dp))
-                    Spacer(Modifier.height(16.dp))
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        RoundAction("Catat", Icons.Rounded.Add, primary = true, onClick = onRecord)
-                        RoundAction("Transfer", Icons.Rounded.SwapHoriz, primary = false, onClick = onTransfer)
-                        RoundAction("Rutin", Icons.Rounded.Repeat, primary = false, selected = tab == 1) { tab = if (tab == 1) 0 else 1 }
-                        RoundAction("Analitik", Icons.Rounded.BarChart, primary = false, selected = tab == 2) { tab = if (tab == 2) 0 else 2 }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    when (tab) {
-                        1 -> {
-                            SheetGroupTitle("Transaksi rutin ${card.name}")
-                            if (walletRecurring.isEmpty()) {
-                                SheetNote("Belum ada transaksi rutin untuk dompet ini.")
-                            } else {
-                                SheetCard {
-                                    walletRecurring.forEachIndexed { i, item ->
-                                        if (i > 0) Hairline(startInset = 16.dp)
-                                        RecurringRow(item, System.currentTimeMillis(), onOpen = { onOpenRecurring(item) }, onLog = { onOpenRecurring(item) })
-                                    }
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+                SheetHeader(title = "Aktivitas ${card.name}", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
+                WalletCardView(card, Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    RoundAction("Catat", Icons.Rounded.Add, primary = true, onClick = onRecord)
+                    RoundAction("Transfer", Icons.Rounded.SwapHoriz, primary = false, onClick = onTransfer)
+                    RoundAction("Rutin", Icons.Rounded.Repeat, primary = false, selected = tab == 1) { tab = if (tab == 1) 0 else 1 }
+                    RoundAction("Analitik", Icons.Rounded.BarChart, primary = false, selected = tab == 2) { tab = if (tab == 2) 0 else 2 }
+                }
+                Spacer(Modifier.height(16.dp))
+                when (tab) {
+                    1 -> {
+                        SheetGroupTitle("Transaksi rutin ${card.name}")
+                        if (walletRecurring.isEmpty()) {
+                            SheetNote("Belum ada transaksi rutin untuk dompet ini.")
+                        } else {
+                            SheetCard {
+                                walletRecurring.forEachIndexed { i, item ->
+                                    if (i > 0) Hairline(startInset = 16.dp)
+                                    RecurringRow(item, System.currentTimeMillis(), onOpen = { onOpenRecurring(item) }, onLog = { onOpenRecurring(item) })
                                 }
                             }
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                "Tambah transaksi rutin",
-                                color = c.accent,
-                                fontSize = Nt.size.body,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 20.dp).clip(Nt.shape.small).bounceClick(onClick = onNewRecurring).padding(6.dp)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "Tambah transaksi rutin",
+                            color = c.accent,
+                            fontSize = Nt.size.body,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 20.dp).clip(Nt.shape.small).bounceClick(onClick = onNewRecurring).padding(6.dp)
+                        )
+                    }
+                    2 -> {
+                        val range = FinanceMath.periodRange(period, monthStart)
+                        val b = remember(confirmed, card.name, range) { FinanceMath.breakdown(confirmed, range.first, range.second, card.name) }
+                        BalanceBreakdown(b, period, range, onPeriod = { period = it })
+                        val cats = remember(confirmed, card.name, range) {
+                            FinanceMath.categoryTotals(
+                                confirmed.filter { it.wallet.trim().equals(card.name, true) },
+                                TxType.EXPENSE, range.first, range.second
                             )
                         }
-                        2 -> {
-                            val range = FinanceMath.periodRange(period, monthStart)
-                            val b = remember(confirmed, card.name, range) { FinanceMath.breakdown(confirmed, range.first, range.second, card.name) }
-                            BalanceBreakdown(b, period, range, onPeriod = { period = it })
-                            val cats = remember(confirmed, card.name, range) {
-                                FinanceMath.categoryTotals(
-                                    confirmed.filter { it.wallet.trim().equals(card.name, true) },
-                                    TxType.EXPENSE, range.first, range.second
-                                )
-                            }
-                            if (cats.isNotEmpty()) {
-                                Spacer(Modifier.height(14.dp))
-                                PageHeader("Pengeluaran per kategori")
-                                CategoryBreakdown(cats, TxType.EXPENSE)
-                            }
+                        if (cats.isNotEmpty()) {
+                            Spacer(Modifier.height(14.dp))
+                            PageHeader("Pengeluaran per kategori")
+                            CategoryBreakdown(cats, TxType.EXPENSE)
                         }
-                        else -> {
-                            if (activity.isEmpty()) {
-                                SheetNote("Belum ada transaksi di dompet ini. Ketuk Catat untuk mulai.")
-                            } else {
-                                val shown = if (showAll) activity.take(300) else activity.take(15)
-                                shown.groupBy { Fmt.capitalized(Fmt.relativeDay(it.occurredAt)) }.forEach { (day, items) ->
-                                    SheetGroupTitle(day)
-                                    SheetCard {
-                                        items.forEachIndexed { i, tx ->
-                                            if (i > 0) Hairline(startInset = 60.dp)
-                                            WalletTxRow(tx, card.name) { onOpenTx(tx) }
-                                        }
+                    }
+                    else -> {
+                        if (activity.isEmpty()) {
+                            SheetNote("Belum ada transaksi di dompet ini. Ketuk Catat untuk mulai.")
+                        } else {
+                            val shown = if (showAll) activity.take(300) else activity.take(15)
+                            shown.groupBy { Fmt.capitalized(Fmt.relativeDay(it.occurredAt)) }.forEach { (day, items) ->
+                                SheetGroupTitle(day)
+                                SheetCard {
+                                    items.forEachIndexed { i, tx ->
+                                        if (i > 0) Hairline(startInset = 60.dp)
+                                        WalletTxRow(tx, card.name) { onOpenTx(tx) }
                                     }
-                                    Spacer(Modifier.height(6.dp))
                                 }
-                                if (!showAll && activity.size > shown.size) {
-                                    Text(
-                                        "Lihat semua (${activity.size})",
-                                        color = c.accent,
-                                        fontSize = Nt.size.body,
-                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).clip(Nt.shape.small).bounceClick { showAll = true }.padding(6.dp)
-                                    )
-                                }
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            if (!showAll && activity.size > shown.size) {
+                                Text(
+                                    "Lihat semua (${activity.size})",
+                                    color = c.accent,
+                                    fontSize = Nt.size.body,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).clip(Nt.shape.small).bounceClick { showAll = true }.padding(6.dp)
+                                )
                             }
                         }
                     }

@@ -1,13 +1,11 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,10 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Laptop
 import androidx.compose.material.icons.rounded.Shield
@@ -47,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.sync.LanSyncServer
+import com.notara.app.ui.kit.BackButton
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtRow
 import com.notara.app.ui.kit.NtSection
 import com.notara.app.ui.kit.NtSwitch
@@ -84,30 +82,20 @@ fun SyncScreen(onClose: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(c.groupedBackground).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.clip(Nt.shape.small).bounceClick { onClose() }.padding(end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = c.accent, modifier = Modifier.size(32.dp))
-                Text("Kembali", color = c.accent, fontSize = Nt.size.body)
-            }
-        }
+        Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) { BackButton(onClick = onClose) }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
             Text(
                 "Sinkron ke laptop",
-                fontSize = Nt.size.hero, fontWeight = FontWeight.Bold, color = c.label,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                style = Nt.text.page, color = c.label, modifier = Modifier.padding(horizontal = Nt.space.page, vertical = 4.dp)
             )
             Text(
                 "Buka dan ubah catatan, pengingat, kalender, keuangan, dan jurnal dari browser laptop. Datanya tetap di HP ini dan tidak lewat server mana pun.",
-                fontSize = Nt.size.callout, color = c.secondaryLabel,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                fontSize = Nt.size.callout, lineHeight = 22.sp, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Nt.space.page, vertical = 4.dp)
             )
             NtSection {
                 NtRow(
                     title = "Nyalakan sinkron",
-                    subtitle = if (state.running) "Menyala · berhenti sendiri setelah 10 menit tanpa aktivitas" else "Mati",
+                    subtitle = if (state.running) "Menyala, berhenti sendiri setelah 10 menit tanpa aktivitas" else "Mati",
                     icon = Icons.Rounded.Laptop,
                     trailing = {
                         NtSwitch(state.running, { on ->
@@ -154,7 +142,7 @@ fun SyncScreen(onClose: () -> Unit) {
                         }
                     }
                 }
-                SectionFooter("Kode berganti setelah dipakai. Salah 5 kali = kode baru.")
+                SectionFooter("Kode berganti setelah dipakai atau salah 5 kali.")
                 NtSection {
                     NtRow(
                         title = if (state.paired == 0) "Belum ada laptop tersambung" else "${state.paired} laptop tersambung",
@@ -164,7 +152,7 @@ fun SyncScreen(onClose: () -> Unit) {
                     SectionDivider(56.dp)
                     val idleLeft = (LanSyncServer.IDLE_LIMIT_MS - (now - state.lastActivity)).coerceAtLeast(0L) / 60_000L + 1
                     NtRow(
-                        title = "Berhenti sendiri ±$idleLeft menit lagi bila tidak dipakai",
+                        title = "Berhenti sendiri sekitar $idleLeft menit lagi kalau tidak dipakai",
                         icon = Icons.Rounded.Shield
                     )
                 }

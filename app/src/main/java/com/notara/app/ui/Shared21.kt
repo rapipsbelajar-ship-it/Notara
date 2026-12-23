@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,17 +12,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -40,15 +37,15 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.notara.app.MainActivity
 import com.notara.app.guard.GuardService
 import com.notara.app.sound.SoundStore
 import com.notara.app.ui.kit.CheckCircle
-import com.notara.app.ui.kit.InSheet
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtRow
 import com.notara.app.ui.kit.NtSearchField
 import com.notara.app.ui.kit.NtSection
+import com.notara.app.ui.kit.NtSheet
 import com.notara.app.ui.kit.SectionDivider
 import com.notara.app.ui.kit.SectionFooter
 import com.notara.app.ui.kit.SheetHeader
@@ -83,7 +80,6 @@ fun GuardServiceRow(purpose: String) {
 }
 
 /** v2.1: pilih aplikasi (dikunci saat fokus / selalu diblokir). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppPickerSheet(
     title: String,
@@ -101,46 +97,42 @@ fun AppPickerSheet(
     val shown = remember(apps, query) {
         apps.orEmpty().filter { query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) }
     }
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(Modifier.fillMaxWidth()) {
-                SheetHeader(title = title, confirmText = "Selesai", onCancel = onDismiss, onConfirm = { onDone(selected) })
-                NtSearchField(query = query, onQueryChange = { query = it }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                Text(
-                    "${selected.size} dipilih" + (footer?.let { " · $it" } ?: ""),
-                    fontSize = Nt.size.footnote, color = c.secondaryLabel,
-                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 6.dp)
-                )
-                if (apps == null) {
-                    Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent) }
-                } else {
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
-                        itemsIndexed(shown, key = { _, a -> a.packageName }) { i, a ->
-                            val on = a.packageName in selected
-                            Row(
-                                Modifier
-                                    .groupedCell(i, shown.size, 68.dp)
-                                    .fillMaxWidth()
-                                    .heightIn(min = 54.dp)
-                                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (a.icon != null) {
-                                    Image(a.icon.asImageBitmap(), null, modifier = Modifier.size(36.dp).clip(Nt.shape.small))
-                                } else {
-                                    Spacer(Modifier.size(36.dp))
-                                }
-                                Spacer(Modifier.width(14.dp))
-                                Text(a.label, fontSize = Nt.size.body, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                CheckCircle(on, onToggle = {
-                                    selected = if (on) selected - a.packageName else selected + a.packageName
-                                })
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth()) {
+            SheetHeader(title = title, confirmText = "Selesai", onCancel = onDismiss, onConfirm = { onDone(selected) })
+            NtSearchField(query = query, onQueryChange = { query = it }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            Text(
+                "${selected.size} dipilih" + (footer?.let { " · $it" } ?: ""),
+                fontSize = Nt.size.footnote, color = c.secondaryLabel,
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 6.dp)
+            )
+            if (apps == null) {
+                Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent) }
+            } else {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
+                    itemsIndexed(shown, key = { _, a -> a.packageName }) { i, a ->
+                        val on = a.packageName in selected
+                        Row(
+                            Modifier
+                                .groupedCell(i, shown.size, 68.dp)
+                                .fillMaxWidth()
+                                .heightIn(min = 54.dp)
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (a.icon != null) {
+                                Image(a.icon.asImageBitmap(), null, modifier = Modifier.size(36.dp).clip(Nt.shape.small))
+                            } else {
+                                Spacer(Modifier.size(36.dp))
                             }
+                            Spacer(Modifier.width(14.dp))
+                            Text(a.label, fontSize = Nt.size.body, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            CheckCircle(on, onToggle = {
+                                selected = if (on) selected - a.packageName else selected + a.packageName
+                            })
                         }
-                        item { Spacer(Modifier.size(32.dp)) }
                     }
+                    item { Spacer(Modifier.size(32.dp)) }
                 }
             }
         }
@@ -151,7 +143,6 @@ fun AppPickerSheet(
  * v2.1: pilih suara: bawaan HP, nada dari HP (pemilih sistem), atau file lagu sendiri.
  * Hasil pemilih sistem datang lewat SoundPickBus dengan [target].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SoundPickerSheet(
     title: String,
@@ -173,29 +164,25 @@ fun SoundPickerSheet(
             }
         }
     }
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
-                SheetHeader(title = title, onCancel = onDismiss, onConfirm = null, cancelText = "Tutup")
-                NtSection(footer = "Sekarang: ${SoundStore.label(context, current)}. File lagu disalin ke Notara (maks 15 MB) dan dipakai sebagai $kindLabel.") {
-                    NtRow("Bawaan HP", icon = Icons.Rounded.NotificationsActive, trailing = {
-                        if (current == null) Text("✓", color = c.accent, fontSize = Nt.size.body)
-                    }) { onPick(null) }
-                    SectionDivider(56.dp)
-                    NtRow("Nada dari HP…", subtitle = "Nada dering & notifikasi bawaan", icon = Icons.Rounded.MusicNote, chevron = true) {
-                        activity?.launchRingtonePicker(target, current)
-                    }
-                    SectionDivider(56.dp)
-                    NtRow("File lagu sendiri…", subtitle = "MP3, M4A, OGG, WAV", icon = Icons.Rounded.LibraryMusic, chevron = true) {
-                        activity?.launchAudioFilePicker(target)
-                    }
-                    SectionDivider(56.dp)
-                    NtRow("Coba putar", icon = Icons.Rounded.PlayArrow) { SoundStore.play(context, current) }
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
+            SheetHeader(title = title, onCancel = onDismiss, onConfirm = null, cancelText = "Tutup")
+            NtSection(footer = "Sekarang: ${SoundStore.label(context, current)}. File lagu disalin ke Notara (maks 15 MB) dan dipakai sebagai $kindLabel.") {
+                NtRow("Bawaan HP", icon = Icons.Rounded.NotificationsActive, trailing = {
+                    if (current == null) Icon(Icons.Rounded.Check, "Dipilih", tint = c.accent)
+                }) { onPick(null) }
+                SectionDivider(56.dp)
+                NtRow("Nada dari HP…", subtitle = "Nada dering & notifikasi bawaan", icon = Icons.Rounded.MusicNote, chevron = true) {
+                    activity?.launchRingtonePicker(target, current)
                 }
-                SectionFooter("Di Android 8 ke atas, suara juga bisa diubah dari Pengaturan HP › Notifikasi Notara.")
+                SectionDivider(56.dp)
+                NtRow("File lagu sendiri…", subtitle = "MP3, M4A, OGG, WAV", icon = Icons.Rounded.LibraryMusic, chevron = true) {
+                    activity?.launchAudioFilePicker(target)
+                }
+                SectionDivider(56.dp)
+                NtRow("Coba putar", icon = Icons.Rounded.PlayArrow) { SoundStore.play(context, current) }
             }
+            SectionFooter("Di Android 8 ke atas, suara juga bisa diubah dari Pengaturan HP › Notifikasi Notara.")
         }
     }
 }
