@@ -242,7 +242,7 @@ fun PhotoViewerDialog(
     if (confirmDelete) {
         NtAlert(
             title = "Hapus foto ini?",
-            message = "Foto dihapus permanen dari catatan.",
+            message = "Foto dihapus permanen.",
             confirmText = "Hapus",
             destructive = true,
             onConfirm = {

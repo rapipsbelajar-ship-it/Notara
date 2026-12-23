@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Draw
@@ -78,6 +79,7 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
     NOTES("Editor catatan", Icons.Rounded.Draw),
     ALERTS("Notifikasi dan suara", Icons.Rounded.NotificationsNone),
     MONEY("Keuangan", Icons.Rounded.Payments),
+    JOURNAL("Jurnal", Icons.Rounded.AutoStories),
     EXTRAS("Fitur tambahan", Icons.Rounded.Extension),
     SECURITY("Kunci dan privasi", Icons.Rounded.Lock),
     BACKUP("Backup", Icons.Rounded.Backup),
@@ -101,6 +103,12 @@ private val Index = listOf(
     Findable("Suara pengingat", SettingsPage.ALERTS, "nada dering lagu"),
     Findable("Suara timer fokus", SettingsPage.ALERTS, "nada belajar"),
     Findable("Sembunyikan nominal", SettingsPage.MONEY, "saldo rahasia uang"),
+    Findable("Kunci seluruh jurnal", SettingsPage.JOURNAL, "curhatan diary pin privasi rahasia"),
+    Findable("Sembunyikan jurnal di aplikasi terakhir", SettingsPage.JOURNAL, "recent apps pratinjau screenshot"),
+    Findable("Jurnal di pencarian", SettingsPage.JOURNAL, "cari curhatan global"),
+    Findable("Sertakan jurnal dalam backup", SettingsPage.JOURNAL, "curhatan cadangan google drive"),
+    Findable("Kenangan", SettingsPage.JOURNAL, "setahun lalu memori curhatan"),
+    Findable("Hapus semua jurnal", SettingsPage.JOURNAL, "curhatan permanen bersihkan"),
     Findable("Belajar dan fokus", SettingsPage.EXTRAS, "sekolah pelajaran timer tugas"),
     Findable("Push up pakai kamera", SettingsPage.EXTRAS, "olahraga"),
     Findable("Kurs dan emas online", SettingsPage.EXTRAS, "dolar internet"),
@@ -164,6 +172,7 @@ fun SettingsScreen(
     onOpenVault: () -> Unit = {},
     onOpenSync: () -> Unit = {},
     onOpenTrash: () -> Unit = {},
+    journal: JournalViewModel? = null, onUnlockJournal: () -> Unit = {},
     startPage: SettingsPage? = null,
     onOpenProfile: (() -> Unit)? = null, profile: com.notara.app.data.Profile = com.notara.app.data.Profile(), avatar: com.notara.app.data.Avatar = com.notara.app.data.Avatar.Plant(0)
 ) {
@@ -192,6 +201,7 @@ fun SettingsScreen(
                     SettingsPage.NOTES -> NotesPage(vm)
                     SettingsPage.ALERTS -> AlertsPage(access)
                     SettingsPage.MONEY -> MoneyPage()
+                    SettingsPage.JOURNAL -> JournalPrivacyPage(vm, journal ?: androidx.lifecycle.viewmodel.compose.viewModel(), backupVm, onUnlockJournal)
                     SettingsPage.EXTRAS -> ExtrasPage(onOpenSync)
                     SettingsPage.SECURITY -> SecurityPage(vm, onOpenVault)
                     SettingsPage.BACKUP -> BackupPage(backupVm, cloudVm, onPickBackupFolder, onExport, onImport)
@@ -283,7 +293,7 @@ private fun SettingsHub(vm: AppViewModel, backupVm: BackupViewModel, cloudVm: Cl
             }
         }
         group("use", SettingsPage.LOOK to "$themeName, ${AccentChoices.getOrNull(accent)?.name.orEmpty()}", SettingsPage.HOME to null, SettingsPage.NOTES to draw.label)
-        group("features", SettingsPage.ALERTS to null, SettingsPage.MONEY to null, SettingsPage.EXTRAS to null)
+        group("features", SettingsPage.JOURNAL to null, SettingsPage.ALERTS to null, SettingsPage.MONEY to null, SettingsPage.EXTRAS to null)
         group("safe", SettingsPage.SECURITY to (if (hasPin) "PIN aktif" else "Tanpa PIN"), SettingsPage.BACKUP to backupLine) {
             NtRow("Tempat sampah", icon = Icons.Rounded.DeleteOutline, value = "30 hari", chevron = true, onClick = onOpenTrash)
         }

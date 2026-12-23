@@ -13,7 +13,6 @@ import com.notara.app.data.FinanceCatalog
 import com.notara.app.data.FinanceTx
 import com.notara.app.data.Habit
 import com.notara.app.data.HabitCheck
-import com.notara.app.data.JournalEntry
 import com.notara.app.data.Note
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.QuickParser
@@ -61,10 +60,9 @@ class TodayViewModel(app: Application) : AndroidViewModel(app) {
         flow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_20), initial)
 
     val events: StateFlow<List<Event>> = state(repo.events, emptyList())
-    val reminders: StateFlow<List<Reminder>?> = state(repo.reminders, null)
+    val reminders: StateFlow<List<Reminder>?> = state(repo.shownReminders, null)
     val habits: StateFlow<List<Habit>> = state(repo.habits, emptyList())
     val habitChecks: StateFlow<List<HabitCheck>> = state(repo.habitChecks, emptyList())
-    val journal: StateFlow<List<JournalEntry>> = state(repo.journal, emptyList())
     val finance: StateFlow<List<FinanceTx>> = state(repo.finance, emptyList())
     val budgets: StateFlow<List<Budget>> = state(repo.budgets, emptyList())
     val recurring: StateFlow<List<RecurringTx>> = state(repo.recurring, emptyList())
@@ -110,12 +108,6 @@ class TodayViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleHabit(habitId: Long, done: Boolean) = launchSafe20(repo, "Kebiasaan gagal diperbarui") {
         repo.setHabitDone(habitId, CalendarMath.dayKey(System.currentTimeMillis()), done)
-    }
-
-    fun setMood(mood: Int) = launchSafe20(repo, "Mood gagal disimpan") {
-        val key = CalendarMath.dayKey(System.currentTimeMillis())
-        val current = repo.journalFor(key)
-        repo.saveJournal(key, mood, current?.text.orEmpty())
     }
 
     fun completeReminder(reminder: Reminder) = launchSafe20(repo, "Pengingat gagal diperbarui") {
@@ -189,23 +181,17 @@ class TodayViewModel(app: Application) : AndroidViewModel(app) {
 
 // ------------------------------------------------------------ Diri
 
-/** v2.0: bagian "Diri": jurnal, mood, kebiasaan. */
+/** v2.0: bagian "Diri": kebiasaan, dan bagian mana yang terbuka. Jurnal di JournalViewModel. */
 class SelfViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = NotaraRepository.get(app)
 
-    val journal: StateFlow<List<JournalEntry>?> = repo.journal
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_20), null)
     val habits: StateFlow<List<Habit>?> = repo.habits
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_20), null)
     val habitChecks: StateFlow<List<HabitCheck>> = repo.habitChecks
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_20), emptyList())
 
-    /** 0 = Jurnal, 1 = Kebiasaan. */
+    /** 0 = Jurnal, 1 = Kebiasaan, 2 = Jaga diri. */
     val section = MutableStateFlow(0)
-
-    fun saveJournal(dayKey: Int, mood: Int, text: String) = launchSafe20(repo, "Jurnal gagal disimpan") {
-        repo.saveJournal(dayKey, mood, text)
-    }
 
     fun saveHabit(habit: Habit) = launchSafe20(repo, "Kebiasaan gagal disimpan") { repo.saveHabit(habit) }
     fun deleteHabit(habit: Habit) = launchSafe20(repo, "Kebiasaan gagal dihapus") { repo.deleteHabit(habit) }

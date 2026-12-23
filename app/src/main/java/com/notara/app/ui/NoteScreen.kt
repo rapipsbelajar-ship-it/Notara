@@ -229,7 +229,7 @@ private fun NoteEditor(
     val meta = metas[session.noteId]
     val userFonts by vm.userFonts.collectAsStateWithLifecycle()
     val personal by vm.personal.collectAsStateWithLifecycle()
-    val choices = remember(personal) { EditorChoices(personal, vm::setPersonal) }
+    val choices = remember(personal) { EditorChoices(personal, put = vm::setPersonal) }
 
     fun save(leaving: Boolean = false) = session.save(leaving, vm::saveFromEditor, onId)
     val latestSave by rememberUpdatedState<() -> Unit> { save() }
@@ -605,7 +605,7 @@ private fun useTemplate(session: NoteSession, t: UserTemplate) {
 
 /** Mode fokus menyembunyikan bilah sistem; muncul lagi begitu keluar. */
 @Composable
-private fun CalmBars(calm: Boolean) {
+internal fun CalmBars(calm: Boolean) {
     val view = androidx.compose.ui.platform.LocalView.current
     val window = LocalContext.current.findFragmentActivity()?.window ?: return
     DisposableEffect(calm) {
@@ -674,7 +674,7 @@ private fun AutoSave(session: NoteSession, save: () -> Unit) {
 
 /** Kursor selalu terlihat di atas papan ketik. */
 @Composable
-private fun KeepCaretVisible(editor: NoteEditorState, page: PageGeometry, scroll: ScrollState) {
+internal fun KeepCaretVisible(editor: NoteEditorState, page: PageGeometry, scroll: ScrollState) {
     val margin = with(LocalDensity.current) { 28.dp.toPx() }
     LaunchedEffect(editor, page) {
         snapshotFlow { editor.rich; editor.selStart; Triple(editor.focused, editor.selEnd, page.viewport) to editor.layoutTick }.collectLatest { (now, _) ->

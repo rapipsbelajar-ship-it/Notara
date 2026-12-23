@@ -8,6 +8,8 @@ import com.notara.app.data.Backup20
 import com.notara.app.data.Backup21
 import com.notara.app.data.Backup28
 import com.notara.app.data.Backup30
+import com.notara.app.data.Backup31
+import com.notara.app.data.JournalMedia
 import com.notara.app.data.BackupCrypto
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.SecretVault
@@ -47,24 +49,29 @@ object BackupEngine {
     /** Perkiraan isi dan ukuran, dari ukuran yang tercatat di database (tanpa membuka file). */
     suspend fun estimate(context: Context): BackupEstimate = withContext(Dispatchers.IO) {
         val db = AppDatabase.get(context)
-        val content = content(context, includeTrash = true)
+        val content = content(context, includeTrash = true, includeJournal = true)
         val trash = db.noteDao().idsBlocking(true).toSet()
         val photos = content.photos.orEmpty()
         val voices = content.voices.orEmpty()
         val stickers = content.stickers.orEmpty()
+        val journal = content.journal!!
+        val journalText = journal.pages.sumOf { it.text.length + it.title.length + it.format.length + 420L } + journal.logs.size * 130L + journal.letters.sumOf { it.text.length + 220L }
         val lost = photos.filterNot { AttachmentStore.file(context, it.fileName).exists() }.map { missing(db, MediaKind.PHOTO, it.id.toString(), it.noteId) } +
             voices.filterNot { VoiceStore.file(context, it.fileName).exists() }.map { missing(db, MediaKind.VOICE, it.id.toString(), it.noteId) } +
             stickers.filterNot { StickerStore.exists(context, it.key) }.map { MissingMedia(MediaKind.STICKER, it.key, "") } +
-            content.v30.docs.filterNot { PdfStore.file(context, it.fileName).exists() }.map { MissingMedia(MediaKind.PDF, it.id.toString(), it.title) }
+            content.v30.docs.filterNot { PdfStore.file(context, it.fileName).exists() }.map { MissingMedia(MediaKind.PDF, it.id.toString(), it.title) } +
+            journal.media.filterNot { journalFile(context, it).exists() }.map { MissingMedia(if (it.voice) MediaKind.JOURNAL_VOICE else MediaKind.JOURNAL_PHOTO, it.id.toString(), OWNER_JOURNAL) }
         val counts = BackupCounts.of(content, db.noteDao().idsBlocking(false).size, trash.size, db.inkDao().noteIdsBlocking().size)
         val rows = counts.total - counts[BackupCounts.NOTES] - counts[BackupCounts.TRASH]
         BackupEstimate(
             counts = counts,
-            textBytes = db.noteDao().textSize() + db.inkDao().dataSize() + (counts.total + rows) * 220L,
+            textBytes = db.noteDao().textSize() + db.inkDao().dataSize() + (counts.total + rows) * 220L + journalText,
             mediaBytes = photos.sumOf { it.sizeBytes } + voices.sumOf { it.sizeBytes } + stickers.sumOf { it.sizeBytes } +
-                content.v30.docs.sumOf { it.sizeBytes } + content.v30.fonts.sumOf { it.sizeBytes },
+                content.v30.docs.sumOf { it.sizeBytes } + content.v30.fonts.sumOf { it.sizeBytes } + journal.media.sumOf { it.sizeBytes },
             trashNotes = trash.size,
             trashMediaBytes = photos.filter { it.noteId in trash }.sumOf { it.sizeBytes } + voices.filter { it.noteId in trash }.sumOf { it.sizeBytes },
+            journalTextBytes = journalText,
+            journalMediaBytes = journal.media.sumOf { it.sizeBytes },
             lost = lost
         )
     }
@@ -78,15 +85,16 @@ object BackupEngine {
         target: BackupTarget,
         key: BackupKey?,
         includeTrash: Boolean,
+        includeJournal: Boolean = true,
         progress: (Float) -> Unit = {}
     ): BackupReport = withContext(Dispatchers.IO) {
         NotaraRepository.get(context).dataMutex.withLock {
             val db = AppDatabase.get(context)
-            val content = content(context, includeTrash)
+            val content = content(context, includeTrash, includeJournal)
             val source = source(context, content)
-            val owner = { kind: MediaKind, id: String -> missing(db, kind, id, noteOf(content, kind, id)).owner }
+            val owner = { kind: MediaKind, id: String -> if (kind == MediaKind.JOURNAL_PHOTO || kind == MediaKind.JOURNAL_VOICE) OWNER_JOURNAL else missing(db, kind, id, noteOf(content, kind, id)).owner }
             val total = (content.photos.orEmpty().sumOf { it.sizeBytes } + content.voices.orEmpty().sumOf { it.sizeBytes } +
-                content.stickers.orEmpty().sumOf { it.sizeBytes } + content.v30.docs.sumOf { it.sizeBytes } + content.v30.fonts.sumOf { it.sizeBytes }).coerceAtLeast(1L)
+                content.stickers.orEmpty().sumOf { it.sizeBytes } + content.v30.docs.sumOf { it.sizeBytes } + content.v30.fonts.sumOf { it.sizeBytes } + content.journal?.media.orEmpty().sumOf { it.sizeBytes }).coerceAtLeast(1L)
             val written = Counting(target.open())
             val missing: List<MissingMedia>
             written.use { file ->
@@ -118,6 +126,7 @@ object BackupEngine {
                 at = System.currentTimeMillis(),
                 encrypted = key != null,
                 trashIncluded = includeTrash,
+                journalIncluded = includeJournal,
                 counts = counts ?: BackupCounts.of(content, db.noteDao().idsBlocking(false).size, if (includeTrash) db.noteDao().idsBlocking(true).size else 0, content.inks.count()),
                 missing = missing,
                 fileBytes = written.size,
@@ -140,7 +149,7 @@ object BackupEngine {
     }
 
     /** Semua baris data. Isi catatan & coretan dibaca malas, satu per satu. */
-    private suspend fun content(context: Context, includeTrash: Boolean): Backup.Content {
+    private suspend fun content(context: Context, includeTrash: Boolean, includeJournal: Boolean): Backup.Content {
         val db = AppDatabase.get(context)
         val trashed = db.noteDao().idsBlocking(true).toSet()
         fun keeps(noteId: Long) = includeTrash || noteId !in trashed
@@ -158,7 +167,6 @@ object BackupEngine {
             debts = db.debtDao().getDebts(),
             payments = db.debtDao().getPayments(),
             extras = Backup20.Extras(
-                journal = db.journalDao().getAll(),
                 habits = db.habitDao().getHabits(),
                 habitChecks = db.habitDao().getChecks(),
                 secretNotes = db.secretDao().getAll().filter { includeTrash || it.deletedAt == 0L },
@@ -185,10 +193,15 @@ object BackupEngine {
                 docs = db.learnDao().docs(),
                 docInk = db.learnDao().allInk(),
                 fonts = db.fontDao().getAll(),
-                personal = db.personalDao().getAll(),
+                personal = db.personalDao().getAll().filter { includeJournal || it.key !in Backup31.PersonalJournal },
                 memories = db.personalDao().memories(),
                 usage = db.personalDao().usage()
-            )
+            ),
+            journal = if (!includeJournal) null else {
+                val pages = db.diaryDao().pages().filter { includeTrash || it.deletedAt == 0L }
+                val ids = pages.map { it.id }.toSet()
+                Backup31.Content(pages, db.diaryDao().logs(), db.diaryDao().letters(), db.diaryDao().media().filter { it.pageId in ids })
+            }
         )
     }
 
@@ -199,6 +212,7 @@ object BackupEngine {
         val photos = content.photos.orEmpty().associate { it.id.toString() to it.fileName }
         val voices = content.voices.orEmpty().associate { it.id.toString() to it.fileName }
         val docs = content.v30.docs.associate { it.id.toString() to it.fileName }
+        val journal = content.journal?.media.orEmpty().associateBy { it.id.toString() }
         return MediaSource { kind, id ->
             // Huruf tidak dienkripsi di HP (bukan data pribadi), jadi dibaca langsung.
             if (kind == MediaKind.FONT) return@MediaSource FontStore.file(context, id).takeIf { it.exists() }?.inputStream()
@@ -207,17 +221,21 @@ object BackupEngine {
                 MediaKind.VOICE -> voices[id]?.let { VoiceStore.file(context, it) }
                 MediaKind.STICKER -> StickerStore.file(context, id)
                 MediaKind.PDF -> docs[id]?.let { PdfStore.file(context, it) }
+                MediaKind.JOURNAL_PHOTO, MediaKind.JOURNAL_VOICE -> journal[id]?.let { journalFile(context, it) }
                 MediaKind.FONT -> null
             }
             file?.let { MediaFiles.open(context, it) }
         }
     }
 
+    private fun journalFile(context: Context, m: JournalMedia): File = if (m.voice) VoiceStore.file(context, m.fileName) else AttachmentStore.file(context, m.fileName)
+    private const val OWNER_JOURNAL = "Jurnal"
+
     private fun noteOf(content: Backup.Content, kind: MediaKind, id: String): Long = when (kind) {
         MediaKind.PHOTO -> content.photos?.firstOrNull { it.id.toString() == id }?.noteId
         MediaKind.VOICE -> content.voices?.firstOrNull { it.id.toString() == id }?.noteId
         MediaKind.PDF -> content.v30.docs.firstOrNull { it.id.toString() == id }?.noteId
-        MediaKind.STICKER, MediaKind.FONT -> null
+        MediaKind.STICKER, MediaKind.FONT, MediaKind.JOURNAL_PHOTO, MediaKind.JOURNAL_VOICE -> null
     } ?: 0L
 
     private fun missing(db: AppDatabase, kind: MediaKind, id: String, noteId: Long) =

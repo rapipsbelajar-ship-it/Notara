@@ -34,6 +34,8 @@ object PersonalKeys {
     const val JOURNAL = "journal.settings"
     /** Kategori penyebab buatan sendiri ([Causes.encodeOwn]). */
     const val JOURNAL_CAUSES = "journal.causes"
+    /** Huruf dan kertas untuk curhatan baru. */
+    const val JOURNAL_SHEET = "journal.sheet"
     const val NOTES_VIEW = "notes.view"
     /** Saklar saran ([SmartSettings]). */
     const val SMART = "smart"

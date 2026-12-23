@@ -125,6 +125,21 @@ fun eventColor(index: Int): Color {
     }
 }
 
+// v3.1: suasana hati. Sapuannya lembut untuk isi, pigmennya untuk garis dan tulisan; tidak ada yang merah.
+private val MoodWashLight = listOf(Color(0xFFBCD0DC), Color(0xFFD6C6D3), Color(0xFFD9D6C6), Color(0xFFBFD3B5), Color(0xFFEBD08A))
+private val MoodWashDark = listOf(Color(0xFF3E5266), Color(0xFF574A58), Color(0xFF474B43), Color(0xFF41583F), Color(0xFF6B5826))
+
+/** Pigmen suasana hati 1..5; boleh di antara dua angka. */
+fun moodInk(c: NotaraColors, mood: Float): Color = between(listOf(c.blue, c.purple, c.gray, c.green, c.yellow), mood)
+/** Warna isi yang lembut untuk suasana hati 1..5. */
+fun moodWash(c: NotaraColors, mood: Float): Color = between(if (c.dark) MoodWashDark else MoodWashLight, mood)
+
+private fun between(list: List<Color>, mood: Float): Color {
+    val at = (mood - 1f).coerceIn(0f, 4f)
+    val i = at.toInt().coerceAtMost(3)
+    return androidx.compose.ui.graphics.lerp(list[i], list[i + 1], at - i)
+}
+
 // Tinggi baris ikut ukuran huruf (em), jadi teks kecil tidak lagi berjarak sebesar teks isi.
 private fun sans(size: androidx.compose.ui.unit.TextUnit, weight: FontWeight = FontWeight.Normal, line: Float = 1.4f) =
     TextStyle(fontFamily = Nt.font.sans, fontWeight = weight, fontSize = size, lineHeight = line.em)

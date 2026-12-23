@@ -235,7 +235,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveVoice(noteId: Long, file: java.io.File, durationMs: Long) {
         val app = getApplication<Application>()
         viewModelScope.launch(NonCancellable) {
-            val ok = runCatching { repo.addVoice(noteId, file, durationMs) }
+            val page = com.notara.app.data.Diary.pageOf(noteId)
+            val ok = runCatching { if (page != 0L) repo.diary.addVoice(page, file, durationMs) else repo.addVoice(noteId, file, durationMs) }
                 .onFailure { CrashReporter.logError(app, "Rekaman gagal disimpan", it) }
                 .isSuccess
             withContext(Dispatchers.IO) { runCatching { file.delete() } }
@@ -422,7 +423,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         if (folder.value?.let { it == from || it.startsWith("$from/") } == true) folder.value = NoteShelf.clean(to).ifEmpty { null }
     }
 
-    val reminders: StateFlow<List<Reminder>> = repo.reminders
+    val reminders: StateFlow<List<Reminder>> = repo.shownReminders
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
 
     fun save(note: Note, onSaved: (Long) -> Unit = {}) = launchSafe(repo, "Catatan gagal disimpan") {
@@ -664,7 +665,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
 class RemindersViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = NotaraRepository.get(app)
 
-    val reminders: StateFlow<List<Reminder>?> = repo.reminders
+    val reminders: StateFlow<List<Reminder>?> = repo.shownReminders
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), null)
 
     val notes: StateFlow<List<Note>> = repo.notes
@@ -720,7 +721,7 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
     val events: StateFlow<List<Event>> = repo.events
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
 
-    val reminders: StateFlow<List<Reminder>> = repo.reminders
+    val reminders: StateFlow<List<Reminder>> = repo.shownReminders
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
 
     val selectedDay = MutableStateFlow(CalendarMath.startOfDay(System.currentTimeMillis()))

@@ -54,6 +54,7 @@ object AutoBackup {
     private const val KEY_LAST_MISSING = "last_missing"
     private const val KEY_SEEN_MISSING = "seen_missing"
     private const val KEY_TRASH = "include_trash"
+    private const val KEY_JOURNAL = "include_journal"
     private const val WORK_NAME = "notara-auto-backup"
     const val FILE_PREFIX = "Notara-backup-"
     const val KEEP_FILES = 10
@@ -74,7 +75,9 @@ object AutoBackup {
         val lastMissing: String? = null,
         /** Pengguna sudah tahu soal [lastMissing] itu. */
         val missingSeen: Boolean = false,
-        val includeTrash: Boolean = true
+        val includeTrash: Boolean = true,
+        /** v3.1: jurnal ikut di backup otomatis dan Google Drive. */
+        val includeJournal: Boolean = true
     )
 
     private fun prefs(context: Context) =
@@ -94,7 +97,8 @@ object AutoBackup {
             snoozedUntil = p.getLong(KEY_SNOOZE, 0L),
             lastMissing = p.getString(KEY_LAST_MISSING, null),
             missingSeen = p.getString(KEY_LAST_MISSING, null) == p.getString(KEY_SEEN_MISSING, null),
-            includeTrash = p.getBoolean(KEY_TRASH, true)
+            includeTrash = p.getBoolean(KEY_TRASH, true),
+            includeJournal = p.getBoolean(KEY_JOURNAL, true)
         )
     }
 
@@ -135,6 +139,7 @@ object AutoBackup {
     }
 
     fun setIncludeTrash(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_TRASH, on).apply()
+    fun setIncludeJournal(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_JOURNAL, on).apply()
 
     /** v2.9: "Mengerti" untuk backup sebagian; ditanyakan lagi hanya bila yang hilang berubah. */
     fun acknowledgePartial(context: Context) {
@@ -150,7 +155,10 @@ object AutoBackup {
     /** Matikan backup otomatis dan lupakan folder & kata sandinya. */
     fun reset(context: Context) {
         val tree = prefs(context).getString(KEY_TREE, null)
+        val journal = prefs(context).getBoolean(KEY_JOURNAL, true)
         prefs(context).edit().clear()
+            // Pilihan soal data pribadi tidak ikut terlupakan.
+            .putBoolean(KEY_JOURNAL, journal)
             .putLong(KEY_SNOOZE, System.currentTimeMillis() + BackupPrompt.SNOOZE_TURNED_OFF)
             .apply()
         LocalKeys.clearBackupKey(context)
@@ -204,7 +212,7 @@ object AutoBackup {
                 val name = FILE_PREFIX + SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date()) +
                     "." + BackupCrypto.FILE_EXTENSION
                 val report = writeToTree(context, tree, name) { target ->
-                    BackupEngine.create(context, target, key, p.getBoolean(KEY_TRASH, true), progress)
+                    BackupEngine.create(context, target, key, p.getBoolean(KEY_TRASH, true), p.getBoolean(KEY_JOURNAL, true), progress)
                 }
                 // File lama hanya dirapikan sesudah yang baru selesai dan terbukti utuh.
                 pruneOld(context, tree)

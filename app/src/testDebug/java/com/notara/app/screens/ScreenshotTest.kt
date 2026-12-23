@@ -21,7 +21,7 @@ import com.notara.app.data.Event
 import com.notara.app.data.FinanceTx
 import com.notara.app.data.Habit
 import com.notara.app.data.HabitCheck
-import com.notara.app.data.JournalEntry
+import com.notara.app.data.JournalPage
 import com.notara.app.data.Note
 import com.notara.app.data.Preferences
 import com.notara.app.data.RecurringTx
@@ -392,7 +392,7 @@ open class ScreenshotTest {
         }
         habits.insertCheck(HabitCheck(habitId = water, dayKey = CalendarMath.dayKey(now)))
         habits.insertCheck(HabitCheck(habitId = water, dayKey = CalendarMath.dayKey(now - 24 * hour)))
-        db.journalDao().insert(JournalEntry(dayKey = CalendarMath.dayKey(now - 24 * hour), mood = 4, text = "Hari yang produktif."))
+        db.diaryDao().addPage(JournalPage(dayKey = CalendarMath.dayKey(now - 24 * hour), at = now - 24 * hour, offsetMin = 420, mood = 4, text = "Hari yang produktif.", createdAt = now - 24 * hour, updatedAt = now - 24 * hour))
         // v2.4: hari bersih (untuk tanaman) dan pengingat mode alarm.
         val clean = db.cleanDao()
         clean.insertEvent(com.notara.app.data.CleanEvent(at = now - 40 * 24 * hour, kind = com.notara.app.data.CleanEvent.START))

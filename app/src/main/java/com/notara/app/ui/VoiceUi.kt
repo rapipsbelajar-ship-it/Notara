@@ -126,7 +126,7 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
     pendingDelete?.let { v ->
         NtAlert(
             title = "Hapus rekaman?",
-            message = "Rekaman ini dihapus dari catatan.",
+            message = "Rekaman ini dihapus permanen.",
             confirmText = "Hapus",
             destructive = true,
             onConfirm = {

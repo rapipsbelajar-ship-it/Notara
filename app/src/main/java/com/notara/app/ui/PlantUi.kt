@@ -154,14 +154,14 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (garden.started) plant.speciesName else "Biji pertama", style = Nt.text.own, fontSize = Nt.size.title, color = c.label)
-                Text(if (garden.started) "${plant.stageName}, hari ke-${plant.ageDays}" else "Tumbuh begitu kamu mencentang kebiasaan atau memulai hari bersih", fontSize = Nt.size.callout, color = c.secondaryLabel)
+                Text(if (garden.started) "${plant.stageName}, hari ke-${plant.ageDays}" else "Tumbuh begitu kamu mencentang kebiasaan, menulis jurnal, atau memulai hari bersih", fontSize = Nt.size.callout, color = c.secondaryLabel)
             }
             BarIconButton(Icons.Outlined.Info, if (info) "Tutup penjelasan" else "Cara merawat", tint = c.secondaryLabel) { info = !info }
         }
         AnimatedVisibility(info, enter = expandVertically(Nt.motion.move()) + fadeIn(), exit = shrinkVertically(Nt.motion.move()) + fadeOut()) {
             Text(
-                "Tumbuh satu poin tiap hari bersih. Tiap kebiasaan yang kamu centang dan tiap kali kamu menahan juga menyiramnya: setengah poin, paling banyak tiga kali sehari. " +
-                    "Tanpa hitungan hari bersih, siraman pertama tiap hari bernilai satu poin.\n\n" +
+                "Tumbuh satu poin tiap hari bersih. Tiap kebiasaan yang kamu centang, tiap kali kamu menahan, dan menulis jurnal juga menyiramnya: setengah poin, paling banyak tiga kali sehari. " +
+                    "Tanpa hitungan hari bersih, siraman pertama tiap hari bernilai satu poin. Suasana hatimu tidak pernah dihitung: hari yang berat dan hari yang ringan sama saja, dan hari tanpa jurnal tidak mengurangi apa pun.\n\n" +
                     "Kalau kambuh, dia layu dan separuh pertumbuhannya hilang, tapi tidak pernah mati. Di ${PlantMath.HARVEST_POINTS} poin dia mekar penuh, pindah ke kebun, dan biji baru ditanam.",
                 fontSize = Nt.size.callout, color = c.secondaryLabel, modifier = Modifier.padding(top = 8.dp)
             )

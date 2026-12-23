@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
@@ -75,11 +76,13 @@ fun GlobalSearchScreen(
     remindersVm: RemindersViewModel,
     calendarVm: CalendarViewModel,
     financeVm: FinanceViewModel,
+    journalVm: JournalViewModel,
     onClose: () -> Unit,
     onOpenNote: (Long) -> Unit,
     onOpenReminder: (Reminder) -> Unit,
     onOpenEvent: (Event) -> Unit,
-    onOpenTx: (FinanceTx) -> Unit
+    onOpenTx: (FinanceTx) -> Unit,
+    onOpenPage: (Long) -> Unit = {}
 ) {
     val c = Nt.colors
     val haptics = rememberHaptics()
@@ -90,6 +93,11 @@ fun GlobalSearchScreen(
     val events by calendarVm.events.collectAsStateWithLifecycle()
     val txs by financeVm.transactions.collectAsStateWithLifecycle()
 
+    val rules by journalVm.settings.collectAsStateWithLifecycle()
+    val diary by journalVm.pages.collectAsStateWithLifecycle()
+    // Hanya kalau diizinkan, dan tidak pernah selama seluruh jurnal dikunci.
+    val pages = if (rules?.let { it.inSearch && !it.lockAll } == true) diary.orEmpty() else emptyList()
+
     var query by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -97,10 +105,10 @@ fun GlobalSearchScreen(
         runCatching { focusRequester.requestFocus() }
     }
 
-    val results by produceState(GlobalSearch.EMPTY, query, notes, extras, reminders, events, txs) {
+    val results by produceState(GlobalSearch.EMPTY, query, notes, extras, reminders, events, txs, pages) {
         if (query.isNotBlank()) delay(120)
         value = withContext(Dispatchers.Default) {
-            GlobalSearch.search(query, if (extras === com.notara.app.data.EXTRAS_LOADING) emptyList() else notes.orEmpty(), reminders.orEmpty(), events, txs.orEmpty(), extras = extras)
+            GlobalSearch.search(query, if (extras === com.notara.app.data.EXTRAS_LOADING) emptyList() else notes.orEmpty(), reminders.orEmpty(), events, txs.orEmpty(), extras = extras, pages = pages)
         }
     }
 
@@ -146,6 +154,10 @@ fun GlobalSearchScreen(
                         icon = Icons.Rounded.EditNote,
                         subtitle = { it.snippet.ifBlank { Fmt.noteDate(it.time) } },
                         onClick = { haptics.tick(); onOpenNote(it.id) }
+                    )
+                    hits(
+                        title = "Jurnal", items = results.journal, icon = Icons.Rounded.AutoStories,
+                        subtitle = { listOf(Fmt.mediumDate(it.time), it.snippet).filter { s -> s.isNotBlank() }.joinToString(" · ") }, onClick = { haptics.tick(); onOpenPage(it.id) }
                     )
                     hits(
                         title = "Pengingat",

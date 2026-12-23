@@ -70,7 +70,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun FormatPanel(
-    editor: NoteEditorState, choices: EditorChoices, fonts: List<UserFont>, startTab: Int, onAllFonts: (whole: Boolean) -> Unit, onTools: () -> Unit, onClose: () -> Unit,
+    editor: NoteEditorState, choices: EditorChoices, fonts: List<UserFont>, startTab: Int, onAllFonts: (whole: Boolean) -> Unit, onTools: (() -> Unit)?, onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val c = Nt.colors
@@ -130,7 +130,7 @@ fun fontLabel(key: String, fonts: List<UserFont>): String =
     NoteFontList.find(key)?.label ?: fonts.firstOrNull { NoteFontList.USER + it.key == key }?.name ?: "Huruf tidak ada"
 
 @Composable
-private fun LetterTab(editor: NoteEditorState, choices: EditorChoices, fonts: List<UserFont>, onAllFonts: () -> Unit, onTools: () -> Unit) {
+private fun LetterTab(editor: NoteEditorState, choices: EditorChoices, fonts: List<UserFont>, onAllFonts: () -> Unit, onTools: (() -> Unit)?) {
     val haptics = rememberHaptics()
     val none = remember { EditorCommands() }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -175,7 +175,7 @@ private fun LetterTab(editor: NoteEditorState, choices: EditorChoices, fonts: Li
     Stepper("Jarak huruf", letter?.let { spacingText(it) } ?: "Campur", onLess = { editor.setLook("jarak") { it.copy(spacing = (it.spacing - 1).coerceAtLeast(-10)) } }, onMore = { editor.setLook("jarak") { it.copy(spacing = (it.spacing + 1).coerceAtMost(50)) } })
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.SpaceBetween) {
         BarTextButton("Hapus format") { haptics.tap(); editor.clearFormat() }
-        BarTextButton("Atur bilah alat", onClick = onTools)
+        if (onTools != null) BarTextButton("Atur bilah alat", onClick = onTools)
     }
 }
 
@@ -284,7 +284,7 @@ private fun PageTab(editor: NoteEditorState, choices: EditorChoices, fonts: List
         Stepper("Jarak garis", paper.gap.toString(), onLess = { paper(paper.copy(gap = (paper.gap - 2).coerceAtLeast(Paper.MIN_GAP))) }, onMore = { paper(paper.copy(gap = (paper.gap + 2).coerceAtMost(Paper.MAX_GAP))) })
         if (paper.kind == PaperKind.LINED || paper.kind == PaperKind.CORNELL) SwitchRow("Tulisan duduk di garis", paper.snap) { paper(paper.copy(snap = it)) }
     }
-    PanelLabel("Huruf seluruh catatan")
+    PanelLabel("Huruf seluruh ${choices.what}")
     val base = sheet.base
     Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).bounceClick(onClick = onAllFonts).padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text("Jenis huruf", fontSize = Nt.size.callout, color = c.label)
@@ -295,7 +295,7 @@ private fun PageTab(editor: NoteEditorState, choices: EditorChoices, fonts: List
     SwitchRow("Rata kiri dan kanan", base.justify) { editor.changeSheet(sheet.copy(base = base.copy(justify = it))) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.SpaceBetween) {
         val same = choices.sheet == sheet
-        BarTextButton(if (same) "Sudah jadi bawaan" else "Jadikan bawaan catatan baru", enabled = !same) { haptics.success(); choices.setSheet(sheet) }
+        BarTextButton(if (same) "Sudah jadi bawaan" else "Jadikan bawaan ${choices.what} baru", enabled = !same) { haptics.success(); choices.setSheet(sheet) }
         if (sheet != NoteSheet.NONE) BarTextButton("Kembalikan") { haptics.tap(); editor.changeSheet(NoteSheet.NONE) }
     }
 }

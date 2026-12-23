@@ -5,6 +5,12 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
+/** Jam curhatan seperti waktu ditulis, walau HP sekarang di zona waktu lain. */
+object JournalTime {
+    fun minutes(at: Long, offsetMin: Int): Int = Math.floorMod(at / 60_000L + offsetMin, 1440L).toInt()
+    fun clock(at: Long, offsetMin: Int): String = minutes(at, offsetMin).let { "%02d.%02d".format(java.util.Locale.US, it / 60, it % 60) }
+}
+
 /** Satu kali perasaan dicatat, dari curhatan atau dari pilihan suasana hati saja. */
 data class MoodMoment(val dayKey: Int, val at: Long, val offsetMin: Int, val mood: Int, val emotions: List<String>, val causes: List<String>, val pageId: Long = 0, val logId: Long = 0)
 

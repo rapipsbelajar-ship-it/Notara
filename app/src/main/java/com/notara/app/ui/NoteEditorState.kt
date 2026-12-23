@@ -223,6 +223,12 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     /** Sisipkan tulisan jadi di baris baru di bawah kursor. */
     fun insertRich(piece: RichText) = insertAt(rich.lineEnd(maxOf(selStart, selEnd)), piece)
 
+    /** Tambahkan tulisan di akhir halaman, dipisah satu baris kosong dari yang sudah ada. */
+    fun append(markdown: String) {
+        val now = rich.text
+        insertAt(now.length, RichText.parse((if (now.isBlank() || now.endsWith("\n\n")) "" else "\n") + markdown))
+    }
+
     /** Tulis [text] di baris baru di bawah baris [para]. */
     fun insertBelow(para: Int, text: String) {
         val l = para.coerceIn(0, rich.lines.size - 1)

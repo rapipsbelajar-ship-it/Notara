@@ -24,7 +24,7 @@ import com.notara.app.ui.kit.NtSegmented
 
 /**
  * Diri: jurnal dan mood, kebiasaan harian, dan jaga diri. [createRequest] naik saat tombol + ditekan;
- * artinya mengikuti bagian yang sedang dibuka.
+ * artinya mengikuti bagian yang sedang dibuka. v3.1: di Jurnal, tombol + langsung membuka halaman curhatan (NotaraRoot).
  */
 @Composable
 fun SelfScreen(
@@ -32,6 +32,9 @@ fun SelfScreen(
     bottomPadding: Dp,
     onOpenSettings: () -> Unit,
     onOpenStudy: () -> Unit = {},
+    journal: JournalViewModel,
+    /** Seluruh jurnal terkunci dan belum dibuka di kunjungan ini. */
+    closed: Boolean, doors: JournalDoors,
     createRequest: Int = 0,
     onCreateHandled: () -> Unit = {}
 ) {
@@ -48,7 +51,7 @@ fun SelfScreen(
             NtSegmented(listOf("Jurnal", "Kebiasaan", "Jaga diri"), section, { vm.section.value = it }, Modifier.padding(horizontal = Nt.space.sheet, vertical = 6.dp))
         }
         when (section) {
-            0 -> item(key = "journal") { JournalSection(vm, todayKey, createRequest, onCreateHandled) }
+            0 -> item(key = "journal") { JournalSection(journal, todayKey, closed, doors) }
             1 -> item(key = "habits") { HabitsSection(vm, todayKey, createRequest, onCreateHandled) }
             else -> item(key = "guard") { SelfGuardSection(onOpenStudy, createRequest, onCreateHandled) }
         }

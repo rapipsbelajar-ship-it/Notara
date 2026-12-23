@@ -34,7 +34,7 @@ import kotlinx.coroutines.delay
 
 /** Halaman PIN sebelum satu catatan terkunci dibuka. Kuncinya sama dengan kunci Notara. */
 @Composable
-fun NoteGate(vm: AppViewModel, title: String, onOpen: () -> Unit, onBack: () -> Unit) {
+fun NoteGate(vm: AppViewModel, title: String, onOpen: () -> Unit, onBack: () -> Unit, what: String = "catatan") {
     val haptics = rememberHaptics()
     val hasPin by vm.hasPin.collectAsStateWithLifecycle()
     val biometricEnabled by vm.biometricEnabled.collectAsStateWithLifecycle()
@@ -50,7 +50,7 @@ fun NoteGate(vm: AppViewModel, title: String, onOpen: () -> Unit, onBack: () -> 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // Kunci Notara sudah dimatikan: tidak ada lagi PIN yang bisa ditanyakan.
     if (!hasPin) { LaunchedEffect(Unit) { onOpen() }; return }
-    fun scan() { activity?.let { showBiometricPrompt(it, "Buka catatan") { haptics.success(); onOpen() } } }
+    fun scan() { activity?.let { showBiometricPrompt(it, "Buka $what") { haptics.success(); onOpen() } } }
     LaunchedEffect(biometric) { if (biometric) { delay(350); scan() } }
     LaunchedEffect(until) { while (System.currentTimeMillis() < until) { now = System.currentTimeMillis(); delay(500) }; now = System.currentTimeMillis() }
     val wait = ((until - now + 999) / 1000).coerceAtLeast(0)
@@ -59,7 +59,7 @@ fun NoteGate(vm: AppViewModel, title: String, onOpen: () -> Unit, onBack: () -> 
         Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { BackButton("Kembali", onBack) }
         Spacer(Modifier.weight(1f))
         PinEntryPage(
-            title = title.ifBlank { "Catatan terkunci" }, subtitle = "Masukkan PIN Notara untuk membukanya", length = vm.pinLength, resetKey = reset, shakeKey = shake, busy = checking,
+            title = title.ifBlank { what.replaceFirstChar { it.uppercase() } + " terkunci" }, subtitle = "Masukkan PIN Notara untuk membukanya", length = vm.pinLength, resetKey = reset, shakeKey = shake, busy = checking,
             enabled = wait == 0L, message = if (wait > 0) "Terlalu banyak percobaan. Coba lagi dalam $wait detik" else error, topIcon = Icons.Rounded.Lock,
             onComplete = { pin ->
                 vm.verifyPin(pin) { ok ->

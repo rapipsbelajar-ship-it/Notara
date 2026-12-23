@@ -133,7 +133,7 @@ object CloudBackup {
                     folder(c).listFiles()?.forEach { it.delete() }
                     name = AutoBackup.FILE_PREFIX + SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date()) + "." + BackupCrypto.FILE_EXTENSION
                     file = File(folder(c), name)
-                    val report: BackupReport = BackupEngine.create(c, BackupTarget(name, { file.outputStream() }, { file.inputStream() }), key, AutoBackup.state(c).includeTrash) { progress(it * 0.4f) }
+                    val report: BackupReport = BackupEngine.create(c, BackupTarget(name, { file.outputStream() }, { file.inputStream() }), key, AutoBackup.state(c).includeTrash, AutoBackup.state(c).includeJournal) { progress(it * 0.4f) }
                     note = report.counts.let { n -> listOfNotNull("${n[BackupCounts.NOTES]} catatan", n["Foto"].takeIf { it > 0 }?.let { "$it foto" }).joinToString(", ") }
                     p.edit().putString("last_missing", if (report.complete) null else com.notara.app.backup.missingText(report.missing)).apply()
                     p.edit().putString("pending", name).putString("pending_counts", note).remove("pending_session").putLong("pending_at", System.currentTimeMillis()).apply()

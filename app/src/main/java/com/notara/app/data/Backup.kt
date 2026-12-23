@@ -28,13 +28,16 @@ import org.json.JSONObject
  * - 9 (Notara 2.8): + trash (Tempat sampah), inks (coretan), stickers (lihat [Backup28]).
  * - 10 (Notara 2.9): isi sama, tapi di file .ntbak media jadi file tersendiri (kunci "file"
  *   menggantikan "data", lihat BackupArchive). Export JSON tetap format 9 supaya terbaca Notara 2.8.
+ * - 11 (Notara 3.0): lihat [Backup30].
+ * - 12 (Notara 3.1): jurnal banyak halaman (journalPages, moodLogs, futureLetters, journalPhotos, journalVoices, lihat
+ *   [Backup31]) menggantikan "journal". Jurnal di backup lama tetap dibaca dan diubah ke bentuk baru.
  */
 object Backup {
 
     /** Format export JSON (media base64 di dalam teks). */
     const val FORMAT_VERSION = 9
     /** Format terbaru yang dikenal; angka lebih besar berarti file dari Notara yang lebih baru. */
-    const val NEWEST_VERSION = 11
+    const val NEWEST_VERSION = 12
 
     internal fun noteJson(n: Note): JSONObject = JSONObject()
         .put("id", n.id)
@@ -79,7 +82,9 @@ object Backup {
         val photos: List<NoteAttachment>? = null,
         val voices: List<VoiceNote>? = null,
         val stickers: List<Sticker>? = null,
-        val v30: Backup30.Content = Backup30.Content()
+        val v30: Backup30.Content = Backup30.Content(),
+        /** Null = pengguna memilih tidak menyertakan jurnal. */
+        val journal: Backup31.Content? = Backup31.Content()
     )
 
     /** Penulis JSON bagian demi bagian: satu baris data jadi teks lalu langsung ditulis. */
@@ -260,6 +265,7 @@ object Backup {
         Backup20.write(s, c.extras)
         Backup28.write(s, c.trash, c.inks)
         Backup30.write(s, c.v30)
+        Backup31.write(s, c.journal)
     }
 
     /**
@@ -292,6 +298,8 @@ object Backup {
         section(MediaKind.STICKER, c.stickers, { it.key }, Backup28::stickerMeta)
         section(MediaKind.PDF, c.v30.docs, { it.id.toString() }, Backup30::docMeta)
         section(MediaKind.FONT, c.v30.fonts, { it.key }, Backup30::fontMeta)
+        section(MediaKind.JOURNAL_PHOTO, c.journal?.photos, { it.id.toString() }, Backup31::mediaMeta)
+        section(MediaKind.JOURNAL_VOICE, c.journal?.voices, { it.id.toString() }, Backup31::mediaMeta)
     }
 
     private const val B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -356,7 +364,8 @@ object Backup {
         val voices: List<Backup20.BackupVoice>? = null,
         // v2.8
         val v28: Backup28.Data = Backup28.Data(),
-        val v30: Backup30.Data = Backup30.Data()
+        val v30: Backup30.Data = Backup30.Data(),
+        val v31: Backup31.Data = Backup31.Data()
     )
 
     /** Untuk teks kecil yang sudah ada di memori. File backup dibaca lewat BackupReader. */
@@ -620,7 +629,8 @@ object Backup {
             extras = extras,
             voices = Backup20.parseVoices(root, noteIds),
             v28 = Backup28.parse(root, trash, noteIds, now),
-            v30 = Backup30.parse(root, noteIds, attachments.map { it.meta.id }.toSet(), extras.v21.subjects.map { it.id }.toSet(), extras.v21.tasks.map { it.id }.toSet(), now)
+            v30 = Backup30.parse(root, noteIds, attachments.map { it.meta.id }.toSet(), extras.v21.subjects.map { it.id }.toSet(), extras.v21.tasks.map { it.id }.toSet(), now),
+            v31 = Backup31.parse(root, reminderIds, now)
         )
     }
 }

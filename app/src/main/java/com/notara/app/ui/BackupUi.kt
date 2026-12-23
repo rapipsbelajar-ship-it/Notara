@@ -138,6 +138,11 @@ fun BackupPage(vm: BackupViewModel, cloud: CloudViewModel, onPickFolder: () -> U
                     "Sertakan Tempat sampah", subtitle = "Catatan yang sudah dihapus ikut di file backup",
                     trailing = { NtSwitch(state.includeTrash, vm::setIncludeTrash) }
                 )
+                SectionDivider(RowInset)
+                NtRow(
+                    "Sertakan jurnal", subtitle = "Curhatan, suasana hati, foto, rekaman, dan surat. Berlaku juga untuk Google Drive",
+                    trailing = { NtSwitch(state.includeJournal, vm::setIncludeJournal) }
+                )
                 SectionDivider()
                 NtActionRow(if (busy) "Membuat backup…" else "Backup sekarang") { if (!busy) vm.runNow() }
             }
@@ -342,6 +347,7 @@ internal fun CreateBackupContent(vm: BackupViewModel, onPickPlace: (String) -> U
     LaunchedEffect(Unit) { vm.loadEstimate() }
     var encrypted by rememberSaveable { mutableStateOf(true) }
     var trash by rememberSaveable { mutableStateOf(state.includeTrash) }
+    var journal by rememberSaveable { mutableStateOf(state.includeJournal) }
     var useSaved by rememberSaveable { mutableStateOf(true) }
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
@@ -370,14 +376,19 @@ internal fun CreateBackupContent(vm: BackupViewModel, onPickPlace: (String) -> U
                 subtitle = when { n == 0 -> "Sekarang kosong"; trash -> "$n catatan yang sudah dihapus ikut di file ini"; else -> "$n catatan yang sudah dihapus tidak ikut" },
                 trailing = { NtSwitch(trash, { trash = it }) }
             )
+            SectionDivider()
+            NtRow(
+                "Sertakan jurnal", subtitle = if (journal) "Curhatan, suasana hati, dan surat ikut di file ini" else "Tidak ada bagian jurnal di file ini",
+                trailing = { NtSwitch(journal, { journal = it }) }
+            )
         }
         val e = estimate
         Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page, vertical = 14.dp)) {
             if (e == null) Text("Menghitung isinya…", fontSize = Nt.size.callout, color = c.secondaryLabel)
             else {
-                val size = if (encrypted) e.sealedBytes(trash) else e.jsonBytes(trash)
+                val size = if (encrypted) e.sealedBytes(trash, journal) else e.jsonBytes(trash, journal)
                 Text("Sekitar ${fileSizeText(size)}", style = Nt.text.amount, fontSize = Nt.size.heading, color = c.label)
-                Text(countsLine(e.counts, trash), fontSize = Nt.size.callout, color = c.secondaryLabel, modifier = Modifier.padding(top = 2.dp))
+                Text(countsLine(e.counts, trash, journal), fontSize = Nt.size.callout, color = c.secondaryLabel, modifier = Modifier.padding(top = 2.dp))
                 if (e.lost.isNotEmpty()) Text(
                     "${missingText(e.lost)} sudah tidak ada filenya di HP ini, jadi tidak bisa ikut.",
                     fontSize = Nt.size.callout, color = c.orange, modifier = Modifier.padding(top = 8.dp)
@@ -385,13 +396,13 @@ internal fun CreateBackupContent(vm: BackupViewModel, onPickPlace: (String) -> U
             }
         }
         NtFilledButton("Pilih tempat simpan", Modifier.fillMaxWidth().padding(horizontal = Nt.space.page), enabled = ok) {
-            onPickPlace(vm.prepareFile(encrypted, trash, first.takeIf { encrypted && !saved }))
+            onPickPlace(vm.prepareFile(encrypted, trash, journal, first.takeIf { encrypted && !saved }))
         }
     }
 }
 
-private fun countsLine(counts: BackupCounts, withTrash: Boolean): String =
-    counts.shown.filter { withTrash || it.first != BackupCounts.TRASH }.joinToString(", ") { "${it.second} ${it.first.replaceFirstChar(Char::lowercase)}" }
+private fun countsLine(counts: BackupCounts, withTrash: Boolean, withJournal: Boolean): String =
+    counts.shown.filter { (withTrash || it.first != BackupCounts.TRASH) && (withJournal || it.first !in BackupCounts.JOURNAL) }.joinToString(", ") { "${it.second} ${it.first.replaceFirstChar(Char::lowercase)}" }
 
 @Composable
 private fun FormatOption(selected: Boolean, title: String, body: String, icon: ImageVector?, onClick: () -> Unit) {
@@ -463,6 +474,7 @@ private fun BackupResult(r: BackupReport, onClose: () -> Unit) {
         NtRow(r.fileName, value = fileSizeText(r.fileBytes))
         CountRows(r.counts)
         if (!r.trashIncluded) { SectionDivider(); NtRow("Tempat sampah", value = "Tidak disertakan") }
+        if (!r.journalIncluded) { SectionDivider(); NtRow("Jurnal", value = "Tidak disertakan") }
     }
     CloseButton(onClose)
 }

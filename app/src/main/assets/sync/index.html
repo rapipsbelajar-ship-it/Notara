@@ -34,7 +34,7 @@ button.ghost{background:var(--fill);color:var(--label)}button.danger{background:
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--label);color:var(--bg);padding:9px 16px;border-radius:12px;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1}
-.mood button{font-size:26px;background:transparent;border:0;cursor:pointer;opacity:.45;padding:4px 8px}.mood button.on{opacity:1}
+.mood{display:flex;flex-wrap:wrap;gap:6px}.mood button{font:inherit;font-size:14px;background:transparent;color:var(--sec);border:1px solid var(--fill);border-radius:999px;cursor:pointer;padding:6px 14px}.mood button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 </style>
 </head>
 <body>
@@ -124,7 +124,7 @@ const $=s=>document.querySelector(s);
 let sess=null;try{sess=JSON.parse(sessionStorage.getItem("notara_e2e")||"null")}catch(e){}
 sessionStorage.removeItem("notara_token");
 let hs=null;
-const MOODS=["😞","😕","😐","🙂","😄"];
+const MOODS=["Sedih","Kurang baik","Biasa","Baik","Bahagia"];
 const fmtMoney=n=>"Rp"+Math.abs(n).toLocaleString("id-ID");
 const fmtTime=t=>new Date(t).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
 const fmtDate=t=>new Date(t).toLocaleDateString("id-ID",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
@@ -177,8 +177,8 @@ const VIEWS={
   d.agenda.forEach(a=>ag.append(el("div",{class:"row"},a.kind==="reminder"?el("button",{class:"chk",title:"Selesai",onclick:async()=>{await api("reminders/"+a.id+"/done",{method:"POST",body:{}});load()}}):el("span",{class:"tag",text:"Acara"}),el("div",{class:"grow"},el("div",{text:a.title}),el("div",{class:"muted",text:a.allDay?"Sepanjang hari":fmtTime(a.start)})))));
   kids.push(el("h2",{text:"Agenda"}),ag);
   if(d.habits.length){const hb=el("div",{class:"card"});d.habits.forEach(h=>hb.append(el("div",{class:"row"},el("button",{class:"chk"+(h.done?" on":""),onclick:async()=>{await api("habits/"+h.id+"/toggle",{method:"POST",body:{done:!h.done}});load()}}),el("div",{class:"grow",text:h.name}),el("span",{class:"muted",text:h.streak?("🔥 "+h.streak+" hari"):""}))));kids.push(el("h2",{text:"Kebiasaan"}),hb)}
-  const mo=el("div",{class:"card mood"});MOODS.forEach((m,i)=>mo.append(el("button",{class:d.mood===i+1?"on":"",text:m,onclick:async()=>{await api("journal",{method:"POST",body:{dayKey:d.dayKey,mood:d.mood===i+1?0:i+1,text:d.journal}});load()}})));
-  kids.push(el("h2",{text:"Mood hari ini"}),mo);
+  if(!d.journalClosed){const mo=el("div",{class:"card mood"});MOODS.forEach((m,i)=>mo.append(el("button",{class:d.mood===i+1?"on":"",text:m,onclick:async()=>{await api("journal",{method:"POST",body:{dayKey:d.dayKey,mood:d.mood===i+1?0:i+1}});load()}})));
+  kids.push(el("h2",{text:"Suasana hati hari ini"}),mo)}
   const fin=el("div",{class:"card"});
   if(d.budgetLimit!=null){const left=d.budgetLimit-d.budgetSpent;fin.append(el("div",{class:"muted",text:left>=0?"Sisa anggaran":"Lewat anggaran"}),el("div",{class:"big "+(left>=0?"":"out"),text:fmtMoney(left)}))}
   fin.append(el("div",{class:"muted"},"Bulan ini masuk ",el("span",{class:"in",text:fmtMoney(d.income)})," · keluar ",el("span",{class:"out",text:fmtMoney(d.expense)})));
@@ -215,10 +215,17 @@ const VIEWS={
    const list=el("div",{class:"card"});d.items.forEach(t=>list.append(el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:t.note||t.category}),el("div",{class:"muted",text:fmtDate(t.occurredAt)+" · "+t.category+(t.wallet?" · "+t.wallet:"")})),el("div",{class:t.type==="INCOME"?"in":t.type==="EXPENSE"?"out":"muted",text:(t.type==="INCOME"?"+":t.type==="EXPENSE"?"-":"")+fmtMoney(t.amount)}))));
    if(!d.items.length)list.append(el("div",{class:"muted",text:"Belum ada transaksi bulan ini"}));
    box.replaceChildren(sum,add,list)};sel.onchange=draw;await draw();v.replaceChildren(el("div",{class:"card"},sel),box)},
- async journal(v){const today=new Date();const key=today.getFullYear()*10000+(today.getMonth()+1)*100+today.getDate();const d=await api("journal?day="+key);let mood=d.mood;
-  const mo=el("div",{class:"mood"});const drawMood=()=>mo.replaceChildren(...MOODS.map((m,i)=>el("button",{class:mood===i+1?"on":"",text:m,onclick:()=>{mood=mood===i+1?0:i+1;drawMood()}})));drawMood();
-  const t=el("textarea",{placeholder:"Tulis jurnal hari ini…"});t.value=d.text;
-  v.replaceChildren(el("div",{class:"card"},el("h2",{text:"Jurnal hari ini",style:"margin-top:0"}),mo,t,el("p",{},el("button",{class:"btn",text:"Simpan",onclick:async()=>{await api("journal",{method:"POST",body:{dayKey:key,mood:mood,text:t.value}});toast("Jurnal tersimpan di HP")}}))))}
+ async journal(v){const now=new Date();const key=now.getFullYear()*10000+(now.getMonth()+1)*100+now.getDate();let d=await api("journal?day="+key);let current=null;
+  if(d.closed)return v.replaceChildren(el("div",{class:"card"},el("p",{text:"Jurnal dikunci di HP, jadi tidak dibuka di sini."}),el("p",{class:"muted",text:"Kuncinya bisa diatur dari HP: Pengaturan, lalu Jurnal."})));
+  const left=el("div",{class:"card list"});const right=el("div",{class:"card"});
+  const draw=()=>{left.replaceChildren(el("div",{style:"padding-bottom:8px"},el("button",{class:"btn",text:"Tulis curhatan",onclick:()=>open(null)})));
+   d.pages.forEach(p=>left.append(el("div",{class:"row"+(current&&current.id===p.id?" sel":""),onclick:()=>open(p)},el("div",{class:"grow"},el("div",{style:"font-weight:600",text:p.title||p.text.replace(/\n/g," ").slice(0,60)||MOODS[p.mood-1]||"Tanpa tulisan"}),el("div",{class:"muted",text:p.time+(p.mood?" · "+MOODS[p.mood-1]:"")})))));
+   if(d.hidden)left.append(el("p",{class:"muted",text:d.hidden+" curhatan terkunci hanya bisa dibuka di HP."}))};
+  function open(p){current=p||{id:0,title:"",text:"",mood:0};let mood=current.mood;draw();
+   const mo=el("div",{class:"mood"});const drawMood=()=>mo.replaceChildren(...MOODS.map((m,i)=>el("button",{class:mood===i+1?"on":"",text:m,onclick:()=>{mood=mood===i+1?0:i+1;drawMood()}})));drawMood();
+   const t=el("input",{placeholder:"Judul, kalau mau"});t.value=current.title;const c=el("textarea",{placeholder:"Ceritakan apa yang terjadi hari ini..."});c.value=current.text;
+   right.replaceChildren(mo,el("div",{style:"height:10px"}),t,el("div",{style:"height:8px"}),c,el("p",{},el("button",{class:"btn",text:"Simpan",onclick:async()=>{if(!t.value.trim()&&!c.value.trim())return toast("Tulis dulu sesuatu");try{const r=await api("journal",{method:"POST",body:{id:current.id,dayKey:key,title:t.value,text:c.value,mood}});current.id=r.id;toast("Tersimpan di HP");d=await api("journal?day="+key);draw()}catch(e){toast(e.message)}}})))}
+  open(null);v.replaceChildren(el("div",{class:"split"},left,right))}
 };
 async function quick(){const text=$("#quick").value.trim();if(!text)return;const p=await api("quick",{method:"POST",body:{text}}).catch(e=>{toast(e.message);return null});if(!p)return;
  const info=[p.label,p.title,p.amount!=null?fmtMoney(p.amount):null,p.at?(p.allDay?fmtDate(p.at):fmtDate(p.at)+" "+fmtTime(p.at)):null].filter(Boolean).join(" · ");

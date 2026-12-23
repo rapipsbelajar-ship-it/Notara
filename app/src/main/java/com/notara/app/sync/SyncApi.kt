@@ -3,15 +3,20 @@ package com.notara.app.sync
 import android.content.Context
 import com.notara.app.BuildConfig
 import com.notara.app.data.CalendarMath
+import com.notara.app.data.Diary
 import com.notara.app.data.Event
 import com.notara.app.data.FinanceCatalog
 import com.notara.app.data.FinanceMath
 import com.notara.app.data.FinanceTx
 import com.notara.app.data.HabitMath
+import com.notara.app.data.JournalStats
+import com.notara.app.data.JournalTime
 import com.notara.app.data.Note
+import com.notara.app.data.NoteFormat
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.QuickParser
 import com.notara.app.data.Reminder
+import com.notara.app.data.RichText
 import com.notara.app.data.RepeatType
 import com.notara.app.data.TxType
 import com.notara.app.ui.CalendarViewModel
@@ -86,13 +91,15 @@ class SyncApi(private val context: Context) {
         val habits = repo.habits.first().filter { !it.archived }
         val checks = repo.habitChecks.first()
         val owned = habits.mapNotNull { it.reminderId }.toSet() +
-            repo.savingsGoals.first().mapNotNull { it.reminderId } + repo.debts.first().mapNotNull { it.reminderId }
-        val agenda = CalendarViewModel.agenda(repo.events.first(), repo.reminders.first().filter { it.id !in owned }, dayStart, dayEnd)
+            repo.savingsGoals.first().mapNotNull { it.reminderId } + repo.debts.first().mapNotNull { it.reminderId } + repo.diary.letters.first().mapNotNull { it.reminderId }
+        val agenda = CalendarViewModel.agenda(repo.events.first(), repo.shownReminders.first().filter { it.id !in owned }, dayStart, dayEnd)
         val tx = repo.finance.first()
         val monthStart = FinanceMath.monthStart(now)
         val summary = FinanceMath.summary(tx, monthStart, FinanceMath.addMonths(monthStart, 1))
         val budgets = repo.budgets.first()
-        val entry = repo.journalFor(todayKey)
+        // v3.1: jurnal yang dikunci di HP tidak dikirim, termasuk suasana hatinya.
+        val closed = repo.diary.currentSettings().lockAll
+        val mood = if (closed) 0 else JournalStats.days(repo.diary.pagesOn(todayKey).filter { !it.locked }, repo.diary.logsOn(todayKey))[todayKey]?.mood ?: 0
         val root = JSONObject()
             .put("date", dayStart)
             .put("dayKey", todayKey)
@@ -114,8 +121,8 @@ class SyncApi(private val context: Context) {
                     )
                 }
             })
-            .put("mood", entry?.mood ?: 0)
-            .put("journal", entry?.text ?: "")
+            .put("mood", mood)
+            .put("journalClosed", closed)
             .put("income", summary.income)
             .put("expense", summary.expense)
         if (budgets.isNotEmpty()) {
@@ -181,7 +188,7 @@ class SyncApi(private val context: Context) {
     // ---------------- Pengingat
 
     private suspend fun reminders(): HttpLite.Response {
-        val list = repo.reminders.first().sortedWith(compareBy<Reminder>({ !it.enabled }, { it.triggerAt }))
+        val list = repo.shownReminders.first().sortedWith(compareBy<Reminder>({ !it.enabled }, { it.triggerAt }))
         return ok(JSONArray().apply {
             list.take(500).forEach { r ->
                 put(
@@ -205,7 +212,7 @@ class SyncApi(private val context: Context) {
     }
 
     private suspend fun completeReminder(id: Long): HttpLite.Response {
-        val r = repo.reminders.first().firstOrNull { it.id == id } ?: return fail(404, "Pengingat tidak ada")
+        val r = repo.shownReminders.first().firstOrNull { it.id == id } ?: return fail(404, "Pengingat tidak ada")
         repo.completeReminder(r)
         return ok()
     }
@@ -307,15 +314,31 @@ class SyncApi(private val context: Context) {
 
     private suspend fun journal(day: Int?): HttpLite.Response {
         val key = day ?: CalendarMath.dayKey(System.currentTimeMillis())
-        val e = repo.journalFor(key)
-        return ok(JSONObject().put("dayKey", key).put("mood", e?.mood ?: 0).put("text", e?.text ?: ""))
+        val root = JSONObject().put("dayKey", key)
+        if (repo.diary.currentSettings().lockAll) return ok(root.put("closed", true).put("pages", JSONArray()))
+        val all = repo.diary.pagesOn(key)
+        val open = all.filter { !it.locked }
+        return ok(root.put("closed", false).put("hidden", all.size - open.size).put("pages", JSONArray().apply {
+            open.forEach { put(JSONObject().put("id", it.id).put("time", JournalTime.clock(it.at, it.offsetMin)).put("title", it.title).put("text", it.text).put("mood", it.mood)) }
+        }))
     }
 
+    /** Tanpa tulisan = suasana hati saja. Curhatan terkunci tidak bisa diubah dari laptop. */
     private suspend fun saveJournal(o: JSONObject): HttpLite.Response {
-        val key = o.optInt("dayKey").takeIf { it > 19000101 } ?: CalendarMath.dayKey(System.currentTimeMillis())
-        require(key <= CalendarMath.dayKey(System.currentTimeMillis())) { "Tanggal di masa depan" }
-        repo.saveJournal(key, o.optInt("mood").coerceIn(0, 5), o.optString("text").take(20_000))
-        return ok()
+        val today = CalendarMath.dayKey(System.currentTimeMillis())
+        val key = o.optInt("dayKey").takeIf { it > 19000101 } ?: today
+        require(key <= today) { "Tanggal di masa depan" }
+        if (repo.diary.currentSettings().lockAll) return fail(403, "Jurnal dikunci di HP")
+        val mood = o.optInt("mood").coerceIn(0, 5)
+        val title = o.optString("title").trim().take(200)
+        val text = o.optString("text").take(100_000).trimEnd()
+        val id = o.optLong("id")
+        if (id == 0L && title.isBlank() && text.isBlank()) return ok(JSONObject().put("id", repo.diary.logMood(key, mood, "")))
+        val old = if (id == 0L) null else repo.diary.page(id)?.takeIf { !it.locked && it.deletedAt == 0L } ?: return fail(404, "Curhatan tidak ada")
+        // Huruf dan kertasnya tetap; format baris yang berubah saja yang dilepas.
+        val format = old?.let { p -> NoteFormat.decode(p.format, RichText.parse(text)).let { (rich, sheet) -> NoteFormat.encode(rich, sheet) } }.orEmpty()
+        val saved = repo.diary.save((old ?: Diary.blank(key)).copy(title = title, text = text, format = format, mood = mood), counts = old == null)
+        return ok(JSONObject().put("id", saved))
     }
 
     private suspend fun toggleHabit(id: Long, o: JSONObject): HttpLite.Response {

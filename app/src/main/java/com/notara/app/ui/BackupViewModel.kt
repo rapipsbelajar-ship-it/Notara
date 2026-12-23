@@ -95,6 +95,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     fun setFolder(uri: Uri) = update { AutoBackup.setFolder(context, uri) }
     fun setFrequency(f: AutoBackup.Frequency) = update { AutoBackup.setFrequency(context, f) }
     fun setIncludeTrash(on: Boolean) = update { AutoBackup.setIncludeTrash(context, on) }
+    fun setIncludeJournal(on: Boolean) = update { AutoBackup.setIncludeJournal(context, on) }
     fun snoozePrompt() = update { AutoBackup.snoozePrompt(context, System.currentTimeMillis() + BackupPrompt.SNOOZE_LATER) }
     fun acknowledgePartial() = update { AutoBackup.acknowledgePartial(context) }
     fun reset() = update { AutoBackup.reset(context) }
@@ -122,15 +123,15 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private class Pending(val encrypted: Boolean, val includeTrash: Boolean, val password: String?)
+    private class Pending(val encrypted: Boolean, val includeTrash: Boolean, val includeJournal: Boolean, val password: String?)
     private var pending: Pending? = null
 
     /**
      * Pilihan pengguna diingat sampai pemilih file kembali. [password] null = kata sandi backup yang
      * sudah tersimpan. Mengembalikan nama file yang disarankan.
      */
-    fun prepareFile(encrypted: Boolean, includeTrash: Boolean, password: String?): String {
-        pending = Pending(encrypted, includeTrash, password)
+    fun prepareFile(encrypted: Boolean, includeTrash: Boolean, includeJournal: Boolean, password: String?): String {
+        pending = Pending(encrypted, includeTrash, includeJournal, password)
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         return "Notara-$day." + if (encrypted) BackupCrypto.FILE_EXTENSION else "json"
     }
@@ -162,7 +163,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
                 reopen = { resolver.openInputStream(uri) }
             )
             try {
-                BackupEngine.create(context, target, key, wish.includeTrash, ::onProgress)
+                BackupEngine.create(context, target, key, wish.includeTrash, wish.includeJournal, ::onProgress)
             } catch (e: Throwable) {
                 deleteQuietly(uri)
                 throw e

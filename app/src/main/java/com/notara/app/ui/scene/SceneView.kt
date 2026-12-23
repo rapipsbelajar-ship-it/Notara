@@ -57,7 +57,7 @@ import kotlinx.coroutines.withContext
  * banyak 30 kali per detik, dan berhenti saat tergulir keluar layar, saat Notara di latar, atau bila animasi HP dimatikan.
  */
 @Composable
-fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier) {
+fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier, /** Warna langit di balik sapaan, supaya tintanya bisa menyesuaikan. */ onSky: (Int) -> Unit = {}) {
     val paper = Nt.colors.groupedBackground.toArgb()
     val dark = Nt.colors.dark
     val density = LocalDensity.current.density
@@ -67,9 +67,9 @@ fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier) {
     val part = Hour.of(hour)
     LaunchedEffect(mood, part, size, paper, dark, density) {
         if (size.width == 0 || size.height == 0) return@LaunchedEffect
-        picture = withContext(Dispatchers.Default) {
-            ScenePicture(LandscapeArt.build(mood, part, size.width / density, size.height / density, paper, dark), min(density, MAX_SCALE))
-        }
+        val next = withContext(Dispatchers.Default) { ScenePicture(LandscapeArt.build(mood, part, size.width / density, size.height / density, paper, dark), min(density, MAX_SCALE)) }
+        picture = next
+        onSky(next.scene.behindText)
     }
     val loops = loopsOn()
     val clock = rememberFrameClock(loops && visible)
@@ -114,7 +114,7 @@ internal class ScenePicture(val scene: Landscape, private val scale: Float) {
     }
 }
 
-private fun Outline.path(): Path = (native as? Path) ?: Path().also { p ->
+internal fun Outline.path(): Path = (native as? Path) ?: Path().also { p ->
     var i = 0
     fun n() = pts[i++]
     for (op in ops) when (op) {

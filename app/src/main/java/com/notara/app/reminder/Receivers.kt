@@ -114,6 +114,7 @@ class ReminderReceiver : BroadcastReceiver() {
                                 context, if (said == null) reminder else reminder.copy(title = said.title, description = said.body),
                                 canFinish = financeOwner == null,
                                 openTab = when {
+                                    financeOwner == "letter" -> com.notara.app.MainActivity.SCREEN_LETTERS
                                     financeOwner != null -> com.notara.app.finance.FinanceNotifications.TAB_FINANCE
                                     habitDone == false -> com.notara.app.finance.FinanceNotifications.TAB_SELF
                                     isTask -> com.notara.app.MainActivity.SCREEN_STUDY

@@ -37,11 +37,17 @@ class MigrationSchemaTest {
                 java.lang.Boolean.TYPE -> false
                 java.lang.Integer.TYPE -> 0
                 java.lang.Long.TYPE -> 0L
+                // v3.1: migrasi 11 -> 12 juga membaca; di sini tabelnya kosong.
+                android.database.Cursor::class.java -> emptyCursor()
                 else -> null
             }
         } as SupportSQLiteDatabase
         migration.migrate(db)
         return sql
+    }
+
+    private fun emptyCursor() = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(android.database.Cursor::class.java)) { _, method, _ ->
+        when (method.returnType) { java.lang.Boolean.TYPE -> false; java.lang.Integer.TYPE -> 0; java.lang.Long.TYPE -> 0L; else -> null }
     }
 
     /** Schema versi database saat ini (dibuat KSP saat build). */
@@ -184,7 +190,7 @@ class MigrationSchemaTest {
     @Test
     fun migrationsChainToCurrentVersion() {
         val versions = Migrations.ALL.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10, 10 to 11), versions)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10, 10 to 11, 11 to 12), versions)
     }
 
     /** v3.0: hanya tabel baru, dan semuanya sama persis dengan yang diharapkan Room. */
@@ -204,7 +210,20 @@ class MigrationSchemaTest {
         assertEquals(expected, all.toSet())
     }
 
+    /** v3.1: tabel jurnal baru sama dengan yang diharapkan Room, dan satu-satunya yang dikosongkan adalah tabel lamanya. */
+    @Test
+    fun migration11to12MatchesRoomSchema() {
+        val all = capture(Migrations.MIGRATION_11_12).map(::norm)
+        assertTrue(all.none { it.startsWith("ALTER") || it.startsWith("DROP") || it.startsWith("UPDATE") })
+        assertEquals(listOf("DELETE FROM `journal_entries`"), all.filter { it.startsWith("DELETE") })
+        val made = all.filter { it.startsWith("CREATE") }
+        val database = currentSchema() ?: return
+        val expected = expectedSql(database, listOf("journal_pages", "mood_logs", "journal_media", "future_letters"))
+        assertEquals(expected.size, made.size)
+        assertEquals(expected, made.toSet())
+    }
+
     private companion object {
-        const val CURRENT_VERSION = 11
+        const val CURRENT_VERSION = 12
     }
 }

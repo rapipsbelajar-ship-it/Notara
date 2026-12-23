@@ -3,14 +3,14 @@ package com.notara.app.data
 import java.text.Normalizer
 
 /**
- * v1.8: pencarian global di catatan, pengingat, acara kalender, dan transaksi.
+ * v1.8: pencarian global di catatan, pengingat, acara kalender, dan transaksi. v3.1: jurnal ikut hanya bila diizinkan.
  * Semua kata yang diketik harus ada (urutan bebas, tanpa peduli huruf besar/kecil
  * dan tanda aksen). Nominal bisa dicari dengan atau tanpa titik ("25000" / "25.000").
  * Logika murni, diuji unit test.
  */
 object GlobalSearch {
 
-    enum class Kind { NOTE, REMINDER, EVENT, TRANSACTION }
+    enum class Kind { NOTE, REMINDER, EVENT, TRANSACTION, JOURNAL }
 
     data class Hit(
         val kind: Kind,
@@ -28,9 +28,10 @@ object GlobalSearch {
         val notes: List<Hit>,
         val reminders: List<Hit>,
         val events: List<Hit>,
-        val transactions: List<Hit>
+        val transactions: List<Hit>,
+        val journal: List<Hit> = emptyList()
     ) {
-        val total: Int get() = notes.size + reminders.size + events.size + transactions.size
+        val total: Int get() = notes.size + reminders.size + events.size + transactions.size + journal.size
         val isEmpty: Boolean get() = total == 0
     }
 
@@ -91,7 +92,9 @@ object GlobalSearch {
         now: Long = System.currentTimeMillis(),
         limit: Int = 50,
         /** v3.0: kunci, teks foto, dan isi tabel per catatan. Isi catatan terkunci tidak dicari maupun dipotong ke hasil. */
-        extras: Map<Long, NoteExtras> = emptyMap()
+        extras: Map<Long, NoteExtras> = emptyMap(),
+        /** v3.1: curhatan yang boleh dicari; kosong bila pengguna tidak menyalakannya. Yang terkunci tidak pernah ikut. */
+        pages: List<JournalPage> = emptyList()
     ): Results {
         val terms = terms(query)
         if (terms.isEmpty()) return EMPTY
@@ -142,7 +145,11 @@ object GlobalSearch {
                 Hit(Kind.TRANSACTION, t.id, t.note.ifBlank { t.category.ifBlank { t.txType.label } }, t.category, t.occurredAt, tx = t)
             }
 
-        return Results(noteHits, reminderHits, eventHits, txHits)
+        val pageHits = pages.filter { p -> !p.locked && p.deletedAt == 0L && matchesAll(normalize(listOf(p.title, p.text.replace(RichText.GUARD.toString(), ""), p.selfNote).joinToString("\n")), terms) }
+            .sortedByDescending { it.at }.take(limit)
+            .map { p -> Hit(Kind.JOURNAL, p.id, p.title.ifBlank { plain(p.text).take(40).ifBlank { "Curhatan" } }, snippet(p.text.ifBlank { p.selfNote }, terms), p.at) }
+
+        return Results(noteHits, reminderHits, eventHits, txHits, pageHits)
     }
 
     /** Yang akan datang dulu (paling dekat), lalu yang sudah lewat (paling baru); [active] false di akhir. */

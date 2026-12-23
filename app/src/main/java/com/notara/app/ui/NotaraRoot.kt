@@ -187,6 +187,8 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     val backupVm: BackupViewModel = viewModel()
     val personalVm: PersonalViewModel = viewModel()
     val cloudVm: CloudViewModel = viewModel()
+    val journalVm: JournalViewModel = viewModel()
+    val focusManager = LocalFocusManager.current
     val cloud by cloudVm.state.collectAsStateWithLifecycle()
     val setup by vm.setup.collectAsStateWithLifecycle()
     var setupOpen by rememberSaveable { mutableStateOf(false) }
@@ -201,7 +203,16 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     // Catatan terkunci minta PIN lagi setelah Notara ditinggal lebih dari semenit.
     var leftAt by remember { mutableStateOf(0L) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leftAt = System.currentTimeMillis() }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (leftAt > 0 && System.currentTimeMillis() - leftAt > 60_000) notesVm.unlocked = emptySet() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (leftAt > 0 && System.currentTimeMillis() - leftAt > 60_000) { notesVm.unlocked = emptySet(); journalVm.relock() } }
+
+    // v3.1: kunci dan pratinjau jurnal.
+    val journalRules by journalVm.settings.collectAsStateWithLifecycle()
+    val pinOn by vm.hasPin.collectAsStateWithLifecycle()
+    val journalClosed = journalRules?.lockAll == true && pinOn && !journalVm.opened
+    var journalGate by rememberSaveable { mutableStateOf(false) }
+    val selfPart by selfVm.section.collectAsStateWithLifecycle()
+    val journalShown = nav.diary != null || nav.isOpen(Layer.SHELF) || nav.isOpen(Layer.LETTERS) || nav.tab == MainActivity.SCREEN_SELF && selfPart == 0
+    LaunchedEffect(journalShown, journalRules?.hideRecents) { activity.privatePage = journalShown && journalRules?.hideRecents != false }
 
     // Hanya nama bagian dan jamnya yang dihitung, untuk usulan susunan Hari ini.
     LaunchedEffect(nav.tab) {
@@ -231,13 +242,22 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     var backdropOrigin by remember { mutableStateOf(Offset.Zero) }
 
     fun newTx(type: TxType) { nav.go(MainActivity.SCREEN_FINANCE); asks.txType = type; asks.tx++ }
+    /** + di Jurnal langsung membuka halaman menulis: tanpa menu, tanpa editor catatan. */
+    fun write(mood: Int = 0, emotions: String = "", dayKey: Int = CalendarMath.dayKey(System.currentTimeMillis()), template: String = "") { focusManager.clearFocus(); nav.writeDiary(dayKey, mood, emotions, template) }
+    val needLock: (() -> Unit) -> Unit = { then -> if (vm.hasPin.value) then() else lockFirst = then }
+    val doors = remember(nav, activity) {
+        JournalDoors(
+            onWrite = { day, mood, emotions -> write(mood, emotions, day) }, onOpen = nav::openDiary, onShelf = { journalVm.shelf = it; nav.open(Layer.SHELF) }, onLetters = { nav.open(Layer.LETTERS) },
+            onPrivacy = { asks.settings = SettingsPage.JOURNAL; nav.open(Layer.SETTINGS) }, onUnlock = { journalGate = true }, onNeedLock = needLock
+        )
+    }
     fun create(screen: Int) {
         when (screen) {
             MainActivity.SCREEN_NOTES -> nav.openNote(0L)
             MainActivity.SCREEN_REMINDERS -> { nav.show(screen); asks.reminder++ }
             MainActivity.SCREEN_CALENDAR -> { nav.show(screen); asks.event++ }
             MainActivity.SCREEN_FINANCE -> newTx(TxType.EXPENSE)
-            MainActivity.SCREEN_SELF -> { nav.show(screen); asks.self++ }
+            MainActivity.SCREEN_SELF -> { nav.show(screen); if (selfVm.section.value == 0) write() else asks.self++ }
             else -> quickOpen = true
         }
     }
@@ -283,7 +303,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
                     }
                     MainActivity.SCREEN_SELF -> SelfScreen(
                         vm = selfVm, bottomPadding = contentBottom, onOpenSettings = { nav.open(Layer.SETTINGS) },
-                        createRequest = asks.self, onCreateHandled = { asks.self = 0 },
+                        journal = journalVm, closed = journalClosed, doors = doors, createRequest = asks.self, onCreateHandled = { asks.self = 0 },
                         onOpenStudy = { if (studyOn) { studyVm.section.value = 0; nav.open(Layer.STUDY) } }
                     )
                     else -> TodayScreen(
@@ -294,6 +314,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
                         onOpenCalendar = { nav.show(MainActivity.SCREEN_CALENDAR) }, onOpenFinance = { nav.show(MainActivity.SCREEN_FINANCE) },
                         onOpenSelf = { section -> if (section >= 0) selfVm.section.value = section; nav.show(MainActivity.SCREEN_SELF) },
                         onOpenStudy = { section -> studyVm.section.value = section; nav.open(Layer.STUDY) },
+                        journal = journalVm, journalClosed = journalClosed || journalRules == null, onWriteJournal = { write() },
                         personal = personalVm, onProfile = { asks.profile = it; nav.open(Layer.PROFILE) },
                         offer = setup == Setup.OFFER, onOffer = { setupOpen = true }, onOfferClose = { vm.setSetup(Setup.DONE) },
                         backupCard = if (cloud.protects(System.currentTimeMillis())) null else backupPromptCard(backupVm, activity, nav.tab)
@@ -313,7 +334,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
         val finUi by FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
         val plusMode = remember(finUi) { FinanceUiPrefs.plusMode(context) }
         val pending by financeVm.pendingCount.collectAsStateWithLifecycle()
-        QuickActionMenu(quickOpen, quickActions(activity, nav, asks, selfVm, studyVm, studyOn, ::newTx), onDismiss = { quickOpen = false })
+        QuickActionMenu(quickOpen, quickActions(activity, nav, asks, selfVm, studyVm, studyOn, { write() }, ::newTx), onDismiss = { quickOpen = false })
         NotaraNavBar(
             tabs = Tabs, selected = nav.tabIndex, badges = mapOf(RootNav.indexOf(MainActivity.SCREEN_FINANCE) to pending),
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -330,6 +351,8 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
         )
 
         // ------------------------------------------------ halaman di atas tab
+        LayerPage(nav, Layer.SHELF, holder) { JournalBehindLock(vm, journalVm, { nav.close(Layer.SHELF) }) { JournalShelf(journalVm, navBottom, doors) { nav.close(Layer.SHELF) } } }
+        LayerPage(nav, Layer.LETTERS, holder) { JournalBehindLock(vm, journalVm, { nav.close(Layer.LETTERS) }) { JournalLetters(journalVm, navBottom) { nav.close(Layer.LETTERS) } } }
         LayerPage(nav, Layer.PROFILE, holder) {
             ProfileScreen(
                 vm = personalVm, backupVm = backupVm, cloud = cloud, bottomPadding = navBottom, start = asks.profile,
@@ -347,7 +370,8 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
                 vm = vm, backupVm = backupVm, cloudVm = cloudVm, bottomPadding = navBottom,
                 onExport = activity::launchExportDocument, onImport = activity::launchImportDocument, onPickBackupFolder = activity::launchPickBackupFolder,
                 onBack = { nav.close(Layer.SETTINGS); asks.settings = null }, onOpenVault = { nav.open(Layer.VAULT) },
-                onOpenSync = { if (syncOn) nav.open(Layer.SYNC) }, onOpenTrash = { nav.open(Layer.TRASH) }
+                onOpenSync = { if (syncOn) nav.open(Layer.SYNC) }, onOpenTrash = { nav.open(Layer.TRASH) },
+                journal = journalVm, onUnlockJournal = { journalGate = true }
             )
         }
         LayerPage(nav, Layer.STUDY, holder) { StudyScreen(vm = studyVm, learn = learnVm, bottomPadding = navBottom, onOpenDoc = { nav.openDoc(it) }, onClose = { nav.close(Layer.STUDY) }) }
@@ -368,7 +392,8 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
         LayerPage(nav, Layer.SEARCH, null) {
             BackHandler { nav.close(Layer.SEARCH) }
             GlobalSearchScreen(
-                notesVm = notesVm, remindersVm = remindersVm, calendarVm = calendarVm, financeVm = financeVm,
+                notesVm = notesVm, remindersVm = remindersVm, calendarVm = calendarVm, financeVm = financeVm, journalVm = journalVm,
+                onOpenPage = { id -> nav.close(Layer.SEARCH); nav.openDiary(id) },
                 onClose = { nav.close(Layer.SEARCH) },
                 onOpenNote = { id -> nav.close(Layer.SEARCH); nav.openNote(id) },
                 onOpenReminder = { r -> nav.go(MainActivity.SCREEN_REMINDERS); asks.openReminder = r },
@@ -388,6 +413,18 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
             }
         }
     }
+    Page(nav.diary != null) {
+        val ask = nav.diary ?: nav.lastDiary
+        if (ask != null) key(ask.seq) {
+            JournalBehindLock(vm, journalVm, nav::closeDiary) {
+                JournalEditor(
+                    ask.id, ask.dayKey, ask.template, ask.mood, ask.emotions, journalVm, notesVm,
+                    noteActions(vm, activity, { _, _ -> }, { _, _ -> }, what = "curhatan") { lockFirst = it }, onBack = nav::closeDiary
+                )
+            }
+        }
+    }
+    Page(journalGate) { NoteGate(vm, "Jurnal terkunci", { journalVm.opened = true; journalGate = false }, { journalGate = false }, what = "jurnal") }
     Page(setupOpen) { SetupScreen(vm, personalVm, todayVm, cloudVm, fresh = false, onRestore = {}) { setupOpen = false; vm.setSetup(Setup.DONE) } }
     BackupHost(backupVm)
     lockFirst?.let { then ->
@@ -398,13 +435,26 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     }
 }
 
+/** v3.1: isi jurnal baru disusun setelah pilihannya terbaca dan, bila seluruh jurnal dikunci, PIN-nya benar. */
 @Composable
-private fun noteActions(vm: AppViewModel, activity: MainActivity, follow: (Long, Long) -> Unit, openDoc: (Long, Long) -> Unit, needLock: (() -> Unit) -> Unit): NoteActions = remember(activity) {
+private fun JournalBehindLock(vm: AppViewModel, journal: JournalViewModel, onBack: () -> Unit, content: @Composable () -> Unit) {
+    val rules by journal.settings.collectAsStateWithLifecycle()
+    val hasPin by vm.hasPin.collectAsStateWithLifecycle()
+    val r = rules
+    when {
+        r == null -> { BackHandler(onBack = onBack); Box(Modifier.fillMaxSize().background(Nt.colors.background)) }
+        r.lockAll && hasPin && !journal.opened -> NoteGate(vm, "Jurnal terkunci", { journal.opened = true }, onBack, what = "jurnal")
+        else -> content()
+    }
+}
+
+@Composable
+private fun noteActions(vm: AppViewModel, activity: MainActivity, follow: (Long, Long) -> Unit, openDoc: (Long, Long) -> Unit, what: String = "catatan", needLock: (() -> Unit) -> Unit): NoteActions = remember(activity) {
     NoteActions(
         onPickPhoto = activity::launchPickImage, onTakePhoto = activity::launchCamera, onPickPhotoSystem = activity::launchSystemPhotoPicker,
         onSharePhoto = activity::shareAttachment, onRecordVoice = activity::launchRecordVoice, onPickStickerFolder = activity::launchPickStickerFolder,
         onFollow = follow, onOpenDoc = openDoc, onNeedLock = { then -> if (vm.hasPin.value) then() else needLock(then) },
-        gate = { title, onOpen, onClose -> NoteGate(vm, title, onOpen, onClose) }
+        gate = { title, onOpen, onClose -> NoteGate(vm, title, onOpen, onClose, what) }
     )
 }
 
@@ -444,19 +494,19 @@ private fun plusLabel(tab: Int, selfSection: Int) = when (tab) {
     MainActivity.SCREEN_REMINDERS -> "Pengingat baru"
     MainActivity.SCREEN_CALENDAR -> "Acara baru"
     MainActivity.SCREEN_FINANCE -> "Transaksi baru"
-    MainActivity.SCREEN_SELF -> when (selfSection) { 0 -> "Tulis jurnal"; 1 -> "Kebiasaan baru"; else -> "Lagi kepengen" }
+    MainActivity.SCREEN_SELF -> when (selfSection) { 0 -> "Tulis curhatan"; 1 -> "Kebiasaan baru"; else -> "Tambah target atau aturan" }
     else -> "Aksi cepat"
 }
 
 /** Dari yang paling dekat jempol. */
 private fun quickActions(
-    activity: MainActivity, nav: RootNav, asks: Requests, selfVm: SelfViewModel, studyVm: StudyViewModel, studyOn: Boolean, newTx: (TxType) -> Unit
+    activity: MainActivity, nav: RootNav, asks: Requests, selfVm: SelfViewModel, studyVm: StudyViewModel, studyOn: Boolean, write: () -> Unit, newTx: (TxType) -> Unit
 ): List<QuickAction> = buildList {
     add(QuickAction("Catatan", Icons.Rounded.EditNote) { nav.openNote(0L) })
     add(QuickAction("Pengeluaran", Icons.Rounded.NorthEast) { newTx(TxType.EXPENSE) })
     add(QuickAction("Pengingat", Icons.Rounded.NotificationsNone) { nav.go(MainActivity.SCREEN_REMINDERS); asks.reminder++ })
     add(QuickAction("Acara", Icons.Rounded.Event) { nav.go(MainActivity.SCREEN_CALENDAR); asks.event++ })
-    add(QuickAction("Jurnal", Icons.Rounded.MenuBook) { selfVm.section.value = 0; nav.go(MainActivity.SCREEN_SELF); asks.self++ })
+    add(QuickAction("Jurnal", Icons.Rounded.MenuBook) { selfVm.section.value = 0; nav.go(MainActivity.SCREEN_SELF); write() })
     if (studyOn) add(QuickAction("Fokus belajar", Icons.Rounded.Timer) { studyVm.section.value = 0; nav.open(Layer.STUDY) })
     add(QuickAction("Pemasukan", Icons.Rounded.SouthWest) { newTx(TxType.INCOME) })
     add(QuickAction("Scan struk", Icons.Rounded.DocumentScanner) { nav.go(MainActivity.SCREEN_FINANCE); activity.startReceiptScan(ReceiptSource.CAMERA) })
@@ -469,10 +519,11 @@ private fun OutsideRequests(vm: AppViewModel, activity: MainActivity, nav: RootN
     LaunchedEffect(openTab) {
         if (openTab < 0) return@LaunchedEffect
         when (openTab) {
-            MainActivity.SCREEN_SETTINGS -> { nav.closeNote(); nav.open(Layer.SETTINGS) }
+            MainActivity.SCREEN_SETTINGS -> { nav.closeNote(); nav.closeDiary(); nav.open(Layer.SETTINGS) }
             // Belajar mati: tugas sekolah tetap pengingat biasa di Jadwal.
             MainActivity.SCREEN_STUDY -> { nav.go(if (studyOn) nav.tab else MainActivity.SCREEN_REMINDERS); if (studyOn) nav.open(Layer.STUDY) }
             MainActivity.SCREEN_GUARD -> { selfVm.section.value = 2; nav.go(MainActivity.SCREEN_SELF) }
+            MainActivity.SCREEN_LETTERS -> { selfVm.section.value = 0; nav.go(MainActivity.SCREEN_SELF); nav.open(Layer.LETTERS) }
             else -> nav.go(if (RootNav.isTab(openTab)) openTab else MainActivity.SCREEN_TODAY)
         }
         vm.openTabRequest.value = -1

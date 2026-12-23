@@ -69,7 +69,12 @@ enum class EditorTool(val key: String, val label: String, val icon: ImageVector)
 }
 
 /** Pilihan editor yang diingat: huruf favorit, huruf terakhir, alat di bilah, dan bawaan catatan baru. */
-class EditorChoices(private val values: Map<String, String>, private val put: (String, String) -> Unit) {
+class EditorChoices(
+    private val values: Map<String, String>,
+    /** v3.1: curhatan punya bawaan huruf dan kertas sendiri. */
+    private val sheetKey: String = PersonalKeys.NOTE_DEFAULT, private val start: NoteSheet = NoteSheet.NONE, val what: String = "catatan",
+    private val put: (String, String) -> Unit
+) {
     private fun list(key: String) = values[key].orEmpty().split('\n').filter { it.isNotEmpty() }.map { if (it == "-") "" else it }
     private fun store(key: String, items: List<String>) = put(key, items.joinToString("\n") { it.ifEmpty { "-" } })
 
@@ -82,8 +87,8 @@ class EditorChoices(private val values: Map<String, String>, private val put: (S
         get() = values[PersonalKeys.TOOLS]?.split(' ')?.mapNotNull { k -> EditorTool.entries.firstOrNull { it.key == k } }?.distinct() ?: EditorTool.DEFAULT
     fun setTools(next: List<EditorTool>) = put(PersonalKeys.TOOLS, next.take(EditorTool.MAX).joinToString(" ") { it.key }.ifEmpty { "-" })
 
-    val sheet: NoteSheet get() = NoteFormat.decode(values[PersonalKeys.NOTE_DEFAULT].orEmpty(), RichText.EMPTY).second
-    fun setSheet(next: NoteSheet) = put(PersonalKeys.NOTE_DEFAULT, NoteFormat.encode(RichText.EMPTY, next))
+    val sheet: NoteSheet get() = values[sheetKey]?.let { NoteFormat.decode(it, RichText.EMPTY).second } ?: start
+    fun setSheet(next: NoteSheet) = put(sheetKey, NoteFormat.encode(RichText.EMPTY, next))
 
     companion object { val NONE = EditorChoices(emptyMap()) { _, _ -> } }
 }

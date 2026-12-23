@@ -64,6 +64,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.mutableIntStateOf
+import com.notara.app.data.JournalStats
+import com.notara.app.data.GlobalSearch
 import com.notara.app.data.CalendarMath
 import com.notara.app.data.DaySummary
 import com.notara.app.data.Event
@@ -110,6 +113,7 @@ fun TodayScreen(
     /** Bagian Diri: 0 jurnal, 1 kebiasaan, 2 jaga diri. */
     onOpenSelf: (Int) -> Unit,
     onOpenStudy: (Int) -> Unit = {},
+    journal: JournalViewModel, journalClosed: Boolean = false, onWriteJournal: () -> Unit = {},
     personal: PersonalViewModel,
     onProfile: (ProfilePage) -> Unit = {},
     /** Pengguna versi lama yang belum pernah ditawari perkenalan. */
@@ -187,7 +191,7 @@ fun TodayScreen(
                             }
                             TodayPart.HABITS -> HabitsPart(vm, todayKey) { onOpenSelf(1) }
                             TodayPart.STUDY -> StudyPart(vm, now, dayStart, onOpenStudy)
-                            TodayPart.MOOD -> MoodPart(vm, todayKey) { onOpenSelf(0) }
+                            TodayPart.MOOD -> MoodPart(journal, todayKey, journalClosed, onWriteJournal) { onOpenSelf(0) }
                             TodayPart.MONEY -> MoneyPart(vm, dayStart, onOpenFinance)
                             TodayPart.PLANT -> Unit
                         }
@@ -391,18 +395,23 @@ private fun StudyPart(vm: TodayViewModel, now: Long, dayStart: Long, onOpen: (In
 // ------------------------------------------------------------------ mood
 
 @Composable
-private fun MoodPart(vm: TodayViewModel, todayKey: Int, onOpen: () -> Unit) {
+private fun MoodPart(vm: JournalViewModel, todayKey: Int, closed: Boolean, onWrite: () -> Unit, onOpen: () -> Unit) {
     val c = Nt.colors
-    val journal by vm.journal.collectAsStateWithLifecycle()
-    val entry = remember(journal, todayKey) { journal.firstOrNull { it.dayKey == todayKey } }
-    PageHeader("Bagaimana harimu?", action = if (entry?.text.isNullOrBlank()) "Tulis jurnal" else "Jurnal", onAction = onOpen)
-    MoodPicker(entry?.mood ?: 0, Modifier.padding(horizontal = 12.dp)) { vm.setMood(it) }
-    entry?.text?.takeIf { it.isNotBlank() }?.let {
-        Text(
-            it.trim(), style = Nt.text.own.copy(fontWeight = FontWeight.Normal), fontSize = Nt.size.body, color = c.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().rowClick(onClick = onOpen).padding(horizontal = Nt.space.page, vertical = 10.dp)
-        )
-    }
+    val pages by vm.pages.collectAsStateWithLifecycle()
+    val logs by vm.logs.collectAsStateWithLifecycle()
+    val written = remember(pages, todayKey) { pages.orEmpty().filter { it.dayKey == todayKey } }
+    val day = remember(written, logs, todayKey) { JournalStats.days(written, logs.filter { it.dayKey == todayKey })[todayKey] }
+    // Jurnal yang dikunci tidak memperlihatkan apa pun di sini, hanya pilihan yang baru saja diketuk.
+    var just by rememberSaveable(todayKey) { mutableIntStateOf(0) }
+    PageHeader("Bagaimana harimu?", action = if (closed || written.isEmpty()) "Tulis curhatan" else "Jurnal", onAction = if (closed || written.isEmpty()) onWrite else onOpen)
+    MoodPicker(if (closed) just else day?.mood ?: 0, Modifier.padding(horizontal = 12.dp)) { just = it; vm.logMood(todayKey, it) }
+    if (closed) return
+    val last = written.maxByOrNull { it.at } ?: return
+    val text = remember(last) { if (last.locked) "Curhatan terkunci" else last.title.ifBlank { GlobalSearch.plain(last.text) }.take(200) }
+    if (text.isNotBlank()) Text(
+        text, style = Nt.text.own.copy(fontWeight = FontWeight.Normal), fontSize = Nt.size.body, color = c.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().rowClick(onClick = onOpen).padding(horizontal = Nt.space.page, vertical = 10.dp)
+    )
 }
 
 // ------------------------------------------------------------------ keuangan

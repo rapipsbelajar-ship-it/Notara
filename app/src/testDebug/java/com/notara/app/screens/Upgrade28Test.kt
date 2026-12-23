@@ -160,11 +160,15 @@ class Upgrade28Test : ScreenshotTest() {
         settle(20)
         room.close()
         val after = rows()
-        before.forEach { (table, old) -> assertEquals("tabel $table berubah setelah dibuka 2.9", old, after[table]) }
+        (before - "journal_entries").forEach { (table, old) -> assertEquals("tabel $table berubah setelah dibuka 3.1", old, after[table]) }
+        // v3.1: jurnal lama pindah utuh ke curhatan, dan tabel lamanya kosong supaya tidak ada salinan yang tertinggal.
+        assertTrue("jurnal lama masih tertinggal", after["journal_entries"]!!.isEmpty())
+        val page = after["journal_pages"]!!.single()
+        assertTrue("jurnal lama pindah: $page", "Hari baik" in page && before["journal_entries"]!!.single().split("|")[1] in page)
         // Tabel 3.0 ada dan kosong; hanya awal siraman tanaman dan hitungan pemakaian yang boleh terisi.
         val added = after.keys - before.keys
         assertTrue("tabel lama hilang: ${before.keys - after.keys}", after.keys.containsAll(before.keys))
-        assertEquals(setOf("note_meta", "note_versions", "note_templates", "note_links", "photo_texts", "flashcards", "pdf_docs", "pdf_ink", "personal", "memories", "usage_stats", "fonts"), added)
-        (added - setOf("personal", "usage_stats")).forEach { assertTrue("$it terisi sendiri: ${after[it]}", after[it]!!.isEmpty()) }
+        assertEquals(setOf("note_meta", "note_versions", "note_templates", "note_links", "photo_texts", "flashcards", "pdf_docs", "pdf_ink", "personal", "memories", "usage_stats", "fonts", "journal_pages", "mood_logs", "journal_media", "future_letters"), added)
+        (added - setOf("personal", "usage_stats", "journal_pages")).forEach { assertTrue("$it terisi sendiri: ${after[it]}", after[it]!!.isEmpty()) }
     }
 }

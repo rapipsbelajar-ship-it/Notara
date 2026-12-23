@@ -5,9 +5,13 @@ import android.graphics.BitmapFactory
 import androidx.room.withTransaction
 import com.notara.app.CrashReporter
 import com.notara.app.data.AppDatabase
+import com.notara.app.data.Backup
 import com.notara.app.data.Backup30
+import com.notara.app.data.Backup31
 import com.notara.app.data.Flashcard
 import com.notara.app.data.InkDoc
+import com.notara.app.data.JournalMedia
+import com.notara.app.data.JournalMove
 import com.notara.app.data.LocalKeys
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.NoteInk
@@ -16,6 +20,7 @@ import com.notara.app.data.NoteMeta
 import com.notara.app.data.NoteVersion
 import com.notara.app.data.PdfDoc
 import com.notara.app.data.PhotoText
+import com.notara.app.data.Reminder
 import com.notara.app.data.SecretVault
 import com.notara.app.data.StreamGcm
 import com.notara.app.data.UserFont
@@ -143,7 +148,7 @@ object RestoreEngine {
         val dir = RestoreStage.folder(context)
         if (RestoreStage.busy || !dir.exists()) return@withContext
         val used = db.attachmentDao().getAll().map { it.fileName }.toSet() + db.voiceDao().getAll().map { it.fileName } + db.stickerDao().getAll().map { it.key + ".enc" } +
-            db.learnDao().docs().map { it.fileName } + db.fontDao().getAll().map { FontStore.file(context, it.key).name }
+            db.learnDao().docs().map { it.fileName } + db.diaryDao().media().map { it.fileName } + db.fontDao().getAll().map { FontStore.file(context, it.key).name }
         RestoreStage.adopted(dir).filter { it.name !in used }.forEach { it.delete() }
         dir.deleteRecursively()
         CrashReporter.log(context, "Pemulihan yang terputus sudah dibereskan")
@@ -193,6 +198,16 @@ object RestoreEngine {
             // Huruf disimpan polos supaya bisa dibuka Android langsung.
             if (!target.exists()) stage.adoptPlain(item, target)
             f.meta.copy(fileName = target.name, sizeBytes = item.size)
+        }
+
+        val v31 = parsed.v31
+        val restoredJournal = v31.media.map { m ->
+            val item = stage[m.data]
+            val name = if (m.meta.voice) UUID.randomUUID().toString().replace("-", "") + ".enc" else AttachmentStore.newName()
+            val target = if (m.meta.voice) VoiceStore.file(context, name) else AttachmentStore.file(context, name)
+            stage.adopt(item, target)
+            val (w, h) = if (m.meta.voice || m.meta.width > 0 && m.meta.height > 0) m.meta.width to m.meta.height else bounds(context, target)
+            m.meta.copy(fileName = name, width = w, height = h, sizeBytes = item.size)
         }
 
         // Backup tanpa Tempat sampah: isi sampah di HP tidak ikut hilang, kecuali catatan yang sama
@@ -261,6 +276,7 @@ object RestoreEngine {
                 (restoredVoices + keptVoices).forEach { database.voiceDao().insert(it) }
                 replaceFinance(database, parsed)
                 replaceSelf(database, extras)
+                replaceJournal(database, parsed, restoredJournal)
                 // Paling akhir, karena menunjuk catatan, foto, mata pelajaran, dan tugas yang baru dipasang.
                 replaceBook(database, v30, restoredDocs, restoredFonts, kept, moved)
                 if (secrets != null) {
@@ -274,14 +290,17 @@ object RestoreEngine {
         }
 
         // Mulai sini data baru sudah aman: sisa pekerjaan hanya merapikan.
-        VoiceStore.cleanupOrphans(context, database.voiceDao().getAll().map { it.fileName }.toSet())
+        val journalFiles = database.diaryDao().media().map { it.fileName }
+        VoiceStore.cleanupOrphans(context, (database.voiceDao().getAll().map { it.fileName } + journalFiles).toSet())
         StickerStore.cleanupOrphans(context, database.stickerDao().getAll().map { it.key }.toSet())
-        AttachmentStore.cleanupOrphans(context, database.attachmentDao().getAll().map { it.fileName }.toSet())
+        AttachmentStore.cleanupOrphans(context, (database.attachmentDao().getAll().map { it.fileName } + journalFiles).toSet())
         PdfStore.cleanupOrphans(context, database.learnDao().docs().map { it.fileName }.toSet())
         FontStore.cleanupOrphans(context, database.fontDao().getAll().map { it.key }.toSet())
         tidy(context, "Pengingat kebiasaan") { database.habitDao().getHabits().forEach { repo.syncHabitReminder(it.id) } }
         tidy(context, "Pengingat tugas") { database.studyDao().getTasks().forEach { repo.syncTaskReminder(it.id) } }
         tidy(context, "Pengingat tabungan/utang") { repo.resyncFinanceReminders() }
+        tidy(context, "Pengingat surat") { repo.diary.resyncLetters() }
+        tidy(context, "Pengingat dobel") { dropTwins(context, database) }
     }
 
     /** Yang melengkapi catatan di HP dan perlu dipasang lagi, karena ikut terhapus bersama catatan atau pelajarannya. */
@@ -331,8 +350,11 @@ object RestoreEngine {
             v30.docInk.forEach { learn.putInk(it) }
             db.fontDao().deleteAll()
             fonts.forEach { db.fontDao().put(it) }
+            // Pilihan jurnal yang tidak ada di backup tetap memakai yang di HP ini.
+            val given = v30.personal.map { it.key }.toSet()
+            val mine = db.personalDao().getAll().filter { it.key in Backup31.PersonalJournal && it.key !in given }
             db.personalDao().deleteAll()
-            v30.personal.forEach { db.personalDao().put(it) }
+            (v30.personal + mine).forEach { db.personalDao().put(it) }
             db.personalDao().deleteMemories()
             v30.memories.forEach { db.personalDao().putMemory(it) }
             db.personalDao().deleteUsage()
@@ -380,10 +402,6 @@ object RestoreEngine {
     }
 
     private suspend fun replaceSelf(database: AppDatabase, extras: com.notara.app.data.Backup20.Extras) {
-        if (extras.hasJournal) {
-            database.journalDao().deleteAll()
-            extras.journal.forEach { database.journalDao().insert(it) }
-        }
         val habits = database.habitDao()
         if (extras.hasHabits) {
             habits.deleteAllChecks()
@@ -415,6 +433,52 @@ object RestoreEngine {
             v21.cleanEvents.forEach { database.cleanDao().insertEvent(it) }
             v21.texts.forEach { database.cleanDao().upsertText(it) }
         }
+    }
+
+    /**
+     * v3.1: jurnal. Backup tanpa jurnal tidak menyentuh jurnal di HP. Jurnal dari 3.0 ke bawah (satu tulisan per hari) diubah
+     * ke bentuk baru, dan surat yang sudah ada di HP tetap ada.
+     */
+    private suspend fun replaceJournal(db: AppDatabase, parsed: Backup.Parsed, media: List<JournalMedia>) {
+        val dao = db.diaryDao()
+        val old = parsed.extras
+        val reminders = db.reminderDao().getAll().map { it.id }.toSet()
+        if (!parsed.v31.present) {
+            // Baris pengingat di HP sudah diganti isi backup, jadi kaitan lamanya tidak berlaku.
+            dao.letters().filter { it.reminderId != null }.forEach { dao.addLetter(it.copy(reminderId = null)) }
+            if (!old.hasJournal) return
+        }
+        val fresh = if (parsed.v31.present) parsed.v31.pages to parsed.v31.logs else JournalMove.convert(old.journal, java.util.TimeZone.getDefault()).let { it.pages to it.logs }
+        // Backup dibuat tanpa Tempat sampah: curhatan yang ada di "Baru dihapus" HP ini tetap ada.
+        val ids = fresh.first.map { it.id }.toSet()
+        val kept = if (parsed.v28.hasTrash && parsed.v31.present) emptyList() else dao.pages().filter { it.deletedAt > 0L && it.id !in ids }
+        val keptIds = kept.map { it.id }.toSet()
+        val keptMedia = dao.media().filter { it.pageId in keptIds }
+        dao.deletePages()
+        dao.deleteLogs()
+        (fresh.first + kept).forEach { dao.addPage(it) }
+        fresh.second.forEach { dao.addLog(it) }
+        media.forEach { dao.addMedia(it) }
+        keptMedia.forEach { dao.addMedia(it.copy(id = 0)) }
+        if (parsed.v31.present) {
+            dao.deleteLetters()
+            parsed.v31.letters.forEach { dao.addLetter(it.copy(reminderId = it.reminderId?.takeIf { id -> id in reminders })) }
+        }
+    }
+
+    /**
+     * Pengingat milik kebiasaan, tugas, target, utang, dan surat dibuat ulang di atas, sedangkan baris lamanya ikut
+     * di backup. Yang lama dibuang supaya tidak berbunyi dua kali.
+     */
+    private suspend fun dropTwins(context: Context, db: AppDatabase) {
+        val owned = (db.habitDao().getHabits().map { it.reminderId } + db.studyDao().getTasks().map { it.reminderId } + db.savingsDao().getGoals().map { it.reminderId } +
+            db.debtDao().getDebts().map { it.reminderId } + db.diaryDao().letters().map { it.reminderId }).filterNotNull().toSet()
+        if (owned.isEmpty()) return
+        val events = db.eventDao().getAll().mapNotNull { it.reminderId }.toSet()
+        val all = db.reminderDao().getAll()
+        fun mark(r: Reminder) = listOf(r.title, r.repeat, r.triggerAt / 60_000 % 1440)
+        val mine = all.filter { it.id in owned }.map(::mark).toSet()
+        all.filter { it.id !in owned && it.id !in events && it.noteId == null && mark(it) in mine }.forEach { ReminderScheduler.cancel(context, it.id); db.reminderDao().delete(it) }
     }
 
     private suspend fun tidy(context: Context, what: String, block: suspend () -> Unit) {

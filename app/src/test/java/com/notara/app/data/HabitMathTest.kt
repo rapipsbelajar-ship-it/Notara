@@ -29,17 +29,6 @@ class HabitMathTest {
     }
 
     @Test
-    fun moodWeekFillsMissingDays() {
-        val entries = listOf(JournalEntry(dayKey = 20261219, mood = 4), JournalEntry(dayKey = 20261216, mood = 2))
-        val week = HabitMath.moodWeek(entries, 20261219)
-        assertEquals(7, week.size)
-        assertEquals(20261213, week.first().first)
-        assertEquals(4, week.last().second)
-        assertEquals(2, week[3].second)
-        assertEquals(3.0, HabitMath.averageMood(week.map { it.second })!!, 0.001)
-    }
-
-    @Test
     fun completionPercent() {
         assertEquals(43, HabitMath.completionPercent(setOf(20261219, 20261218, 20261210, 20261215), 20261219, 7))
     }
@@ -64,7 +53,6 @@ class Backup20Test {
     fun v6SectionsRoundTrip() {
         val notes = listOf(Note(id = 1, title = "Suara", content = ""))
         val extras = Backup20.Extras(
-            journal = listOf(JournalEntry(id = 3, dayKey = 20261219, mood = 5, text = "Hari baik")),
             habits = listOf(Habit(id = 7, name = "Minum air", remindMinutes = 480)),
             habitChecks = listOf(HabitCheck(habitId = 7, dayKey = 20261219), HabitCheck(habitId = 99, dayKey = 20261219)),
             secretNotes = listOf(SecretNote(id = 2, payload = "abcd")),
@@ -75,8 +63,7 @@ class Backup20Test {
             jsonOf(Backup.Content(notes = notes, extras = extras, voices = voices)) { _, id -> if (id == "5") "ABC".toByteArray() else null }
         )
         assertEquals(false, parsed.hasAttachments)
-        assertTrue(parsed.extras.hasJournal && parsed.extras.hasHabits && parsed.extras.hasSecret)
-        assertEquals("Hari baik", parsed.extras.journal.single().text)
+        assertTrue(parsed.extras.hasHabits && parsed.extras.hasSecret)
         assertEquals(480, parsed.extras.habits.single().remindMinutes)
         assertEquals(1, parsed.extras.habitChecks.size)
         assertEquals("abcd", parsed.extras.secretNotes.single().payload)
@@ -90,8 +77,13 @@ class Backup20Test {
         val parsed = Backup.fromJson(Backup.toJson(emptyList(), emptyList()))
         // toJson selalu menulis bagian v2.0 (kosong); file lama tidak punya kuncinya.
         val old = Backup.fromJson("{\"app\":\"Notara\",\"version\":5,\"notes\":[],\"reminders\":[]}")
-        assertTrue(parsed.extras.hasJournal)
+        assertFalse(parsed.extras.hasJournal)
         assertFalse(old.extras.hasJournal)
+        // v3.1: bentuk jurnal lama tidak ditulis lagi, tetapi masih terbaca.
+        val diary = Backup.fromJson("{\"app\":\"Notara\",\"version\":11,\"notes\":[],\"reminders\":[],\"journal\":[{\"id\":3,\"dayKey\":20261219,\"mood\":5,\"text\":\"Hari baik\"}]}")
+        assertTrue(diary.extras.hasJournal)
+        assertEquals("Hari baik", diary.extras.journal.single().text)
+        assertFalse(diary.v31.present)
         assertFalse(old.extras.hasSecret)
         assertEquals(null, old.voices)
     }

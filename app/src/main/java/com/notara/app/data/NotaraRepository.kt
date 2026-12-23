@@ -100,6 +100,11 @@ class NotaraRepository private constructor(private val app: Context) {
 
     /** v3.1: jurnal, suasana hati, dan surat untuk diri sendiri. */
     val diary = Diary(app, dataMutex, this)
+    /** v3.1: pengingat untuk ditampilkan. Pengingat surat diurus dari halaman Surat, jadi tidak ikut daftar. */
+    val shownReminders: Flow<List<Reminder>> = kotlinx.coroutines.flow.combine(reminders, diary.letters) { all, letters ->
+        val hidden = letters.mapNotNullTo(HashSet()) { it.reminderId }
+        if (hidden.isEmpty()) all else all.filter { it.id !in hidden }
+    }
 
     fun searchNotes(query: String): Flow<List<Note>> =
         if (query.isBlank()) notes else dbFlow(emptyList()) { it.noteDao().search(query.trim()) }

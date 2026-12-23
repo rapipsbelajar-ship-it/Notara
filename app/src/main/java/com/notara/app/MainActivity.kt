@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.core.app.ActivityCompat
@@ -57,6 +58,8 @@ class MainActivity : FragmentActivity() {
     private val appViewModel: AppViewModel by lazy {
         ViewModelProvider(this)[AppViewModel::class.java]
     }
+    /** v3.1: halaman yang sedang tampil berisi jurnal dan pratinjaunya harus kosong. Diatur NotaraRoot. */
+    var privatePage by mutableStateOf(false)
     private val backupViewModel: BackupViewModel by lazy { ViewModelProvider(this)[BackupViewModel::class.java] }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,7 +96,7 @@ class MainActivity : FragmentActivity() {
                 )
                 onDispose { }
             }
-            LaunchedEffect(hasPin) { applySecureFlag(hasPin) }
+            LaunchedEffect(hasPin, privatePage) { applySecureFlag(hasPin, privatePage) }
 
             NotaraTheme(themeMode = themeMode, accentIndex = accent) {
                 CompositionLocalProvider(LocalContentColor provides Nt.colors.label) {
@@ -282,7 +285,7 @@ class MainActivity : FragmentActivity() {
             var ok = 0
             var firstError: Throwable? = null
             uris.forEach { uri ->
-                runCatching { repo.addAttachment(noteId, uri) }
+                runCatching { attach(repo, noteId, uri) }
                     .onSuccess { ok++ }
                     .onFailure {
                         if (firstError == null) firstError = it
@@ -342,10 +345,16 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /** v3.1: nomor pemilik curhatan memakai rentangnya sendiri ([com.notara.app.data.Diary.ownerOf]). */
+    private suspend fun attach(repo: NotaraRepository, owner: Long, uri: Uri) {
+        val page = com.notara.app.data.Diary.pageOf(owner)
+        if (page != 0L) repo.diary.addPhoto(page, uri) else repo.addAttachment(owner, uri)
+    }
+
     private fun addPhoto(noteId: Long, uri: Uri, tempFile: String?) {
         val repo = NotaraRepository.get(this)
         lifecycleScope.launch {
-            val result = runCatching { repo.addAttachment(noteId, uri) }
+            val result = runCatching { attach(repo, noteId, uri) }
                 .onFailure { CrashReporter.logError(this@MainActivity, "Tambah foto gagal (${uri.scheme}://${uri.authority})", it) }
             tempFile?.let { withContext(Dispatchers.IO) { runCatching { java.io.File(it).delete() } } }
             Toast.makeText(
@@ -506,7 +515,11 @@ class MainActivity : FragmentActivity() {
      * Saat PIN aktif: isi aplikasi tidak bisa di-screenshot/direkam dan
      * pratinjaunya kosong di daftar aplikasi terbaru.
      */
-    private fun applySecureFlag(secure: Boolean) {
+    private fun applySecureFlag(hasPin: Boolean, private: Boolean = false) {
+        // v3.1: jurnal disembunyikan dari daftar aplikasi terakhir. Android 13 ke atas bisa mengosongkan pratinjaunya saja;
+        // di bawah itu satu-satunya cara adalah FLAG_SECURE selama jurnalnya terbuka.
+        if (Build.VERSION.SDK_INT >= 33) runCatching { setRecentsScreenshotEnabled(!private) }
+        val secure = hasPin || private && Build.VERSION.SDK_INT < 33
         runCatching {
             if (secure) {
                 window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
@@ -798,6 +811,8 @@ class MainActivity : FragmentActivity() {
         // v2.1: layar Belajar (timer fokus, jadwal, tugas) dan Diri › Jaga diri.
         const val SCREEN_STUDY = 7
         const val SCREEN_GUARD = 8
+        /** v3.1: surat untuk diri sendiri yang harinya sudah tiba. */
+        const val SCREEN_LETTERS = 9
 
         /** Penanda galeri Notara sedang dipakai untuk scan struk (bukan id catatan). */
         const val RECEIPT_GALLERY = -1L

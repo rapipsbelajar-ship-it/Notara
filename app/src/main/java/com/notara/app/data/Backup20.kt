@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * v2.0: bagian backup baru (format 6): jurnal, kebiasaan, catatan rahasia
+ * v2.0: bagian backup baru (format 6): jurnal (3.0 ke bawah; sejak 3.1 hanya dibaca, lihat [Backup31]), kebiasaan, catatan rahasia
  * (tetap terenkripsi PIN rahasia), dan data brankas. Rekaman suara ditulis
  * bertahap di [Backup.writeMedia] seperti foto.
  * Backup lama tanpa bagian ini tidak menghapus data sejenis saat diimport.
@@ -31,15 +31,6 @@ object Backup20 {
     data class BackupVoice(val meta: VoiceNote, val data: String)
 
     fun write(s: Backup.Sections, extras: Extras) {
-        s.array("journal", extras.journal) { e ->
-            JSONObject()
-                .put("id", e.id)
-                .put("dayKey", e.dayKey)
-                .put("mood", e.mood)
-                .put("text", e.text)
-                .put("createdAt", e.createdAt)
-                .put("updatedAt", e.updatedAt)
-        }
         s.array("habits", extras.habits) { h ->
             JSONObject()
                 .put("id", h.id)

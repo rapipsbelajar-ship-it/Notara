@@ -113,6 +113,10 @@ interface DiaryDao {
     @Query("SELECT * FROM journal_pages WHERE id = :id")
     suspend fun page(id: Long): JournalPage?
 
+    /** Curhatan yang lahir tepat di [createdAt]: mengenali halaman yang sama setelah aplikasi ditutup sistem. */
+    @Query("SELECT id FROM journal_pages WHERE createdAt = :createdAt LIMIT 1")
+    suspend fun bornAt(createdAt: Long): Long?
+
     @Query("SELECT * FROM journal_pages WHERE dayKey = :dayKey AND deletedAt = 0 ORDER BY at, id")
     suspend fun pagesOn(dayKey: Int): List<JournalPage>
 

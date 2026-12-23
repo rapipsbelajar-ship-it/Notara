@@ -40,6 +40,7 @@ class Diary internal constructor(private val app: Context, private val mutex: Mu
     val ownCauses: Flow<List<String>> get() = repo.book.personal.map { Causes.decodeOwn(it[PersonalKeys.JOURNAL_CAUSES]) }
 
     suspend fun page(id: Long): JournalPage? = if (id == 0L) null else io { it.page(id) }
+    suspend fun bornAt(createdAt: Long): Long = io { it.bornAt(createdAt) } ?: 0L
     suspend fun mediaOf(pageId: Long): List<JournalMedia> = if (pageId == 0L) emptyList() else io { it.mediaOf(pageId) }
     suspend fun pagesOn(dayKey: Int): List<JournalPage> = io { it.pagesOn(dayKey) }
     suspend fun logsOn(dayKey: Int): List<MoodLog> = io { it.logsOn(dayKey) }
@@ -60,7 +61,9 @@ class Diary internal constructor(private val app: Context, private val mutex: Mu
     /** Simpan satu curhatan; hasilnya nomornya. [counts] = ikut menyiram tanaman hari itu. */
     suspend fun save(page: JournalPage, counts: Boolean = false): Long = io { dao ->
         val now = System.currentTimeMillis()
-        val id = if (page.id == 0L) dao.addPage(page.copy(createdAt = now, updatedAt = now)) else {
+        // Suasana hati yang baru saja dipilih di halaman Jurnal lalu dilanjutkan menulis adalah satu catatan, bukan dua.
+        if (page.id == 0L && page.mood in 1..5) dao.logsOn(page.dayKey).lastOrNull()?.takeIf { it.mood == page.mood && page.at - it.at in 0..3 * SAME_MOMENT }?.let { dao.deleteLog(it.id) }
+        val id = if (page.id == 0L) dao.addPage(page.copy(createdAt = if (page.createdAt > 0) page.createdAt else now, updatedAt = now)) else {
             // Tanda yang diatur dari tempat lain (favorit, kunci, sampah) tidak ditimpa isi halaman yang masih terbuka.
             val stored = dao.page(page.id)
             if (stored == null) dao.addPage(page.copy(updatedAt = now))
@@ -187,6 +190,12 @@ class Diary internal constructor(private val app: Context, private val mutex: Mu
 
     companion object {
         const val SAME_MOMENT = 10 * 60_000L
+
+        /** Pemilih foto dan perekam mengenali catatan dari nomornya; curhatan memakai nomor negatif di bawah ini. */
+        private const val OWNER = -1_000L
+        fun ownerOf(pageId: Long): Long = OWNER - pageId
+        fun pageOf(owner: Long): Long? = if (owner < OWNER) OWNER - owner else null
+
         fun offset(at: Long): Int = TimeZone.getDefault().getOffset(at) / 60_000
 
         /** Curhatan kosong untuk hari [dayKey]; hari yang sudah lewat ditaruh pukul 20.00. */

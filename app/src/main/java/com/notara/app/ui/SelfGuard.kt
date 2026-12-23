@@ -115,7 +115,10 @@ fun SelfGuardSection(onOpenStudy: () -> Unit, createRequest: Int = 0, onCreateHa
     val waters by vm.plantWaters.collectAsStateWithLifecycle()
     val garden = remember(events, waters, now) { com.notara.app.data.PlantMath.garden(events, now, waters) }
     var urgeOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(createRequest) { if (createRequest > 0) { urgeOpen = true; onCreateHandled() } }
+    // v3.1: tombol + menambah target atau aturan; "Lagi kepengen" punya tombolnya sendiri di halaman ini.
+    var addOpen by remember { mutableStateOf(false) }
+    var editRule by remember { mutableIntStateOf(0) }
+    LaunchedEffect(createRequest) { if (createRequest > 0) { addOpen = true; onCreateHandled() } }
     var confirmReset by remember { mutableStateOf(false) }
     var pickStart by remember { mutableStateOf(false) }
 
@@ -157,7 +160,7 @@ fun SelfGuardSection(onOpenStudy: () -> Unit, createRequest: Int = 0, onCreateHa
     ReasonsEditor(reasonsRow?.text.orEmpty(), onSave = { vm.saveReasons(it) })
 
     // ---------------- Pemblokir
-    BlockerSection(vm, version)
+    BlockerSection(vm, version, editRule) { editRule = 0 }
 
     if (status.started) {
         NtSection {
@@ -165,6 +168,10 @@ fun SelfGuardSection(onOpenStudy: () -> Unit, createRequest: Int = 0, onCreateHa
         }
     }
 
+    if (addOpen) AddGuardSheet(
+        started = status.started, onDismiss = { addOpen = false }, onStartToday = { addOpen = false; haptics.success(); vm.start() },
+        onStartDate = { addOpen = false; pickStart = true }, onRule = { addOpen = false; editRule = it }
+    )
     if (urgeOpen) {
         UrgeSheet(
             reasons = reasonsRow?.text.orEmpty(),
@@ -281,6 +288,28 @@ private fun UrgeSheet(reasons: String, onDismiss: () -> Unit, onChoose: (String)
     }
 }
 
+/** Yang bisa ditambah di Jaga diri. */
+@Composable
+private fun AddGuardSheet(started: Boolean, onDismiss: () -> Unit, onStartToday: () -> Unit, onStartDate: () -> Unit, onRule: (Int) -> Unit) {
+    NtSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            SheetHeader(title = "Tambah ke Jaga diri", cancelText = "Tutup", onCancel = onDismiss, onConfirm = null)
+            if (!started) NtSection(header = "Target") {
+                NtRow("Hari bersih mulai hari ini", icon = Icons.Rounded.Spa, chevron = true, onClick = onStartToday)
+                SectionDivider(56.dp)
+                NtRow("Sudah mulai beberapa hari lalu", subtitle = "Pilih tanggal mulainya", icon = Icons.Rounded.History, chevron = true, onClick = onStartDate)
+            }
+            NtSection(header = "Aturan pemblokir") {
+                NtRow("Blokir satu situs", icon = Icons.Rounded.Language, chevron = true) { onRule(1) }
+                SectionDivider(56.dp)
+                NtRow("Blokir kata pencarian", icon = Icons.Rounded.TextFields, chevron = true) { onRule(2) }
+                SectionDivider(56.dp)
+                NtRow("Kunci satu aplikasi", icon = Icons.Rounded.Apps, chevron = true) { onRule(3) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun StartDateSheet(onDismiss: () -> Unit, onPick: (Long) -> Unit) {
     val c = Nt.colors
@@ -302,7 +331,7 @@ private fun StartDateSheet(onDismiss: () -> Unit, onPick: (Long) -> Unit) {
 // ================================================================== Pemblokir
 
 @Composable
-private fun BlockerSection(vm: GuardViewModel, version: Int) {
+private fun BlockerSection(vm: GuardViewModel, version: Int, ask: Int = 0, onAsked: () -> Unit = {}) {
     val c = Nt.colors
     val context = LocalContext.current
     val serviceOn = rememberGuardServiceEnabled()
@@ -316,6 +345,7 @@ private fun BlockerSection(vm: GuardViewModel, version: Int) {
     val appsList by vm.apps.collectAsStateWithLifecycle()
     var editList by remember { mutableIntStateOf(0) } // 1 situs, 2 kata
     var pickApps by remember { mutableStateOf(false) }
+    LaunchedEffect(ask) { when (ask) { 1, 2 -> editList = ask; 3 -> { vm.loadApps(); pickApps = true } }; if (ask != 0) onAsked() }
     var pinFlow by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var showTester by remember { mutableStateOf(false) }
