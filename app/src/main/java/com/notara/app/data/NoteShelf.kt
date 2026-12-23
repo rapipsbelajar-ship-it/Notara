@@ -6,6 +6,9 @@ enum class NoteSort(val label: String) { EDITED("Terakhir diubah"), CREATED("Ter
 /** Saringan menurut isi. */
 enum class NoteHas(val label: String) { FAVORITE("Favorit"), PINNED("Disematkan"), PHOTO("Foto"), VOICE("Rekaman"), INK("Tulisan tangan"), CHECK("Checklist"), LINKED("Mata pelajaran"), LOCKED("Terkunci") }
 
+/** Keterangan catatan belum terbaca. Selama itu isi catatan tidak boleh ditampilkan, karena belum tahu mana yang terkunci. */
+val EXTRAS_LOADING: Map<Long, NoteExtras> = HashMap()
+
 /** Pilihan tampilan daftar catatan, disimpan sebagai teks. */
 data class ShelfView(val grid: Boolean = false, val sort: NoteSort = NoteSort.EDITED) {
     fun encode() = (if (grid) "grid" else "list") + "," + sort.name

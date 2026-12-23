@@ -395,7 +395,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         (metas.keys + p.keys + v.keys + s.keys).associateWith { id ->
             NoteExtras(metas[id], p[id]?.size ?: 0, v[id] ?: 0, s[id]?.strokes ?: 0, p[id].orEmpty().mapNotNull { texts[it.id] }.joinToString("\n"))
         }
-    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyMap())
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), com.notara.app.data.EXTRAS_LOADING)
 
     val shelf: StateFlow<ShelfView> = repo.book.personal.map { ShelfView.decode(it[com.notara.app.data.PersonalKeys.NOTES_VIEW]) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ShelfView())
@@ -407,6 +407,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     private class Wish(val query: String, val folder: String?, val has: Set<com.notara.app.data.NoteHas>, val tag: String?, val sort: com.notara.app.data.NoteSort)
 
     val visibleNotes: StateFlow<List<Note>?> = combine(repo.notes, extras, combine(query, folder, has, tag, shelf) { q, f, h, t, v -> Wish(q, f, h, t, v.sort) }) { notes, extras, w ->
+        if (extras === com.notara.app.data.EXTRAS_LOADING) return@combine null
         val terms = com.notara.app.data.GlobalSearch.terms(w.query)
         val none = NoteExtras.NONE
         val found = notes.filter { n ->

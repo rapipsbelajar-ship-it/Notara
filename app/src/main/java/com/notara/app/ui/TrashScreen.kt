@@ -61,6 +61,7 @@ fun trashDaysLeft(deletedAt: Long, now: Long = System.currentTimeMillis()): Int 
 fun TrashScreen(vm: NotesViewModel, bottomPadding: Dp, onClose: () -> Unit) {
     val c = Nt.colors
     val notes by vm.trash.collectAsStateWithLifecycle()
+    val extras by vm.extras.collectAsStateWithLifecycle()
     var purge by remember { mutableStateOf<Note?>(null) }
     var emptyAll by remember { mutableStateOf(false) }
     BackHandler { onClose() }
@@ -76,7 +77,7 @@ fun TrashScreen(vm: NotesViewModel, bottomPadding: Dp, onClose: () -> Unit) {
         }
         itemsIndexed(notes, key = { _, n -> n.id }) { i, n ->
             TrashRow(
-                title = n.title.ifBlank { "Tanpa judul" }, preview = notePreview(n), deletedAt = n.deletedAt,
+                title = n.title.ifBlank { "Tanpa judul" }, preview = if (extras === com.notara.app.data.EXTRAS_LOADING) "" else if (extras[n.id]?.locked == true) "Terkunci" else notePreview(n), deletedAt = n.deletedAt,
                 modifier = Modifier.animateItem().then(if (i > 0) Modifier.topDivider(Nt.space.page) else Modifier),
                 onRestore = { vm.restore(n) }, onPurge = { purge = n }
             )

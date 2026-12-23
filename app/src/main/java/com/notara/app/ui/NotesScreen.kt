@@ -189,7 +189,7 @@ fun NotesScreen(
         }
 
         // Lembar yang terakhir disentuh. Di koleksi kecil isinya sama dengan daftar di bawahnya, jadi tidak tampil.
-        if (browsing && !shelf.grid && shelf.sort == NoteSort.EDITED && allNotes != null && notes.size >= RECENT_FROM) {
+        if (browsing && !shelf.grid && shelf.sort == NoteSort.EDITED && visible != null && notes.size >= RECENT_FROM) {
             val recent = notes.sortedByDescending { it.updatedAt }.take(6)
             item(key = "continue-title") { PageHeader("Lanjutkan") }
             item(key = "continue") {

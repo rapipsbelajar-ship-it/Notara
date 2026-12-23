@@ -238,9 +238,9 @@ private fun DrawScope.drawBack(f: PlantFrame, g: Geo) {
 private fun DrawScope.drawSky(f: PlantFrame, g: Geo, paper: Color, night: Boolean) {
     if (night) {
         val star = lerp(paper, Color(0xFFE9E6D4), 0.62f)
-        for (i in 0 until 14) {
-            val x = size.width * ((i * 0.618f + 0.07f) % 1f)
-            val y = g.ground * (0.05f + 0.5f * ((i * 0.371f + 0.2f) % 1f))
+        for (i in 0 until 20) {
+            val x = size.width * ((i * 0.7549f + 0.07f) % 1f)
+            val y = g.ground * (0.05f + 0.5f * ((i * 0.5698f + 0.2f) % 1f))
             // Tidak menimpa bulan.
             if (abs(x - size.width * 0.76f) < g.s * 0.2f && abs(y - size.height * 0.22f) < g.s * 0.2f) continue
             drawCircle(star, g.s * (0.0035f + 0.0022f * (i % 3)), Offset(x, y), alpha = 0.55f + 0.15f * (i % 3))
@@ -552,7 +552,7 @@ private fun DrawScope.drawFallingPetals(f: PlantFrame, g: Geo) {
 private fun DrawScope.drawRain(f: PlantFrame, g: Geo) {
     val water = Color(0xFF7FA9B8)
     val fall = (f.water / 0.75f).coerceAtMost(1f)
-    for (i in 0 until 14) {
+    for (i in 0 until 20) {
         val delay = (i * 0.37f) % 0.45f
         val t = ((fall - delay) / 0.55f)
         if (t <= 0f || t >= 1f) continue

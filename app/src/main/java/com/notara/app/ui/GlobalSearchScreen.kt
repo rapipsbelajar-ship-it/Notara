@@ -100,7 +100,7 @@ fun GlobalSearchScreen(
     val results by produceState(GlobalSearch.EMPTY, query, notes, extras, reminders, events, txs) {
         if (query.isNotBlank()) delay(120)
         value = withContext(Dispatchers.Default) {
-            GlobalSearch.search(query, notes.orEmpty(), reminders.orEmpty(), events, txs.orEmpty(), extras = extras)
+            GlobalSearch.search(query, if (extras === com.notara.app.data.EXTRAS_LOADING) emptyList() else notes.orEmpty(), reminders.orEmpty(), events, txs.orEmpty(), extras = extras)
         }
     }
 
