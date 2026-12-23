@@ -373,8 +373,12 @@ def journal() -> None:
     sh("content call --method scan_volume --uri content://media --arg external_primary")
     time.sleep(2)
     # Foto dari galeri dan rekaman suara di curhatan yang sama.
-    if tap("Kalimat pertama yang harus selamat", exact=False):
-        time.sleep(1.5)
+    # Barisnya digeser dulu ke tengah, supaya tidak tertekan menu bawah.
+    if look("Kalimat pertama yang harus selamat") is not None:
+        sh("input swipe 360 1150 360 850 900")
+        time.sleep(0.8)
+        tap("Kalimat pertama yang harus selamat", exact=False)
+        time.sleep(2.5)
         tap("Tambah foto")
         tap("Pilih dari galeri")
         time.sleep(3)
@@ -397,6 +401,8 @@ def journal() -> None:
         start("--ei open_tab 6")
         time.sleep(2)
         check("rekaman tercatat di daftar", look("Ada rekaman suara") is not None)
+        sh("input swipe 360 1150 360 850 900")
+        time.sleep(1.5)
         shot("59-curhatan-lengkap")
     n = sh(f"ls /data/data/{PKG}/files/ | head -40")
     print("berkas:", n.replace("\n", " "))
