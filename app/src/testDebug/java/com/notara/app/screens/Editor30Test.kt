@@ -135,6 +135,13 @@ class Editor30Test : ScreenshotTest() {
         assertTrue("catatan tidak berubah hanya karena dibuka", ink(photoNote).items.isEmpty())
         assertEquals(before, runBlocking { db.noteDao().getById(photoNote) })
 
+        // Ruang gambar hanya di atas baris pertama, tidak berulang di baris-baris berikutnya.
+        box().layout!!.let { l ->
+            fun tall(i: Int) = l.getLineBottom(i) - l.getLineTop(i)
+            assertEquals("paragrafnya dua baris", 0, l.text.subSequence(0, l.getLineStart(1)).count { it == '\n' })
+            assertTrue("baris 1 ${tall(0)} px, baris 2 ${tall(1)} px", tall(1) < tall(0) / 2)
+        }
+
         // 2. Dipilih: bingkai, ukuran siap pakai, lalu tarik sudutnya.
         assertEquals(1, tap(activity, "Gambar, ketuk untuk mengatur"))
         shot("e30-11-gambar-dipilih")

@@ -197,6 +197,8 @@ internal class BlockSpan(val attr: LineAttr, private val look: RichLook, var num
         val s = text as? Spanned ?: return
         LineMetrics.begin(fm, start, end)
         measure(s, start, end, fm)
+        // Ruang gambar ditambahkan terakhir, apa pun urutan span-nya dipasang.
+        s.getSpans(start, end, ReserveSpan::class.java).forEach { it.add(s, start, end, fm) }
         LineMetrics.wrote(fm)
     }
 
@@ -333,6 +335,7 @@ internal class BlockSpan(val attr: LineAttr, private val look: RichLook, var num
  */
 internal class LineMetrics private constructor() {
     private var fm: Paint.FontMetricsInt? = null
+    private var start = -1
     private var end = -1
     private val raw = IntArray(4)
     private val out = IntArray(4)
@@ -342,13 +345,15 @@ internal class LineMetrics private constructor() {
 
         fun begin(fm: Paint.FontMetricsInt, start: Int, lineEnd: Int) {
             val m = local.get()!!
+            // Span lain di baris yang sama sudah mulai duluan: ukuran aslinya tidak ditimpa.
+            if (m.fm === fm && m.start == start && m.end == lineEnd && fm.ascent == m.out[0] && fm.descent == m.out[1] && fm.top == m.out[2] && fm.bottom == m.out[3]) return
             if (m.fm === fm && m.end == start) {
                 if (fm.ascent == m.out[0]) fm.ascent = m.raw[0]
                 if (fm.descent == m.out[1]) fm.descent = m.raw[1]
                 if (fm.top == m.out[2]) fm.top = m.raw[2]
                 if (fm.bottom == m.out[3]) fm.bottom = m.raw[3]
             }
-            m.fm = fm; m.end = lineEnd
+            m.fm = fm; m.start = start; m.end = lineEnd
             m.raw[0] = fm.ascent; m.raw[1] = fm.descent; m.raw[2] = fm.top; m.raw[3] = fm.bottom
         }
 
@@ -363,10 +368,17 @@ internal class LineMetrics private constructor() {
 internal class ReserveSpan(val px: Int, val above: Boolean) : LineHeightSpan, UpdateLayout {
     override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
         val s = text as? Spanned ?: return
+        // Paragraf berformat menambahkannya sendiri, setelah tinggi barisnya pasti.
+        if (s.getSpans(start, end, BlockSpan::class.java).any { s.getSpanStart(it) <= start && s.getSpanEnd(it) > start }) return
+        LineMetrics.begin(fm, start, end)
+        add(s, start, end, fm)
+        LineMetrics.wrote(fm)
+    }
+
+    fun add(s: Spanned, start: Int, end: Int, fm: Paint.FontMetricsInt) {
         if (above) {
             if (start <= s.getSpanStart(this)) { fm.ascent -= px; fm.top = fm.ascent }
         } else if (end >= s.getSpanEnd(this)) { fm.descent += px; fm.bottom = fm.descent }
-        LineMetrics.wrote(fm)
     }
 }
 
