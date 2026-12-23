@@ -95,6 +95,12 @@ def crashes() -> str:
     return log if PKG in log else ""
 
 
+def notes_from_app() -> str:
+    """Catatan masalah yang ditulis Notara sendiri, ditambah keluhan Android tentangnya."""
+    own = sh(f"tail -c 3000 /data/data/{PKG}/files/*log* /data/data/{PKG}/files/*/*log* 2>/dev/null")
+    return own + "\n--\n" + "\n".join(l for l in adb("logcat", "-d").splitlines() if re.search(r"notara|UriGrants|MediaProvider|PdfRenderer", l, re.I))[-3500:]
+
+
 def launch(screen: int | None = None) -> int:
     sh(f"am force-stop {PKG}")
     time.sleep(1)
@@ -215,10 +221,15 @@ def real_pdf() -> None:
         return
     # Alamatnya juga ditulis di data, karena perintah am hanya memberi izin baca untuk itu.
     uri = f"content://media/external/file/{m.group(1)}"
+    start("--ei open_tab 5")
+    time.sleep(2)
     print(sh(f"am start -f 0x24000001 -a android.intent.action.SEND -d {uri} -t application/pdf --eu android.intent.extra.STREAM {uri} -n {PKG}/.MainActivity"))
-    time.sleep(6)
+    time.sleep(2)
+    shot("20a-pdf-disimpan")
+    time.sleep(4)
     shot("20-pdf")
-    check("PDF asli terbuka", find("Halaman 1 dari 40", exact=False) is not None)
+    if not check("PDF asli terbuka", find("Halaman 1 dari 40", exact=False) is not None):
+        print(notes_from_app())
     if tap("Coret dan stabilo"):
         sh("input swipe 140 520 560 760 400")
         time.sleep(1)
@@ -232,6 +243,71 @@ def real_pdf() -> None:
     check("aplikasi tetap jalan setelah PDF", not crashes(), crashes()[:1500])
     sh("input keyevent 4")
     time.sleep(1)
+
+
+def editor() -> None:
+    """Huruf, coretan, dan gambar sungguhan di catatan, lalu catatannya dibuka lagi."""
+    start("--ei open_tab 0")
+    time.sleep(2)
+    if not tap("Ditulis di 3.0", exact=False):
+        return
+    tap("Tulis tangan")
+    for i, tool in enumerate(("Pena tinta", "Stabilo")):
+        tap(tool)
+        y = 760 + i * 110
+        sh(f"input swipe 120 {y} 600 {y + 30} 500")
+        time.sleep(0.6)
+    shot("25-coretan")
+    tap("Selesai")
+    sh("input keyevent 4")
+    time.sleep(1)
+    adb("push", str(OUT / "20-pdf.png"), "/sdcard/Pictures/contoh.png")
+    sh("content call --method scan_volume --uri content://media --arg external_primary")
+    time.sleep(3)
+    m = re.search(r"_id=(\d+)", sh("content query --uri content://media/external/images/media --projection _id:_display_name --where \"_display_name='contoh.png'\""))
+    if not check("foto contoh terdaftar di HP", m is not None):
+        return
+    uri = f"content://media/external/images/media/{m.group(1)}"
+    sh(f"am start -f 0x24000001 -a android.intent.action.SEND -d {uri} -t image/png --eu android.intent.extra.STREAM {uri} -n {PKG}/.MainActivity")
+    time.sleep(5)
+    shot("26-foto-dibagikan")
+    print("setelah foto dibagikan:", seen()[:40])
+    if find("Gambar, ketuk untuk mengatur", exact=False) is not None:
+        tap("Gambar, ketuk untuk mengatur", exact=False)
+        shot("27-foto-dipilih")
+        tap("Lebar penuh 100%")
+        shot("28-foto-lebar")
+    check("aplikasi tetap jalan setelah mencoret dan menambah foto", not crashes(), crashes()[:1500])
+    sh("input keyevent 4")
+    time.sleep(1)
+
+
+def tour() -> None:
+    """Halaman lain dibuka satu per satu: tidak boleh ada yang menutup aplikasinya."""
+    for name, screen in (("hari-ini", 5), ("pengingat", 1), ("kalender", 2), ("keuangan", 3), ("diri", 6), ("belajar", 7)):
+        start(f"--ei open_tab {screen}")
+        time.sleep(2.5)
+        shot(f"40-{name}")
+        if name == "belajar":
+            for tab in ("Kartu", "PDF"):
+                tap(tab)
+                shot(f"41-belajar-{tab.lower()}")
+        sh("input keyevent 4")
+        time.sleep(0.8)
+    start("--ei open_tab 5")
+    time.sleep(2)
+    if tap("Profil"):
+        shot("42-profil")
+        sh("input keyevent 4")
+        time.sleep(1)
+    if tap("Cari di semua data"):
+        write("versi")
+        time.sleep(1.5)
+        shot("43-cari")
+        check("pencarian menemukan catatan", find("Catatan dari versi lama", exact=False) is not None)
+        sh("input keyevent 4")
+        sh("input keyevent 4")
+    check("semua halaman terbuka tanpa tertutup sendiri", not crashes(), crashes()[:1500])
 
 
 def habit(new: str) -> None:
@@ -295,7 +371,7 @@ def habit(new: str) -> None:
     sh(f"am start -n {PKG}/.MainActivity")
     time.sleep(3)
     shot("35-tercentang")
-    check("kebiasaannya tercatat", find("1 dari", exact=False) is not None)
+    check("kebiasaannya tercatat", find("Minum air, selesai") is not None)
     check("tidak ada yang tertutup sendiri", not crashes(), crashes()[:1500])
 
 
@@ -308,7 +384,7 @@ def main() -> int:
     sh("cmd alarm set-timezone Asia/Jakarta")
     print("pengguna", sh("id -un").strip(), "zona", sh("getprop persist.sys.timezone").strip())
     print("ABI", sh("getprop ro.product.cpu.abilist").strip(), "Android", sh("getprop ro.build.version.release").strip())
-    for part, args in ((upgrade, (old, new)), (real_pdf, ()), (habit, (new,))):
+    for part, args in ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (habit, (new,))):
         try:
             part(*args)
         except Exception as e:  # noqa: BLE001 - satu bagian gagal tidak menghentikan yang lain
