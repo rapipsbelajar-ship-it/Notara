@@ -500,5 +500,38 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+    /**
+     * v3.1: jurnal banyak halaman. Hanya tabel baru; isi jurnal lama dipindah utuh oleh [JournalMove] di transaksi yang
+     * sama, dan dibatalkan seluruhnya bila ada satu hari saja yang tidak sampai.
+     */
+    val MIGRATION_11_12 = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `journal_pages` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dayKey` INTEGER NOT NULL, `at` INTEGER NOT NULL, " +
+                    "`offsetMin` INTEGER NOT NULL, `title` TEXT NOT NULL, `text` TEXT NOT NULL, `format` TEXT NOT NULL, `mood` INTEGER NOT NULL, `emotions` TEXT NOT NULL, " +
+                    "`causes` TEXT NOT NULL, `selfNote` TEXT NOT NULL, `template` TEXT NOT NULL, `favorite` INTEGER NOT NULL, `locked` INTEGER NOT NULL, `recall` INTEGER NOT NULL, " +
+                    "`deletedAt` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_journal_pages_dayKey` ON `journal_pages` (`dayKey`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_journal_pages_deletedAt` ON `journal_pages` (`deletedAt`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `mood_logs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dayKey` INTEGER NOT NULL, `at` INTEGER NOT NULL, " +
+                    "`offsetMin` INTEGER NOT NULL, `mood` INTEGER NOT NULL, `emotions` TEXT NOT NULL)"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_mood_logs_dayKey` ON `mood_logs` (`dayKey`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `journal_media` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `pageId` INTEGER NOT NULL, `voice` INTEGER NOT NULL, " +
+                    "`fileName` TEXT NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, `sizeBytes` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`pageId`) REFERENCES `journal_pages`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_journal_media_pageId` ON `journal_media` (`pageId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `future_letters` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `text` TEXT NOT NULL, " +
+                    "`openDay` INTEGER NOT NULL, `openedAt` INTEGER NOT NULL, `reminderId` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+            )
+            JournalMove.run(db)
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
 }

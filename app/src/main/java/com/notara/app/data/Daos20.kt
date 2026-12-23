@@ -8,31 +8,6 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
-/** v2.0: jurnal harian & mood. */
-@Dao
-interface JournalDao {
-    @Query("SELECT * FROM journal_entries ORDER BY dayKey DESC")
-    fun observeAll(): Flow<List<JournalEntry>>
-
-    @Query("SELECT * FROM journal_entries")
-    suspend fun getAll(): List<JournalEntry>
-
-    @Query("SELECT * FROM journal_entries WHERE dayKey = :dayKey LIMIT 1")
-    suspend fun getByDay(dayKey: Int): JournalEntry?
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(entry: JournalEntry): Long
-
-    @Update
-    suspend fun update(entry: JournalEntry)
-
-    @Delete
-    suspend fun delete(entry: JournalEntry)
-
-    @Query("DELETE FROM journal_entries")
-    suspend fun deleteAll()
-}
-
 /** v2.0: kebiasaan harian. */
 @Dao
 interface HabitDao {

@@ -71,12 +71,13 @@ class NotaraRepository private constructor(private val app: Context) {
     val debts: Flow<List<Debt>> = dbFlow(emptyList()) { it.debtDao().observeDebts() }
     val debtPayments: Flow<List<DebtPayment>> = dbFlow(emptyList()) { it.debtDao().observePayments() }
     // v2.0
-    val journal: Flow<List<JournalEntry>> = dbFlow(emptyList()) { it.journalDao().observeAll() }
     val habits: Flow<List<Habit>> = dbFlow(emptyList()) { it.habitDao().observeHabits() }
     val habitChecks: Flow<List<HabitCheck>> = dbFlow(emptyList()) { it.habitDao().observeChecks() }
     /** v3.0: centang kebiasaan yang ikut menyiram tanaman, mulai hari pertama memakai 3.0. */
     val plantWaters: Flow<List<Long>> by lazy {
-        kotlinx.coroutines.flow.combine(habitChecks, book.personal) { checks, personal -> PlantMath.waters(checks, personal[PersonalKeys.PLANT_HABITS]?.toLongOrNull() ?: 0L) }
+        kotlinx.coroutines.flow.combine(habitChecks, book.personal) { checks, personal ->
+            PlantMath.waters(checks, personal[PersonalKeys.PLANT_HABITS]?.toLongOrNull() ?: 0L) + PlantMath.journalWaters(personal[PersonalKeys.PLANT_JOURNAL])
+        }
     }
     val secretNotes: Flow<List<SecretNote>> = dbFlow(emptyList()) { it.secretDao().observeAll() }
     val voiceNotes: Flow<List<VoiceNote>> = dbFlow(emptyList()) { it.voiceDao().observeAll() }
@@ -96,6 +97,9 @@ class NotaraRepository private constructor(private val app: Context) {
 
     /** v3.0: format, versi, template, kartu, PDF, huruf, dan profil. */
     val book = Notebook(app, dataMutex)
+
+    /** v3.1: jurnal, suasana hati, dan surat untuk diri sendiri. */
+    val diary = Diary(app, dataMutex, this)
 
     fun searchNotes(query: String): Flow<List<Note>> =
         if (query.isBlank()) notes else dbFlow(emptyList()) { it.noteDao().search(query.trim()) }
@@ -137,6 +141,7 @@ class NotaraRepository private constructor(private val app: Context) {
         val limit = now - TRASH_DAYS * 86_400_000L
         withContext(Dispatchers.IO) { db().noteDao().trashedBefore(limit) }.forEach { purgeNote(it) }
         withContext(Dispatchers.IO) { db().secretDao().purgeTrash(limit) }
+        diary.purgeExpired(now)
     }
 
     /**
@@ -748,27 +753,15 @@ class NotaraRepository private constructor(private val app: Context) {
         when {
             database.savingsDao().getGoalByReminder(reminderId) != null -> "goal"
             database.debtDao().getDebtByReminder(reminderId) != null -> "debt"
+            database.diaryDao().letterByReminder(reminderId) != null -> "letter"
             else -> null
         }
     }
 
-    // ---------------- Jurnal & mood (v2.0) ----------------
+    // ---------------- Jurnal (v3.1, lihat Diary) ----------------
 
-    /** Simpan jurnal hari [dayKey]. Mood 0 dan teks kosong = entri dihapus. */
-    suspend fun saveJournal(dayKey: Int, mood: Int, text: String) = withContext(Dispatchers.IO) {
-        val dao = db().journalDao()
-        val existing = dao.getByDay(dayKey)
-        val cleanText = text.trimEnd()
-        val now = System.currentTimeMillis()
-        when {
-            mood == 0 && cleanText.isBlank() -> existing?.let { dao.delete(it) }
-            existing == null -> dao.insert(JournalEntry(dayKey = dayKey, mood = mood.coerceIn(0, 5), text = cleanText))
-            else -> dao.update(existing.copy(mood = mood.coerceIn(0, 5), text = cleanText, updatedAt = now))
-        }
-        Unit
-    }
-
-    suspend fun journalFor(dayKey: Int): JournalEntry? = withContext(Dispatchers.IO) { db().journalDao().getByDay(dayKey) }
+    internal suspend fun linkReminder(currentId: Long?, anchor: Long?, repeat: RepeatType, title: String, description: String): Long? = syncLinkedReminder(currentId, anchor, repeat, title, description)
+    internal suspend fun dropLinkedReminder(reminderId: Long?) = removeLinkedReminder(reminderId)
 
     // ---------------- Kebiasaan (v2.0) ----------------
 

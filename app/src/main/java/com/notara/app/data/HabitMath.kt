@@ -2,7 +2,7 @@ package com.notara.app.data
 
 import java.util.Calendar
 
-/** v2.0: hitungan kebiasaan & mood (murni, dicek unit test). */
+/** v2.0: hitungan kebiasaan (murni, dicek unit test). Suasana hati ada di [JournalStats] sejak v3.1. */
 object HabitMath {
 
     /** Kalender pukul 00.00 untuk kunci hari yyyymmdd. */
@@ -56,20 +56,4 @@ object HabitMath {
         val done = lastDays(todayKey, count).count { it in days }
         return (done * 100 + count / 2) / count
     }
-
-    /** Mood [count] hari terakhir (0 = kosong), yang paling lama dulu. */
-    fun moodWeek(entries: List<JournalEntry>, todayKey: Int, count: Int = 7): List<Pair<Int, Int>> {
-        val byDay = entries.associate { it.dayKey to it.mood }
-        return lastDays(todayKey, count).map { it to (byDay[it] ?: 0) }
-    }
-
-    /** Rata-rata mood yang terisi (null bila tidak ada). */
-    fun averageMood(moods: List<Int>): Double? {
-        val filled = moods.filter { it in 1..5 }
-        return if (filled.isEmpty()) null else filled.average()
-    }
-
-    /** Hari beruntun menulis jurnal (entri dengan mood atau teks). */
-    fun journalStreak(entries: List<JournalEntry>, todayKey: Int): Int =
-        streak(entries.filter { it.mood > 0 || it.text.isNotBlank() }.map { it.dayKey }.toSet(), todayKey)
 }

@@ -29,6 +29,11 @@ object PersonalKeys {
     const val TOOLS = "editor.tools"
     /** Sejak kapan centang kebiasaan ikut menyiram tanaman (epoch millis). */
     const val PLANT_HABITS = "plant.habitsFrom"
+    /** Hari-hari menulis jurnal yang menyiram tanaman ([PlantMath.withDay]). */
+    const val PLANT_JOURNAL = "plant.journalDays"
+    const val JOURNAL = "journal.settings"
+    /** Kategori penyebab buatan sendiri ([Causes.encodeOwn]). */
+    const val JOURNAL_CAUSES = "journal.causes"
     const val NOTES_VIEW = "notes.view"
     /** Saklar saran ([SmartSettings]). */
     const val SMART = "smart"

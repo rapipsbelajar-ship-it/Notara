@@ -10,6 +10,8 @@ package com.notara.app.data
  * - Tiap pergantian hari sejak mulai = +1 poin (tumbuh).
  * - v3.0: tiap kebiasaan yang dicentang juga menyiram, dengan jatah harian yang sama. Tanpa hitungan
  *   hari bersih, siraman pertama tiap hari bernilai satu poin penuh, jadi tanaman tetap tumbuh dari kebiasaan.
+ * - v3.1: menulis jurnal menyiram sekali sehari, berapa pun halamannya dan apa pun suasana hatinya.
+ *   Tidak menulis tidak mengurangi apa-apa.
  * - Tiap "Lagi kepengen" yang ditahan = disiram: +½ poin (maks 3 kali dihitung per hari)
  *   dan mengurangi layu.
  * - Kambuh (mulai lagi dari 0) = tanaman layu 3 hari dan kehilangan separuh poinnya,
@@ -169,4 +171,10 @@ object PlantMath {
             if (CalendarMath.dayKey(c.createdAt) == c.dayKey) c.createdAt else HabitMath.startOfDayKey(c.dayKey) + 12 * 60 * 60_000L
         }.sorted()
     }
+
+    /** Hari-hari menulis jurnal, satu siraman per hari. Yang disimpan hanya tanggalnya, bukan isi atau suasana hatinya. */
+    fun journalWaters(days: String?): List<Long> = decodeDays(days).map { HabitMath.startOfDayKey(it) + 20 * 60 * 60_000L }
+
+    fun decodeDays(text: String?): List<Int> = text.orEmpty().split(',').mapNotNull { it.toIntOrNull()?.takeIf { d -> d in 20200101..29991231 } }.distinct().sorted()
+    fun withDay(text: String?, dayKey: Int): String = (decodeDays(text) + dayKey).distinct().sorted().joinToString(",")
 }
