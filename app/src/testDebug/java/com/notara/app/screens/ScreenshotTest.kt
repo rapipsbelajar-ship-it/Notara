@@ -225,6 +225,7 @@ open class ScreenshotTest {
         }
     }
 
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     protected fun settle(rounds: Int = 30) {
         repeat(rounds) { i ->
             Thread.sleep(40)
