@@ -9,8 +9,8 @@ sama dengan 2.8, jadi APK-nya bisa dipasang menimpa 2.8.
 - Semua layar Android dirancang ulang dengan satu sistem desain (`ui/kit`): warna, jarak, huruf,
   bentuk, dan gerak dari token yang sama.
 - Aksen bawaan baru "Hutan". Semua pilihan aksen lama tetap ada dan pilihanmu tidak berubah.
-- Dua huruf dengan tugas jelas: Caladea untuk tulisanmu sendiri dan judul halaman, Inter untuk
-  tombol, angka, dan keterangan.
+- Dua huruf dengan tugas jelas: Caladea untuk judul halaman, judul catatan, dan jurnal. Inter untuk isi
+  catatan, tombol, dan angka.
 - Ikon aplikasi, ikon satu warna (Android 13), layar pembuka, ikon notifikasi, dan semua widget baru.
 - Layar alarm, layar kunci, dan halaman blokir ikut dirancang ulang.
 - Efek kaca di menu bawah sekarang pilihan dan bawaannya mati, karena paling berat untuk HP.
