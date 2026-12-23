@@ -315,9 +315,9 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
         Page(nav.note != null) {
             // Catatan lain = editor baru, jadi isi catatan sebelumnya tidak terbawa.
             key(nav.note ?: nav.lastNote) {
-                val drawInput by appVm.drawInput.collectAsStateWithLifecycle()
+                val drawInput by vm.drawInput.collectAsStateWithLifecycle()
                 NoteScreen(
-                    noteId = nav.note ?: nav.lastNote, vm = notesVm, drawInput = drawInput, onDrawInput = appVm::setDrawInput,
+                    noteId = nav.note ?: nav.lastNote, vm = notesVm, drawInput = drawInput, onDrawInput = vm::setDrawInput,
                     actions = remember(activity) {
                         NoteActions(
                             onPickPhoto = activity::launchPickImage, onTakePhoto = activity::launchCamera, onPickPhotoSystem = activity::launchSystemPhotoPicker,
