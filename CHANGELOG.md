@@ -40,9 +40,9 @@ dan ujian. Tidak ada tabel, kolom, atau baris lama yang diubah. applicationId, k
 ### Ukuran dan kecepatan
 - Tempat yang dipakai aplikasinya turun dari sekitar 81 MB jadi sekitar 44 MB di HP arm64, dan unduhannya dari 45,3 MB jadi 28,5 MB.
   Yang dibuang adalah pembaca pose kamera untuk push up. Lima alat baru tidak menambah pustaka apa pun.
-- Isi halaman lebih cepat muncul saat Notara dibuka. Dulu kunci databasenya dihitung ulang untuk tiap sambungan, sekarang cukup sekali
-  seumur berkas. Hematnya tergantung kecepatan chip HP: di satu emulator dari 5,6 jadi 2,5 sampai 3 detik, di emulator lain yang
-  chipnya cepat hampir tidak terasa.
+- Isi halaman bisa lebih cepat muncul saat Notara dibuka. Dulu kunci databasenya dihitung ulang untuk tiap sambungan, sekarang cukup
+  sekali seumur berkas. Hematnya tergantung chip HP: di rekaman layar dua emulator, isinya selesai tampil 1,3 sampai 3 detik lebih
+  awal, tetapi di emulator yang chipnya cepat bedanya hanya sekitar 0,1 detik.
 
 ## Bug yang diperbaiki
 - Tombol **Kamera** di catatan tidak membuka apa pun kalau izin kamera belum diberikan. Penyebabnya izin kamera milik push up, dan

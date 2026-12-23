@@ -6,10 +6,10 @@ Notara 3.2 (kode versi 26). Buat file backup dulu di versi lama, lalu unduh **No
 - Di Belajar: nilai per mapel dengan target, dan rencana ujian yang membagi materi per hari.
 - Foto papan tulis diluruskan dan dijelaskan di HP, lalu masuk ke catatan mapelnya.
 - Ngomong jadi tulisan di catatan dan curhatan, dan pilihan cepat saat ikon Notara ditahan.
-- Aplikasinya jauh lebih kecil, dan isinya lebih cepat muncul saat dibuka.
+- Aplikasinya jauh lebih kecil, dan isinya bisa lebih cepat muncul saat dibuka, tergantung chip HP.
 
 **Perlu diketahui**
-- Isi yang lebih cepat muncul baru terasa mulai pembukaan kedua atau ketiga sesudah memasang.
+- Kalau di HP-mu isinya jadi lebih cepat muncul, itu baru terasa mulai pembukaan kedua atau ketiga sesudah memasang.
 - Izin Kamera sudah tidak dipakai lagi. Foto tetap lewat aplikasi kamera HP.
 - Dari Android 7 ke atas, untuk HP arm64 dan arm 32-bit.
 
