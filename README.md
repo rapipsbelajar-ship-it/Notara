@@ -1,10 +1,13 @@
 # Notara
 
-Aplikasi Android native (Kotlin + Jetpack Compose) untuk catatan, pengingat,
-dan kalender pribadi. Semua data disimpan **lokal** di perangkat dalam
-database terenkripsi (Room + SQLCipher). Notara tidak mengirim data ke server
-mana pun. Sejak 2.0 ada izin internet hanya untuk **Sinkron ke laptop** (server
-kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
+Aplikasi Android native (Kotlin + Jetpack Compose) untuk catatan, belajar, pengingat,
+keuangan, dan kebiasaan pribadi. Semua data disimpan **lokal** di perangkat dalam
+database terenkripsi (Room + SQLCipher). Internet hanya dipakai untuk hal yang kamu
+nyalakan sendiri: **Sinkron ke laptop** di Wi-Fi rumah, kurs, dan backup ke **Google Drive**
+(terenkripsi di HP sebelum diunggah). Tidak ada iklan, analitik, atau pelacakan.
+
+Yang baru di 3.0 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Drive ada di
+[docs/GOOGLE.md](docs/GOOGLE.md).
 
 ## Fitur
 

@@ -1,3 +1,86 @@
+# Notara 3.0
+
+versionCode 24, versionName 3.0. Database naik dari skema 10 ke 11 dengan migrasi yang hanya menambah tabel baru:
+tidak ada kolom atau baris lama yang diubah. applicationId dan kunci tanda tangan sama dengan 2.9, jadi APK-nya
+dipasang menimpa 2.9 tanpa menghapus apa pun. Backup dari versi lama tetap bisa dipulihkan.
+
+## Yang baru
+
+### Notifikasi kebiasaan
+- Kalimatnya wajar: "Waktunya minum air" dan "Sudah minum air hari ini?", bukan lagi "Kebiasaan: Minum air".
+- Tombol **Selesai**, **10 mnt**, dan **30 mnt**. Selesai mencentang kebiasaan, menyiram tanaman, dan menghapus
+  notifikasinya tanpa membuka aplikasi. Ditekan berkali-kali pun tercatat sekali.
+- Lama tundanya bisa diatur di Pengaturan. Pengingat buatan versi lama ikut memakai kalimat baru.
+
+### Gambar di catatan
+- Gambar tampil di halaman, di antara paragraf atau melayang di atas tulisan. Tarik sudutnya, cubit, putar, geser, potong,
+  gandakan, ganti, beri keterangan, dan ratakan. Ukuran siap pakai 25, 50, 75, dan 100 persen.
+- Coret langsung di atas gambar. Coretannya menempel dan ikut saat gambarnya dipindah, diputar, atau dipotong.
+- Berkas fotonya tidak pernah disimpan ulang, jadi tidak ada penurunan kualitas. Semua perubahan bisa diurungkan.
+- Ambil teks dari gambar saat diminta, lalu gambarnya ikut ketemu saat dicari.
+
+### Huruf dan editor
+- Sepuluh pilihan huruf (Notara, Inter, Poppins, Manrope, Lora, Playfair Display, Nunito, Caveat, JetBrains Mono, Noto
+  Naskh Arabic) dan huruf sendiri dari berkas TTF atau OTF. Ukuran 8 sampai 72, ketebalan, jarak, warna, stabilo, dan perataan
+  untuk teks terpilih atau seluruh catatan.
+- Judul tiga tingkat, garis bawah, daftar bertingkat, tabel, kutipan, blok kode, garis pemisah, tautan web, tautan antar
+  catatan, dan rumus LaTeX.
+- Cari dan ganti, mode baca, mode fokus, dan bilah alat yang isinya bisa dipilih sendiri.
+
+### Tulisan tangan dan kertas
+- Pulpen, pena tinta, pensil, spidol, dan stabilo dengan tebal, kepekatan, warna sendiri, dan alat favorit. Penghapus sebagian atau satu
+  goresan utuh.
+- Laso untuk memindah, memutar, memperbesar, mewarnai, dan menggandakan coretan. Penggaris, dan bentuk yang dirapikan sendiri.
+- Perbesar halaman sampai 4 kali. Dengan stylus, telapak tangan diabaikan.
+- Kertas polos, bergaris, kotak, titik, dan Cornell, dengan warna putih, krem, hijau muda, atau gelap.
+
+### Belajar
+- **Kartu hafalan** dengan jadwal ulang yang makin jarang (kotak Leitner). Dibuat sendiri, atau dicarikan dari catatan dan PDF: definisi,
+  "istilah: penjelasan", tanya jawab, tabel, dan kata yang distabilo. Semuanya kamu periksa dulu sebelum disimpan.
+- **PDF**: simpan, baca, stabilo, coret, ambil teksnya, dan bagikan beserta coretannya. Hanya halaman di sekitar layar yang dimuat.
+- **Layar belah**: PDF dan catatan berdampingan, atas-bawah atau kiri-kanan.
+- Template Cornell, rangkuman, latihan soal, dan jadwal belajar, ditambah template buatan sendiri.
+- Catatan bisa dihubungkan ke pelajaran, tugas, dan PDF, dan menunjukkan catatan lain yang menautkannya.
+
+### Mengatur catatan
+- Folder di dalam folder, favorit, tampilan daftar atau kotak, urutan menurut perubahan, pembuatan, atau judul, dan saringan
+  menurut isi (foto, rekaman, tulisan tangan, checklist, pelajaran, terkunci).
+- Riwayat sampai 20 versi per catatan. Kunci satu catatan dengan PIN: isinya tidak ikut ke pencarian, widget, dan laptop.
+- Ekspor PDF, Markdown, dan TXT. Widget catatan baru.
+
+### Lebih personal
+- Perkenalan singkat yang semuanya boleh dilewati. Pengguna lama hanya ditawari, dan tidak ada pengaturan yang berubah.
+- Halaman profil dengan foto atau gambar tanaman, ringkasan pemakaian, dan status backup.
+- Sapaan, saran jam pengingat, dan ringkasan mingguan yang dihitung di HP dari datamu sendiri. Tanpa AI dari luar, tanpa internet,
+  dan jadwal tidak pernah diubah tanpa persetujuan. Halaman Ingatan menunjukkan semua yang dipakai, dan tiap barisnya bisa
+  dikoreksi, dimatikan, atau dihapus.
+
+### Google Drive (pilihan)
+- Masuk dengan Google dan backup terenkripsi ke folder tersembunyi di Drive, manual, harian, atau mingguan, dengan beberapa versi.
+- Tombolnya baru muncul setelah aplikasinya didaftarkan di Google Cloud. Langkahnya di `docs/GOOGLE.md`.
+
+### Tampilan
+- Tulisan keterangan lebih kontras, nama tab lebih besar di layar lebar, dan ajakan backup jadi satu baris kecil.
+- Subtab Keuangan "Catatan" menjadi "Transaksi". Grafik bulanan punya garis bantu dan angka bulan terpilih, grafik harian punya garis
+  rata-rata.
+- Kalender menunjukkan jumlah kegiatan per hari. Tanaman punya bukit, awan, dan bintang.
+
+## Bug dan kekurangan 2.9 yang diperbaiki
+- Notifikasi kebiasaan memakai kalimat kaku "Kebiasaan: ...". Pengingat yang dibuat versi lama ikut diperbaiki.
+- Foto hanya jadi baris kecil di atas catatan dan tidak bisa diatur. Foto lama sekarang tampil di halamannya sendiri.
+- Kalender menunjukkan satu titik walau ada beberapa kegiatan sewarna di hari yang sama.
+- Tulisan keterangan dan placeholder terlalu pucat, terutama di mode gelap.
+- Gambar yang disimpan di memori tidak dilepas saat HP kehabisan memori.
+
+## Yang perlu diketahui
+- Rata kiri-kanan hanya untuk seluruh catatan dan butuh Android 8 ke atas.
+- Tulisan belum bisa mengalir di samping gambar; gambar melayang berada di atas tulisan.
+- Baca teks dari gambar hanya untuk huruf Latin cetak, bukan tulisan tangan atau Arab.
+- PDF yang diekspor bersama coretan menyimpan tiap halaman sebagai gambar, jadi teksnya tidak bisa dipilih lagi.
+- Stabilo di PDF mengikuti gerakan jari, belum menempel ke hurufnya.
+
+---
+
 # Notara 2.9
 
 versionCode 23, versionName 2.9. Database tetap skema 10, applicationId dan kunci tanda tangan
