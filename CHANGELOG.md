@@ -73,11 +73,12 @@ jaringan, untuk pilihan backup Drive lewat Wi-Fi saja.
 - Tulisan keterangan dan placeholder terlalu pucat, terutama di mode gelap.
 - Gambar yang disimpan di memori tidak dilepas saat HP kehabisan memori.
 - Huruf terakhir nama tab "Keuangan" terpotong di HP selebar 360 dp.
+- Stiker yang baru diketuk lalu digeser kembali ke tempat lamanya, karena letak barunya tidak tersimpan.
 
 ## Cara mengujinya
 - 323 tes hitungan dan aturan, dan delapan kelompok tes layar di `app/src/testDebug`.
-- APK rilisnya dicoba di emulator Android 14 (`.github/workflows/emulator.yml`): dipasang menimpa 2.9, membaca PDF asli,
-  mencoret, menerima foto, dan menerima notifikasi kebiasaan yang ditekan Selesai.
+- APK rilisnya dicoba di emulator Android 14 (`.github/workflows/emulator.yml`): dipasang menimpa 2.9, membaca dan
+  mencoret PDF asli, menerima foto dan membaca teksnya, dan menerima notifikasi kebiasaan yang ditekan Selesai.
 
 ## Yang perlu diketahui
 - Rata kiri-kanan hanya untuk seluruh catatan dan butuh Android 8 ke atas.
