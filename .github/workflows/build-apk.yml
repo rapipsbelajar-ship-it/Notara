@@ -26,7 +26,7 @@ jobs:
         with: { distribution: temurin, java-version: "17", cache: gradle }
       - run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --build-cache compileDebugKotlin compileDebugUnitTestKotlin testDebugUnitTest --tests 'com.notara.app.data.*' 2>&1 | grep -vE "^w: |^$" | tail -n 400
+          ./gradlew --no-daemon --build-cache compileDebugKotlin compileDebugUnitTestKotlin testDebugUnitTest --tests 'com.notara.app.data.*' --tests 'com.notara.app.cloud.*' 2>&1 | grep -vE "^w: |^$" | tail -n 400
           exit ${PIPESTATUS[0]}
         shell: bash
       # Schema database baru dicetak supaya bisa disimpan di repo tanpa menunggu build lengkap.

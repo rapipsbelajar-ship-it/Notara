@@ -181,13 +181,13 @@ private fun ProfileMain(
                 SectionDivider(56.dp)
                 NtRow("Yang diingat Notara", icon = Icons.Rounded.Psychology, value = if (!settings.learn) "Mati" else null, chevron = true, onClick = { onOpen(ProfilePage.MEMORY) })
                 SectionDivider()
-                NtRow("Sapaan sesuai harimu", trailing = { NtSwitch(settings.greeting, { on -> vm.setSettings { it.copy(greeting = on) } }) })
+                NtRow("Sapaan sesuai harimu", trailing = { NtSwitch(settings.greeting, { on -> vm.setSettings { it.copy(greeting = on) } }) }, onClick = { vm.setSettings { it.copy(greeting = !it.greeting) } })
                 SectionDivider()
-                NtRow("Usulkan jam pengingat", subtitle = "Selalu bertanya dulu, tidak pernah mengubah sendiri", enabled = settings.learn, trailing = { NtSwitch(settings.ideas && settings.learn, { on -> vm.setSettings { it.copy(ideas = on) } }, enabled = settings.learn) })
+                NtRow("Usulkan jam pengingat", subtitle = "Selalu bertanya dulu, tidak pernah mengubah sendiri", enabled = settings.learn, trailing = { NtSwitch(settings.ideas && settings.learn, { on -> vm.setSettings { it.copy(ideas = on) } }, enabled = settings.learn) }, onClick = { vm.setSettings { it.copy(ideas = !it.ideas) } })
                 SectionDivider()
-                NtRow("Kartu ringkasan tiap akhir pekan", trailing = { NtSwitch(settings.weekly, { on -> vm.setSettings { it.copy(weekly = on) } }) })
+                NtRow("Kartu ringkasan tiap akhir pekan", trailing = { NtSwitch(settings.weekly, { on -> vm.setSettings { it.copy(weekly = on) } }) }, onClick = { vm.setSettings { it.copy(weekly = !it.weekly) } })
                 SectionDivider()
-                NtRow("Ikutkan pengeluaran di ringkasan", trailing = { NtSwitch(settings.spending, { on -> vm.setSettings { it.copy(spending = on) } }) })
+                NtRow("Ikutkan pengeluaran di ringkasan", trailing = { NtSwitch(settings.spending, { on -> vm.setSettings { it.copy(spending = on) } }) }, onClick = { vm.setSettings { it.copy(spending = !it.spending) } })
             }
         }
         item(key = "more") {
@@ -261,7 +261,7 @@ private fun MemoryPage(vm: PersonalViewModel, bottomPadding: Dp, onBack: () -> U
     LargeTitleScreen(title = "Yang diingat Notara", bottomPadding = bottomPadding, leading = { BackButton(onClick = onBack) }) {
         item(key = "switch") {
             NtSection(footer = "Hanya jam dan jumlah, dihitung dan disimpan di HP ini. Isi catatan, jurnal, dan Catatan rahasia tidak dibaca. Kalau dimatikan, tidak ada yang dihitung atau dicatat.") {
-                NtRow("Belajar dari caraku memakai Notara", trailing = { NtSwitch(settings.learn, { on -> vm.setSettings { it.copy(learn = on) } }) })
+                NtRow("Belajar dari caraku memakai Notara", trailing = { NtSwitch(settings.learn, { on -> vm.setSettings { it.copy(learn = on) } }) }, onClick = { vm.setSettings { it.copy(learn = !it.learn) } })
             }
         }
         if (!settings.learn) return@LargeTitleScreen

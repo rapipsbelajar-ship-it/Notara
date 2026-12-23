@@ -126,6 +126,7 @@ class PersonalTest : ScreenshotTest() {
         // Dimatikan: tidak ada pemakaian yang dicatat lagi.
         tap(activity, "Belajar dari caraku memakai Notara"); settle(10)
         runBlocking { repo.book.countUse("tab.notes") }
+        assertEquals("tidak ada yang dicatat saat dimatikan", 0, runBlocking { db.personalDao().usage() }.size)
         println("PRIBADI ${runBlocking { repo.book.value(PersonalKeys.SMART) }}")
         shot("pr-27-ingatan-mati")
         back(activity); back(activity)

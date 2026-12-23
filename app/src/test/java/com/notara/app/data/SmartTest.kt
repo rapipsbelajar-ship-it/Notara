@@ -93,6 +93,7 @@ class SmartTest {
         assertEquals("Hari ini ada 3 tugas dan 1 pelajaran.", Smart.line(p, Smart.Facts(3, 1, 0, 0, 5, 0), 7))
         assertEquals("Kamu sudah menyelesaikan 4 dari 5 kebiasaan hari ini.", Smart.line(p, Smart.Facts(0, 0, 0, 4, 5, 0), 19))
         assertEquals("Hari ini ada 1 tugas, 2 pelajaran dan 1 rencana. Yang terdekat Rapat, pukul 14.00. 2 pengingat terlewat.", Smart.line(p, Smart.Facts(1, 2, 1, 0, 0, 0, "Rapat, pukul 14.00", 2), 9))
+        assertEquals("Tinggal Bayar listrik, pukul 19.00.", Smart.line(p, Smart.Facts(0, 0, 1, 0, 0, 0, "Bayar listrik, pukul 19.00"), 9))
         assertEquals("Belum ada rencana hari ini.", Smart.line(p, Smart.Facts(0, 0, 0, 0, 0, 0), 9))
         assertTrue("istirahat" in Smart.line(p.copy(sleep = 22 * 60, wake = 5 * 60), Smart.Facts(2, 0, 0, 1, 3, 0), 23))
         for (h in 0..23) for (d in 0..3) assertFalse("—" in Smart.line(p, Smart.Facts(0, 0, 0, d, 3, 0), h))
