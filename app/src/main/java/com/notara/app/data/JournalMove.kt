@@ -58,7 +58,7 @@ object JournalMove {
             )
         }
         moved.logs.forEach { db.execSQL("INSERT INTO `mood_logs` (`id`, `dayKey`, `at`, `offsetMin`, `mood`, `emotions`) VALUES (?, ?, ?, ?, ?, '')", arrayOf<Any>(it.id, it.dayKey, it.at, it.offsetMin, it.mood)) }
-        val expected = old.filter { it.text.isNotBlank() || it.mood in 1..5 }.map { it.dayKey }.toSet()
+        val expected = old.filter { it.text.isNotBlank() || it.mood > 0 }.map { it.dayKey }.toSet()
         val stored = HashSet<Int>()
         db.query("SELECT `dayKey` FROM `journal_pages` WHERE LENGTH(`text`) > 0 UNION SELECT `dayKey` FROM `mood_logs`").use { c -> while (c.moveToNext()) stored += c.getInt(0) }
         check(stored == expected) { "Jurnal lama tidak pindah seluruhnya (${stored.size} dari ${expected.size} hari)" }

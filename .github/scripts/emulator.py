@@ -384,6 +384,37 @@ def journal() -> None:
     check("isi jurnal tidak terbaca di berkas aplikasi", not left, ", ".join(left))
 
 
+def frames(seconds: int = 5) -> int:
+    """Berapa kali layar digambar ulang selama [seconds] detik tanpa disentuh."""
+    sh(f"dumpsys gfxinfo {PKG} reset")
+    time.sleep(seconds)
+    m = re.search(r"Total frames rendered: (\d+)", sh(f"dumpsys gfxinfo {PKG}"))
+    return int(m.group(1)) if m else -1
+
+
+def motion() -> None:
+    """v3.1: pemandangan jurnal bergerak saat terlihat, dan benar-benar diam saat digulir lewat atau animasi HP dimatikan."""
+    start("--ei open_tab 6")
+    time.sleep(3)
+    still = frames()
+    sh("settings put global animator_duration_scale 1")
+    sh(f"am force-stop {PKG}")
+    launch()
+    start("--ei open_tab 6")
+    time.sleep(4)
+    alive = frames()
+    for _ in range(3):
+        sh("input swipe 360 1300 360 300 300")
+    time.sleep(3)
+    away = frames()
+    sh("settings put global animator_duration_scale 0")
+    sh(f"am force-stop {PKG}")
+    print(f"UKUR pemandangan dalam 5 detik: {alive} gambar saat terlihat, {away} saat digulir lewat, {still} saat animasi HP mati", flush=True)
+    check("pemandangan bergerak saat terlihat", alive > 20, str(alive))
+    check("pemandangan berhenti saat tidak terlihat", 0 <= away <= 6, str(away))
+    check("pemandangan diam saat animasi HP dimatikan", 0 <= still <= 6, str(still))
+
+
 def lock() -> None:
     """v3.1: PIN dan kunci seluruh jurnal. Dengan PIN, layar tidak bisa difoto, jadi hanya tulisannya yang diperiksa."""
     start("--ei open_tab 4")
@@ -628,7 +659,7 @@ def main() -> int:
     sh("cmd alarm set-timezone Asia/Jakarta")
     print("pengguna", sh("id -un").strip(), "zona", sh("getprop persist.sys.timezone").strip())
     print("ABI", sh("getprop ro.product.cpu.abilist").strip(), "Android", sh("getprop ro.build.version.release").strip())
-    for part, args in ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (lock, ()), (habit, (new,))):
+    for part, args in ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (motion, ()), (lock, ()), (habit, (new,))):
         try:
             part(*args)
         except Exception as e:  # noqa: BLE001 - satu bagian gagal tidak menghentikan yang lain
