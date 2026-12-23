@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -73,9 +75,8 @@ fun InkToolbar(brush: InkBrush, input: DrawInput, onInput: (DrawInput) -> Unit, 
                 style = Nt.text.number, fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = 18.dp, top = 9.dp)
             )
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            ToolIcon(Icons.Rounded.Keyboard, "Kembali mengetik", onClick = onType)
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
+        val tools: @Composable RowScope.(Modifier) -> Unit = { m ->
+            Row(m, horizontalArrangement = Arrangement.Center) {
                 val pick = { t: InkTool? ->
                     haptics.tick()
                     // Alat yang sama diketuk lagi: atur tebalnya.
@@ -86,6 +87,8 @@ fun InkToolbar(brush: InkBrush, input: DrawInput, onInput: (DrawInput) -> Unit, 
                 ToolButton("Stabilo", brush.tool == InkTool.HIGHLIGHT, { pick(InkTool.HIGHLIGHT) }) { highlighterArt(inkColor(c, brush.colorOf(InkTool.HIGHLIGHT)), c) }
                 ToolButton("Penghapus", brush.tool == null, { pick(null) }) { eraserArt(c) }
             }
+        }
+        val who: @Composable () -> Unit = {
             Box {
                 ToolIcon(Icons.Rounded.TouchApp, "Yang mencoret: ${input.label}") { inputMenu = true }
                 NtContextMenu(
@@ -94,20 +97,39 @@ fun InkToolbar(brush: InkBrush, input: DrawInput, onInput: (DrawInput) -> Unit, 
                 )
             }
         }
-        Hairline(startInset = 0.dp, color = c.separator.copy(alpha = c.separator.alpha * 0.6f))
-        AnimatedContent(sizing || brush.tool == null, Modifier.fillMaxWidth().height(50.dp), transitionSpec = { fadeIn(Nt.motion.quick()) togetherWith fadeOut(Nt.motion.quick()) }, label = "ink") { size ->
-            Row(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (size) {
-                    if (brush.tool != null) SizeDot(brush, open = true) { haptics.tick(); sizing = false }
-                    ThicknessSlider(brush, Modifier.weight(1f).padding(horizontal = 10.dp))
-                } else {
-                    InkColorNames.forEachIndexed { i, name ->
-                        InkDot(inkColor(c, i), name, brush.color == i, Modifier.weight(1f)) { haptics.tick(); brush.color = i }
+        val ink: @Composable (Modifier) -> Unit = { m ->
+            AnimatedContent(sizing || brush.tool == null, m.height(50.dp), transitionSpec = { fadeIn(Nt.motion.quick()) togetherWith fadeOut(Nt.motion.quick()) }, label = "ink") { size ->
+                Row(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (size) {
+                        if (brush.tool != null) SizeDot(brush, open = true) { haptics.tick(); sizing = false }
+                        ThicknessSlider(brush, Modifier.weight(1f).padding(horizontal = 10.dp))
+                    } else {
+                        InkColorNames.forEachIndexed { i, name ->
+                            InkDot(inkColor(c, i), name, brush.color == i, Modifier.weight(1f)) { haptics.tick(); brush.color = i }
+                        }
+                        Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(22.dp).background(c.separator))
+                        SizeDot(brush, open = false) { haptics.tick(); sizing = true }
                     }
-                    Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(22.dp).background(c.separator))
-                    SizeDot(brush, open = false) { haptics.tick(); sizing = true }
                 }
             }
+        }
+        // HP dimiringkan atau tablet: satu baris saja, supaya halamannya tetap luas.
+        if (LocalConfiguration.current.screenWidthDp >= 600) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                ToolIcon(Icons.Rounded.Keyboard, "Kembali mengetik", onClick = onType)
+                tools(Modifier.padding(horizontal = 14.dp))
+                Box(Modifier.width(1.dp).height(22.dp).background(c.separator))
+                ink(Modifier.weight(1f))
+                who()
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                ToolIcon(Icons.Rounded.Keyboard, "Kembali mengetik", onClick = onType)
+                tools(Modifier.weight(1f))
+                who()
+            }
+            Hairline(startInset = 0.dp, color = c.separator.copy(alpha = c.separator.alpha * 0.6f))
+            ink(Modifier.fillMaxWidth())
         }
     }
 }

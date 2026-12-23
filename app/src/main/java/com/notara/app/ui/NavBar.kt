@@ -78,6 +78,8 @@ object NavBarSpec {
     val Height = 62.dp
     val Side = 14.dp
     val Bottom = 10.dp
+    /** Di tablet atau HP miring menunya tidak melar sampai ke tepi. */
+    val MaxWidth = 588.dp
     val Occupied = Height + Bottom + 12.dp
 
     /** Blur latar (RenderEffect) hanya ada di Android 12 ke atas. */
@@ -105,7 +107,7 @@ fun NotaraNavBar(
 ) {
     val c = Nt.colors
     Row(
-        modifier.navigationBarsPadding().padding(start = NavBarSpec.Side, end = NavBarSpec.Side, bottom = NavBarSpec.Bottom).fillMaxWidth().widthIn(max = 560.dp),
+        modifier.navigationBarsPadding().widthIn(max = NavBarSpec.MaxWidth).fillMaxWidth().padding(start = NavBarSpec.Side, end = NavBarSpec.Side, bottom = NavBarSpec.Bottom),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         var origin by remember { mutableStateOf(Offset.Zero) }
