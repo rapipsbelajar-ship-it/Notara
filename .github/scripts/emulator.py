@@ -464,7 +464,12 @@ def profile(path: Path) -> None:
 def times(label: str) -> float:
     adb("logcat", "-c")
     got = sorted(content_time() for _ in range(7))
-    keyed = adb("logcat", "-d").count("Database keying operation returned")
+    log = adb("logcat", "-d", "-v", "epoch")
+    keyed = log.count("Database keying operation returned")
+    # Jarak antar sambungan di pembukaan terakhir: di versi lama itulah lamanya satu hitungan kunci di chip ini.
+    last = log[log.rfind("START u0"):]
+    at = [float(m) for m in re.findall(r"(\d+\.\d+).*Database keying operation returned", last)]
+    print("  sambungan di pembukaan terakhir, detik sejak yang pertama:", [round(a - at[0], 2) for a in at])
     print(f"UKUR isi muncul {label}: {got[3]:.2f} detik (tengah dari {[round(g, 2) for g in got]}), sambungan dikunci {keyed} kali dalam 7 pembukaan", flush=True)
     return got[3]
 
@@ -590,8 +595,13 @@ def fast(old: str, new: str) -> None:
     old_data("data kembali terbaca setelah kuncinya benar")
 
 
-def backup() -> None:
+def backup(old: str, new: str) -> None:
     """Backup ke berkas lewat pemilih berkas Android, Notara dikosongkan, lalu dipulihkan dan dibuka lagi dengan cepat."""
+    install_old(old)
+    install_new(new)
+    launch()
+    check("kunci jadi terhitung sebelum backup", learned(), journal_log()[-300:])
+    launch()
     secret = "melati77 sungai"
     start("--ei open_tab 4")
     time.sleep(2)
@@ -1401,7 +1411,8 @@ def main() -> int:
         "jurnal": ((upgrade, (old, new)), (journal, ())),
         "kunci": ((upgrade, (old, new)), (motion, ()), (seed, ()), (lock, ())),
         "kebiasaan": ((habit, (new,)),),
-        "cepat": ((fast, (old, new)), (backup, ())),
+        "cepat": ((fast, (old, new)),),
+        "backup": ((backup, (old, new)),),
         "alat": ((tools, (old, new)),),
         "waktu": ((anatomy, (old, new)),),
     }

@@ -1,3 +1,75 @@
+# Notara 3.2
+
+versionCode 26, versionName 3.2. Database naik dari skema 12 ke 13 dengan migrasi yang hanya menambah empat tabel baru untuk nilai
+dan ujian. Tidak ada tabel, kolom, atau baris lama yang diubah. applicationId, kunci tanda tangan, dan Client ID Google sama dengan
+3.1, jadi APK-nya dipasang menimpa 3.1 tanpa menghapus apa pun. Izin Kamera dihapus, dan tidak ada izin baru.
+
+## Yang baru
+
+### Push up diganti meditasi
+- Semua push up dibuang, baik yang memakai kamera maupun sensor jarak. Gantinya meditasi di semua tempat push up dulu dipakai:
+  mematikan pemblokir, berhenti lebih cepat dari fokus ketat, dan "Lagi kepengen".
+- Enam helai daun membuka saat menarik napas dan menguncup saat membuangnya. Garis di luarnya menunjukkan sisa waktu.
+- Bawaannya 5 menit, bisa diatur dari 2 sampai 30 menit. Untuk membuka kunci, keluar dari layarnya atau memakai layar belah berarti
+  mulai lagi dari awal.
+- Setelah selesai, pemblokir tidak mati sendiri. Kamu yang memilih: biarkan menyala atau matikan.
+- PIN kontrol tetap bisa dipakai. Pengaturan push up lama otomatis jadi meditasi, dan riwayatnya tetap terbaca.
+
+### Huruf di catatan dan curhatan
+- Mengetuk huruf hanya mencobanya di tulisanmu. Baru dipakai setelah **Terapkan** ditekan, dan **Batal** mengembalikannya.
+- Kamu memilih untuk apa: teks yang diblok, seluruh catatan, atau ketikan berikutnya. Tanpa teks yang diblok, pilihannya langsung
+  seluruh catatan, jadi perubahannya selalu terlihat.
+- Sesudahnya ada tanda, misalnya "Lora dipakai di seluruh catatan".
+
+### Belajar
+- **Nilai per mapel.** Catat nilai dari skala berapa pun, dengan bobot per jenis kalau gurumu memakainya. Notara menghitung
+  rata-ratanya dan nilai yang kamu butuhkan supaya target tercapai, dan kamu bisa mencoba-coba nilai berikutnya dengan penggeser.
+- **Rencana ujian.** Tempel materinya, satu per baris. Notara membaginya ke hari belajar yang kamu pilih, menyisakan satu hari untuk
+  mengulang, mengingatkan, dan menghitung mundur. Acaranya masuk Jadwal, materinya masuk Tugas dan Hari ini, dan dari halaman ujian
+  bisa langsung mulai fokus atau mengulang kartu hafalan mapelnya. Yang tertinggal bisa dibagi ulang.
+- **Foto papan tulis.** Notara mencari tepi papannya, meluruskan foto yang miring, dan membuang bayangannya. Hasilnya masuk ke catatan
+  mapel yang sedang berlangsung. Semuanya di HP, tanpa internet dan tanpa pustaka tambahan.
+
+### Lebih cepat dijangkau
+- Tahan ikon Notara di layar utama untuk langsung ke curhatan, catatan baru, atau pengeluaran. Kunci aplikasi tetap berlaku.
+- **Ngomong jadi tulisan** di catatan dan curhatan, bahasa Indonesia atau Inggris. "Tanda titik", "tanda koma", dan "baris baru"
+  dituliskan sebagai tandanya.
+- Pengenal suara yang bekerja di dalam HP dipakai lebih dulu. Kalau HP-mu hanya punya yang lewat internet, Notara menjelaskannya dan
+  minta izin dulu. Untuk curhatan ditanya setiap kali, dan selalu ada pilihan merekam suara saja.
+
+### Ukuran dan kecepatan
+- Tempat yang dipakai aplikasinya turun dari sekitar 81 MB jadi sekitar 44 MB di HP arm64, dan unduhannya dari 45,3 MB jadi 28,5 MB.
+  Yang dibuang adalah pembaca pose kamera untuk push up. Lima alat baru tidak menambah pustaka apa pun.
+- Isi halaman lebih cepat muncul saat Notara dibuka. Dulu kunci databasenya dihitung ulang untuk tiap sambungan, sekarang cukup sekali
+  seumur berkas. Hematnya tergantung kecepatan chip HP: di satu emulator dari 5,6 jadi 2,5 sampai 3 detik, di emulator lain yang
+  chipnya cepat hampir tidak terasa.
+
+## Bug yang diperbaiki
+- Tombol **Kamera** di catatan tidak membuka apa pun kalau izin kamera belum diberikan. Penyebabnya izin kamera milik push up, dan
+  sekarang izinnya sudah tidak ada. Foto struk memakai cara yang sama, jadi ikut dibetulkan.
+- Kalau "Ganti gambar" dibatalkan, foto berikutnya yang disisipkan ternyata menggantikan gambar lama itu.
+- Di HP kecil atau dengan huruf besar, nama baris tanggal dan jam terpotong jadi satu dua huruf.
+
+## Cara mengujinya
+- 377 tes hitungan dan aturan, dan tiga belas kelompok tes layar di `app/src/testDebug`. Yang baru: nilai dan ujian dari kosong
+  sampai terisi, meditasi yang ditinggal di tengah, foto papan yang miring, dan ngomong dengan pengenal suara tiruan.
+- APK rilisnya dicoba di emulator Android 14: dipasang menimpa 3.1 yang berisi catatan, curhatan, dan pemblokir dengan push up.
+- Database: prosesnya dimatikan sembilan kali di saat yang berbeda selama pembukaan pertama, tiga kali saat kunci cepatnya dihitung,
+  lalu dicoba dengan kunci cepat yang rusak, kunci milik database lain, dan kunci utama yang salah. Datanya selalu utuh.
+- Gambar layarnya diperiksa satu per satu di tema terang dan gelap, HP kecil, dan huruf besar.
+
+## Yang perlu diketahui
+- Buat file backup dari 3.1 dulu sebelum memasang, karena cara membuka database berubah. Berkas databasenya sendiri tidak diubah.
+- Pembukaan pertama sesudah memasang masih selambat 3.1. Kunci cepatnya dihitung di latar beberapa detik kemudian, jadi baru terasa
+  mulai pembukaan berikutnya.
+- File backup dari 3.2 hanya bisa dipulihkan di Notara 3.2 atau yang lebih baru. Backup dari versi lama tetap bisa dipulihkan di 3.2.
+- Nilai, ujian, dan foto papan ada di Belajar. Kalau belum kelihatan di Hari ini, nyalakan di Pengaturan, Fitur tambahan, Belajar dan
+  fokus.
+- Pengenal suara Android berhenti tiap kalimat lalu dinyalakan lagi. Di sebagian HP ada bunyi pendek setiap kali itu terjadi.
+- Judul catatan memakai huruf judulnya sendiri, jadi tidak ikut berubah saat huruf seluruh catatan diganti.
+
+---
+
 # Notara 3.1
 
 versionCode 25, versionName 3.1. Database naik dari skema 11 ke 12. Tabel jurnal yang baru ditambahkan, lalu jurnal lama

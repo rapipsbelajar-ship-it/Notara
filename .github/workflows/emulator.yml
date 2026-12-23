@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix: { bagian: [catatan, jurnal, kunci, kebiasaan, cepat, alat, waktu] }
+      matrix: { bagian: [catatan, jurnal, kunci, kebiasaan, cepat, backup, alat, waktu] }
     name: emulator ${{ matrix.bagian }}
     steps:
       # v3.2: [bagian:cepat,alat] = cukup bagian itu. Bagian "waktu" hanya jalan bila diminta.
