@@ -12,8 +12,8 @@ class RichTextTest {
     private fun styleOf(r: RichText, word: String): Int {
         val i = r.text.indexOf(word)
         assertTrue("'$word' tidak ada di '${r.text}'", i >= 0)
-        val s = r.styles[i].toInt()
-        for (k in i until i + word.length) assertEquals(s, r.styles[k].toInt())
+        val s = r.styles[i]
+        for (k in i until i + word.length) assertEquals(s, r.styles[k])
         return s
     }
 
@@ -60,16 +60,22 @@ class RichTextTest {
         repeat(20_000) {
             val n = rnd.nextInt(0, 14)
             val text = String(CharArray(n) { if (rnd.nextInt(9) == 0) '\n' else alphabet[rnd.nextInt(alphabet.length)] })
-            val styles = ByteArray(n)
+            val styles = IntArray(n)
             var cur = 0
             for (i in 0 until n) {
                 if (rnd.nextInt(3) == 0) cur = rnd.nextInt(16)
                 // Tanda kode di dalam kode tidak didukung (gaya kodenya dilepas).
-                styles[i] = if (text[i] == '\n') 0 else (if (text[i] == '`') cur and RichStyle.CODE.inv() else cur).toByte()
+                styles[i] = if (text[i] == '\n') 0 else (if (text[i] == '`') cur and RichStyle.CODE.inv() else cur)
             }
-            val lines = List(text.count { it == '\n' } + 1) {
-                val k = LineKind.entries[rnd.nextInt(LineKind.entries.size)]
-                LineAttr(k, if (k == LineKind.TEXT || k.isHeading) 0 else rnd.nextInt(3))
+            val rows = text.split('\n')
+            var at = 0
+            val lines = rows.map { row ->
+                var k = LineKind.entries[rnd.nextInt(LineKind.entries.size)]
+                // Garis pemisah selalu kosong, dan blok kode tidak punya gaya.
+                if (k == LineKind.DIVIDER && row.isNotEmpty()) k = LineKind.TEXT
+                if (k == LineKind.CODE) styles.fill(0, at, at + row.length)
+                at += row.length + 1
+                LineAttr(k, if (k == LineKind.QUOTE || k.isList) rnd.nextInt(3) else 0)
             }
             val r = RichText(text, styles, lines)
             val back = RichText.parse(r.toMarkdown())
@@ -77,6 +83,53 @@ class RichTextTest {
             assertEquals("baris untuk '${r.toMarkdown()}'", r.lines, back.lines)
             assertTrue("gaya untuk '${r.toMarkdown()}'", r.styles.contentEquals(back.styles))
         }
+    }
+
+    /** v3.0. */
+    @Test
+    fun newBlocksRoundTrip() {
+        val md = "1. satu\n2. dua\n  1. anak\n  2. adik\n3. tiga\n\n7. lompat\n---\n```kotlin\nval a = \"**x**\"\n\n- tetap\n```\nselesai"
+        val r = RichText.parse(md)
+        assertEquals("satu\ndua\nanak\nadik\ntiga\n\nlompat\n\nval a = \"**x**\"\n\n- tetap\nselesai", r.text)
+        assertEquals(md, r.toMarkdown())
+        assertEquals(listOf(1, 2, 1, 2, 3, 0, 7, 0, 0, 0, 0, 0), r.numbers.toList())
+        assertEquals("kotlin", r.lines[8].tag)
+        assertEquals(LineKind.DIVIDER, r.lines[7].kind)
+        // Pagar yang tidak ditutup adalah tulisan biasa.
+        assertEquals("```\nabc", RichText.parse("```\nabc").text)
+        assertEquals("```\nabc", RichText.parse("```\nabc").toMarkdown())
+        assertEquals(RichText.rows(md).size, r.lines.size)
+    }
+
+    @Test
+    fun linksRoundTrip() {
+        val md = "lihat [**situs** ini](https://a.id/x?y=1) dan [Kalkulus](notara:note/12) ya [bukan] (biasa) [x](y)"
+        val r = RichText.parse(md)
+        assertEquals("lihat situs ini dan Kalkulus ya [bukan] (biasa) [x](y)", r.text)
+        assertEquals(md, r.toMarkdown())
+        assertEquals("https://a.id/x?y=1", r.linkAt(8)!!.second)
+        assertEquals(6..14, r.linkAt(8)!!.first)
+        // Yang diketik sesudah tautan tidak ikut jadi tautan; yang di tengahnya ikut.
+        assertEquals("lihat [**situs** ini](https://a.id/x?y=1)! dan", r.replace(15, 0, "!").text.toMarkdown().take(46))
+        assertTrue(RichStyle.look(r.replace(8, 0, "z").text.styles[8]).link.isNotEmpty())
+        // Teks yang kebetulan berbentuk tautan tetap teks.
+        val typed = RichText.EMPTY.replace(0, 0, "[a](https://b.id)", 0).text
+        assertEquals(typed, RichText.parse(typed.toMarkdown()))
+    }
+
+    @Test
+    fun looksSurviveTyping() {
+        val r = RichText.parse("satu dua").setLook(0, 4) { it.copy(font = "lora", size = 24) }
+        assertEquals("satu dua", r.toMarkdown())
+        val t = r.replace(4, 0, "x").text
+        assertEquals("lora", RichStyle.look(t.styles[4]).font)
+        assertEquals(24, t.common(0, 5) { it.size })
+        assertEquals(null, t.common(0, 8) { it.size })
+        // Enter di tengah paragraf meneruskan rata tengahnya.
+        val c = RichText("ab", IntArray(2), listOf(LineAttr(para = ParaLook(TextAlign.CENTER)))).replace(1, 0, "\n").text
+        assertEquals(listOf(TextAlign.CENTER, TextAlign.CENTER), c.lines.map { it.para.align })
+        // Mengetik di garis pemisah menjadikannya baris biasa.
+        assertEquals("a", RichText.parse("---").replace(0, 0, "a").text.toMarkdown())
     }
 
     @Test

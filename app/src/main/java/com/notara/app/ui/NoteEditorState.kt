@@ -6,11 +6,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
+import com.notara.app.data.CharLook
 import com.notara.app.data.EditHistory
 import com.notara.app.data.InkDoc
 import com.notara.app.data.InkItem
 import com.notara.app.data.LineAttr
 import com.notara.app.data.LineKind
+import com.notara.app.data.InkObject
+import com.notara.app.data.NoteFormat
+import com.notara.app.data.NoteSheet
+import com.notara.app.data.ParaLook
 import com.notara.app.data.RichStyle
 import com.notara.app.data.RichText
 
@@ -20,16 +25,27 @@ import com.notara.app.data.RichText
  * [RichEditText]; semua perubahan (ketikan, tombol format, coretan) lewat sini.
  */
 @Stable
-class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private: Boolean = false) {
+class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private: Boolean = false, format: String = "") {
 
-    data class Snapshot(val rich: RichText, val ink: InkDoc, val start: Int, val end: Int)
+    data class Snapshot(val rich: RichText, val ink: InkDoc, val sheet: NoteSheet, val start: Int, val end: Int)
 
-    var rich by mutableStateOf(RichText.parse(markdown))
+    private class Opened(val markdown: String, val format: String, val rich: RichText, val sheet: NoteSheet)
+
+    /** Isi saat dibuka: selama belum disunting, yang disimpan persis teks aslinya. */
+    @Volatile private var opened: Opened = open(markdown, format)
+
+    var rich by mutableStateOf(opened.rich)
         private set
     var ink by mutableStateOf(ink)
         private set
-    /** Isi saat dibuka: selama belum disunting, yang disimpan persis teks aslinya. */
-    @Volatile private var opened: Pair<String, RichText> = markdown to rich
+    /** Huruf dasar dan kertas halaman ini. */
+    var sheet by mutableStateOf(opened.sheet)
+        private set
+
+    private fun open(markdown: String, format: String): Opened {
+        val (rich, sheet) = NoteFormat.decode(format, RichText.parse(markdown))
+        return Opened(markdown, format, rich, sheet)
+    }
 
     var selStart by mutableIntStateOf(rich.text.length)
         private set
@@ -47,7 +63,7 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
         internal set
 
     private val history = EditHistory<Snapshot>(
-        limit = 300, weight = { it.rich.text.length * 2 + it.rich.lines.size * 4 + it.ink.items.size * 8 + 256 }, maxWeight = 12_000_000
+        limit = 300, weight = { it.rich.text.length * 6 + it.rich.lines.size * 4 + it.ink.items.size * 8 + 256 }, maxWeight = 12_000_000
     )
     var canUndo by mutableStateOf(false)
         private set
@@ -59,15 +75,14 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     /** Perubahan di luar mode ketik (mis. centang diketuk saat membaca) yang perlu segera disimpan. */
     var onTouchChange: () -> Unit = {}
 
-    fun snapshot() = Snapshot(rich, ink, selStart, selEnd)
+    fun snapshot() = Snapshot(rich, ink, sheet, selStart, selEnd)
 
     /** Isi untuk disimpan. Selama belum disunting, persis teks aslinya. */
     fun markdown(): String = markdownOf(rich)
 
     /** Seperti [markdown], untuk isi yang ditangkap sebelumnya; aman dijalankan di luar thread layar. */
     fun markdownOf(rich: RichText): String {
-        val (source, parsed) = opened
-        if (rich === parsed || rich == parsed) return source
+        opened.let { if (rich === it.rich || rich == it.rich) return it.markdown }
         // Baris kosong polos di akhir dibuang; baris daftar kosong dipertahankan.
         var text = rich
         while (text.lines.size > 1 && text.lines.last().kind == LineKind.TEXT && text.text.substring(text.text.lastIndexOf('\n') + 1).isBlank()) {
@@ -76,14 +91,21 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
         return text.toMarkdown()
     }
 
+    /** Format di luar markdown untuk isi yang ditangkap sebelumnya. */
+    fun formatOf(rich: RichText, sheet: NoteSheet): String {
+        opened.let { if (sheet == it.sheet && (rich === it.rich || rich == it.rich)) return it.format }
+        return NoteFormat.encode(rich, sheet)
+    }
+
     val isEmpty: Boolean get() = rich.isBlank && ink.isEmpty
 
     /** Ganti seluruh isi (data baru dari luar editor). Riwayat dimulai lagi. */
-    fun load(markdown: String, ink: InkDoc) {
+    fun load(markdown: String, ink: InkDoc, format: String = "") {
         val caret = selStart
         val first = rich.isBlank
-        rich = RichText.parse(markdown)
-        opened = markdown to rich
+        opened = open(markdown, format)
+        rich = opened.rich
+        sheet = opened.sheet
         this.ink = ink
         pending = null
         history.clear()
@@ -96,11 +118,12 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     // ------------------------------------------------------------ perubahan
 
     /** Terapkan perubahan sebagai satu langkah urungkan ([group] sama & beruntun = digabung). */
-    internal fun commit(before: Snapshot, rich: RichText, ink: InkDoc, group: String?) {
-        if (rich === before.rich && ink === before.ink) return
+    internal fun commit(before: Snapshot, rich: RichText, ink: InkDoc, group: String?, sheet: NoteSheet = this.sheet) {
+        if (rich === before.rich && ink === before.ink && sheet == before.sheet) return
         history.record(before, group, android.os.SystemClock.uptimeMillis())
         this.rich = rich
         this.ink = ink
+        this.sheet = sheet
         refreshHistory()
     }
 
@@ -126,6 +149,7 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     private fun restore(s: Snapshot) {
         rich = s.rich
         ink = s.ink
+        sheet = s.sheet
         selStart = s.start.coerceIn(0, rich.text.length)
         selEnd = s.end.coerceIn(0, rich.text.length)
         pending = null
@@ -134,16 +158,26 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     }
 
     /** Ubah isi dari tombol/menu lalu tampilkan. */
-    fun change(next: RichText, start: Int = selStart, end: Int = selEnd, ink: InkDoc = this.ink) {
-        if (next == rich && ink === this.ink) return
-        commit(snapshot(), next, ink, null)
+    fun change(next: RichText, start: Int = selStart, end: Int = selEnd, ink: InkDoc = this.ink, sheet: NoteSheet = this.sheet, group: String? = null) {
+        if (next == rich && ink === this.ink && sheet == this.sheet) return
+        commit(snapshot(), next, ink, group, sheet)
         selStart = start.coerceIn(0, next.text.length)
         selEnd = end.coerceIn(0, next.text.length)
         view?.render()
     }
 
-    fun changeInk(next: InkDoc) {
-        if (next !== ink) commit(snapshot(), rich, next, null)
+    fun changeInk(next: InkDoc, group: String? = null) {
+        if (next === ink) return
+        commit(snapshot(), rich, next, group)
+        view?.syncObjects()
+    }
+
+    fun changeSheet(next: NoteSheet, group: String? = null) { if (next != sheet) commit(snapshot(), rich, ink, group, next) }
+
+    /** Foto lama yang belum punya tempat ditata tanpa dihitung sebagai suntingan. */
+    internal fun settleInk(next: InkDoc) {
+        ink = next
+        view?.syncObjects()
     }
 
     /** Tambah goresan atau stiker; ukuran huruf halaman ikut dicatat supaya letaknya tetap pas. */
@@ -153,7 +187,26 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     internal var textScale: Int = 100
 
     /** Selama menghapus coretan: hasil sementara tanpa langkah baru (langkahnya dicatat di awal). */
-    internal fun previewInk(next: InkDoc) { ink = next }
+    internal fun previewInk(next: InkDoc) {
+        ink = next
+        view?.syncObjects()
+    }
+
+    // ------------------------------------------------------------ gambar, tabel, rumus
+
+    fun insertObject(item: InkObject): InkObject {
+        val made = item.copy(id = ink.nextId)
+        // Selalu ada baris untuk melanjutkan menulis di bawahnya.
+        if (made.inline && made.para == rich.lines.size - 1) {
+            val at = rich.text.length
+            val more = rich.replace(at, 0, "\n")
+            val text = more.text.withLines(rich.lines.size..rich.lines.size) { LineAttr() }
+            change(text, at + 1, at + 1, ink.plus(made, textScale))
+        } else changeInk(ink.plus(made, textScale))
+        return made
+    }
+
+    fun putObject(item: InkObject, group: String? = null) = changeInk(ink.put(item), group)
 
     // ------------------------------------------------------------ format
 
@@ -165,8 +218,122 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
             val a = minOf(selStart, selEnd)
             val b = maxOf(selStart, selEnd)
             if (a == b) return pending ?: rich.styleBefore(a)
-            return listOf(RichStyle.BOLD, RichStyle.ITALIC, RichStyle.STRIKE, RichStyle.CODE).filter { rich.hasStyle(a, b, it) }.sum()
+            return listOf(RichStyle.BOLD, RichStyle.ITALIC, RichStyle.STRIKE, RichStyle.CODE, RichStyle.UNDERLINE).filter { rich.hasStyle(a, b, it) }.sum()
         }
+
+    /** Penampilan huruf di kursor, atau di pilihan bila seragam (null = campur). */
+    fun <T> activeLook(pick: (CharLook) -> T): T? {
+        val a = minOf(selStart, selEnd)
+        val b = maxOf(selStart, selEnd)
+        return if (a == b) pick(RichStyle.look(pending ?: rich.styleBefore(a))) else rich.common(a, b, pick) ?: if (rich.text.substring(a, b).isBlank()) pick(CharLook.NONE) else null
+    }
+
+    /** Ubah penampilan huruf terpilih, atau huruf yang akan diketik berikutnya. */
+    fun setLook(group: String? = null, change: (CharLook) -> CharLook) {
+        val a = minOf(selStart, selEnd)
+        val b = maxOf(selStart, selEnd)
+        if (a == b) {
+            val now = pending ?: rich.styleBefore(a)
+            pending = RichStyle.withLook(now, change(RichStyle.look(now)))
+        } else change(rich.setLook(a, b, change), group = group)
+    }
+
+    val activePara: ParaLook get() = rich.lines[rich.lineAt(minOf(selStart, selEnd))].para
+    fun setPara(group: String? = null, change: (ParaLook) -> ParaLook) = change(rich.withLines(lineRange) { it.copy(para = change(it.para)) }, group = group)
+
+    /** Kembalikan huruf terpilih (atau seluruh paragraf di kursor) ke huruf dasar. */
+    fun clearFormat() {
+        var a = minOf(selStart, selEnd)
+        var b = maxOf(selStart, selEnd)
+        if (a == b) { a = rich.lineStart(a); b = rich.lineEnd(b) }
+        val plain = rich.setLook(a, b) { CharLook(link = it.link) }.setStyle(a, b, 0xFF, false)
+        pending = null
+        change(plain.withLines(rich.lineAt(a)..rich.lineAt(b)) { it.copy(para = ParaLook.NONE) })
+    }
+
+    /** Beri alamat pada teks terpilih; tanpa pilihan, [label] disisipkan sebagai tautan. Kosong = lepas tautannya. */
+    fun setLink(url: String, label: String = "") {
+        var a = minOf(selStart, selEnd)
+        var b = maxOf(selStart, selEnd)
+        if (a == b) {
+            val here = rich.linkAt(a) ?: rich.linkAt((a - 1).coerceAtLeast(0))
+            if (here != null) { a = here.first.first; b = here.first.last + 1 }
+            else if (url.isNotEmpty()) {
+                val text = label.ifBlank { url }.replace('\n', ' ').replace("[", "(").replace("]", ")")
+                val style = RichStyle.withLook(rich.styleBefore(a), RichStyle.look(rich.styleBefore(a)).copy(link = url))
+                change(rich.replace(a, 0, text, style).text, a + text.length, a + text.length)
+                return
+            }
+        }
+        if (a < b) change(rich.setLook(a, b) { it.copy(link = url) }, b, b)
+    }
+
+    /** Tautan di kursor. */
+    val activeLink: String get() = if (selStart != selEnd) rich.common(minOf(selStart, selEnd), maxOf(selStart, selEnd)) { it.link }.orEmpty()
+        else (rich.linkAt(selStart) ?: rich.linkAt((selStart - 1).coerceAtLeast(0)))?.second.orEmpty()
+
+    fun insertDivider() {
+        val at = rich.lineEnd(maxOf(selStart, selEnd))
+        val empty = rich.lineStart(at) == at
+        val l = rich.lineAt(at)
+        val edit = rich.replace(at, 0, if (empty) "\n" else "\n\n")
+        val line = if (empty) l else l + 1
+        val next = edit.text.withLines(line..line) { LineAttr(LineKind.DIVIDER) }.withLines(line + 1..line + 1) { LineAttr() }
+        val caret = next.starts()[line + 1]
+        change(next, caret, caret, ink.spliced(edit.line, edit.removedLines, edit.insertedLines, edit.atLineStart))
+    }
+
+    // ------------------------------------------------------------ cari & ganti
+
+    var found by mutableStateOf<List<IntRange>>(emptyList())
+        private set
+    var foundAt by mutableIntStateOf(0)
+        private set
+    private var query = ""
+    private var exact = false
+
+    fun find(query: String, exact: Boolean = false) {
+        this.query = query
+        this.exact = exact
+        refind(selStart)
+    }
+
+    private fun refind(near: Int) {
+        val out = ArrayList<IntRange>()
+        if (query.isNotEmpty()) {
+            var i = rich.text.indexOf(query, 0, !exact)
+            while (i >= 0 && out.size < 2_000) {
+                out += i until i + query.length
+                i = rich.text.indexOf(query, i + query.length, !exact)
+            }
+        }
+        found = out
+        foundAt = out.indexOfFirst { it.first >= near }.coerceAtLeast(0)
+        view?.invalidate()
+    }
+
+    fun findNext(by: Int) {
+        if (found.isEmpty()) return
+        foundAt = (foundAt + by).mod(found.size)
+        view?.invalidate()
+    }
+
+    fun replaceFound(with: String) {
+        val r = found.getOrNull(foundAt) ?: return
+        change(rich.replace(r.first, r.last + 1 - r.first, with).text, r.first + with.length, r.first + with.length)
+        refind(r.first + with.length)
+    }
+
+    /** Hasilnya berapa yang diganti; satu langkah urungkan untuk semuanya. */
+    fun replaceAll(with: String): Int {
+        val all = found
+        if (all.isEmpty()) return 0
+        var next = rich
+        all.asReversed().forEach { next = next.replace(it.first, it.last + 1 - it.first, with).text }
+        change(next, 0, 0)
+        refind(0)
+        return all.size
+    }
 
     val activeKind: LineKind get() = rich.lines[rich.lineAt(minOf(selStart, selEnd))].kind
 
@@ -180,15 +347,27 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     fun toggleKind(kind: LineKind) {
         val range = lineRange
         val same = range.all { i -> rich.lines[i].kind.let { it == kind || (kind.isCheck && it.isCheck) } }
-        change(rich.withLines(range) { if (same) LineAttr() else LineAttr(kind, if (kind.isHeading || it.kind.isHeading) 0 else it.indent) })
+        change(rich.withLines(range) { if (same) it.plain() else it.of(kind, if (kind.isHeading || it.kind.isHeading || kind == LineKind.CODE) 0 else it.indent) }.uncoded(range))
     }
 
     /** Jadikan baris terpilih [kind]; bila sudah begitu, kembali jadi teks biasa. */
-    fun setKind(kind: LineKind) = change(rich.withLines(lineRange) { LineAttr(if (activeKind == kind) LineKind.TEXT else kind) })
+    fun setKind(kind: LineKind) {
+        val next = if (activeKind == kind) LineKind.TEXT else kind
+        change(rich.withLines(lineRange) { it.of(next) }.uncoded(lineRange))
+    }
+
+    /** Di blok kode tidak ada tebal, miring, atau huruf lain. */
+    private fun RichText.uncoded(range: IntRange): RichText {
+        if (range.none { lines[it].kind == LineKind.CODE }) return this
+        val s = starts()
+        val next = styles.copyOf()
+        range.filter { lines[it].kind == LineKind.CODE }.forEach { l -> next.fill(0, s[l], if (l + 1 < s.size) s[l + 1] - 1 else text.length) }
+        return RichText(text, next, lines)
+    }
 
     /** Geser baris daftar ke dalam ([by] > 0) atau ke luar. */
     fun indent(by: Int) = change(rich.withLines(lineRange) {
-        if (it.kind == LineKind.TEXT || it.kind.isHeading) it else it.copy(indent = (it.indent + by).coerceIn(0, 8))
+        if (it.kind.isList || it.kind == LineKind.QUOTE) it.copy(indent = (it.indent + by).coerceIn(0, 10)) else it
     })
 
     /** Tombol judul: besar, sedang, lalu kembali biasa. */
@@ -198,7 +377,7 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
             LineKind.H2, LineKind.H3 -> LineKind.TEXT
             else -> LineKind.H1
         }
-        change(rich.withLines(lineRange) { LineAttr(next) })
+        change(rich.withLines(lineRange) { it.of(next) })
     }
 
     fun toggleCheck(line: Int) {
@@ -231,13 +410,13 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
         val starts = rich.starts()
         fun end(l: Int) = if (l + 1 < starts.size) starts[l + 1] - 1 else rich.text.length
         val text = StringBuilder()
-        val styles = java.io.ByteArrayOutputStream()
+        val styles = com.notara.app.data.Ints(rich.styles.size)
         order.forEachIndexed { n, l ->
-            if (n > 0) { text.append('\n'); styles.write(0) }
+            if (n > 0) { text.append('\n'); styles.add(0) }
             text.append(rich.text, starts[l], end(l))
-            styles.write(rich.styles, starts[l], end(l) - starts[l])
+            styles.add(rich.styles, starts[l], end(l) - starts[l])
         }
-        change(RichText(text.toString(), styles.toByteArray(), order.map { rich.lines[it] }), 0, 0, ink.reordered(order))
+        change(RichText(text.toString(), styles.toArray(), order.map { rich.lines[it] }), 0, 0, ink.reordered(order))
         onTouchChange()
     }
 
@@ -256,6 +435,13 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
         return view?.offsetTop(s[para.coerceIn(0, s.size - 1)]) ?: 0f
     }
 
+    /** Bawah baris [para] termasuk ruang gambarnya (px dari atas kotak teks). */
+    fun paraBottom(para: Int): Float {
+        val s = starts()
+        val p = para.coerceIn(0, s.size - 1)
+        return view?.offsetBottom(if (p + 1 < s.size) s[p + 1] - 1 else rich.text.length) ?: 0f
+    }
+
     /** Baris catatan pada ketinggian [y] (px dari atas kotak teks). */
     fun paraAt(y: Float): Int = view?.offsetAt(y)?.let { rich.lineAt(it) } ?: 0
 
@@ -265,11 +451,12 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
             save = { s ->
                 val md = s.markdown()
                 val ink = s.ink.encode()
-                if (md.length + ink.length > 60_000) null else arrayListOf(md, ink, s.private.toString())
+                val format = s.formatOf(s.rich, s.sheet)
+                if (md.length + ink.length + format.length > 60_000) null else arrayListOf(md, ink, s.private.toString(), format)
             },
             restore = { v ->
                 val l = v as List<*>
-                NoteEditorState(l[0] as String, InkDoc.decode(l[1] as String), l[2] == "true")
+                NoteEditorState(l[0] as String, InkDoc.decode(l[1] as String), l[2] == "true", l.getOrNull(3) as? String ?: "")
             }
         )
     }

@@ -421,6 +421,24 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun loadInk(noteId: Long): com.notara.app.data.InkDoc = repo.inkOf(noteId)
 
+    // ------------------------------------------------------------ v3.0
+
+    val book = repo.book
+    private fun <T> kotlinx.coroutines.flow.Flow<T>.held(first: T): StateFlow<T> = stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), first)
+
+    val metas: StateFlow<Map<Long, com.notara.app.data.NoteMeta>> = book.metas.held(emptyMap())
+    val templates: StateFlow<List<com.notara.app.data.UserTemplate>> = book.templates.held(emptyList())
+    val photoTexts: StateFlow<Map<Long, String>> = book.photoTexts.held(emptyMap())
+    val userFonts: StateFlow<List<com.notara.app.data.UserFont>> = book.fonts.held(emptyList())
+    val personal: StateFlow<Map<String, String>> = book.personal.held(emptyMap())
+    val links: StateFlow<List<com.notara.app.data.NoteLink>> = book.links.held(emptyList())
+    val tasks: StateFlow<List<com.notara.app.data.SchoolTask>> = repo.schoolTasks.held(emptyList())
+    val subjects: StateFlow<List<com.notara.app.data.Subject>> = repo.subjects.held(emptyList())
+
+    /** Jalankan perubahan kecil; gagal = pesan singkat. */
+    fun act(fail: String, block: suspend () -> Unit) = launchSafe(repo, fail, block)
+    fun say(message: String) { repo.messages.tryEmit(message) }
+
     /** Salin stiker dari [uri] (WhatsApp / papan ketik) ke Notara, lalu [onReady]. */
     fun importSticker(uri: android.net.Uri, starred: Boolean? = null, release: () -> Unit = {}, onReady: (com.notara.app.data.Sticker) -> Unit = {}) =
         launchSafe(repo, "Stiker gagal diambil") {
@@ -468,7 +486,8 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
                     } else {
                         // Merapikan tulisan jadi teks simpanan dikerjakan di luar thread layar.
                         val note = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { job.build(id) }
-                        val saved = repo.saveFromEditor(note, job.ink, job.base())
+                        val format = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { job.format() }
+                        val saved = repo.saveFromEditor(note, job.ink, job.base(), format)
                         if (id == 0L) editorIds.put(job.session, saved.note.id)
                         EditorResult.Saved(note, saved.note, saved.inkFull, saved.copyId != 0L)
                     }
@@ -487,7 +506,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
             val id = if (job.noteId != 0L) job.noteId else editorIds.get(job.session)
             if (id == 0L) return@withLock
             val note = job.build(id)
-            if (!job.blank) runCatching { repo.saveFromEditor(note, job.ink, job.base()) }
+            if (!job.blank) runCatching { repo.saveFromEditor(note, job.ink, job.base(), job.format()) }
             repo.trashNote(id)
             justTrashed.value = note
         }

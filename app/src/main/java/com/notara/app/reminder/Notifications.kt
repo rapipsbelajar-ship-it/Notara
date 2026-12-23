@@ -14,7 +14,9 @@ import androidx.core.app.NotificationManagerCompat
 import com.notara.app.CrashReporter
 import com.notara.app.MainActivity
 import com.notara.app.R
+import com.notara.app.data.CalendarMath
 import com.notara.app.data.Reminder
+import com.notara.app.data.SnoozeChoices
 
 /** Pembuatan notifikasi pengingat: bersuara, bergetar, ada tombol snooze. */
 object Notifications {
@@ -107,11 +109,15 @@ object Notifications {
         )
     }
 
-    /** Tampilkan notifikasi untuk pengingat yang berbunyi. */
-    fun showReminder(context: Context, reminder: Reminder, openTab: Int = -1) {
+    /**
+     * Tampilkan notifikasi untuk pengingat yang berbunyi. [canFinish] = ada yang bisa ditandai
+     * selesai langsung dari notifikasi (kebiasaan, tugas, pengingat biasa); tagihan dan tabungan
+     * butuh nominal, jadi tetap dibuka lewat aplikasi.
+     */
+    fun showReminder(context: Context, reminder: Reminder, openTab: Int = -1, canFinish: Boolean = true) {
         ensureChannel(context)
         if (reminder.alarm) {
-            showAlarm(context, reminder)
+            showAlarm(context, reminder, canFinish)
             return
         }
 
@@ -146,9 +152,10 @@ object Notifications {
             if (withCustomSound && soundUri != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
                 runCatching { builder.setSound(android.net.Uri.parse(soundUri)) }
             }
-            // Tombol snooze 5 / 10 / 30 menit.
-            listOf(5, 10, 30).forEach { minutes ->
-                builder.addAction(0, "Tunda $minutes mnt", snoozePendingIntent(context, reminder.id, minutes))
+            // v3.0: tiga tombol berlabel pendek; yang lebih panjang dulu terpotong di HP asli.
+            if (canFinish) builder.addAction(0, "Selesai", donePendingIntent(context, reminder.id))
+            ReminderPrefs.snoozes(context).forEach { minutes ->
+                builder.addAction(0, SnoozeChoices.label(minutes), snoozePendingIntent(context, reminder.id, minutes))
             }
             return builder.build()
         }
@@ -166,7 +173,7 @@ object Notifications {
      * suara alarm yang diulang terus (FLAG_INSISTENT) sampai dimatikan/ditunda, atau
      * berhenti sendiri setelah [ALARM_RING_MS].
      */
-    fun showAlarm(context: Context, reminder: Reminder) {
+    fun showAlarm(context: Context, reminder: Reminder, canFinish: Boolean = false) {
         ensureChannel(context)
         val custom = reminder.soundUri
         val channel = if (custom == null) ALARM_CHANNEL_ID else runCatching {
@@ -177,7 +184,7 @@ object Notifications {
             val fullScreen = PendingIntent.getActivity(
                 context,
                 reminder.id.toInt(),
-                AlarmActivity.intent(context, reminder.id, reminder.title, reminder.description),
+                AlarmActivity.intent(context, reminder.id, reminder.title, reminder.description, canFinish),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val builder = NotificationCompat.Builder(context, channelId)
@@ -196,8 +203,10 @@ object Notifications {
                 .setTimeoutAfter(ALARM_RING_MS)
                 .setDeleteIntent(dismissPendingIntent(context, reminder.id))
                 .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
-                .addAction(0, "Tunda 10 mnt", snoozePendingIntent(context, reminder.id, 10))
-                .addAction(0, "Matikan", dismissPendingIntent(context, reminder.id))
+            if (canFinish) builder.addAction(0, "Selesai", donePendingIntent(context, reminder.id))
+            val snooze = ReminderPrefs.snoozes(context).first()
+            builder.addAction(0, "Tunda " + SnoozeChoices.label(snooze), snoozePendingIntent(context, reminder.id, snooze))
+            builder.addAction(0, "Matikan", dismissPendingIntent(context, reminder.id))
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
                 @Suppress("DEPRECATION")
                 builder.setSound(custom?.let { android.net.Uri.parse(it) } ?: defaultAlarmUri(), android.media.AudioManager.STREAM_ALARM)
@@ -267,8 +276,23 @@ object Notifications {
         }
         return PendingIntent.getBroadcast(
             context,
-            // Request code unik per kombinasi pengingat + durasi snooze.
-            (reminderId * 100 + minutes).toInt(),
+            // Request code unik per kombinasi pengingat + durasi snooze (98 dan 99 untuk Selesai dan Matikan).
+            (reminderId * 100 + SnoozeChoices.All.indexOf(minutes).let { if (it < 0) 50 + minutes % 40 else it }).toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    /** v3.0: tandai selesai tanpa membuka aplikasi. Harinya ikut dibawa (lihat EXTRA_DAY). */
+    fun donePendingIntent(context: Context, reminderId: Long): PendingIntent {
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ReminderScheduler.ACTION_DONE
+            putExtra(ReminderScheduler.EXTRA_REMINDER_ID, reminderId)
+            putExtra(ReminderScheduler.EXTRA_DAY, CalendarMath.dayKey(System.currentTimeMillis()))
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            (reminderId * 100 + 98).toInt(),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

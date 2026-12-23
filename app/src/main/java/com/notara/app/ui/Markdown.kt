@@ -27,6 +27,8 @@ fun previewText(markdown: String, strong: Color, faint: Color, maxLines: Int = 9
             val to = if (l + 1 < starts.size) starts[l + 1] - 1 else rich.text.length
             when (attr.kind) {
                 LineKind.BULLET -> append("•  ")
+                LineKind.NUMBER -> append("${rich.numbers[l]}.  ")
+                LineKind.DIVIDER -> withStyle(SpanStyle(color = faint)) { append("―――") }
                 LineKind.CHECK -> withStyle(SpanStyle(color = faint)) { append("○  ") }
                 LineKind.DONE -> withStyle(SpanStyle(color = faint)) { append("●  ") }
                 else -> Unit
@@ -40,9 +42,9 @@ fun previewText(markdown: String, strong: Color, faint: Color, maxLines: Int = 9
             withStyle(line) {
                 var i = from
                 while (i < to) {
-                    val st = rich.styles[i].toInt()
+                    val st = rich.styles[i]
                     var j = i + 1
-                    while (j < to && rich.styles[j].toInt() == st) j++
+                    while (j < to && rich.styles[j] == st) j++
                     withStyle(
                         SpanStyle(
                             fontWeight = if (st and RichStyle.BOLD != 0) FontWeight.Bold else null,

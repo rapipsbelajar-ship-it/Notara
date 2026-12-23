@@ -28,6 +28,10 @@ object ReminderScheduler {
     const val ACTION_SNOOZE = "com.notara.app.ACTION_SNOOZE"
     /** v2.4: matikan alarm yang sedang berbunyi. */
     const val ACTION_DISMISS = "com.notara.app.ACTION_DISMISS"
+    /** v3.0: tombol Selesai di notifikasi (kebiasaan, tugas, atau pengingat biasa). */
+    const val ACTION_DONE = "com.notara.app.ACTION_DONE"
+    /** v3.0: hari (yyyymmdd) saat notifikasinya muncul; Selesai lewat tengah malam tetap untuk hari itu. */
+    const val EXTRA_DAY = "extra_day"
     const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
     /** v2.4: cadangan bila database tidak bisa dibuka saat alarm berbunyi. */
     const val EXTRA_TITLE = "extra_title"

@@ -378,7 +378,7 @@ private fun SecretEditor(
             RichTextBox(editor, "Tulis rahasiamu…", 320.dp)
             Spacer(Modifier.height(40.dp))
         }
-        NoteToolbar(editor, formatOnly = true, onCommand = {}, modifier = Modifier.navigationBarsPadding())
+        SimpleToolbar(editor, Modifier.navigationBarsPadding())
     }
     if (confirmDelete && existing != null) {
         NtAlert(

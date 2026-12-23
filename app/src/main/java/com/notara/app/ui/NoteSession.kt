@@ -12,6 +12,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.notara.app.data.InkDoc
 import com.notara.app.data.Note
 import com.notara.app.data.NoteBase
+import com.notara.app.data.NoteSheet
 import com.notara.app.data.RichText
 
 /** Satu permintaan simpan dari halaman catatan. [build] merangkai isinya, boleh di luar thread layar. */
@@ -24,6 +25,8 @@ class EditorSave(
     val ink: InkDoc?,
     val blank: Boolean,
     val fresh: Boolean,
+    /** Huruf, warna, dan kertas; dirangkai di luar thread layar seperti [build]. */
+    val format: () -> String?,
     val build: (id: Long) -> Note
 )
 
@@ -53,12 +56,13 @@ class NoteSession private constructor(
     note: Note,
     private var base: NoteBase?,
     private var savedRich: RichText?,
-    private var savedInk: InkDoc?
+    private var savedInk: InkDoc?,
+    private var savedSheet: NoteSheet?
 ) {
-    constructor(key: Long, note: Note, ink: InkDoc) : this(
-        key, note.id == 0L, note.id, TextFieldValue(note.title), NoteEditorState(note.content, ink), note,
-        if (note.id == 0L) null else NoteBase.of(note), null, ink
-    ) { savedRich = editor.rich }
+    constructor(key: Long, note: Note, ink: InkDoc, format: String = "") : this(
+        key, note.id == 0L, note.id, TextFieldValue(note.title), NoteEditorState(note.content, ink, format = format), note,
+        if (note.id == 0L) null else NoteBase.of(note), null, ink, null
+    ) { savedRich = editor.rich; savedSheet = editor.sheet }
 
     var noteId by mutableLongStateOf(noteId)
         private set
@@ -85,6 +89,7 @@ class NoteSession private constructor(
     private fun cleanTags() = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(",")
 
     private val contentDirty: Boolean get() = editor.rich !== savedRich && editor.rich != savedRich
+    private val sheetDirty: Boolean get() = editor.sheet != savedSheet
     private val inkDirty: Boolean get() = editor.ink !== savedInk && editor.ink != savedInk
 
     /** Ada yang belum tersimpan. */
@@ -92,19 +97,21 @@ class NoteSession private constructor(
         get() {
             if (discarded) return false
             val b = base ?: return noteId != 0L || !blank
-            return contentDirty || inkDirty || title.text.trim() != b.title || category.trim() != b.category ||
+            return contentDirty || inkDirty || sheetDirty || title.text.trim() != b.title || category.trim() != b.category ||
                 folder.trim() != b.folder || cleanTags() != b.tags || pinned != b.pinned
         }
 
     /** Tangkap keadaan sekarang untuk disimpan. */
     fun request(): EditorSave {
         val rich = editor.rich
+        val sheet = editor.sheet
+        val restyled = contentDirty || sheetDirty
         val editor = editor
         val head = Note(
             title = title.text.trim(), content = "", category = category.trim(), folder = folder.trim(), tags = cleanTags(),
             pinned = pinned, createdAt = createdAt
         )
-        return EditorSave(key, noteId, { base }, editor.ink.takeIf { inkDirty }, blank, fresh) { id ->
+        return EditorSave(key, noteId, { base }, editor.ink.takeIf { inkDirty }, blank, fresh, { if (restyled) editor.formatOf(rich, sheet) else null }) { id ->
             head.copy(id = id, content = editor.markdownOf(rich), updatedAt = System.currentTimeMillis())
         }
     }
@@ -120,7 +127,8 @@ class NoteSession private constructor(
         if (!dirty && !(leaving && blank && fresh)) return
         val rich = editor.rich
         val ink = editor.ink
-        write(request()) { finished(it, rich, ink, onStored) }
+        val sheet = editor.sheet
+        write(request()) { finished(it, rich, ink, sheet, onStored) }
     }
 
     /** Pastikan catatan punya id, walau masih kosong (sebelum menambah foto atau rekaman). */
@@ -128,11 +136,12 @@ class NoteSession private constructor(
         if (noteId != 0L && !dirty) { onStored(noteId); return }
         val rich = editor.rich
         val ink = editor.ink
+        val sheet = editor.sheet
         val r = request()
-        write(EditorSave(r.session, r.noteId, r.base, r.ink, false, r.fresh, r.build)) { finished(it, rich, ink, onStored) }
+        write(EditorSave(r.session, r.noteId, r.base, r.ink, false, r.fresh, r.format, r.build)) { finished(it, rich, ink, sheet, onStored) }
     }
 
-    private fun finished(result: EditorResult, rich: RichText, ink: InkDoc, onStored: (Long) -> Unit) {
+    private fun finished(result: EditorResult, rich: RichText, ink: InkDoc, sheet: NoteSheet, onStored: (Long) -> Unit) {
         when (result) {
             is EditorResult.Failed -> status = SaveStatus.FAILED
             is EditorResult.Cleared -> {
@@ -140,6 +149,7 @@ class NoteSession private constructor(
                 base = null
                 savedRich = null
                 savedInk = InkDoc.EMPTY
+                savedSheet = NoteSheet.NONE
                 status = SaveStatus.IDLE
                 onStored(0L)
             }
@@ -150,6 +160,7 @@ class NoteSession private constructor(
                 updatedAt = now.updatedAt
                 createdAt = now.createdAt
                 savedRich = rich
+                savedSheet = sheet
                 if (!result.inkFull) savedInk = ink
                 if (now.content == sent.content) base = NoteBase.of(now)
                 else {
@@ -169,6 +180,13 @@ class NoteSession private constructor(
     /** Isi terbaru di database perlu dimuat ulang ke halaman (tidak ada ketikan yang terancam). */
     var reload by mutableStateOf(false)
         private set
+
+    /** Foto lama diberi tempat di halaman: belum dianggap suntingan sampai catatannya memang diubah. */
+    fun settle(ink: InkDoc) {
+        val clean = !inkDirty
+        editor.settleInk(ink)
+        if (clean) savedInk = ink
+    }
 
     /** Coretan yang ada di database, setelah halaman ini dibuka lagi dari titipan. */
     fun knownInk(ink: InkDoc) { if (savedInk == null) savedInk = ink }
@@ -192,10 +210,11 @@ class NoteSession private constructor(
     }
 
     /** Tampilkan isi yang datang dari luar editor. */
-    fun load(stored: Note, ink: InkDoc) {
+    fun load(stored: Note, ink: InkDoc, format: String) {
         reload = false
-        if (editor.markdown() != stored.content || editor.ink != ink) editor.load(stored.content, ink)
+        if (editor.markdown() != stored.content || editor.ink != ink || editor.formatOf(editor.rich, editor.sheet) != format) editor.load(stored.content, ink, format)
         savedRich = editor.rich
+        savedSheet = editor.sheet
         savedInk = editor.ink
         base = NoteBase.of(stored)
         if (title.text != stored.title) title = TextFieldValue(stored.title, TextRange(stored.title.length))
@@ -210,11 +229,12 @@ class NoteSession private constructor(
     private fun bundle(): ArrayList<Any?>? {
         val md = editor.markdown()
         val ink = editor.ink.encode()
-        if (md.length + ink.length + title.text.length > MAX_BUNDLE) return null
+        val format = editor.formatOf(editor.rich, editor.sheet)
+        if (md.length + ink.length + title.text.length + format.length > MAX_BUNDLE) return null
         val b = base
         return arrayListOf(
             key, fresh, noteId, title.text, md, ink, category, folder, tags, pinned, createdAt, updatedAt,
-            b?.title, b?.category, b?.folder, b?.tags, b?.pinned, b?.digest
+            b?.title, b?.category, b?.folder, b?.tags, b?.pinned, b?.digest, format, savedSheet == editor.sheet
         )
     }
 
@@ -236,12 +256,12 @@ class NoteSession private constructor(
             val base = (v[17] as String?)?.let {
                 NoteBase(v[12] as String, v[13] as String, v[14] as String, v[15] as String, v[16] as Boolean, it)
             }
-            val editor = NoteEditorState(note.content, InkDoc.decode(v[5] as String))
+            val editor = NoteEditorState(note.content, InkDoc.decode(v[5] as String), format = v[18] as String)
             // Bila isinya sama dengan yang terakhir tersimpan, tidak ada yang perlu ditulis lagi.
             val clean = base?.hasContent(note.content) == true
             return NoteSession(
                 v[0] as Long, v[1] as Boolean, note.id, TextFieldValue(title, TextRange(title.length)), editor, note, base,
-                if (clean) editor.rich else null, null
+                if (clean) editor.rich else null, null, if (v[19] == true) editor.sheet else null
             )
         }
     }

@@ -27,6 +27,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
  * v2.4: versi 8 (mode alarm di pengingat) dengan migrasi 7 -> 8.
  * v2.6: versi 9 (titik awal pengulangan pengingat) dengan migrasi 8 -> 9.
  * v2.8: versi 10 (tempat sampah, coretan, stiker) dengan migrasi 9 -> 10.
+ * v3.0: versi 11 (tabel baru saja, lihat Entities30) dengan migrasi 10 -> 11.
  */
 @Database(
     entities = [
@@ -39,9 +40,12 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         // v2.1
         Subject::class, ClassSlot::class, SchoolTask::class, FocusSession::class, CleanEvent::class, SelfText::class,
         // v2.8
-        NoteInk::class, Sticker::class
+        NoteInk::class, Sticker::class,
+        // v3.0
+        NoteMeta::class, NoteVersion::class, UserTemplate::class, NoteLink::class, PhotoText::class, Flashcard::class,
+        PdfDoc::class, PdfInk::class, PersonalValue::class, Memory::class, UsageStat::class, UserFont::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -63,6 +67,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun cleanDao(): CleanDao
     abstract fun inkDao(): InkDao
     abstract fun stickerDao(): StickerDao
+    abstract fun metaDao(): NoteMetaDao
+    abstract fun learnDao(): LearnDao
+    abstract fun personalDao(): PersonalDao
+    abstract fun fontDao(): FontDao
 
     companion object {
         @Volatile

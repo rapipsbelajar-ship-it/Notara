@@ -1,7 +1,5 @@
 package com.notara.app.ui
 
-import android.content.Context
-import android.graphics.Typeface
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,22 +16,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.res.ResourcesCompat
-import com.notara.app.R
 import com.notara.app.data.InkLook
 import com.notara.app.data.LineKind
 import com.notara.app.ui.kit.Nt
-
-/** Huruf catatan 2.9: Inter untuk isi, Caladea untuk judul di dalam tulisan. */
-private object NoteFonts {
-    private var cached: RichFonts? = null
-    val system = RichFonts(Typeface.DEFAULT, null, null)
-
-    fun bundled(context: Context): RichFonts = cached ?: runCatching {
-        fun font(id: Int) = ResourcesCompat.getFont(context, id)!!
-        RichFonts(font(R.font.inter_regular), font(R.font.inter_semibold), font(R.font.caladea_bold))
-    }.getOrDefault(system).also { cached = it }
-}
+import kotlin.math.roundToInt
 
 /** Ukuran dasar tulisan catatan; catatan bercoret dari 2.8 memakai ukuran lamanya. */
 private fun baseSize(look: InkLook) = if (look.inter) 16.5f else 17f
@@ -41,6 +27,16 @@ private fun baseSize(look: InkLook) = if (look.inter) 16.5f else 17f
 /** Ukuran huruf di layar ini dalam persen dari ukuran dasar (pengaturan ukuran huruf HP). */
 @Composable
 fun textScalePercent(): Int = with(LocalDensity.current) { (16.5f.sp.toPx() / density / 16.5f * 100).toInt() }
+
+/** Yang dilaporkan kotak tulis ke halamannya. */
+class TextBoxEvents(
+    val onSticker: ((Uri, () -> Unit) -> Unit)? = null,
+    val onCheckTap: () -> Unit = {},
+    val onFull: () -> Unit = {},
+    val onLink: (String) -> Unit = {},
+    val onLinkNote: (() -> Unit)? = null,
+    val onBehindTap: ((Float, Float) -> Boolean)? = null
+)
 
 /** Kotak tulis catatan di dalam Compose. Tingginya mengikuti isi (minimal [minHeight]). */
 @Composable
@@ -51,35 +47,44 @@ fun RichTextBox(
     modifier: Modifier = Modifier,
     /** Halaman dikecilkan supaya muat (1 = ukuran asli). */
     zoom: Float = 1f,
-    onSticker: ((Uri, () -> Unit) -> Unit)? = null,
-    onCheckTap: () -> Unit = {},
-    onFull: () -> Unit = {}
+    readOnly: Boolean = false,
+    events: TextBoxEvents = TextBoxEvents()
 ) {
     val c = Nt.colors
     val context = LocalContext.current
     val density = LocalDensity.current
     val scale = textScalePercent()
     state.textScale = scale
+    NoteFonts.init(context)
     val ink by remember(state) { derivedStateOf { state.ink.look } }
+    val sheet by remember(state) { derivedStateOf { state.sheet } }
     val unit = density.density * zoom
+    val base = sheet.base
+    val sizeUnit = unit * (if (ink.scale > 0) ink.scale else scale) / 100f
+    val palette = remember(c) { InkColorNames.indices.map { inkColor(c, it).toArgb() } }
     val look = RichLook(
-        text = c.label.toArgb(), muted = c.secondaryLabel.toArgb(), faint = c.tertiaryLabel.toArgb(),
+        text = if (base.color != 0) inkColor(c, base.color).toArgb() else c.label.toArgb(),
+        muted = c.secondaryLabel.toArgb(), faint = c.tertiaryLabel.toArgb(),
         accent = c.accent.toArgb(), onAccent = c.onTint.toArgb(), rule = c.accent.copy(alpha = 0.55f).toArgb(), codeFill = c.fill.toArgb(),
-        unit = unit, textPx = baseSize(ink) * unit * (if (ink.scale > 0) ink.scale else scale) / 100f,
-        leadingPx = (if (ink.inter) 5f else 4f) * unit,
-        fonts = if (ink.inter) NoteFonts.bundled(context) else NoteFonts.system
+        unit = unit, textPx = (if (base.size > 0) base.size.toFloat() else baseSize(ink)) * sizeUnit,
+        leadingPx = (if (ink.inter) 5f else 4f) * unit, sizeUnit = sizeUnit, base = base, legacy = !ink.inter, palette = palette,
+        snapPx = if (sheet.paper.sits) paperGapPx(sheet.paper, unit).toFloat() else 0f
     )
     val minPx = with(density) { minHeight.roundToPx() }
-    val empty by remember(state) { derivedStateOf { state.rich.text.isEmpty() && state.rich.lines[0].kind == LineKind.TEXT } }
+    val empty by remember(state) { derivedStateOf { state.rich.text.isEmpty() && state.rich.lines[0].kind == LineKind.TEXT && state.ink.objects.isEmpty() } }
     Box(modifier.fillMaxWidth()) {
-        if (empty) Text(placeholder, fontSize = Nt.size.body, color = c.tertiaryLabel)
+        if (empty && !readOnly) Text(placeholder, fontSize = Nt.size.body, color = c.tertiaryLabel)
         AndroidView(
             factory = { RichEditText(it) },
             update = { v ->
-                v.onSticker = onSticker
-                v.onCheckTap = onCheckTap
-                v.onFull = onFull
+                v.onSticker = events.onSticker
+                v.onCheckTap = events.onCheckTap
+                v.onFull = events.onFull
+                v.onLink = events.onLink
+                v.onLinkNote = events.onLinkNote
+                v.onBehindTap = events.onBehindTap
                 if (v.minHeight != minPx) v.minHeight = minPx
+                v.setReading(readOnly)
                 v.bind(state, look)
             },
             modifier = Modifier.fillMaxWidth()
@@ -87,3 +92,6 @@ fun RichTextBox(
     }
     DisposableEffect(state) { onDispose { state.view = null } }
 }
+
+/** Jarak garis kertas dalam piksel bulat, dipakai bersama oleh kertas dan tulisannya. */
+fun paperGapPx(paper: com.notara.app.data.Paper, unit: Float): Int = (paper.gap * unit).roundToInt().coerceAtLeast(8)

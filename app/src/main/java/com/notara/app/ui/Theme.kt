@@ -100,6 +100,14 @@ private fun darkPalette(accent: Color) = NotaraColors(
     leafYoung = Color(0xFFA9C4A0)
 )
 
+/** Nomor warna aksen yang dipakai, untuk bagian yang membuat paletnya sendiri (kertas catatan). */
+val LocalAccentIndex = androidx.compose.runtime.staticCompositionLocalOf { 7 }
+
+fun notaraColors(dark: Boolean, accentIndex: Int): NotaraColors {
+    val choice = AccentChoices.getOrElse(accentIndex) { AccentChoices[AccentOrder.first()] }
+    return if (dark) darkPalette(choice.dark) else lightPalette(choice.light)
+}
+
 /** Warna acara kalender (indeks disimpan di Event.colorIndex). */
 val EventColorNames = listOf("Merah", "Oranye", "Kuning", "Hijau", "Biru", "Ungu", "Cokelat")
 
@@ -152,8 +160,7 @@ fun NotaraTheme(
     content: @Composable () -> Unit
 ) {
     val dark = resolveDark(themeMode)
-    val choice = AccentChoices.getOrElse(accentIndex) { AccentChoices[AccentOrder.first()] }
-    val palette = remember(dark, choice) { if (dark) darkPalette(choice.dark) else lightPalette(choice.light) }
+    val palette = remember(dark, accentIndex) { notaraColors(dark, accentIndex) }
     val scheme = remember(palette) {
         val base = if (dark) darkColorScheme() else lightColorScheme()
         base.copy(
@@ -171,7 +178,7 @@ fun NotaraTheme(
             error = palette.red, onError = palette.onTint
         )
     }
-    CompositionLocalProvider(LocalNotaraColors provides palette) {
+    CompositionLocalProvider(LocalNotaraColors provides palette, LocalAccentIndex provides accentIndex) {
         MaterialTheme(colorScheme = scheme, typography = NtTypography, content = content)
     }
 }

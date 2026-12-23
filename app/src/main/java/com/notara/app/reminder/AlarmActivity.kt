@@ -74,9 +74,13 @@ class AlarmActivity : ComponentActivity() {
         reminderId = intent.getLongExtra(EXTRA_ID, -1L)
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "Alarm" }
         val description = intent.getStringExtra(EXTRA_DESC).orEmpty()
+        val canFinish = intent.getBooleanExtra(EXTRA_FINISH, false)
         setContent {
             NotaraTheme(themeMode = ThemeMode.DARK, accentIndex = com.notara.app.data.Preferences(this).accentIndex) {
-                AlarmScreen(title = title, description = description, onDismiss = { dismiss() }, onSnooze = { snooze(it) })
+                AlarmScreen(
+                    title = title, description = description, snoozes = alarmSnoozes(ReminderPrefs.snoozes(this)),
+                    onDone = if (canFinish) ({ done() }) else null, onDismiss = { dismiss() }, onSnooze = { snooze(it) }
+                )
             }
         }
     }
@@ -112,6 +116,11 @@ class AlarmActivity : ComponentActivity() {
         finishAndRemoveTask()
     }
 
+    private fun done() {
+        if (reminderId >= 0) runCatching { Notifications.donePendingIntent(this, reminderId).send() }
+        finishAndRemoveTask()
+    }
+
     private fun snooze(minutes: Int) {
         if (reminderId >= 0) sendBroadcast(
             Intent(this, ReminderReceiver::class.java)
@@ -126,15 +135,20 @@ class AlarmActivity : ComponentActivity() {
         private const val EXTRA_ID = "alarm_id"
         private const val EXTRA_TITLE = "alarm_title"
         private const val EXTRA_DESC = "alarm_desc"
+        private const val EXTRA_FINISH = "alarm_finish"
 
         private val ringing = java.util.concurrent.ConcurrentHashMap<Long, Long>()
 
-        fun intent(context: Context, id: Long, title: String, description: String): Intent =
+        /** Tiga pilihan tunda di layar alarm: dua milik pengguna, ditambah satu yang belum ada. */
+        internal fun alarmSnoozes(own: List<Int>): List<Int> = (own + listOf(5, 15, 30).first { it !in own }).sorted()
+
+        fun intent(context: Context, id: Long, title: String, description: String, canFinish: Boolean = false): Intent =
             Intent(context, AlarmActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
                 .putExtra(EXTRA_ID, id)
                 .putExtra(EXTRA_TITLE, title.take(200))
                 .putExtra(EXTRA_DESC, description.take(500))
+                .putExtra(EXTRA_FINISH, canFinish)
 
         fun markRinging(id: Long) { ringing[id] = System.currentTimeMillis() }
         fun markStopped(id: Long) { ringing.remove(id) }
@@ -150,7 +164,7 @@ class AlarmActivity : ComponentActivity() {
  * ikut waktu, selalu gelap supaya tidak menyilaukan saat bangun.
  */
 @Composable
-private fun AlarmScreen(title: String, description: String, onDismiss: () -> Unit, onSnooze: (Int) -> Unit) {
+private fun AlarmScreen(title: String, description: String, snoozes: List<Int>, onDone: (() -> Unit)?, onDismiss: () -> Unit, onSnooze: (Int) -> Unit) {
     BackHandler { /* tombol kembali tidak mematikan alarm; pakai Matikan atau Tunda */ }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -207,12 +221,16 @@ private fun AlarmScreen(title: String, description: String, onDismiss: () -> Uni
             Spacer(Modifier.height(36.dp))
             Text("Tunda", color = c.secondaryLabel, fontSize = Nt.size.callout)
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(5, 10, 30).forEach { m ->
-                    NtFilledButton("$m menit", Modifier.weight(1f), quiet = true) { onSnooze(m) }
+                snoozes.forEach { m ->
+                    NtFilledButton(com.notara.app.data.SnoozeChoices.longLabel(m), Modifier.weight(1f), quiet = true) { onSnooze(m) }
                 }
             }
             Spacer(Modifier.height(12.dp))
-            NtFilledButton("Matikan", Modifier.fillMaxWidth().heightIn(min = 64.dp), onClick = onDismiss)
+            if (onDone != null) {
+                NtFilledButton("Sudah selesai", Modifier.fillMaxWidth().heightIn(min = 64.dp), onClick = onDone)
+                Spacer(Modifier.height(10.dp))
+            }
+            NtFilledButton("Matikan", Modifier.fillMaxWidth().heightIn(min = if (onDone != null) 52.dp else 64.dp), quiet = onDone != null, onClick = onDismiss)
             Spacer(Modifier.height(20.dp))
         }
     }

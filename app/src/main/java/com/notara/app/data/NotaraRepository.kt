@@ -90,6 +90,9 @@ class NotaraRepository private constructor(private val app: Context) {
      */
     internal val dataMutex = Mutex()
 
+    /** v3.0: format, versi, template, kartu, PDF, huruf, dan profil. */
+    val book = Notebook(app, dataMutex)
+
     fun searchNotes(query: String): Flow<List<Note>> =
         if (query.isBlank()) notes else dbFlow(emptyList()) { it.noteDao().search(query.trim()) }
 
@@ -162,7 +165,7 @@ class NotaraRepository private constructor(private val app: Context) {
      * v2.9: simpan dari editor, disatukan dengan isi database ([NoteMerge]) dalam satu transaksi.
      * Coretan yang melewati batas ukuran tidak menggagalkan penyimpanan tulisannya.
      */
-    suspend fun saveFromEditor(mine: Note, ink: InkDoc?, base: NoteBase?): EditorSaved = withContext(Dispatchers.IO) {
+    suspend fun saveFromEditor(mine: Note, ink: InkDoc?, base: NoteBase?, format: String? = null): EditorSaved = withContext(Dispatchers.IO) {
         val database = db()
         database.withTransaction {
             val dao = database.noteDao()
@@ -172,9 +175,12 @@ class NotaraRepository private constructor(private val app: Context) {
             val doc = if (ink != null && merged.storedContent) ink.remapped(mine.content, merged.note.content) else ink
             val row = doc?.takeIf { !it.isEmpty }?.let { NoteInk.of(mine.id, it) }
             val full = (row?.data?.size ?: 0) > NoteInk.MAX_BYTES
+            // v3.0: isi sebelum perubahan ini disimpan sebagai versi, paling sering sekali sepuluh menit.
+            if (stored != null && (stored.content != merged.note.content || doc != null)) book.keepVersion(database, stored, if (merged.copy != null) Notebook.SYNC else Notebook.AUTO)
             // Catatan yang barisnya hilang (dibuang dari laptop) ditulis lagi, bukan lenyap diam-diam.
             val id = if (stored == null) dao.insert(merged.note) else { dao.update(merged.note); mine.id }
             if (doc != null && !full) putInk(database, id, row)
+            book.writeFormat(database, id, format.takeIf { !merged.storedContent }, if (doc != null && !full) doc.searchText() else null)
             val copy = merged.copy?.let { dao.insert(it) } ?: 0L
             EditorSaved(merged.note.copy(id = id), full, copy)
         }
@@ -189,6 +195,7 @@ class NotaraRepository private constructor(private val app: Context) {
         val old = withContext(Dispatchers.IO) { if (note.id == 0L) null else db().noteDao().getById(note.id) }
         if (old == null || old.content == note.content) return saveNoteWithInk(note, null)
         val ink = inkOf(note.id)
+        withContext(Dispatchers.IO) { db().let { d -> d.withTransaction { book.keepVersion(d, old, Notebook.SYNC) } } }
         return saveNoteWithInk(note, if (ink.isEmpty) null else ink.remapped(old.content, note.content))
     }
 
@@ -778,10 +785,54 @@ class NotaraRepository private constructor(private val app: Context) {
         removeLinkedReminder(current.reminderId)
     }
 
-    suspend fun setHabitDone(habitId: Long, dayKey: Int, done: Boolean) = withContext(Dispatchers.IO) {
+    /**
+     * Tandai kebiasaan. Satu kebiasaan hanya punya satu tanda per hari (dijaga indeks unik di
+     * database), jadi ditekan berkali-kali dari notifikasi, aplikasi, atau laptop tetap dihitung
+     * sekali, termasuk untuk tanamannya. Hasilnya true bila tandanya benar-benar baru.
+     */
+    suspend fun setHabitDone(habitId: Long, dayKey: Int, done: Boolean): Boolean = withContext(Dispatchers.IO) {
         val dao = db().habitDao()
-        if (done) dao.insertCheck(HabitCheck(habitId = habitId, dayKey = dayKey)) else dao.deleteCheck(habitId, dayKey)
-        Unit
+        val fresh = if (done) dao.insertCheck(HabitCheck(habitId = habitId, dayKey = dayKey)) != -1L
+        else { dao.deleteCheck(habitId, dayKey); false }
+        // Sudah dikerjakan: notifikasinya tidak perlu menunggu lagi.
+        if (done && dayKey == CalendarMath.dayKey(System.currentTimeMillis())) {
+            dao.getHabit(habitId)?.reminderId?.let { com.notara.app.reminder.Notifications.dismiss(app, it) }
+        }
+        WidgetUpdater.updateAll(app)
+        fresh
+    }
+
+    suspend fun habitNameOf(reminderId: Long): String? = withContext(Dispatchers.IO) { db().habitDao().getHabitByReminder(reminderId)?.name }
+
+    /**
+     * v3.0: tombol Selesai di notifikasi. Kebiasaan ditandai untuk [dayKey] (hari notifikasinya
+     * muncul), tugas ditandai selesai, pengingat sekali yang sempat ditunda dimatikan.
+     */
+    suspend fun finishFromNotification(reminderId: Long, dayKey: Int) = withContext(Dispatchers.IO) {
+        val database = db()
+        val habit = database.habitDao().getHabitByReminder(reminderId)
+        val task = if (habit == null) database.studyDao().getTaskByReminder(reminderId) else null
+        when {
+            habit != null -> setHabitDone(habit.id, dayKey.takeIf { it > 0 } ?: CalendarMath.dayKey(System.currentTimeMillis()), true)
+            task != null -> if (!task.done) setTaskDone(task.id, true)
+            else -> database.reminderDao().getById(reminderId)?.let {
+                if (it.repeatType == RepeatType.NONE && it.enabled) {
+                    ReminderScheduler.cancel(app, it.id)
+                    database.reminderDao().update(it.copy(enabled = false))
+                }
+            }
+        }
+        WidgetUpdater.updateAll(app)
+    }
+
+    /** v3.0: pengingat kebiasaan buatan versi lama masih menyimpan kalimat lama ("Kebiasaan: ..."). */
+    suspend fun refreshHabitTexts() = withContext(Dispatchers.IO) {
+        val database = db()
+        database.habitDao().getHabits().forEach { habit ->
+            val row = habit.reminderId?.let { database.reminderDao().getById(it) } ?: return@forEach
+            val said = HabitPhrases.of(habit.name)
+            if (row.title != said.title || row.description != said.body) database.reminderDao().update(row.copy(title = said.title, description = said.body))
+        }
     }
 
     /**
@@ -800,13 +851,8 @@ class NotaraRepository private constructor(private val app: Context) {
         val anchor = if (habit.archived || !habit.hasReminder) null else {
             CalendarMath.startOfDay(System.currentTimeMillis()) + habit.remindMinutes * 60_000L
         }
-        val id = syncLinkedReminder(
-            habit.reminderId,
-            anchor,
-            RepeatType.DAILY,
-            "Kebiasaan: " + habit.name,
-            "Jangan lupa centang di bagian Diri"
-        )
+        val said = HabitPhrases.of(habit.name)
+        val id = syncLinkedReminder(habit.reminderId, anchor, RepeatType.DAILY, said.title, said.body)
         if (id != habit.reminderId) dao.updateHabit(habit.copy(reminderId = id))
     }
 

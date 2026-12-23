@@ -35,6 +35,7 @@ class NotaraApp : Application() {
                 // penghemat baterai HP) dan umumkan pengingat yang terlewat.
                 runCatching {
                     kotlinx.coroutines.runBlocking {
+                        com.notara.app.data.NotaraRepository.get(this@NotaraApp).refreshHabitTexts()
                         com.notara.app.reminder.ReminderScheduler.rescheduleAll(this@NotaraApp, "aplikasi dibuka")
                     }
                 }.onFailure { CrashReporter.logError(this, "Jadwal ulang pengingat saat start gagal", it) }

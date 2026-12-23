@@ -424,5 +424,81 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+    /**
+     * v3.0: hanya tabel baru (huruf & kertas catatan, versi, template, tautan tugas, teks foto, kartu
+     * hafalan, PDF, profil, memori, hitungan pemakaian, dan huruf pribadi). Tabel lama tidak diubah.
+     */
+    val MIGRATION_10_11 = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `note_meta` (`noteId` INTEGER NOT NULL, `format` TEXT NOT NULL, `favorite` INTEGER NOT NULL, " +
+                    "`locked` INTEGER NOT NULL, `subjectId` INTEGER, `searchText` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`noteId`), " +
+                    "FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_note_meta_subjectId` ON `note_meta` (`subjectId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `note_versions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `noteId` INTEGER NOT NULL, " +
+                    "`title` TEXT NOT NULL, `content` TEXT NOT NULL, `format` TEXT NOT NULL, `ink` BLOB, `createdAt` INTEGER NOT NULL, " +
+                    "`reason` TEXT NOT NULL, FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_note_versions_noteId` ON `note_versions` (`noteId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `note_templates` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                    "`content` TEXT NOT NULL, `format` TEXT NOT NULL, `ink` BLOB, `createdAt` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `note_links` (`noteId` INTEGER NOT NULL, `taskId` INTEGER NOT NULL, PRIMARY KEY(`noteId`, `taskId`), " +
+                    "FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`taskId`) REFERENCES `school_tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_note_links_taskId` ON `note_links` (`taskId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `photo_texts` (`attachmentId` INTEGER NOT NULL, `text` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`attachmentId`), " +
+                    "FOREIGN KEY(`attachmentId`) REFERENCES `note_attachments`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `flashcards` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `noteId` INTEGER, `subjectId` INTEGER, " +
+                    "`front` TEXT NOT NULL, `back` TEXT NOT NULL, `box` INTEGER NOT NULL, `dueAt` INTEGER NOT NULL, `lastAt` INTEGER NOT NULL, " +
+                    "`reviews` INTEGER NOT NULL, `lapses` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_flashcards_noteId` ON `flashcards` (`noteId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_flashcards_subjectId` ON `flashcards` (`subjectId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_flashcards_dueAt` ON `flashcards` (`dueAt`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `pdf_docs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, " +
+                    "`fileName` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, `pages` INTEGER NOT NULL, `noteId` INTEGER, `subjectId` INTEGER, " +
+                    "`lastPage` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `openedAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_pdf_docs_noteId` ON `pdf_docs` (`noteId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_pdf_docs_subjectId` ON `pdf_docs` (`subjectId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `pdf_ink` (`docId` INTEGER NOT NULL, `page` INTEGER NOT NULL, `data` BLOB NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`docId`, `page`), " +
+                    "FOREIGN KEY(`docId`) REFERENCES `pdf_docs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `personal` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `memories` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, `source` TEXT NOT NULL, " +
+                    "`enabled` INTEGER NOT NULL, `since` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `usage_stats` (`kind` TEXT NOT NULL, `dayKey` INTEGER NOT NULL, `hour` INTEGER NOT NULL, " +
+                    "`count` INTEGER NOT NULL, PRIMARY KEY(`kind`, `dayKey`, `hour`))"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `fonts` (`key` TEXT NOT NULL, `name` TEXT NOT NULL, `fileName` TEXT NOT NULL, " +
+                    "`sizeBytes` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`key`))"
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
 }

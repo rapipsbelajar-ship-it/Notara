@@ -32,6 +32,22 @@ class ReminderReceiver : BroadcastReceiver() {
                 Notifications.dismiss(context, reminderId)
             }
 
+            ReminderScheduler.ACTION_DONE -> {
+                // Notifikasinya langsung hilang; pencatatannya menyusul di latar.
+                Notifications.dismiss(context, reminderId)
+                val day = intent.getIntExtra(ReminderScheduler.EXTRA_DAY, 0)
+                val pendingResult = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        com.notara.app.data.NotaraRepository.get(context).finishFromNotification(reminderId, day)
+                    } catch (e: Exception) {
+                        CrashReporter.logError(context, "Selesai dari notifikasi gagal dicatat", e)
+                    } finally {
+                        pendingResult.finish()
+                    }
+                }
+            }
+
             ReminderScheduler.ACTION_SNOOZE -> {
                 val minutes = intent.getIntExtra(ReminderScheduler.EXTRA_SNOOZE_MINUTES, 5)
                 Notifications.dismiss(context, reminderId)
@@ -88,8 +104,15 @@ class ReminderReceiver : BroadcastReceiver() {
                         if (habitDone != true) {
                             // v2.4: notifikasi dulu, baru urusan jadwal berikutnya, supaya kegagalan
                             // di bawah tidak membuat pengingat diam.
+                            // v3.0: kalimat kebiasaan dirangkai saat berbunyi, jadi pengingat yang dibuat
+                            // versi lama ikut memakai kalimat baru.
+                            val habit = if (habitDone == null) null else runCatching {
+                                com.notara.app.data.NotaraRepository.get(context).habitNameOf(reminder.id)
+                            }.getOrNull()
+                            val said = habit?.let { com.notara.app.data.HabitPhrases.of(it) }
                             Notifications.showReminder(
-                                context, reminder,
+                                context, if (said == null) reminder else reminder.copy(title = said.title, description = said.body),
+                                canFinish = financeOwner == null,
                                 openTab = when {
                                     financeOwner != null -> com.notara.app.finance.FinanceNotifications.TAB_FINANCE
                                     habitDone == false -> com.notara.app.finance.FinanceNotifications.TAB_SELF
@@ -158,6 +181,7 @@ class BootReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                runCatching { com.notara.app.data.NotaraRepository.get(context).refreshHabitTexts() }
                 ReminderScheduler.rescheduleAll(context, intent.action?.substringAfterLast('.') ?: "boot")
                 // v1.6: alarm transaksi rutin juga hilang saat reboot/update.
                 runCatching { com.notara.app.finance.RecurringProcessor.process(context) }

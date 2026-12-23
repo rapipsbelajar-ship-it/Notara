@@ -184,10 +184,27 @@ class MigrationSchemaTest {
     @Test
     fun migrationsChainToCurrentVersion() {
         val versions = Migrations.ALL.map { it.startVersion to it.endVersion }
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10), versions)
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10, 10 to 11), versions)
+    }
+
+    /** v3.0: hanya tabel baru, dan semuanya sama persis dengan yang diharapkan Room. */
+    @Test
+    fun migration10to11MatchesRoomSchema() {
+        val all = capture(Migrations.MIGRATION_10_11).map(::norm)
+        assertTrue(all.none { it.startsWith("ALTER") || it.startsWith("DROP") || it.startsWith("DELETE") || it.startsWith("UPDATE") })
+        val database = currentSchema() ?: return
+        val expected = expectedSql(
+            database,
+            listOf(
+                "note_meta", "note_versions", "note_templates", "note_links", "photo_texts", "flashcards", "pdf_docs", "pdf_ink", "personal",
+                "memories", "usage_stats", "fonts"
+            )
+        )
+        assertEquals(expected.size, all.size)
+        assertEquals(expected, all.toSet())
     }
 
     private companion object {
-        const val CURRENT_VERSION = 10
+        const val CURRENT_VERSION = 11
     }
 }

@@ -19,6 +19,7 @@ object ReminderPrefs {
     private const val KEY_LOG = "fire_log"
     private const val KEY_MISSED = "missed_announced"
     private const val KEY_RESCHEDULED = "rescheduled_at"
+    private const val KEY_SNOOZES = "snooze_minutes"
     private const val MAX_LOG = 20
 
     private val _changes = MutableStateFlow(0)
@@ -30,6 +31,14 @@ object ReminderPrefs {
 
     fun setReliable(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_RELIABLE, on).apply()
+        _changes.value++
+    }
+
+    /** v3.0: dua durasi tunda di tombol notifikasi (menit). */
+    fun snoozes(context: Context): List<Int> = com.notara.app.data.SnoozeChoices.parse(prefs(context).getString(KEY_SNOOZES, null))
+
+    fun setSnoozes(context: Context, minutes: List<Int>) {
+        prefs(context).edit().putString(KEY_SNOOZES, minutes.joinToString(",")).apply()
         _changes.value++
     }
 
