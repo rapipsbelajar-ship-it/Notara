@@ -49,7 +49,10 @@ jadi APK-nya dipasang menimpa 3.0 tanpa menghapus apa pun.
 
 ## Bug lama yang diperbaiki
 - Setelah memulihkan backup, pengingat kebiasaan, tugas, tabungan, dan utang bisa jadi dobel dan berbunyi dua kali.
-@@BUG@@
+- Kalau Notara dibuka dari notifikasi atau widget lalu ditinggal, menekan ikonnya membuka layar baru, dan halaman yang tadi ditulis
+  seperti hilang. Sekarang halaman itu yang tampil.
+- Halaman Diri yang dibiarkan terbuka melewati tengah malam, atau saat jam HP diubah, masih menganggap kemarin sebagai hari ini.
+- TalkBack ikut membacakan halaman yang sedang tertutup halaman lain.
 
 ## Cara mengujinya
 - @@N@@ tes hitungan dan aturan, dan sepuluh kelompok tes layar di `app/src/testDebug`. Yang baru: menulis curhatan sampai prosesnya
