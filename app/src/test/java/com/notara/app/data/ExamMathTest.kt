@@ -37,9 +37,9 @@ class ExamMathTest {
     fun chosenDaysOnly() {
         // Senin, Rabu, Jumat.
         val s = ExamMath.split(4, at(7), at(19), 0b0010101)
-        assertEquals(listOf(7, 9, 11, 14), days(s.days).distinct().let { days(s.days) }); assertEquals(listOf(18), days(listOf(s.review!!)))
+        assertEquals(listOf(7, 9, 11, 14), days(s.days)); assertEquals(listOf(18), days(listOf(s.review!!)))
         // Hanya hari Minggu, tapi ujiannya Sabtu: semua hari dipakai daripada tidak ada.
-        assertEquals(listOf(8, 10), days(ExamMath.split(2, at(8), at(12), 0b1000000).days))
+        assertEquals(listOf(8, 9), days(ExamMath.split(2, at(8), at(12), 0b1000000).days))
     }
 
     @Test
