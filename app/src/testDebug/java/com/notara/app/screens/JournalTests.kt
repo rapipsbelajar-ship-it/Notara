@@ -383,6 +383,12 @@ class JournalLockTest : JournalKit() {
     }
 
     private fun pin() { "2580".forEach { tapQuick(act, it.toString()); settle(2) }; settle(60) }
+    /** Seperti laptop yang sudah dipasangkan membuka halaman Jurnal atau Hari ini. */
+    private fun laptop(path: String, day: Int = 0, body: String? = null): Pair<Int, String> = runBlocking {
+        val query = if (day == 0) emptyMap() else mapOf("day" to "$day")
+        val r = com.notara.app.sync.SyncApi(app).handle(com.notara.app.sync.HttpLite.Request(if (body == null) "GET" else "POST", "/api/$path", query, emptyMap(), body.orEmpty().toByteArray()))
+        r.status to String(r.body, Charsets.UTF_8)
+    }
 
     override fun extra(activity: MainActivity, vm: AppViewModel, shot: (String) -> Unit) {
         val secrets = listOf("Presentasinya", "Masak bareng", "Tidur cuma empat jam", "tidak boleh bocor", "Yang nggak kuceritakan", "Lega", "Sore di bukit")
@@ -391,6 +397,11 @@ class JournalLockTest : JournalKit() {
         openTab(MainActivity.SCREEN_TODAY); scrollUp(act, 3); leak("Hari ini"); shot("jg-01-hari-ini")
         openJournal(); leak("Jurnal terkunci"); assertTrue(labels(act).toString(), seen("Jurnalmu terkunci")); shot("jg-02-terkunci")
         assertTrue("pratinjau aplikasi terakhir disembunyikan", act.privatePage)
+
+        // Laptop yang terhubung juga tidak melihat apa pun, dan tidak bisa menulis ke sana.
+        pages().map { it.dayKey }.distinct().forEach { d -> val (code, text) = laptop("journal", d); assertEquals(200, code); assertTrue(text, "\"closed\":true" in text); secrets.forEach { assertFalse("$it bocor ke laptop", it in text) } }
+        assertEquals(200, laptop("today").first); secrets.forEach { assertFalse("$it bocor ke laptop", it in laptop("today").second) }
+        assertEquals(403, laptop("journal", body = "{\"text\":\"dari laptop\"}").first)
 
         // Menulis tanpa membuka: hanya halaman kosong yang terlihat, dan yang lama tetap tertutup sesudahnya.
         tap(act, "Tulis curhatan tanpa membuka"); leak("halaman baru")
@@ -420,6 +431,9 @@ class JournalLockTest : JournalKit() {
         openTab(MainActivity.SCREEN_TODAY); tap(act, "Cari di semua data"); tap(act, "Cari"); type(0, "presentasinya"); settle(30)
         assertTrue("jurnal yang diizinkan ikut dicari: ${labels(act)}", seen("Presentasinya selesai juga")); shot("jg-07-cari-diizinkan")
         type(0, "bocor"); settle(30); assertFalse("curhatan terkunci ikut dicari", seen("tidak boleh bocor")); back(act)
+        laptop("journal", locked.dayKey).second.let { assertTrue(it, "\"hidden\":1" in it); assertFalse("curhatan terkunci bocor ke laptop", "tidak boleh bocor" in it || "Yang nggak kuceritakan" in it) }
+        assertEquals("curhatan terkunci tidak bisa ditimpa dari laptop", 404, laptop("journal", body = "{\"id\":${locked.id},\"text\":\"timpa\"}").first)
+        assertEquals(locked, pages().first { it.id == locked.id })
 
         // Pilihan lain tersimpan, dan hapus permanen minta diketik.
         journal.saveSettings { it.copy(hideRecents = false) }; openJournal(); settle(10); assertFalse(act.privatePage)
