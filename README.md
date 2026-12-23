@@ -157,8 +157,7 @@ kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
   judul "Catatan", atau ikon gembok (pintasan bisa dinyalakan di menu brankas).
   Tertutup otomatis saat ditinggal. **Lupa PIN rahasia = isi brankas tidak bisa dibuka.**
 - **Rekam suara:** tombol mikrofon di catatan. Rekaman (AAC) disimpan terenkripsi di
-  penyimpanan internal HP, bisa diputar/dijeda/dihapus, dan ikut backup bila total
-  rekaman tidak lebih dari 25 MB.
+  penyimpanan internal HP, bisa diputar/dijeda/dihapus, dan selalu ikut backup (sejak 2.9 tanpa batas ukuran).
 - **Sinkron ke laptop:** Pengaturan › Sinkron ke laptop › nyalakan, buka alamat yang
   tampil (mis. `http://192.168.1.5:8686`) di browser laptop yang satu Wi-Fi dengan HP,
   lalu masukkan kode 6 angka. Dari laptop bisa membaca & mengubah catatan, menambah

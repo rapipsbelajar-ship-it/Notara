@@ -206,13 +206,18 @@ open class ScreenshotTest {
         return tapped
     }
 
-    private fun nodes(activity: MainActivity, label: String): List<androidx.compose.ui.semantics.SemanticsNode> {
+    private fun composeRoots(): Set<androidx.compose.ui.node.RootForTest> {
         val roots = LinkedHashSet<androidx.compose.ui.node.RootForTest>()
         fun walk(v: android.view.View) {
             if (v is androidx.compose.ui.node.RootForTest) roots += v
             if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
         windows().forEach(::walk)
+        return roots
+    }
+
+    private fun nodes(activity: MainActivity, label: String): List<androidx.compose.ui.semantics.SemanticsNode> {
+        val roots = composeRoots()
         val props = androidx.compose.ui.semantics.SemanticsProperties
         return roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }.filter { n ->
             val texts = n.config.getOrNull(props.Text).orEmpty().map { it.text } + n.config.getOrNull(props.ContentDescription).orEmpty()
@@ -225,15 +230,9 @@ open class ScreenshotTest {
             Thread.sleep(40)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
             // Di HP tiap bingkai digambar, dan Compose mengukur ulang daftar saat itu. Di sini tidak ada
-            // yang menggambar, jadi digambar sendiri ke kanvas 1 piksel supaya isi baru ikut disusun.
-            if (i % 8 == 7 || i == rounds - 1) drawFrame()
+            // yang menggambar, jadi pengukurannya diminta sendiri supaya isi baru ikut disusun.
+            if (runCatching { controller.get() }.getOrNull() != null) composeRoots().forEach { it.measureAndLayoutForTest() }
         }
-    }
-
-    private val frame by lazy { android.graphics.Canvas(android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)) }
-    private fun drawFrame() {
-        if (runCatching { controller.get() }.getOrNull() == null) return
-        windows().forEach { if (it.width > 0) it.draw(frame) }
     }
 
     /** Stiker contoh buatan sendiri: bintang laut tersenyum. */
@@ -290,7 +289,7 @@ open class ScreenshotTest {
                 rich,
                 com.notara.app.data.InkDoc(
                     listOf(
-                        com.notara.app.data.InkDoc.stroke(com.notara.app.data.InkTool.HIGHLIGHT, 3, 20f, 393, wave(128f, 214f, 12f, 0.4f), 1, 0f),
+                        com.notara.app.data.InkDoc.stroke(com.notara.app.data.InkTool.HIGHLIGHT, 3, 20f, 393, wave(118f, 196f, 12f, 0.4f), 1, 0f),
                         com.notara.app.data.InkDoc.stroke(com.notara.app.data.InkTool.MARKER, 1, 4f, 393, loop(92f, 12f, 62f, 17f), 2, 0f),
                         com.notara.app.data.InkDoc.stroke(com.notara.app.data.InkTool.PEN, 5, 2.4f, 393, wave(22f, 170f, 30f, 3f), 5, 0f),
                         com.notara.app.data.InkDoc.stroke(com.notara.app.data.InkTool.MARKER, 4, 7f, 393, dots(60f to 70f, 80f to 92f, 128f to 46f), 9, 0f),
