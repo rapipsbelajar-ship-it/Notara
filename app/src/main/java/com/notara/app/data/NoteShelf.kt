@@ -6,8 +6,12 @@ enum class NoteSort(val label: String) { EDITED("Terakhir diubah"), CREATED("Ter
 /** Saringan menurut isi. */
 enum class NoteHas(val label: String) { FAVORITE("Favorit"), PINNED("Disematkan"), PHOTO("Foto"), VOICE("Rekaman"), INK("Tulisan tangan"), CHECK("Checklist"), LINKED("Mata pelajaran"), LOCKED("Terkunci") }
 
-/** Keterangan catatan belum terbaca. Selama itu isi catatan tidak boleh ditampilkan, karena belum tahu mana yang terkunci. */
-val EXTRAS_LOADING: Map<Long, NoteExtras> = HashMap()
+/**
+ * Keterangan catatan belum terbaca. Selama itu isi catatan tidak boleh ditampilkan, karena belum tahu mana yang terkunci.
+ * Isinya sengaja tidak kosong: StateFlow menganggap dua peta kosong sama, jadi keterangan yang memang kosong tidak akan
+ * pernah menggantikan tanda ini, dan daftar catatannya tidak pernah muncul.
+ */
+val EXTRAS_LOADING: Map<Long, NoteExtras> = mapOf(Long.MIN_VALUE to NoteExtras())
 
 /** Pilihan tampilan daftar catatan, disimpan sebagai teks. */
 data class ShelfView(val grid: Boolean = false, val sort: NoteSort = NoteSort.EDITED) {

@@ -110,6 +110,11 @@ def cold(label: str) -> None:
     print(f"UKUR buka dari nol {label}: {sorted(times)[2]} ms (tengah dari {times}), memori {int(mem.group(1)) // 1024 if mem else '?'} MB", flush=True)
 
 
+def start(extra: str) -> str:
+    """Kirim intent ke Notara yang sedang terbuka, seperti dari notifikasi atau aplikasi lain."""
+    return sh(f"am start -f 0x24000000 -n {PKG}/.MainActivity {extra}")
+
+
 def write(text: str) -> None:
     sh("input text '" + text.replace(" ", "%s") + "'")
     time.sleep(1)
@@ -150,6 +155,7 @@ def upgrade(old: str, new: str) -> None:
     time.sleep(1)
     write("Catatan dari versi lama")
     sh("input keyevent 66")
+    time.sleep(1.5)
     write("Isi ini harus tetap ada setelah naik versi")
     shot("02-lama-menulis")
     tap("Selesai")
@@ -176,7 +182,22 @@ def upgrade(old: str, new: str) -> None:
         shot("12-baru-isi")
         check("isi catatan lama utuh", find("Isi ini harus tetap ada setelah naik versi", exact=False) is not None)
         sh("input keyevent 4")
-    sh(f"am start -n {PKG}/.MainActivity --ei open_tab 4")
+        time.sleep(1)
+    tap("Catatan baru")
+    time.sleep(1.5)
+    write("Ditulis di 3.0")
+    sh("input keyevent 66")
+    time.sleep(1.5)
+    line = "Kalimat ini diketik cepat dan harus utuh sampai titik."
+    write(line)
+    time.sleep(1.5)
+    shot("12b-baru-menulis")
+    tap("Selesai")
+    sh("input keyevent 4")
+    time.sleep(1.5)
+    shot("12c-baru-daftar")
+    check("catatan baru tersimpan utuh", find(line, exact=False) is not None)
+    start("--ei open_tab 4")
     time.sleep(3)
     shot("13-pengaturan")
     check("database terenkripsi di HP", find("Database tidak terenkripsi") is None and find("Pengaturan") is not None)
@@ -192,7 +213,9 @@ def real_pdf() -> None:
     m = re.search(r"_id=(\d+)", row)
     if not check("PDF contoh terdaftar di HP", m is not None, row[:200]):
         return
-    print(sh(f"am start -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM content://media/external/file/{m.group(1)} --grant-read-uri-permission -n {PKG}/.MainActivity"))
+    # Alamatnya juga ditulis di data, karena perintah am hanya memberi izin baca untuk itu.
+    uri = f"content://media/external/file/{m.group(1)}"
+    print(sh(f"am start -f 0x24000001 -a android.intent.action.SEND -d {uri} -t application/pdf --eu android.intent.extra.STREAM {uri} -n {PKG}/.MainActivity"))
     time.sleep(6)
     shot("20-pdf")
     check("PDF asli terbuka", find("Halaman 1 dari 40", exact=False) is not None)
@@ -211,9 +234,10 @@ def real_pdf() -> None:
     time.sleep(1)
 
 
-def habit() -> None:
+def habit(new: str) -> None:
     """Pasang bersih, perkenalan, lalu notifikasi kebiasaan yang ditekan Selesai."""
-    sh(f"pm clear {PKG}")
+    adb("uninstall", PKG)
+    check("3.0 dipasang bersih", "Success" in adb("install", "-g", new, timeout=180))
     adb("logcat", "-b", "crash", "-c")
     allow()
     launch()
@@ -284,9 +308,9 @@ def main() -> int:
     sh("cmd alarm set-timezone Asia/Jakarta")
     print("pengguna", sh("id -un").strip(), "zona", sh("getprop persist.sys.timezone").strip())
     print("ABI", sh("getprop ro.product.cpu.abilist").strip(), "Android", sh("getprop ro.build.version.release").strip())
-    for part in (lambda: upgrade(old, new), real_pdf, habit):
+    for part, args in ((upgrade, (old, new)), (real_pdf, ()), (habit, (new,))):
         try:
-            part()
+            part(*args)
         except Exception as e:  # noqa: BLE001 - satu bagian gagal tidak menghentikan yang lain
             check(f"bagian {getattr(part, '__name__', '?')}", False, repr(e))
     print("RINGKASAN:", "semua lulus" if not failed else f"{len(failed)} gagal: {failed}")

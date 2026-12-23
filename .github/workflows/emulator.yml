@@ -1,6 +1,7 @@
 # v3.0: APK rilis dicoba di emulator Android sungguhan: naik dari versi lama, PDF asli, dan notifikasi kebiasaan.
 # Jalan bila pesan commit di dev-* berisi [emu], atau manual lewat tab Actions.
-# APK-nya diambil dari hasil "Build APK" yang sudah ada, jadi yang dites persis yang dibagikan.
+# APK-nya diambil dari hasil "Build APK" yang sudah ada, jadi yang dites persis yang dibagikan. Dengan [bangun],
+# APK-nya dibangun dari commit itu.
 name: Tes di emulator
 
 on:
@@ -23,9 +24,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # [bangun]: APK baru dibangun di sini dari commit ini juga, tanpa menunggu "Build APK".
+      - uses: actions/setup-java@v4
+        if: contains(github.event.head_commit.message, '[bangun]')
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - name: Bangun APK baru
+        if: contains(github.event.head_commit.message, '[bangun]')
+        run: |
+          chmod +x ./gradlew && ./gradlew --no-daemon assembleRelease 2>&1 | grep -vE "^w: |^$" | tail -20
+          mkdir -p /tmp/baru && cp app/build/outputs/apk/release/app-release.apk /tmp/baru/Notara.apk
+
       - name: Ambil APK lama dan baru
         run: |
           gh run download "$LAMA" -n Notara-apk -D /tmp/lama
+          [ -f /tmp/baru/Notara.apk ] && { ls -l /tmp/lama /tmp/baru; exit 0; }
           for id in $(gh run list -w "Build APK" -L 20 --json databaseId -q '.[].databaseId'); do
             [ "$id" = "$LAMA" ] && continue
             if gh run download "$id" -n Notara-apk -D /tmp/baru 2>/dev/null; then echo "APK baru dari run $id"; break; fi

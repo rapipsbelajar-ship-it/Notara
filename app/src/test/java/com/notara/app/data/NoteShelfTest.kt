@@ -39,6 +39,15 @@ class NoteShelfTest {
         assertFalse(found("goreng", locked)); assertFalse(found("indomaret", locked)); assertFalse(found("kalori", locked))
     }
 
+    /** Kalau sama dengan peta kosong, catatan pengguna tanpa keterangan apa pun tidak pernah tampil. */
+    @Test
+    fun loadingIsNotTheSameAsNothing() {
+        assertFalse(EXTRAS_LOADING == emptyMap<Long, NoteExtras>())
+        val flow = kotlinx.coroutines.flow.MutableStateFlow(EXTRAS_LOADING)
+        flow.value = emptyMap()
+        assertFalse(flow.value === EXTRAS_LOADING)
+    }
+
     @Test
     fun filtersAndOrder() {
         val n = note(1, "", content = "- [ ] a\n- [x] b")

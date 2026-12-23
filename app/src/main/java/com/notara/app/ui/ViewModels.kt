@@ -130,10 +130,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setSetup(s: com.notara.app.data.Setup) { prefs.setup = s; _setup.value = s }
 
     private fun firstSetup(app: Application): com.notara.app.data.Setup {
-        val fresh = runCatching {
-            val info = app.packageManager.getPackageInfo(app.packageName, 0)
-            info.firstInstallTime == info.lastUpdateTime && !com.notara.app.data.DatabaseEncryption.exists(app) && !prefs.hasPin
-        }.getOrDefault(false)
+        val fresh = runCatching { !com.notara.app.data.DatabaseEncryption.exists(app) && !prefs.hasPin }.getOrDefault(false)
         return if (fresh) com.notara.app.data.Setup.NEW else com.notara.app.data.Setup.OFFER
     }
 
