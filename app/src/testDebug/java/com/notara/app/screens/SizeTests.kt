@@ -32,9 +32,9 @@ class BigTextTest : ScreenshotTest() {
 
     override fun extra(activity: MainActivity, vm: AppViewModel, shot: (String) -> Unit) {
         openTab(MainActivity.SCREEN_FINANCE)
-        tap(activity, "Transaksi baru"); shot("besar-10-transaksi"); back(activity)
+        tap(activity, "Transaksi baru"); shot("besar-10-transaksi"); closeSheet(activity)
         openTab(MainActivity.SCREEN_REMINDERS)
-        tap(activity, "Pengingat baru"); shot("besar-11-pengingat"); back(activity)
+        tap(activity, "Pengingat baru"); shot("besar-11-pengingat"); closeSheet(activity)
         vm.openNoteRequest.value = runBlocking { AppDatabase.get(app).noteDao().getAll().first { it.title == "Persiapan ujian" }.id }
         settle(40); shot("besar-12-catatan")
     }
@@ -48,7 +48,7 @@ class SmallScreenTest : ScreenshotTest() {
 
     override fun extra(activity: MainActivity, vm: AppViewModel, shot: (String) -> Unit) {
         openTab(MainActivity.SCREEN_FINANCE)
-        tap(activity, "Transaksi baru"); shot("kecil-10-transaksi"); back(activity)
+        tap(activity, "Transaksi baru"); shot("kecil-10-transaksi"); closeSheet(activity)
         vm.openNoteRequest.value = runBlocking { AppDatabase.get(app).noteDao().getAll().first { it.title == "Persiapan ujian" }.id }
         settle(40); shot("kecil-11-catatan")
         tap(activity, "Coret dengan spidol"); shot("kecil-12-coret")

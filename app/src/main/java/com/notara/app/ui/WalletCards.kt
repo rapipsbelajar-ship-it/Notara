@@ -405,7 +405,7 @@ private fun WalletTxRow(tx: FinanceTx, wallet: String, onClick: () -> Unit) {
             )
         }
         Text(
-            maskOr((if (incoming) "+" else "-") + Money.format(tx.amount)),
+            maskOr((if (incoming) "+" else "−") + Money.format(tx.amount)),
             fontSize = Nt.size.body,
             fontWeight = FontWeight.Medium,
             color = if (incoming) c.green else c.label

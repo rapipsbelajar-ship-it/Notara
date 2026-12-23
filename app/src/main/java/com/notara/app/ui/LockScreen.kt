@@ -104,7 +104,7 @@ fun showBiometricPrompt(
 // ------------------------------------------------------------ Halaman PIN
 
 /**
- * Halaman masukan PIN ala iPhone: judul, titik, papan angka bulat.
+ * Halaman masukan PIN: judul, titik, papan angka bulat.
  * [length] > 0 = kirim otomatis saat penuh; 0 = panjang tak diketahui
  * (PIN lama v1.0–1.3), tampilkan tombol "OK".
  */

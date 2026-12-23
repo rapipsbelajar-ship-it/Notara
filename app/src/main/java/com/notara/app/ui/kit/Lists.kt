@@ -70,15 +70,6 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing: (@Compo
     }
 }
 
-/** Judul bagian yang lebih menonjol di halaman terbuka. */
-@Composable
-fun BoldSectionHeader(text: String, modifier: Modifier = Modifier, color: Color = Nt.colors.label) {
-    Text(
-        text, style = Nt.text.own, color = color,
-        modifier = modifier.padding(start = Nt.space.page, end = Nt.space.page, top = Nt.space.l, bottom = Nt.space.s).semantics { heading() }
-    )
-}
-
 @Composable
 fun SectionFooter(text: String, modifier: Modifier = Modifier) {
     Text(

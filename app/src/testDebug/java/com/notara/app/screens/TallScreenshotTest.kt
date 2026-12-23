@@ -30,6 +30,7 @@ class TallScreenshotTest : ScreenshotTest() {
             org.junit.Assert.assertTrue("halaman ${page.title}, yang tampil: ${labels(activity)}", tap(activity, page.title) >= 1)
             shot("panjang-2$i-pengaturan-${page.name.lowercase()}")
             back(activity)
+            if (i == 0) shot("panjang-11-setelah-kembali")
         }
         org.junit.Assert.assertTrue(count(activity, com.notara.app.ui.SettingsPage.LOOK.title) >= 1)
     }

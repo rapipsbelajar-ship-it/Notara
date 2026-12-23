@@ -41,7 +41,7 @@ kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
 - Judul, keterangan, tanggal, jam (kalender dan roda jam di tempat),
   pengulangan (sekali, harian, mingguan, bulanan, tahunan), dan kaitan ke
   catatan.
-- Daftar pintar ala Pengingat iPhone: Hari ini, Terjadwal, Semua, Selesai.
+- Daftar pintar: Hari ini, Terjadwal, Semua, Selesai.
 - Ketuk lingkaran untuk menandai selesai; geser untuk tunda 1 jam atau hapus;
   tekan lama untuk tunda 10 menit / 1 jam.
 - Notifikasi bersuara + getar dengan tombol **Tunda 5 / 10 / 30 menit**.
@@ -199,18 +199,17 @@ kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
 - **Push up kamera lebih ketat:** siku harus terlihat menekuk dan bahu ikut
   turun; gerakan kepala saja tidak dihitung.
 
-### Tampilan
-- Desain ala iOS: judul besar yang mengecil jadi bar tembus pandang saat
-  digulir, daftar berkelompok membulat, tab bar bawah tembus pandang,
-  lembar (bottom sheet), menu tekan lama, getar halus (haptic), dan animasi
-  pegas. Terinspirasi aplikasi Notes, Pengingat, dan Kalender iPhone tanpa
-  memakai aset atau merek Apple.
-- 5 tab: **Catatan**, **Pengingat**, **Kalender**, **Keuangan**, **Pengaturan**.
-  Tekan lama ikon tab Catatan/Pengingat/Kalender/Keuangan untuk langsung
-  membuat item baru.
-- Tema terang/gelap/ikuti sistem dan 7 pilihan warna aksen.
-- Widget layar utama 1×1 (jumlah agenda hari ini) dan 4×2 (daftar pengingat
-  dan acara hari ini).
+### Tampilan (dirancang ulang di 2.9)
+- Bahasa desain sendiri, "herbarium": kertas gading dan tinta arang, pigmen tanaman yang diredam,
+  huruf Caladea (serif) untuk hal yang milikmu (sapaan, judul catatan, jurnal, nama tanaman) dan Inter
+  untuk alatnya. Isi halaman ditulis langsung di atas kertas; kartu hanya untuk benda dan isian.
+- Lima tab: **Hari ini**, **Catatan**, **Jadwal**, **Keuangan**, **Diri**, dan daun **+** di sisi jempol
+  yang tindakannya mengikuti halaman. Tekan lama + untuk menu aksi cepat lintas fitur. Perilaku + bisa
+  dipilih: ikut halaman, selalu transaksi, atau disembunyikan.
+- Hari ini bisa disusun: urutkan dan sembunyikan bagian.
+- Pengaturan dibagi per halaman dengan pencarian; peringatan penting selalu di atas.
+- Tema terang/gelap/ikuti sistem dan pilihan warna aksen.
+- Widget layar utama 1x1, 4x2, ringkasan keuangan, dan catat cepat, ikut tema HP.
 
 ### Data & keamanan
 - Database dienkripsi SQLCipher; kuncinya dibungkus kunci Android Keystore
@@ -222,8 +221,12 @@ kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
   daftar aplikasi terbaru (FLAG_SECURE), dan aplikasi terkunci lagi setelah
   1 menit di latar.
 - Backup otomatis Android (cloud & transfer perangkat) dimatikan.
-- Export dan import backup `.json` lewat pemilih file sistem
-  (Pengaturan → Data). Import **mengganti** semua data saat ini.
+- Backup manual (Pengaturan, Backup): **terenkripsi dengan kata sandi** sebagai pilihan utama, JSON tetap
+  ada untuk yang butuh. Sebelum dibuat, Notara memperkirakan ukuran dan jumlah data, dan menanyakan
+  apakah Tempat sampah ikut. Setelah ditulis, file dibaca ulang sampai byte terakhir. Hasilnya
+  dibedakan: lengkap, sebagian (disebut foto mana yang tidak terbaca), atau gagal.
+- Pemulihan memeriksa seluruh file dulu, menampilkan isinya, baru **mengganti** data dalam satu
+  transaksi. Gagal di tahap mana pun, data lama tetap seperti semula.
 - **Backup otomatis terenkripsi (1.6):** Pengaturan → Backup otomatis. Pilih
   folder (di HP, kartu SD, atau penyimpanan lain yang muncul di pemilih folder),
   atur kata sandi backup, dan jadwal harian/mingguan. File `.ntbak` berisi semua
@@ -239,7 +242,7 @@ kecil di Wi-Fi rumah yang menyala saat kamu membukanya).
 | Bagian | Pilihan |
 | --- | --- |
 | Bahasa | Kotlin 2.0.20 |
-| UI | Jetpack Compose (BOM 2024.09.03) + komponen ala iOS buatan sendiri |
+| UI | Jetpack Compose (BOM 2024.09.03) + sistem desain sendiri (`ui/kit`) |
 | Arsitektur | ViewModel + StateFlow, `collectAsStateWithLifecycle` |
 | Database | Room 2.6.1 + SQLCipher 4.10.0 (schema diekspor ke `app/schemas/`) |
 | Pengingat | AlarmManager + WorkManager 2.9.1 |
@@ -324,8 +327,8 @@ Notara/
         │   │   ├── media/            # penyimpanan foto catatan terenkripsi
         │   │   ├── reminder/         # AlarmManager, notifikasi+snooze, receiver, worker
         │   │   ├── widget/           # widget 1x1 & 4x2
-        │   │   └── ui/               # ViewModel, tema, layar Catatan/Pengingat/Kalender/Keuangan/Pengaturan/kunci
-        │   │       └── ios/          # komponen ala iOS (daftar, sheet, swipe, picker, keypad)
+        │   │   └── ui/               # layar per fitur (Today*, Note*, Finance*, Study*, Settings*, ...)
+        │   │       └── kit/          # sistem desain: token, daftar, bilah, lembar, kendali, batang
         │   └── res/                  # ikon, layout widget, tema, aturan backup
         └── test/                     # unit test JVM
 ```
@@ -859,3 +862,22 @@ Tampilan saja, tanpa fitur baru. Database, izin, format backup, dan pengaturan s
 - Halaman laptop menampilkan isi catatan apa adanya (markdown); coretan & stiker hanya tampil di HP.
 - Catatan yang hanya berisi rekaman suara tidak lagi terhapus sendiri saat ditutup.
 - versionCode 22, versionName 2.8. Izin sama dengan 2.7.
+
+## Catatan versi 2.9
+
+- Tampilan dirancang ulang seluruhnya (lihat Tampilan). Semua warna, ukuran, jarak, sudut, dan gerak ada di
+  `ui/kit/Tokens.kt`. Tanaman digambar ulang (`ui/PlantArt.kt`) dan hanya bergerak saat terlihat. Ikon,
+  layar pembuka, dan widget ikut berganti.
+- `MainActivity`, `NoteScreen`, `FinanceScreen`, `SettingsScreen`, `InkUi`, dan `IosKit` dipecah per tanggung jawab.
+- Editor: satu catatan yang dibuka adalah satu `NoteSession`. Simpan otomatis paling lama 5 detik setelah
+  ketikan pertama walau terus mengetik, dan langsung saat aplikasi ditinggal. Sesuatu baru dianggap tersimpan
+  setelah database menerimanya. Bila isinya juga berubah dari laptop, keduanya disatukan
+  (`data/NoteMerge.kt`); yang benar-benar bentrok disimpan sebagai catatan "(versi laptop)".
+- Coretan tetap menempel di tulisan saat layar diputar atau ukuran huruf berubah (`data/PageSpec.kt`).
+  Coretan dari 2.8 tetap memakai ukuran huruf 2.8 supaya letaknya tidak bergeser.
+  Pilihan input: otomatis, hanya stylus, atau jari dan stylus. Telapak tangan tidak lagi mengunci stylus.
+- Backup ditulis dan dibaca mengalir (`backup/`), jadi ukurannya tidak dibatasi memori HP. Isi .ntbak baru:
+  ZIP di dalam potongan AES-256-GCM. Semua format lama (JSON 1.0 sampai .ntbak 2.8) tetap bisa dipulihkan,
+  tetapi .ntbak dari 2.9 tidak bisa dibuka Notara 2.8 atau yang lebih lama.
+- Database tetap versi 10, jadi tidak ada migrasi. Izin sama dengan 2.8.
+- versionCode 23, versionName 2.9.

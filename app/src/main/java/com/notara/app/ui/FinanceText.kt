@@ -12,7 +12,10 @@ internal const val AmountMask = "••••••"
 /** Rupiah yang ikut tombol sembunyikan saldo. */
 @Composable
 internal fun fmtMoney(amount: Long, withSign: Boolean = false): String =
-    if (LocalHideAmounts.current) "Rp $AmountMask" else Money.format(amount, withSign).replace('-', '−')
+    if (LocalHideAmounts.current) "Rp $AmountMask" else Money.format(amount, withSign).trueMinus()
+
+/** Tanda kurang yang sebenarnya, selebar tanda tambah. */
+internal fun String.trueMinus() = replace('-', '−')
 
 /** Teks nominal apa pun (mis. "+Rp25.000") yang ikut tombol sembunyikan saldo. */
 @Composable

@@ -21,12 +21,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -56,15 +54,15 @@ import androidx.compose.ui.unit.sp
 import com.notara.app.data.CalendarMath
 import com.notara.app.ui.Fmt
 import com.notara.app.ui.kit.Nt
-import kotlinx.coroutines.flow.distinctUntilChanged
 import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 // ------------------------------------------------------------ Roda pilih
 
 /**
- * Roda pilih ala iOS: gulir lalu berhenti tepat di tengah, getar "tik"
+ * Roda pilih: gulir lalu berhenti tepat di tengah, getar "tik"
  * setiap kali item berganti, item di tengah tebal dan yang jauh memudar.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -416,6 +414,3 @@ fun ColorDotChoice(color: Color, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** Lebar spasi kecil yang dipakai ulang. */
-@Composable
-fun HSpace(width: Dp) = Spacer(Modifier.width(width))

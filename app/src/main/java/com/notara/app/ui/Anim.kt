@@ -1,51 +1,24 @@
 package com.notara.app.ui
 
-import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.State
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * v2.4: animasi tanpa akhir (goyang tanaman, denyut alarm). Dimatikan oleh tes gambar layar
@@ -105,27 +78,6 @@ fun animatedInt(target: Int, durationMs: Int = 600): Int = animatedLong(target.t
 
 // ----------------------------------------------------------- Bar & denyut
 
-/** v2.5: bar kemajuan kapsul yang mengisi dengan pegas (dipakai tanaman, anggaran, target). */
-@Composable
-fun AnimatedBar(
-    fraction: Float,
-    color: Color,
-    track: Color,
-    modifier: Modifier = Modifier,
-    height: Dp = 8.dp
-) {
-    val f by animateFloatAsState(
-        fraction.coerceIn(0f, 1f),
-        spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessVeryLow),
-        label = "bar"
-    )
-    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(track)) {
-        if (f > 0.001f) Box(
-            Modifier.fillMaxWidth(f).fillMaxHeight().clip(CircleShape).background(color)
-        )
-    }
-}
-
 /**
  * v2.6: jam untuk animasi berulang, paling banyak ~30 gambar per detik (dulu mengikuti layar,
  * 60-120 per detik). Berhenti saat [active] false atau layar tidak di depan, lalu lanjut dari
@@ -163,15 +115,6 @@ internal fun pulsePhase(clock: Long, periodMs: Int): Float {
     return FastOutSlowInEasing.transform(if (t <= 1f) t else 2f - t)
 }
 
-/** v2.5: denyut pelan 0..1 berulang (ikon hidup). 0 bila animasi berulang mati. */
-@Composable
-fun rememberPulse(periodMs: Int = 2400): State<Float> {
-    val clock = rememberFrameClock(loopsOn())
-    return remember(clock, periodMs) {
-        object : State<Float> { override val value: Float get() = pulsePhase(clock.longValue, periodMs) }
-    }
-}
-
 /** v2.5: fase 0..1 linear berulang (putaran, aliran). 0 bila animasi berulang mati. */
 @Composable
 fun rememberLoop(periodMs: Int): State<Float> {
@@ -181,37 +124,3 @@ fun rememberLoop(periodMs: Int): State<Float> {
     }
 }
 
-/**
- * v2.5: ledakan kecil (cincin + titik) saat sesuatu dicentang/selesai. Pasang di atas
- * komponen; tiap kali [trigger] naik, ledakan diputar sekali.
- */
-@Composable
-fun BurstOverlay(trigger: Int, color: Color, modifier: Modifier = Modifier) {
-    val anim = remember { Animatable(1f) }
-    var last by remember { mutableIntStateOf(trigger) }
-    val reduce = reduceMotion() || !Motion.infinite
-    LaunchedEffect(trigger) {
-        if (trigger > last && !reduce) {
-            launch {
-                anim.snapTo(0f)
-                anim.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
-            }
-        }
-        last = trigger
-    }
-    val v = anim.value
-    if (v < 1f) Canvas(modifier) {
-        val r = size.minDimension / 2f
-        val a = (1f - v)
-        drawCircle(color.copy(alpha = 0.45f * a), radius = r * (0.6f + 0.9f * v), style = Stroke(width = 2.5f * density * a + 0.5f))
-        for (i in 0 until 8) {
-            val ang = 2 * PI * i / 8 + PI / 8
-            val d = r * (0.7f + 0.9f * v)
-            drawCircle(
-                color.copy(alpha = a),
-                radius = 2.2f * density * a + 0.4f,
-                center = center + androidx.compose.ui.geometry.Offset((cos(ang) * d).toFloat(), (sin(ang) * d).toFloat())
-            )
-        }
-    }
-}

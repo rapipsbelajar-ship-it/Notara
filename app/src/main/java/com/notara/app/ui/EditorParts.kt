@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -13,12 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,10 +32,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notara.app.data.RepeatType
-import com.notara.app.ui.kit.NtContextMenu
-import com.notara.app.ui.kit.NtRow
 import com.notara.app.ui.kit.MenuAction
 import com.notara.app.ui.kit.MonthDatePicker
+import com.notara.app.ui.kit.Nt
+import com.notara.app.ui.kit.NtContextMenu
+import com.notara.app.ui.kit.NtRow
 import com.notara.app.ui.kit.SectionDivider
 import com.notara.app.ui.kit.TimeWheels
 import com.notara.app.ui.kit.bounceClick
@@ -48,7 +46,7 @@ import com.notara.app.ui.kit.withDate
 /*
  * Potongan form yang dipakai lembar Pengingat dan Acara: kolom teks
  * tanpa garis, baris tanggal/jam yang membuka kalender/roda di tempat
- * (ala iOS), dan baris pilihan dengan menu.
+ *, dan baris pilihan dengan menu.
  */
 
 /** Kolom teks polos di dalam sel. */
@@ -182,4 +180,3 @@ val RepeatOptions: List<Pair<RepeatType, String>> = listOf(
 
 fun repeatLabel(type: RepeatType): String = RepeatOptions.first { it.first == type }.second
 
-val TimeIcon = Icons.Rounded.Schedule

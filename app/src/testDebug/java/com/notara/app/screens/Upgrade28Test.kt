@@ -5,7 +5,6 @@ import android.content.Intent
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
-import com.github.takahirom.roborazzi.captureRoboImage
 import com.notara.app.MainActivity
 import com.notara.app.data.AppDatabase
 import com.notara.app.data.CalendarMath
@@ -127,9 +126,11 @@ class Upgrade28Test : ScreenshotTest() {
         assertTrue(FinanceUiPrefs.hideAmounts(app))
         assertEquals("tombol + yang dulu dimatikan tetap mati", PlusMode.HIDDEN, FinanceUiPrefs.plusMode(app))
 
+        // Latar kaca butuh gambar lewat GPU, yang tidak ada di sini.
+        prefs.glassBlur = false
         controller = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
         settle(60)
-        controller.get().window.decorView.captureRoboImage("build/screens/naik-01-terkunci.png")
+        photo("naik-01-terkunci")
         assertTrue("layar kunci tampil: ${labels(controller.get())}", labels(controller.get()).any { it == "Notara terkunci" })
         "2580".forEach { tapQuick(controller.get(), it.toString()); settle(2) }
         settle(60)
@@ -140,12 +141,12 @@ class Upgrade28Test : ScreenshotTest() {
         ).forEach { (name, tab) ->
             controller.newIntent(Intent(app, MainActivity::class.java).putExtra(com.notara.app.finance.FinanceNotifications.EXTRA_OPEN_TAB, tab))
             settle(40)
-            controller.get().window.decorView.captureRoboImage("build/screens/naik-$name.png")
+            photo("naik-$name")
         }
         controller.newIntent(Intent(app, MainActivity::class.java).putExtra(com.notara.app.finance.FinanceNotifications.EXTRA_OPEN_TAB, MainActivity.SCREEN_NOTES))
         assertEquals("catatan lama ada di daftar: ${labels(controller.get())}", 1, tap(controller.get(), "Resep ibu").coerceAtMost(1))
         settle(60)
-        controller.get().window.decorView.captureRoboImage("build/screens/naik-09-isi-catatan.png")
+        photo("naik-09-isi-catatan")
         back(controller.get())
         controller.pause().stop().destroy()
         settle(20)

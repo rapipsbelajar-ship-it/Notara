@@ -88,8 +88,7 @@ open class ScreenshotTest {
         fun shot(name: String, tab: Int) {
             controller.newIntent(Intent(app, MainActivity::class.java).putExtra(FinanceNotifications.EXTRA_OPEN_TAB, tab))
             settle()
-            runCatching { activity.window.decorView.captureRoboImage("build/screens/$name.png") }
-                .onFailure { println("GAGAL gambar $name: $it") }
+            photo(name)
         }
         for (dark in if (lightToo) listOf(true, false) else listOf(true)) {
             appVm.setThemeMode(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
@@ -102,7 +101,7 @@ open class ScreenshotTest {
         }
         extra(activity, appVm) { name ->
             settle()
-            runCatching { controller.get().window.decorView.captureRoboImage("build/screens/$name.png") }.onFailure { println("GAGAL gambar $name: $it") }
+            photo(name)
         }
         runCatching { controller.pause().stop().destroy() }
     }
@@ -152,7 +151,46 @@ open class ScreenshotTest {
     protected fun labels(activity: MainActivity): List<String> = nodes(activity, " ").flatMap { n ->
         val props = androidx.compose.ui.semantics.SemanticsProperties
         n.config.getOrNull(props.Text).orEmpty().map { it.text } + n.config.getOrNull(props.ContentDescription).orEmpty()
-    }.take(60)
+    }.takeLast(70)
+
+    /** v2.9: semua jendela yang tampil: layar, lembar, dialog, menu. */
+    @Suppress("UNCHECKED_CAST")
+    private fun windows(): List<android.view.View> {
+        val global = Class.forName("android.view.WindowManagerGlobal")
+        val all = global.getDeclaredField("mViews").apply { isAccessible = true }.get(global.getMethod("getInstance").invoke(null)) as List<android.view.View>
+        val main = controller.get().window.decorView
+        return listOf(main) + all.filter { it !== main && it.isAttachedToWindow && it.isShown && it.width > 0 }
+    }
+
+    /** v2.9: gambar layar beserta lembar atau dialog di atasnya. */
+    protected fun photo(name: String) {
+        val path = "build/screens/$name.png"
+        runCatching {
+            val all = windows()
+            all.first().captureRoboImage(path)
+            if (all.size > 1) {
+                val base = android.graphics.BitmapFactory.decodeFile(path).copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                val canvas = android.graphics.Canvas(base)
+                all.drop(1).forEachIndexed { i, w ->
+                    val part = "build/lapis-$i.png"
+                    w.captureRoboImage(part)
+                    val at = IntArray(2).also { w.getLocationOnScreen(it) }
+                    canvas.drawBitmap(android.graphics.BitmapFactory.decodeFile(part), at[0].toFloat(), at[1].toFloat(), null)
+                }
+                java.io.File(path).outputStream().use { base.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }.onFailure { println("GAGAL gambar $name: $it") }
+    }
+
+    /** v2.9: tutup lembar yang terbuka lewat tombolnya sendiri. */
+    protected fun closeSheet(activity: MainActivity) {
+        val label = listOf("Batal", "Tutup", "Selesai").firstOrNull { count(activity, it) > 0 }
+        if (label != null) { tap(activity, label); return }
+        val top = windows().last()
+        for (a in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) top.dispatchKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_BACK))
+        settle()
+        check(windows().size == 1) { "lembar tidak tertutup: ${labels(activity)}" }
+    }
 
     /** v2.9: tekan lama komponen berlabel [label]; hasilnya jumlah yang ditekan. */
     protected fun hold(activity: MainActivity, label: String): Int {
@@ -169,12 +207,12 @@ open class ScreenshotTest {
     }
 
     private fun nodes(activity: MainActivity, label: String): List<androidx.compose.ui.semantics.SemanticsNode> {
-        val roots = mutableListOf<androidx.compose.ui.node.RootForTest>()
+        val roots = LinkedHashSet<androidx.compose.ui.node.RootForTest>()
         fun walk(v: android.view.View) {
             if (v is androidx.compose.ui.node.RootForTest) roots += v
             if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
-        walk(activity.window.decorView)
+        windows().forEach(::walk)
         val props = androidx.compose.ui.semantics.SemanticsProperties
         return roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }.filter { n ->
             val texts = n.config.getOrNull(props.Text).orEmpty().map { it.text } + n.config.getOrNull(props.ContentDescription).orEmpty()

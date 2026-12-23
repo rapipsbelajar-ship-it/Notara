@@ -74,7 +74,7 @@ class DetailScreenshotTest : ScreenshotTest() {
         back(activity)
 
         openTab(MainActivity.SCREEN_FINANCE)
-        must("Transaksi baru"); both("31-transaksi-baru"); back(activity)
+        must("Transaksi baru"); both("31-transaksi-baru"); closeSheet(activity)
         must("Rencana"); both("32-rencana")
         scrollUp(activity, 2); shot("33-rencana-bawah")
         openTab(MainActivity.SCREEN_TODAY); openTab(MainActivity.SCREEN_FINANCE)
@@ -82,9 +82,9 @@ class DetailScreenshotTest : ScreenshotTest() {
         scrollUp(activity, 2); shot("35-analisis-bawah")
 
         openTab(MainActivity.SCREEN_REMINDERS)
-        must("Pengingat baru"); both("36-pengingat-baru"); back(activity)
+        must("Pengingat baru"); both("36-pengingat-baru"); closeSheet(activity)
         openTab(MainActivity.SCREEN_CALENDAR)
-        must("Acara baru"); both("37-acara-baru"); back(activity)
+        must("Acara baru"); both("37-acara-baru"); closeSheet(activity)
         must("Minggu"); shot("38-minggu")
 
         openTab(MainActivity.SCREEN_STUDY)
@@ -106,6 +106,30 @@ class DetailScreenshotTest : ScreenshotTest() {
         openTab(MainActivity.SCREEN_TODAY)
         must("Cari di semua data"); settle(); shot("46-cari"); back(activity)
         openTab(MainActivity.SCREEN_TODAY)
-        scrollUp(activity, 6); must("Atur halaman ini"); both("47-atur-hari-ini"); back(activity)
+        scrollUp(activity, 6); must("Atur halaman ini"); both("47-atur-hari-ini"); closeSheet(activity)
+
+        // Widget, ikon, dan tanda layar pembuka, terang di atas dan gelap di bawah.
+        val root = android.widget.LinearLayout(activity).apply { orientation = android.widget.LinearLayout.VERTICAL; setBackgroundColor(0xFF7F8A93.toInt()) }
+        val d = activity.resources.displayMetrics.density
+        for (night in listOf(false, true)) {
+            val conf = android.content.res.Configuration(app.resources.configuration).apply {
+                uiMode = (uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                    if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO
+            }
+            val ctx = android.view.ContextThemeWrapper(app.createConfigurationContext(conf), android.R.style.Theme_DeviceDefault)
+            fun add(row: android.widget.LinearLayout, layout: Int, w: Int, h: Int) = row.addView(
+                android.view.LayoutInflater.from(ctx).inflate(layout, row, false),
+                android.widget.LinearLayout.LayoutParams((w * d).toInt(), (h * d).toInt()).apply { setMargins((8 * d).toInt(), (8 * d).toInt(), 0, 0) }
+            )
+            fun row() = android.widget.LinearLayout(activity).also { root.addView(it) }
+            row().let { r -> add(r, com.notara.app.R.layout.widget_small, 80, 80); add(r, com.notara.app.R.layout.widget_large, 250, 110) }
+            row().let { r -> add(r, com.notara.app.R.layout.widget_finance, 230, 210); listOf(com.notara.app.R.mipmap.ic_launcher, com.notara.app.R.drawable.splash_mark).forEach { icon ->
+                r.addView(android.widget.ImageView(ctx).apply { setImageDrawable(ctx.getDrawable(icon)); if (icon == com.notara.app.R.drawable.splash_mark) setBackgroundColor(ctx.getColor(com.notara.app.R.color.notara_window_background)) },
+                    android.widget.LinearLayout.LayoutParams((62 * d).toInt(), (62 * d).toInt()).apply { setMargins((8 * d).toInt(), (8 * d).toInt(), 0, 0) })
+            } }
+            row().let { r -> add(r, com.notara.app.R.layout.widget_quick_add, 340, 62) }
+        }
+        activity.setContentView(root)
+        shot("48-widget-dan-ikon")
     }
 }

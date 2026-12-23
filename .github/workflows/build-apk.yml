@@ -50,7 +50,7 @@ jobs:
           - nama: ukuran
             tes: BigTextTest SmallScreenTest TabletTest EmptyTest
           - nama: data
-            tes: MigrationRealTest Upgrade28Test ManyDataTest
+            tes: MigrationRealTest BackupRestoreTest Upgrade28Test ManyDataTest
     name: layar ${{ matrix.nama }}
     steps:
       - uses: actions/checkout@v4

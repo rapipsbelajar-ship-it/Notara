@@ -79,7 +79,7 @@ internal fun MonthSummary(
             )
         }
         Text(
-            if (hidden) "Rp $AmountMask" else Money.format(animatedLong(balance)), style = Nt.text.amount, fontSize = 38.sp, lineHeight = 44.sp,
+            if (hidden) "Rp $AmountMask" else Money.format(animatedLong(balance)).trueMinus(), style = Nt.text.amount, fontSize = 38.sp, lineHeight = 44.sp,
             color = if (balance < 0 && !hidden) c.red else c.label, maxLines = 1, overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(14.dp))

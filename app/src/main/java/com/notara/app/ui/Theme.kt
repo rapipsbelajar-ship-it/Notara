@@ -146,9 +146,6 @@ fun resolveDark(themeMode: ThemeMode): Boolean = when (themeMode) {
 }
 
 @Composable
-fun isDarkThemeActive(): Boolean = Nt.colors.dark
-
-@Composable
 fun NotaraTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     accentIndex: Int = AccentOrder.first(),

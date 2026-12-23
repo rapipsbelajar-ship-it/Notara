@@ -75,7 +75,7 @@ class AlarmActivity : ComponentActivity() {
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "Alarm" }
         val description = intent.getStringExtra(EXTRA_DESC).orEmpty()
         setContent {
-            NotaraTheme(themeMode = ThemeMode.DARK) {
+            NotaraTheme(themeMode = ThemeMode.DARK, accentIndex = com.notara.app.data.Preferences(this).accentIndex) {
                 AlarmScreen(title = title, description = description, onDismiss = { dismiss() }, onSnooze = { snooze(it) })
             }
         }

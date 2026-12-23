@@ -383,7 +383,7 @@ private fun quickActions(
     add(QuickAction("Jurnal", Icons.Rounded.MenuBook) { selfVm.section.value = 0; nav.go(MainActivity.SCREEN_SELF); asks.self++ })
     if (studyOn) add(QuickAction("Fokus belajar", Icons.Rounded.Timer) { studyVm.section.value = 0; nav.open(Layer.STUDY) })
     add(QuickAction("Pemasukan", Icons.Rounded.SouthWest) { newTx(TxType.INCOME) })
-    add(QuickAction("Pindai struk", Icons.Rounded.DocumentScanner) { nav.go(MainActivity.SCREEN_FINANCE); activity.startReceiptScan(ReceiptSource.CAMERA) })
+    add(QuickAction("Scan struk", Icons.Rounded.DocumentScanner) { nav.go(MainActivity.SCREEN_FINANCE); activity.startReceiptScan(ReceiptSource.CAMERA) })
 }
 
 /** Yang datang dari notifikasi, widget, menu Bagikan, dan hasil pindai struk. */

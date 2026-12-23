@@ -136,10 +136,6 @@ fun TodayScreen(
         )
     }
 
-    // Bagian baru boleh bergeser halus setelah data pertama tampil; sebelum itu semuanya langsung di tempatnya.
-    var settled by remember { mutableStateOf(false) }
-    LaunchedEffect(reminders != null) { if (reminders != null) { delay(900); settled = true } }
-
     val listState = rememberLazyListState()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val collapsed by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 90 } }
@@ -152,7 +148,7 @@ fun TodayScreen(
             layout.visible.forEach { part ->
                 if (part == TodayPart.PLANT || part == TodayPart.STUDY && !studyOn) return@forEach
                 item(key = part.name) {
-                    Column(if (settled) Modifier.animateItem() else Modifier) {
+                    Column {
                         when (part) {
                             TodayPart.CAPTURE -> QuickCapture(vm, Modifier.padding(top = 18.dp))
                             TodayPart.AGENDA -> {
@@ -361,7 +357,7 @@ private fun MoneyPart(vm: TodayViewModel, dayStart: Long, onOpen: () -> Unit) {
     val spent = remember(finance, dayStart) { FinanceMath.summary(finance, dayStart, CalendarMath.addDays(dayStart, 1)).expense }
     val budget = remember(finance, budgets, monthStart) { if (budgets.isEmpty()) null else FinanceMath.budgetTotals(FinanceMath.budgetStatus(finance, budgets, monthStart)) }
     val bills = remember(recurring, debts, payments, dayStart) { upcomingBills(recurring, debts, payments, dayStart) }
-    fun money(v: Long) = if (hidden) "Rp $AmountMask" else Money.format(v)
+    fun money(v: Long) = if (hidden) "Rp $AmountMask" else Money.format(v).trueMinus()
 
     PageHeader("Keuangan", action = "Buka", onAction = onOpen)
     Column(Modifier.fillMaxWidth().rowClick(onClick = onOpen).padding(horizontal = Nt.space.page, vertical = 2.dp)) {
