@@ -114,7 +114,7 @@ fun EntranceScope(content: @Composable () -> Unit) {
  * Animasi masuk: geser naik [lift] + memudar + sedikit membesar, bergiliran sesuai urutan.
  * Tanpa panggung ([EntranceScope]) tidak beranimasi.
  */
-fun Modifier.entrance(lift: Dp = 18.dp): Modifier = composed {
+fun Modifier: Modifier = composed {
     val stage = LocalEntrance.current
     val order = remember { stage?.next() ?: -1 }
     if (order < 0) return@composed this

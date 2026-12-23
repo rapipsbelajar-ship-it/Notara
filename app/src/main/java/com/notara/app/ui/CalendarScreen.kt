@@ -49,7 +49,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -228,8 +228,7 @@ fun CalendarScreen(
 
     LargeTitleScreen(
         title = "Kalender",
-        plant = SectionPlant.SCHEDULE,
-        titleTabs = titleTabs,
+                titleTabs = titleTabs,
         subtitle = Fmt.capitalized(Fmt.fullDate(selectedDay)),
         listState = listState,
         bottomPadding = bottomPadding + 32.dp,
@@ -945,10 +944,9 @@ private fun EventEditorSheet(
         if (hasEnd) endAt = startAt + duration.coerceAtLeast(if (allDay) CalendarMath.DAY_MS else 0L)
     }
 
-    ModalBottomSheet(
+    NtSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+        sheetState = sheetState
     ) {
         InSheet {
             Column(

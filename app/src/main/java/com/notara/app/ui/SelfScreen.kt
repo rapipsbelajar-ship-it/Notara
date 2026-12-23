@@ -43,7 +43,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -143,8 +143,7 @@ fun SelfScreen(
 
     LargeTitleScreen(
         title = "Diri",
-        plant = SectionPlant.SELF,
-        modifier = Modifier.imePadding(),
+                modifier = Modifier.imePadding(),
         subtitle = when (section) { 0 -> "Jurnal & mood"; 1 -> "Kebiasaan harian"; else -> "Hari bersih & pemblokir" },
         bottomPadding = bottomPadding,
         leading = { if (onBack != null) com.notara.app.ui.kit.BackButton(onClick = onBack) },
@@ -511,10 +510,9 @@ private fun HabitEditorSheet(
     var confirmDelete by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    NtSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+        sheetState = sheetState
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {

@@ -118,8 +118,7 @@ fun NotesScreen(
 
     LargeTitleScreen(
         title = "Catatan",
-        plant = SectionPlant.NOTES,
-        subtitle = if (count == 0) Fmt.greeting() else "$count catatan",
+                subtitle = if (count == 0) Fmt.greeting() else "$count catatan",
         bottomPadding = bottomPadding,
         onTitleLongClick = onOpenVault,
         trailing = {

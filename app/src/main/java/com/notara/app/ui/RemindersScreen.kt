@@ -40,7 +40,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -150,8 +150,7 @@ fun RemindersScreen(
 
     LargeTitleScreen(
         title = "Pengingat",
-        plant = SectionPlant.SCHEDULE,
-        titleTabs = titleTabs,
+                titleTabs = titleTabs,
         subtitle = if (active.isEmpty()) "Semua beres" else "${active.size} aktif",
         bottomPadding = bottomPadding + 56.dp,
         trailing = {
@@ -310,7 +309,6 @@ private fun SmartTile(
     )
     Column(
         modifier
-            .entrance()
             .clip(Nt.shape.large)
             .background(cellColor())
             .then(Modifier.background(border.copy(alpha = if (selected) (if (c.dark) 0.14f else 0.24f) else 0f)))
@@ -491,10 +489,9 @@ private fun ReminderEditorSheet(
     }
     val past = repeat == RepeatType.NONE && triggerAt < System.currentTimeMillis()
 
-    ModalBottomSheet(
+    NtSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+        sheetState = sheetState
     ) {
         InSheet {
             Column(

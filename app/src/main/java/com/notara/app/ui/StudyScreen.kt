@@ -34,7 +34,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -104,8 +104,7 @@ fun StudyScreen(vm: StudyViewModel, bottomPadding: Dp, onClose: () -> Unit) {
     BackHandler { onClose() }
     LargeTitleScreen(
         title = "Belajar",
-        plant = SectionPlant.SCHEDULE,
-        subtitle = listOf("Timer fokus", "Jadwal pelajaran", "Tugas")[section.coerceIn(0, 2)],
+                subtitle = listOf("Timer fokus", "Jadwal pelajaran", "Tugas")[section.coerceIn(0, 2)],
         modifier = Modifier.imePadding(),
         bottomPadding = bottomPadding + 24.dp,
         leading = {
@@ -472,10 +471,8 @@ private fun SlotEditorSheet(
     val draft = ClassSlot(id = initial?.id ?: 0, subjectId = subjectId ?: 0, dayOfWeek = day, startMinute = start, endMinute = end, room = room.trim())
     val valid = subjectId != null && StudyMath.validSlot(start, end)
     val clash = remember(allSlots, day, start, end) { StudyMath.clashes(allSlots, draft) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {
@@ -552,10 +549,8 @@ private fun SubjectsSheet(vm: StudyViewModel, subjects: List<Subject>, onDismiss
     val c = Nt.colors
     var editing by remember { mutableStateOf<Subject?>(null) }
     var creating by remember { mutableStateOf(false) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
@@ -602,10 +597,8 @@ private fun SubjectEditorSheet(initial: Subject?, onDismiss: () -> Unit, onSave:
     var teacher by rememberSaveable { mutableStateOf(initial?.teacher ?: "") }
     var color by rememberSaveable { mutableIntStateOf(initial?.colorIndex ?: 4) }
     var confirmDelete by remember { mutableStateOf(false) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {
@@ -772,10 +765,8 @@ private fun TaskEditorSheet(
     var remind by rememberSaveable { mutableIntStateOf(initial?.remindBefore ?: 24 * 60) }
     var done by rememberSaveable { mutableStateOf(initial?.done ?: false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {

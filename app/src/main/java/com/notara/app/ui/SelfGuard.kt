@@ -46,7 +46,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -267,10 +267,8 @@ private fun ReasonsEditor(saved: String, onSave: (String) -> Unit) {
 private fun UrgeSheet(reasons: String, onDismiss: () -> Unit, onChoose: (String) -> Unit) {
     val c = Nt.colors
     var showReasons by remember { mutableStateOf(false) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
@@ -316,10 +314,8 @@ private fun StartDateSheet(onDismiss: () -> Unit, onPick: (Long) -> Unit) {
     val c = Nt.colors
     var day by remember { mutableLongStateOf(CalendarMath.startOfDay(System.currentTimeMillis())) }
     val today = CalendarMath.startOfDay(System.currentTimeMillis())
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
@@ -575,10 +571,8 @@ private fun WordListSheet(
     var list by remember { mutableStateOf(items.sorted()) }
     var input by remember { mutableStateOf("") }
     val context = LocalContext.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {

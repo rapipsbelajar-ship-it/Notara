@@ -39,7 +39,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -599,10 +599,8 @@ internal fun WalletDetailSheet(
     var showAll by rememberSaveable { mutableStateOf(false) }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalHideAmounts provides hidden) {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = if (c.dark) c.cell else c.groupedBackground
+        NtSheet(
+            onDismissRequest = onDismiss
         ) {
             InSheet {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {

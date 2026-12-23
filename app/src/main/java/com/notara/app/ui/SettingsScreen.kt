@@ -52,7 +52,7 @@ import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -159,8 +159,7 @@ fun SettingsScreen(
     if (onBack != null) androidx.activity.compose.BackHandler { onBack() }
     LargeTitleScreen(
         title = "Pengaturan",
-        plant = SectionPlant.SETTINGS,
-        subtitle = "Semua tersimpan di HP ini",
+                subtitle = "Semua tersimpan di HP ini",
         bottomPadding = bottomPadding + 24.dp,
         leading = {
             if (onBack != null) {
@@ -575,10 +574,9 @@ private fun PinFlowSheet(flow: PinFlow, vm: AppViewModel, onFinished: (String?) 
         message = text
     }
 
-    ModalBottomSheet(
+    NtSheet(
         onDismissRequest = { onFinished(null) },
-        sheetState = sheetState,
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+        sheetState = sheetState
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -693,10 +691,9 @@ private fun LogSheet(title: String, text: String, onDismiss: () -> Unit, onClear
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    NtSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+        sheetState = sheetState
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {

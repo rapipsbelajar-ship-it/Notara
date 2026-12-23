@@ -26,7 +26,7 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -103,10 +103,9 @@ fun ReceiptSourceSheet(
 ) {
     val c = Nt.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    NtSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+        sheetState = sheetState
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
@@ -185,10 +184,9 @@ fun ReportSheet(
     val report = remember(month, transactions, budgets) { FinanceReport.build(transactions, budgets, month) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    NtSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+        sheetState = sheetState
     ) {
         InSheet {
             Column(

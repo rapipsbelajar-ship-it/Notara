@@ -17,7 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -65,10 +65,8 @@ fun BlockedLogSheet(onDismiss: () -> Unit) {
     var version by remember { mutableIntStateOf(0) }
     val log = remember(version) { GuardPrefs.blockedLog(context) }
     val fmt = remember { SimpleDateFormat("d MMM HH.mm", Locale("id")) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
@@ -114,10 +112,8 @@ fun BlockTesterSheet(onDismiss: () -> Unit) {
         canAdd = hit == null
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 32.dp)) {

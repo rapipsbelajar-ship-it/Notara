@@ -34,7 +34,7 @@ import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -330,10 +330,8 @@ internal fun BudgetSheet(
     val spent = statuses.associate { it.budget.category.lowercase() to it.spent }
     val all = (budgets.map { it.category } + categories).distinctBy { it.lowercase() }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(
@@ -703,10 +701,8 @@ internal fun RecurringListSheet(
 ) {
     val c = Nt.colors
     val now = System.currentTimeMillis()
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(
@@ -803,10 +799,8 @@ internal fun RecurringEditorSheet(
     val valid = amount > 0L && (type != TxType.TRANSFER || wallet.trim() != toWallet.trim())
     val now = System.currentTimeMillis()
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(

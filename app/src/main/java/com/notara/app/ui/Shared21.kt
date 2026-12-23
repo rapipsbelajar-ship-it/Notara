@@ -23,7 +23,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -103,10 +103,8 @@ fun AppPickerSheet(
     val shown = remember(apps, query) {
         apps.orEmpty().filter { query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) }
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth()) {
@@ -177,10 +175,8 @@ fun SoundPickerSheet(
             }
         }
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+    NtSheet(
+        onDismissRequest = onDismiss
     ) {
         InSheet {
             Column(Modifier.fillMaxWidth().padding(bottom = 32.dp)) {

@@ -23,7 +23,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -70,7 +70,7 @@ fun StickerSheet(
 ) {
     val c = Nt.colors
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = if (c.dark) c.cell else c.groupedBackground) {
+    NtSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         InSheet { StickerSheetContent(stickers, onDismiss, onPick, onPickFile, onStar, onStarFile, onPickFolder) }
     }
 }

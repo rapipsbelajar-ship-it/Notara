@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -202,10 +202,9 @@ fun VoiceRecorderSheet(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (!failed) finish(true) }
     DisposableEffect(Unit) { onDispose { if (!done) { done = true; recorder.cancel() } } }
 
-    ModalBottomSheet(
+    NtSheet(
         onDismissRequest = { finish(save = !failed) },
-        sheetState = sheetState,
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+        sheetState = sheetState
     ) {
         InSheet {
             Column(

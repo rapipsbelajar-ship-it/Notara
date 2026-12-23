@@ -59,7 +59,7 @@ import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -393,8 +393,7 @@ fun FinanceScreen(
     androidx.compose.runtime.CompositionLocalProvider(LocalHideAmounts provides hideAmounts) {
     LargeTitleScreen(
         title = "Keuangan",
-        plant = SectionPlant.FINANCE,
-        subtitle = if (pending.isNotEmpty()) "${pending.size} transaksi perlu dicek" else "Saldo ${if (hideAmounts) "Rp $AmountMask" else Money.format(balance)}",
+                subtitle = if (pending.isNotEmpty()) "${pending.size} transaksi perlu dicek" else "Saldo ${if (hideAmounts) "Rp $AmountMask" else Money.format(balance)}",
         bottomPadding = bottomPadding + 56.dp,
         trailing = {
             BarIconButton(Icons.Filled.Search, "Cari di semua data", onClick = onSearch)
@@ -1217,10 +1216,9 @@ private fun TxEditorSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isPending = initial?.pending == true
 
-    ModalBottomSheet(
+    NtSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+        sheetState = sheetState
     ) {
         InSheet {
             Column(
@@ -1457,10 +1455,9 @@ private fun AutoLogSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var sample by rememberSaveable { mutableStateOf("") }
 
-    ModalBottomSheet(
+    NtSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+        sheetState = sheetState
     ) {
         InSheet {
             Column(

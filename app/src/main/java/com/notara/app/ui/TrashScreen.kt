@@ -69,8 +69,7 @@ fun TrashScreen(vm: NotesViewModel, bottomPadding: Dp, onClose: () -> Unit) {
     LargeTitleScreen(
         title = "Tempat sampah",
         subtitle = if (notes.isEmpty()) null else "Dihapus permanen setelah ${NotaraRepository.TRASH_DAYS} hari",
-        plant = SectionPlant.NOTES,
-        bottomPadding = bottomPadding,
+                bottomPadding = bottomPadding,
         leading = { BackButton("Catatan", onClose) },
         trailing = { if (notes.isNotEmpty()) BarTextButton("Kosongkan", color = c.red) { emptyAll = true } }
     ) {

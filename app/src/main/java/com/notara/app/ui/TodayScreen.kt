@@ -41,7 +41,7 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ModalBottomSheet
+import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -189,8 +189,7 @@ fun TodayScreen(
 
     LargeTitleScreen(
         title = "Hari ini",
-        plant = SectionPlant.TODAY,
-        modifier = Modifier.imePadding(),
+                modifier = Modifier.imePadding(),
         subtitle = Fmt.capitalized(Fmt.fullDate(dayStart)),
         bottomPadding = bottomPadding,
         trailing = {
@@ -218,7 +217,7 @@ fun TodayScreen(
             // v2.6: satu baris tenang. Jumlah acara/kebiasaan pindah ke judul bagiannya, dan
             // ikonnya diam (dulu berputar terus, jadi layar ini digambar ulang tanpa henti).
             Row(
-                Modifier.fillMaxWidth().entrance().padding(horizontal = 20.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val hourNow = remember(now) { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
@@ -611,10 +610,9 @@ fun QuickPreviewSheet(
     val validCategory = if (category in categories) category else FinanceCatalog.defaultCategory(txType)
     val canSave = title.isNotBlank() && (!isMoney || (amount != null && amount > 0))
 
-    ModalBottomSheet(
+    NtSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (c.dark) c.cell else c.groupedBackground
+        sheetState = sheetState
     ) {
         InSheet {
             Column(

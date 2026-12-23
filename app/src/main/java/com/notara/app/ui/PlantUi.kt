@@ -304,7 +304,6 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
                     garden.harvested.asReversed().forEach { h ->
                         Column(
                             Modifier
-                                .entrance()
                                 .width(104.dp)
                                 .clip(Nt.shape.large)
                                 .background(
