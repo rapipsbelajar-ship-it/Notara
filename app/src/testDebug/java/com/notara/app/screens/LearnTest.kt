@@ -126,6 +126,14 @@ class LearnTest : ScreenshotTest() {
         settle(20); shot("be-21-pdf"); shot("be-21-pdf")
         val pages = learn.reading!!.pages
         assertEquals(24, pages.count)
+        // Digulir dengan jari dulu: penangkap sentuhan membaca sudah jalan saat mencoret dinyalakan, seperti di HP.
+        val sheet = bounds(activity, "Halaman 1").center
+        fun swipe(by: Float) = drag(activity, (sheet.x to sheet.y) to (sheet.x to sheet.y + by))
+        fun place() = pages.list.firstVisibleItemIndex * 100_000 + pages.list.firstVisibleItemScrollOffset
+        swipe(-260f); settle(90)
+        assertTrue("membaca: jari menggulir", place() > 0)
+        pages.list.dispatchRawDelta(-100_000f); settle(10)
+        assertEquals(0, place())
         tap(activity, "Coret dan stabilo"); tap(activity, "Stabilo")
         val at = bounds(activity, "Halaman PDF untuk dicoret")
         val k = at.width / 420f
@@ -139,6 +147,10 @@ class LearnTest : ScreenshotTest() {
         tap(activity, "Urungkan"); assertEquals(1, pages.ink(0).strokes)
         tap(activity, "Ulangi"); assertEquals(2, pages.ink(0).strokes)
         tap(activity, "Selesai")
+        swipe(-260f); settle(90)
+        assertEquals("sesudah Selesai jari tidak lagi mencoret", 2, pages.allInk.values.sumOf { it.strokes })
+        assertTrue("sesudah Selesai jari menggulir", place() > 0)
+        pages.list.dispatchRawDelta(-100_000f); settle(10)
         // Cubit untuk membesarkan, lalu ketuk dua kali untuk kembali.
         val m = at.center
         drag(activity, (m.x - 60 to m.y) to (m.x - 170 to m.y - 40), (m.x + 60 to m.y) to (m.x + 170 to m.y + 40))

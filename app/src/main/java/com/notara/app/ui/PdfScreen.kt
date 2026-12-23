@@ -150,9 +150,9 @@ fun PdfScreen(
                 BackButton("Tutup PDF") { onClose() }
                 Column(Modifier.weight(1f).clip(Nt.shape.small).bounceClick { open = PdfOpen.PAGES }.padding(horizontal = 6.dp, vertical = 3.dp)) {
                     Text(reading.doc.title, fontSize = Nt.size.callout, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Halaman ${pages.page + 1} dari ${pages.count}", style = Nt.text.number, fontSize = Nt.size.caption, color = c.secondaryLabel)
+                    Text("Halaman ${pages.page + 1} dari ${pages.count}", style = Nt.text.number, fontSize = Nt.size.caption, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (brush.active || pages.canUndo) {
+                if (brush.active) {
                     val scope = rememberCoroutineScope()
                     fun show(page: Int?) { haptics.tick(); if (page != null && pages.list.layoutInfo.visibleItemsInfo.none { it.index == page }) scope.launch { pages.list.animateScrollToItem(page) } }
                     BarIconButton(Icons.AutoMirrored.Rounded.Undo, "Urungkan", tint = if (pages.canUndo) c.label else c.tertiaryLabel) { show(pages.undo()) }

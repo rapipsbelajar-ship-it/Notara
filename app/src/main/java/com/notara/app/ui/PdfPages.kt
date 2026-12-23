@@ -254,8 +254,12 @@ private fun Modifier.sheet(width: Float, height: Float, x: () -> Float): Modifie
     layout(limits.constrainWidth(w), h) { page.place(x().roundToInt(), 0) }
 }
 
-/** Membaca: cubit untuk membesarkan, geser ke samping saat besar, ketuk dua kali untuk membesarkan atau kembali. */
-private fun Modifier.pdfRead(state: PdfPageState, onTap: () -> Unit): Modifier = pointerInput(state) {
+/**
+ * Membaca: cubit untuk membesarkan, geser ke samping saat besar, ketuk dua kali untuk membesarkan atau kembali.
+ * Kuncinya harus berbeda dari [pdfDraw]: dengan kunci yang sama, Compose meneruskan penangkap sentuhan yang lama
+ * walau modifier-nya sudah berganti, jadi jari tetap mencoret sesudah Selesai.
+ */
+private fun Modifier.pdfRead(state: PdfPageState, onTap: () -> Unit): Modifier = pointerInput(state, "baca") {
     var lastTap = 0L
     var lastAt = Offset.Zero
     awaitEachGesture {
@@ -303,7 +307,7 @@ private fun pinch(state: PdfPageState, pressed: List<androidx.compose.ui.input.p
 /** Mencoret satu halaman; dua jari menggulir dan membesarkan, dan jari menggulir bila yang mencoret hanya stylus. */
 private fun Modifier.pdfDraw(
     state: PdfPageState, brush: InkBrush, live: LiveStroke, input: () -> DrawInput, scope: kotlinx.coroutines.CoroutineScope, fling: FlingBehavior, onTarget: (Offset?) -> Unit
-): Modifier = pointerInput(state) {
+): Modifier = pointerInput(state, "coret") {
     var gliding: Job? = null
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

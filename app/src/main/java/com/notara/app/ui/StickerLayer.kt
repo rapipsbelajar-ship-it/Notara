@@ -225,16 +225,17 @@ private fun PlacedSticker(
                     if (!selected) onClick { onSelect(); true }
                 }
                 .then(
-                    if (selection == null) Modifier.pointerInput(s) { detectTapGestures { onSelect() } }
+                    // Kuncinya dibedakan supaya penangkap ketukan benar-benar diganti saat stikernya dipilih.
+                    if (selection == null) Modifier.pointerInput(s, "pilih") { detectTapGestures { onSelect() } }
                     else Modifier
-                        .pointerInput(s) {
+                        .pointerInput(s, "lepas") {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
                                 while (true) if (awaitPointerEvent(PointerEventPass.Final).changes.none { it.pressed }) break
                                 done()
                             }
                         }
-                        .pointerInput(s) {
+                        .pointerInput(s, "atur") {
                             detectTransformGestures { _, pan, z, r ->
                                 selection.move += pan / density
                                 selection.zoom = (selection.zoom * z).coerceIn(MIN_STICKER / (s.size * k), MAX_STICKER / (s.size * k))

@@ -183,6 +183,17 @@ class NoteEditorTest : ScreenshotTest() {
         assertEquals(1, tap(activity, "Stiker, ketuk untuk mengatur ".trim()).coerceAtMost(1))
         shot("v28-16-stiker-dipilih")
         assertDekat(awal, stikerDi("v28-16-stiker-dipilih"))
+        // Disentuh sungguhan: ketuk untuk memilih, lalu digeser. Letak barunya harus tersimpan begitu jari dilepas.
+        back(activity)
+        fun letak() = runBlocking { repo.inkOf(rich.id) }.items.filterIsInstance<InkSticker>().first().let { it.para to it.x }
+        val asal = letak()
+        bounds(activity, "Stiker, ketuk").center.let { drag(activity, (it.x to it.y) to (it.x to it.y), steps = 1) }
+        settle(40)
+        bounds(activity, "Stiker dipilih").center.let { drag(activity, (it.x to it.y) to (it.x - 110f to it.y)) }
+        settle(40)
+        back(activity)
+        repeat(40) { if (letak() == asal) settle(20) }
+        assertTrue("stiker yang digeser tersimpan: $asal jadi ${letak()}", letak() != asal)
 
         // 5. Catatan baru: kerangka siap isi.
         openTab(MainActivity.SCREEN_TODAY)

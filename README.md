@@ -326,9 +326,10 @@ Notara/
         │   │   ├── data/             # Entity, DAO, migrasi, enkripsi, repository, PIN, backup, kalender, keuangan
         │   │   ├── finance/          # catat otomatis e-wallet, transaksi rutin, peringatan anggaran
         │   │   ├── backup/           # backup otomatis terenkripsi (WorkManager + folder SAF)
-        │   │   ├── media/            # penyimpanan foto catatan terenkripsi
+        │   │   ├── cloud/            # masuk Google dan backup terenkripsi ke Drive (pilihan)
+        │   │   ├── media/            # foto, rekaman, huruf, dan PDF terenkripsi
         │   │   ├── reminder/         # AlarmManager, notifikasi+snooze, receiver, worker
-        │   │   ├── widget/           # widget 1x1 & 4x2
+        │   │   ├── widget/           # widget 1x1, 4x2, keuangan, dan catatan
         │   │   └── ui/               # layar per fitur (Today*, Note*, Finance*, Study*, Settings*, ...)
         │   │       └── kit/          # sistem desain: token, daftar, bilah, lembar, kendali, batang
         │   └── res/                  # ikon, layout widget, tema, aturan backup
@@ -337,8 +338,10 @@ Notara/
 
 ## Batasan yang diketahui (jujur)
 
-- Renderer markdown buatan sendiri dan sederhana: belum mendukung tabel,
-  gambar, tautan klik, atau blok kode multi-baris.
+- Tulisan di catatan belum bisa mengalir di samping gambar, dan rata kiri-kanan
+  hanya untuk seluruh catatan (Android 8 ke atas).
+- Backup Google Drive baru menyala setelah aplikasinya didaftarkan di Google
+  Cloud (`docs/GOOGLE.md`), dan belum pernah dicoba dengan akun Google asli.
 - Pencarian memakai `LIKE` SQLite (cocok untuk pemakaian pribadi), bukan
   indeks FTS khusus.
 - Kunci database tersimpan di Android Keystore perangkat ini. Bila Keystore
@@ -883,3 +886,18 @@ Tampilan saja, tanpa fitur baru. Database, izin, format backup, dan pengaturan s
   tetapi .ntbak dari 2.9 tidak bisa dibuka Notara 2.8 atau yang lebih lama.
 - Database tetap versi 10, jadi tidak ada migrasi. Izin sama dengan 2.8.
 - versionCode 23, versionName 2.9.
+
+## Catatan versi 3.0
+
+- Daftar fitur, bug yang diperbaiki, dan yang belum selesai ada di `CHANGELOG.md`.
+- Database versi 11. `MIGRATION_10_11` hanya menambah tabel (`note_meta`, `note_versions`, `note_links`,
+  `note_templates`, `flashcards`, `pdf_docs`, `pdf_ink`, `photo_texts`, dan `personal`). Tabel lama tidak disentuh.
+- Isi catatan tetap markdown. Huruf, ukuran, dan warna per potongan teks disimpan terpisah
+  (`data/NoteFormat.kt`), dan gambar, tabel, serta rumus adalah benda di halaman (`data/InkObject.kt`),
+  jadi catatan lama tidak perlu diubah.
+- Saran pintar (`data/Smart.kt`) berupa aturan biasa yang dihitung di HP. Isi catatan dan brankas tidak dibaca.
+- PDF digambar per halaman dengan `PdfRenderer` bawaan Android (`media/PageSource.kt`), hanya di sekitar layar.
+- Satu izin baru: status jaringan, untuk pilihan backup Drive lewat Wi-Fi saja. Layanan statistik ML Kit
+  tetap dibuang dari manifest.
+- Tes baru: `.github/workflows/emulator.yml` memasang APK rilis di emulator Android 14, menimpa 2.9.
+- versionCode 24, versionName 3.0.

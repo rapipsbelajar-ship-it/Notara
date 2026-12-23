@@ -234,6 +234,9 @@ def real_pdf() -> None:
     shot("20-pdf")
     if not check("PDF asli terbuka", find("Halaman 1 dari 40", exact=False) is not None):
         print(notes_from_app())
+    # Digulir dengan jari dulu, baru mencoret, lalu digulir lagi: urutan yang wajar saat membaca.
+    sh("input swipe 360 1200 360 1000 300")
+    time.sleep(1)
     if tap("Coret dan stabilo"):
         sh("input swipe 140 520 560 760 400")
         time.sleep(1)
@@ -244,6 +247,8 @@ def real_pdf() -> None:
         time.sleep(0.4)
     time.sleep(2)
     shot("22-pdf-gulir")
+    page = re.search(r"Halaman (\d+) dari 40", " ".join(seen()))
+    check("sesudah Selesai jari menggulir lagi", page is not None and int(page.group(1)) > 3, page.group(0) if page else "")
     check("aplikasi tetap jalan setelah PDF", not crashes(), crashes()[:1500])
     sh("input keyevent 4")
     time.sleep(1)
@@ -276,8 +281,8 @@ def editor() -> None:
     time.sleep(5)
     shot("26-foto-dibagikan")
     print("setelah foto dibagikan:", seen()[:40])
-    if find("Gambar, ketuk untuk mengatur", exact=False) is not None:
-        tap("Gambar, ketuk untuk mengatur", exact=False)
+    # Foto yang baru masuk langsung terpilih.
+    if find("Bingkai gambar terpilih") is not None or tap("Gambar, ketuk untuk mengatur", exact=False):
         shot("27-foto-dipilih")
         tap("Lebar penuh 100%")
         shot("28-foto-lebar")

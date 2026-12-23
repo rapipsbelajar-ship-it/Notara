@@ -2,7 +2,8 @@
 
 versionCode 24, versionName 3.0. Database naik dari skema 10 ke 11 dengan migrasi yang hanya menambah tabel baru:
 tidak ada kolom atau baris lama yang diubah. applicationId dan kunci tanda tangan sama dengan 2.9, jadi APK-nya
-dipasang menimpa 2.9 tanpa menghapus apa pun. Backup dari versi lama tetap bisa dipulihkan.
+dipasang menimpa 2.9 tanpa menghapus apa pun. Backup dari versi lama tetap bisa dipulihkan. Satu izin baru: status
+jaringan, untuk pilihan backup Drive lewat Wi-Fi saja.
 
 ## Yang baru
 
