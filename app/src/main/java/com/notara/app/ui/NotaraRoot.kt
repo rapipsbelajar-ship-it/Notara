@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -66,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -337,7 +339,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
         QuickActionMenu(quickOpen, quickActions(activity, nav, asks, selfVm, studyVm, studyOn, { write() }, ::newTx), onDismiss = { quickOpen = false })
         NotaraNavBar(
             tabs = Tabs, selected = nav.tabIndex, badges = mapOf(RootNav.indexOf(MainActivity.SCREEN_FINANCE) to pending),
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).behindPage(nav.covered),
             backdrop = if (useBlur) backdrop else null, backdropOrigin = { backdropOrigin },
             onSelect = { quickOpen = false; nav.select(it) },
             onLongPress = { i -> val s = RootNav.TABS[i]; create(if (i == nav.tabIndex) nav.tab else s) },
@@ -471,13 +473,16 @@ private fun TabHost(nav: RootNav, holder: SaveableStateHolder, content: @Composa
         },
         label = "tabs",
         modifier = Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * 0.1f * pushed }
-            .drawWithContent { drawContent(); if (pushed > 0.01f) drawRect(Color.Black.copy(alpha = 0.16f * pushed)) }
-    ) { current -> holder.SaveableStateProvider(current) { content(current) } }
+            .drawWithContent { drawContent(); if (pushed > 0.01f) drawRect(Color.Black.copy(alpha = 0.16f * pushed)) }.behindPage(nav.covered)
+    ) { current -> CompositionLocalProvider(LocalCovered provides nav.covered) { holder.SaveableStateProvider(current) { content(current) } } }
 }
 
 @Composable
 private fun LayerPage(nav: RootNav, layer: Layer, holder: SaveableStateHolder?, content: @Composable () -> Unit) =
-    Page(nav.isOpen(layer)) { if (holder != null) holder.SaveableStateProvider(layer.name) { content() } else content() }
+    Page(nav.isOpen(layer)) { Box(Modifier.fillMaxSize().behindPage(nav.diary != null)) { if (holder != null) holder.SaveableStateProvider(layer.name) { content() } else content() } }
+
+/** v3.1: halaman yang tertutup halaman lain tidak dibacakan TalkBack dan tidak bisa ditekan lewat layanan aksesibilitas. */
+private fun Modifier.behindPage(covered: Boolean): Modifier = if (covered) clearAndSetSemantics { } else this
 
 /** Halaman penuh yang masuk dari kanan. */
 @Composable

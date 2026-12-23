@@ -18,6 +18,8 @@ failed: list[str] = []
 VERSION = "3.1"
 OLD_PAGE = "Jurnal lama sebelum naik versi"
 LETTER = "Rahasia untuk aku minggu depan"
+# Persis seperti ikon Notara ditekan di layar utama.
+ICON = f"-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n {PKG}/.MainActivity"
 
 
 def adb(*args: str, timeout: int = 60) -> str:
@@ -71,6 +73,18 @@ def tap(label: str, exact: bool = True, wait: float = 1.5, tries: int = 3, last:
     return False
 
 
+def look(label: str, swipes: int = 5):
+    """Cari sambil menggulir ke bawah, seperti orang mencari sesuatu di halaman yang panjang."""
+    for i in range(swipes + 1):
+        n = find(label, exact=False)
+        if n is not None:
+            return n
+        if i < swipes:
+            sh("input swipe 360 1200 360 600 350")
+            time.sleep(0.8)
+    return None
+
+
 def seen() -> list[str]:
     out = []
     for n in nodes():
@@ -107,7 +121,7 @@ def notes_from_app() -> str:
 def launch(screen: int | None = None) -> int:
     sh(f"am force-stop {PKG}")
     time.sleep(1)
-    r = sh(f"am start -W -n {PKG}/.MainActivity", 90)
+    r = sh(f"am start -W {ICON}", 90)
     time.sleep(3)
     m = re.search(r"TotalTime: (\d+)", r)
     return int(m.group(1)) if m else -1
@@ -171,7 +185,7 @@ def upgrade(old: str, new: str) -> None:
     shot("01-lama-hari-ini")
     tap("Catatan")
     tap("Catatan baru")
-    time.sleep(1)
+    time.sleep(3)
     write("Catatan dari versi lama")
     sh("input keyevent 66")
     time.sleep(1.5)
@@ -218,7 +232,7 @@ def upgrade(old: str, new: str) -> None:
         sh("input keyevent 4")
         time.sleep(1)
     tap("Catatan baru")
-    time.sleep(1.5)
+    time.sleep(3)
     write("Ditulis di versi baru")
     sh("input keyevent 66")
     time.sleep(1.5)
@@ -260,8 +274,10 @@ def journal() -> None:
     start("--ei open_tab 6")
     time.sleep(3)
     shot("50-jurnal")
-    check("jurnal lama ada setelah naik versi", find(OLD_PAGE, exact=False) is not None)
+    check("jurnal lama ada setelah naik versi", look(OLD_PAGE) is not None)
     check("kalimat yang menghakimi sudah tidak ada", find("Rata-ratanya", exact=False) is None)
+    for _ in range(4):
+        sh("input swipe 360 600 360 1400 200")
     tap("Hari sebelumnya")
     time.sleep(1.5)
     shot("51-kemarin")
@@ -274,8 +290,8 @@ def journal() -> None:
     shot("52-halaman-curhatan")
     check("+ membuka halaman curhatan", find("kamu rasakan", exact=False) is not None and find("Isi curhatan") is not None)
     write("Kalimat pertama yang harus selamat.")
-    tap("Kurang baik")
-    tap("Lelah")
+    tap("Kurang baik", last=True)
+    tap("Lelah", last=True)
     time.sleep(6)
     shot("53-menulis")
     check("status tersimpan terlihat", find("Tersimpan") is not None)
@@ -288,7 +304,7 @@ def journal() -> None:
     sh(f"am kill {PKG}")
     time.sleep(1.5)
     check("prosesnya benar-benar mati", sh(f"pidof {PKG}").strip() == "")
-    sh(f"am start -n {PKG}/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10000000")
+    sh(f"am start {ICON}")
     time.sleep(5)
     shot("54-setelah-dimatikan")
     check("tulisan selamat setelah proses dimatikan", find("Lalu proses dimatikan", exact=False) is not None and find("Kalimat pertama yang harus selamat", exact=False) is not None)
@@ -303,16 +319,12 @@ def journal() -> None:
     start("--ei open_tab 6")
     time.sleep(3)
     shot("55-setelah-mati-mendadak")
-    check("tulisan selamat setelah mati mendadak", find("Bagian ketiga", exact=False) is not None)
+    check("tulisan selamat setelah mati mendadak", look("Bagian ketiga") is not None)
     check("tetap satu curhatan baru, bukan dobel", len([n for n in nodes() if "Kalimat pertama yang harus selamat" in (n.get("text") or "")]) == 1)
 
     # Foto dari galeri dan rekaman suara di curhatan yang sama.
     if tap("Kalimat pertama yang harus selamat", exact=False):
-        time.sleep(1)
-        sh("input keyevent 4")
-        time.sleep(1)
-        if find("Tambah foto") is None:
-            tap("Kalimat pertama yang harus selamat", exact=False)
+        time.sleep(1.5)
         tap("Tambah foto")
         tap("Pilih dari galeri")
         time.sleep(3)
@@ -339,7 +351,7 @@ def journal() -> None:
     tap("Tulis curhatan", last=True)
     time.sleep(1.5)
     write("Curhatan kedua di hari yang sama")
-    tap("Bahagia")
+    tap("Bahagia", last=True)
     tap("Selesai")
     time.sleep(1.5)
     shot("60-penutup")
@@ -348,7 +360,8 @@ def journal() -> None:
     shot("61-tersimpan")
     time.sleep(3)
     shot("62-dua-curhatan")
-    check("dua curhatan dan jurnal lama di hari yang sama", all(find(t, exact=False) is not None for t in ("Curhatan kedua di hari yang sama",)))
+    check("dua curhatan dan jurnal lama di hari yang sama", all(look(t, 3) is not None for t in (OLD_PAGE, "Kalimat pertama", "Curhatan kedua di hari yang sama")))
+    shot("62b-tiga-curhatan")
     check("aplikasi tetap jalan setelah jurnal", not crashes(), crashes()[:1500])
 
     # Surat 7 hari; notifikasinya diperiksa paling akhir setelah jam HP dimajukan.
@@ -367,13 +380,41 @@ def journal() -> None:
     shot("64-surat-tersegel")
     check("isi surat tersegel tidak terlihat", find(LETTER, exact=False) is None and find("Tersegel") is not None)
 
-    # Pratinjau di daftar aplikasi terakhir kosong selama jurnal terbuka.
+    # Notara dibuka dari notifikasi, menulis, lalu keluar dan ikonnya ditekan: halaman tulisnya harus masih di depan.
+    sh(f"am force-stop {PKG}")
+    sh(f"am start -f 0x14000000 -n {PKG}/.MainActivity --ei open_tab 6")
+    time.sleep(4)
+    tap("Tulis curhatan", last=True)
+    time.sleep(2)
+    write("Ditulis dari notifikasi")
+    sh("input keyevent 3")
+    time.sleep(1.5)
+    sh(f"am start {ICON}")
+    time.sleep(2.5)
+    shot("64b-kembali-dari-ikon")
+    check("ikon Notara membuka lagi halaman yang tadi", find("Ditulis dari notifikasi", exact=False) is not None and find("Isi curhatan") is not None)
+    tap("Pilihan curhatan")
+    tap("Hapus curhatan")
+    tap("Hapus", last=True)
+    time.sleep(1.5)
+
+    # Pratinjau di daftar aplikasi terakhir kosong selama jurnal terbuka: langsung dari Notara, dan setelah pindah ke aplikasi lain.
     start("--ei open_tab 6")
     time.sleep(2)
     sh("input keyevent 187")
     time.sleep(2.5)
     shot("65-aplikasi-terakhir")
-    sh("input keyevent 4")
+    sh("input keyevent 3")
+    time.sleep(1)
+    sh("am start -a android.settings.SETTINGS")
+    time.sleep(3)
+    sh("input keyevent 187")
+    time.sleep(2.5)
+    shot("65b-dari-aplikasi-lain")
+    sh("input swipe 200 800 650 800 250")
+    time.sleep(1.5)
+    shot("65c-geser")
+    sh("input keyevent 3")
     time.sleep(1)
 
     # Isi jurnal tidak boleh ada di log sistem maupun terbaca di berkas aplikasi.
@@ -407,8 +448,15 @@ def motion() -> None:
         sh("input swipe 360 1300 360 300 300")
     time.sleep(3)
     away = frames()
+    for _ in range(4):
+        sh("input swipe 360 600 360 1400 200")
+    tap("Tulis curhatan", last=True)
+    time.sleep(4)
+    behind = frames()
     sh("settings put global animator_duration_scale 0")
     sh(f"am force-stop {PKG}")
+    print(f"UKUR saat menulis di atasnya: {behind} gambar dalam 5 detik (kedip kursor termasuk)", flush=True)
+    check("pemandangan diam selama menulis", 0 <= behind <= 30, str(behind))
     print(f"UKUR pemandangan dalam 5 detik: {alive} gambar saat terlihat, {away} saat digulir lewat, {still} saat animasi HP mati", flush=True)
     check("pemandangan bergerak saat terlihat", alive > 20, str(alive))
     check("pemandangan berhenti saat tidak terlihat", 0 <= away <= 6, str(away))
@@ -451,7 +499,7 @@ def lock() -> None:
     check("PIN salah ditolak", find("Curhatan kedua", exact=False) is None)
     digits("2580")
     time.sleep(1)
-    check("PIN benar membuka jurnal", find("Curhatan kedua", exact=False) is not None)
+    check("PIN benar membuka jurnal", look("Curhatan kedua") is not None)
     # Sebulan kemudian tidak perlu ditunggu: jam HP dimajukan ke pagi hari suratnya boleh dibuka.
     sh("settings put global auto_time 0")
     today = datetime.strptime(sh("date +%Y-%m-%d").strip().splitlines()[-1], "%Y-%m-%d")

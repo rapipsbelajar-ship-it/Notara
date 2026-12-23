@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.notara.app.ui.kit.Nt
+import com.notara.app.ui.LocalCovered
 import com.notara.app.ui.loopsOn
 import com.notara.app.ui.rememberFrameClock
 import kotlin.math.PI
@@ -54,7 +55,7 @@ import kotlinx.coroutines.withContext
 /**
  * v3.1: pemandangan di halaman Jurnal. Langit, bukit, dan tanaman digambar sekali ke gambar siap pakai di latar
  * belakang; sesudahnya tiap gerakan hanya menggeser gambar itu dan menambah titik hujan atau kelopak. Geraknya paling
- * banyak 30 kali per detik, dan berhenti saat tergulir keluar layar, saat Notara di latar, atau bila animasi HP dimatikan.
+ * banyak 30 kali per detik, dan berhenti saat tergulir keluar layar, tertutup halaman lain, saat Notara di latar, atau bila animasi HP dimatikan.
  */
 @Composable
 fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier, /** Warna langit di balik sapaan, supaya tintanya bisa menyesuaikan. */ onSky: (Int) -> Unit = {}) {
@@ -72,7 +73,8 @@ fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier, /** Warna lan
         onSky(next.scene.behindText)
     }
     val loops = loopsOn()
-    val clock = rememberFrameClock(loops && visible)
+    val covered = LocalCovered.current
+    val clock = rememberFrameClock(loops && visible && !covered)
     val watch = if (!loops) Modifier else Modifier.onGloballyPositioned { val b = it.boundsInWindow(); visible = b.width > 0f && b.height > 0f }
     Box(modifier.onSizeChanged { size = it }.then(watch)) {
         Crossfade(picture, animationSpec = tween(1100, easing = Nt.motion.ease), label = "suasana") { p ->

@@ -151,6 +151,7 @@ object JournalStats {
         val parts = ArrayList<String>()
         if (day.pages > 0) parts += if (day.pages == 1) "1 curhatan" else "${day.pages} curhatan"
         val changes = day.moods.size
+        if (changes == 1) Moods.label(day.mood)?.let { parts.add(0, it) }
         if (changes > 1) parts += "suasana hati dicatat $changes kali"
         val felt = day.moments.flatMap { it.emotions }.distinct().mapNotNull { Feelings.label(it) }
         if (felt.isNotEmpty()) parts += felt.take(3).joinToString(", ").lowercase()

@@ -83,7 +83,8 @@ fun JournalShelf(vm: JournalViewModel, bottomPadding: Dp, doors: JournalDoors, o
     val logs by vm.logs.collectAsStateWithLifecycle()
     val media by vm.media.collectAsStateWithLifecycle()
     val trash by vm.trash.collectAsStateWithLifecycle()
-    val todayKey = remember(pages) { com.notara.app.data.CalendarMath.dayKey(System.currentTimeMillis()) }
+    var todayKey by remember { mutableIntStateOf(com.notara.app.data.CalendarMath.dayKey(System.currentTimeMillis())) }
+    OnNewDay { todayKey = com.notara.app.data.CalendarMath.dayKey(System.currentTimeMillis()) }
     val opened = vm.unlocked
     val all = remember(pages, opened) { JournalStats.shielded(pages.orEmpty(), opened) }
     val days = remember(all, logs) { JournalStats.days(all, logs) }

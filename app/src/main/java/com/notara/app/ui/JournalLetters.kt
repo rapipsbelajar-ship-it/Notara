@@ -89,7 +89,8 @@ import com.notara.app.ui.kit.rowClick
 fun JournalLetters(vm: JournalViewModel, bottomPadding: Dp, onBack: () -> Unit) {
     val letters by vm.letters.collectAsStateWithLifecycle()
     val name by vm.name.collectAsStateWithLifecycle()
-    val todayKey = remember(letters) { CalendarMath.dayKey(System.currentTimeMillis()) }
+    var todayKey by remember { mutableIntStateOf(CalendarMath.dayKey(System.currentTimeMillis())) }
+    OnNewDay { todayKey = CalendarMath.dayKey(System.currentTimeMillis()) }
     var writing by rememberSaveable { mutableStateOf(false) }
     var reading by rememberSaveable { mutableLongStateOf(0L) }
     var sealed by remember { mutableStateOf<FutureLetter?>(null) }

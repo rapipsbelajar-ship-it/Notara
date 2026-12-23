@@ -13,8 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.CalendarMath
 import com.notara.app.ui.kit.BarIconButton
@@ -40,7 +38,7 @@ fun SelfScreen(
 ) {
     val section by vm.section.collectAsStateWithLifecycle()
     var todayKey by remember { mutableIntStateOf(CalendarMath.dayKey(System.currentTimeMillis())) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { todayKey = CalendarMath.dayKey(System.currentTimeMillis()) }
+    OnNewDay { todayKey = CalendarMath.dayKey(System.currentTimeMillis()) }
     val listState = rememberLazyListState()
 
     LargeTitleScreen(

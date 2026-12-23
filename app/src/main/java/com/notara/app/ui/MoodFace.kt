@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -59,6 +60,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -132,9 +134,10 @@ fun MoodPicker(mood: Int, modifier: Modifier = Modifier, size: Dp = 46.dp, onPic
             ) {
                 MoodFace(value, Modifier.graphicsLayer { scaleX = grown; scaleY = grown }, size = size, filled = on)
                 Spacer(Modifier.height(7.dp))
-                // Dua baris bila hurufnya besar atau layarnya sempit, supaya "Kurang baik" tidak pernah terpotong.
+                // Satu baris selama muat; dua baris bila hurufnya dibesarkan, supaya "Kurang baik" tidak pernah terpotong.
+                val large = LocalDensity.current.fontScale > 1.05f
                 Text(
-                    Moods.Labels[value - 1], modifier = Modifier.padding(horizontal = 1.dp), color = if (on) c.label else c.secondaryLabel, fontSize = Nt.size.caption, maxLines = 2, textAlign = TextAlign.Center,
+                    Moods.Labels[value - 1], modifier = if (large) Modifier.padding(horizontal = 1.dp) else Modifier.wrapContentWidth(unbounded = true), softWrap = large, color = if (on) c.label else c.secondaryLabel, fontSize = Nt.size.caption, maxLines = 2, textAlign = TextAlign.Center,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal
                 )
             }

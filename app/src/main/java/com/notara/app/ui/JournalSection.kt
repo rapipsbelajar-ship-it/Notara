@@ -116,7 +116,8 @@ internal fun JournalSection(vm: JournalViewModel, todayKey: Int, closed: Boolean
     var picked by rememberSaveable { mutableIntStateOf(0) }
     val dayKey = if (picked == 0 || picked > todayKey) todayKey else picked
     val today = dayKey == todayKey
-    val hour = remember(todayKey, pages, logs) { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    var hour by remember(todayKey, pages, logs) { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
+    OnNewDay { hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
     val setup = settings
     if (setup == null || pages == null) { Spacer(Modifier.height(640.dp)); return }
     if (closed) { ClosedJournal(hour, setup, { doors.onWrite(todayKey, 0, "") }, doors.onUnlock); return }

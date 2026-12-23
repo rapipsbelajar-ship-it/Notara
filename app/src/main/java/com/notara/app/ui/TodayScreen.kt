@@ -61,8 +61,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableIntStateOf
 import com.notara.app.data.JournalStats
@@ -135,7 +133,7 @@ fun TodayScreen(
 
     // Jam berjalan, untuk "berikutnya", "terlewat", dan pergantian hari.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { now = System.currentTimeMillis(); vm.refreshDay() }
+    OnNewDay { now = System.currentTimeMillis(); vm.refreshDay() }
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = System.currentTimeMillis(); vm.refreshDay() } }
 
     val dayStart = remember(todayKey) { HabitMath.startOfDayKey(todayKey) }

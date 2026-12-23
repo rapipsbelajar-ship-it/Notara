@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -60,10 +61,14 @@ class MainActivity : FragmentActivity() {
     }
     /** v3.1: halaman yang sedang tampil berisi jurnal dan pratinjaunya harus kosong. Diatur NotaraRoot. */
     var privatePage by mutableStateOf(false)
+    private var veilColor = AndroidColor.BLACK
     private val backupViewModel: BackupViewModel by lazy { ViewModelProvider(this)[BackupViewModel::class.java] }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Notara yang dibuka dari notifikasi atau widget, lalu ditekan ikonnya: Android menumpuk layar baru di atasnya.
+        // Layar baru itu ditutup, jadi yang tampil halaman yang tadi sedang dibuka.
+        if (savedInstanceState == null && !isTaskRoot && intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) { finish(); return }
         // Pasang FLAG_SECURE sebelum frame pertama agar layar kunci pun tidak
         // sempat terekam di daftar aplikasi terbaru.
         applySecureFlag(runCatching { Preferences(this).hasPin }.getOrDefault(false))
@@ -99,11 +104,27 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(hasPin, privatePage) { applySecureFlag(hasPin, privatePage) }
 
             NotaraTheme(themeMode = themeMode, accentIndex = accent) {
+                veilColor = Nt.colors.groupedBackground.toArgb()
                 CompositionLocalProvider(LocalContentColor provides Nt.colors.label) {
                     NotaraRoot(vm = vm, activity = this@MainActivity)
                 }
             }
         }
+    }
+
+    /** v3.1: penutup polos di atas jurnal selama Notara tidak di depan, supaya isinya tidak terlihat di daftar aplikasi terakhir. */
+    private var veil: android.view.View? = null
+
+    override fun onPause() {
+        super.onPause()
+        if (!privatePage || isInMultiWindowMode || veil != null) return
+        veil = android.view.View(this).apply { setBackgroundColor(veilColor) }.also { addContentView(it, android.view.ViewGroup.LayoutParams(-1, -1)) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        veil?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        veil = null
     }
 
     override fun onStart() {
