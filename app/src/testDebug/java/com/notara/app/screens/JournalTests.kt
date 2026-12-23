@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import androidx.compose.ui.semantics.getOrNull
 import com.notara.app.MainActivity
 import com.notara.app.data.AppDatabase
 import com.notara.app.data.CalendarMath
@@ -73,6 +74,14 @@ abstract class JournalKit : ScreenshotTest() {
         }
         return find(act.window.decorView) ?: error("halaman curhatan tidak terbuka; yang tampil: ${labels(act)}")
     }
+    /** Ketuk yang paling depan: halaman curhatan menutupi halaman Jurnal yang juga punya pilihan suasana hati. */
+    protected fun tapFront(label: String): Int {
+        val hit = nodes(act, label).lastOrNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null } ?: return 0
+        hit.config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!.invoke()
+        settle()
+        return 1
+    }
+    protected fun write() { assertEquals("tombol menulis: ${labels(act)}", 1, tapFront("Tulis curhatan")) }
     protected fun keyboard(): InputConnection = box().apply { requestFocus() }.onCreateInputConnection(EditorInfo())!!
     protected fun shown() = box().text.toString().trimEnd()
 
@@ -168,13 +177,13 @@ class JournalWriteTest : JournalKit() {
         shot("jt-01-kosong")
 
         // 1. Tombol + di Jurnal langsung membuka halaman curhatan: bukan menu, bukan editor catatan.
-        assertEquals(1, tap(act, "Tulis curhatan").coerceAtMost(1))
+        write()
         assertTrue("judul halaman: ${labels(act)}", seen("Dera") && seen("kamu rasakan"))
         assertEquals("belum ada yang disimpan sebelum menulis", 0, pages().size)
         shot("jt-02-halaman")
         val ic = keyboard()
         ic.commitText("Hari ini akhirnya presentasi.", 1)
-        assertEquals(1, tapTop(act, "Baik")); assertEquals(1, tapTop(act, "Lega"))
+        assertEquals(1, tapFront("Baik")); assertEquals(1, tapFront("Lega"))
         settle(60)
         assertTrue("status simpan: ${labels(act)}", seen("Tersimpan"))
         var p = pages().single()
@@ -222,9 +231,9 @@ class JournalWriteTest : JournalKit() {
         shot("jt-11-setelah-simpan")
 
         // 5. Curhatan kedua di hari yang sama punya isi, jam, dan suasana hatinya sendiri.
-        assertTrue(tap(act, "Tulis curhatan") + tap(act, "Tulis lagi") >= 1)
+        write()
         keyboard().commitText("Malamnya kok sepi, ya.", 1)
-        tapTop(act, "Kurang baik"); settle(60)
+        tapFront("Kurang baik"); settle(60)
         back(act)
         assertEquals(2, pages().size)
         assertEquals(listOf(4, 2), pages().map { it.mood }); assertEquals(2, pages().map { it.createdAt }.toSet().size)
@@ -233,11 +242,11 @@ class JournalWriteTest : JournalKit() {
 
         // 6. Hanya suasana hati, tanpa tulisan: jadi catatan suasana hati, bukan curhatan kosong.
         val before = logs().size
-        tap(act, "Tulis curhatan"); tap(act, "Tulis lagi")
-        tapTop(act, "Bahagia"); settle(20); back(act); settle(20)
+        write()
+        tapFront("Bahagia"); settle(20); back(act); settle(20)
         assertEquals(2, pages().size); assertEquals(before + 1, logs().size)
         // Halaman yang dibuka lalu ditutup tidak meninggalkan apa pun.
-        tap(act, "Tulis curhatan"); tap(act, "Tulis lagi"); settle(10); back(act); settle(20)
+        write(); settle(10); back(act); settle(20)
         assertEquals(2, pages().size); assertEquals(before + 1, logs().size)
 
         // 7. Curhatan lama diubah, dihapus, dan dikembalikan.
@@ -255,14 +264,14 @@ class JournalWriteTest : JournalKit() {
             settle(10)
             assertEquals(old, pages().first())
             assertEquals(com.notara.app.data.JournalTime.clock(old.at, old.offsetMin), com.notara.app.data.JournalTime.clock(pages().first().at, pages().first().offsetMin))
-            openTab(MainActivity.SCREEN_TODAY); openJournal(); tap(act, "Tulis curhatan"); tap(act, "Tulis lagi")
+            openTab(MainActivity.SCREEN_TODAY); openJournal(); write()
             keyboard().commitText("Dari pulau jauh.", 1); settle(60); back(act)
             val far = pages().first { it.text == "Dari pulau jauh." }
             assertEquals(14 * 60, far.offsetMin); assertEquals(CalendarMath.dayKey(System.currentTimeMillis()), far.dayKey)
         } finally { TimeZone.setDefault(zone) }
 
         // 9. Panduan menulis: pertanyaannya masuk satu per satu.
-        openJournal(); tap(act, "Tulis curhatan"); tap(act, "Tulis lagi")
+        openJournal(); write()
         tap(act, "Bantu menulis"); shot("jt-13-panduan"); assertEquals(1, tapTop(act, "Jurnal rasa syukur")); settle(20)
         shot("jt-14-panduan-isi")
         assertTrue("pertanyaan panduan masuk: '${shown()}'", shown().contains("?") || shown().isNotBlank())
@@ -321,7 +330,7 @@ open class JournalLookTest : JournalKit() {
             shot("${p}suasana-${i + 1}-${label.lowercase().replace(' ', '-')}")
         }
         // Pilihan diubah berkali-kali dalam sehari: semuanya tercatat, dan tombolnya bekerja.
-        assertEquals(1, tapTop(act, "Biasa")); settle(20)
+        assertEquals(1, tapFront("Biasa")); settle(20)
         assertEquals(listOf(5, 3), logs().sortedBy { it.at }.map { it.mood })
         shot("${p}suasana-berubah")
         openTab(MainActivity.SCREEN_TODAY); scrollUp(act, 2); shot("${p}hari-ini")

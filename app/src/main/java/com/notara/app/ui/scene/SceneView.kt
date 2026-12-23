@@ -130,7 +130,7 @@ internal fun Outline.path(): Path = (native as? Path) ?: Path().also { p ->
 private fun Ink.brush(): Brush = when (this) {
     is Ink.Flat -> androidx.compose.ui.graphics.SolidColor(Color(color))
     is Ink.Down -> Brush.verticalGradient(listOf(Color(top), Color(bottom)), from, to)
-    is Ink.Glow -> Brush.radialGradient(0f to Color(color), 0.5f to Color(fade(color, 0.36f)), 1f to Color(fade(color, 0f)), center = Offset(x, y), radius = r)
+    is Ink.Glow -> Brush.radialGradient(0f to Color(color), 0.25f to Color(fade(color, 0.64f)), 0.5f to Color(fade(color, 0.30f)), 0.75f to Color(fade(color, 0.08f)), 1f to Color(fade(color, 0f)), center = Offset(x, y), radius = r)
 }
 
 private fun DrawScope.piece(p: Piece) {

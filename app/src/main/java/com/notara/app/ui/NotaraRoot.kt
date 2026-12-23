@@ -415,8 +415,9 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     }
     Page(nav.diary != null) {
         val ask = nav.diary ?: nav.lastDiary
+        // Halaman baru tidak memperlihatkan apa pun dari jurnal, jadi boleh ditulis tanpa membuka kuncinya.
         if (ask != null) key(ask.seq) {
-            JournalBehindLock(vm, journalVm, nav::closeDiary) {
+            JournalBehindLock(vm, journalVm, nav::closeDiary, fresh = ask.id == 0L) {
                 JournalEditor(
                     ask.id, ask.dayKey, ask.template, ask.mood, ask.emotions, journalVm, notesVm,
                     noteActions(vm, activity, { _, _ -> }, { _, _ -> }, what = "curhatan") { lockFirst = it }, onBack = nav::closeDiary
@@ -437,13 +438,13 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
 
 /** v3.1: isi jurnal baru disusun setelah pilihannya terbaca dan, bila seluruh jurnal dikunci, PIN-nya benar. */
 @Composable
-private fun JournalBehindLock(vm: AppViewModel, journal: JournalViewModel, onBack: () -> Unit, content: @Composable () -> Unit) {
+private fun JournalBehindLock(vm: AppViewModel, journal: JournalViewModel, onBack: () -> Unit, fresh: Boolean = false, content: @Composable () -> Unit) {
     val rules by journal.settings.collectAsStateWithLifecycle()
     val hasPin by vm.hasPin.collectAsStateWithLifecycle()
     val r = rules
     when {
         r == null -> { BackHandler(onBack = onBack); Box(Modifier.fillMaxSize().background(Nt.colors.background)) }
-        r.lockAll && hasPin && !journal.opened -> NoteGate(vm, "Jurnal terkunci", { journal.opened = true }, onBack, what = "jurnal")
+        r.lockAll && hasPin && !journal.opened && !fresh -> NoteGate(vm, "Jurnal terkunci", { journal.opened = true }, onBack, what = "jurnal")
         else -> content()
     }
 }

@@ -276,7 +276,7 @@ open class ScreenshotTest {
         return roots
     }
 
-    private fun nodes(activity: MainActivity, label: String): List<androidx.compose.ui.semantics.SemanticsNode> {
+    protected fun nodes(activity: MainActivity, label: String): List<androidx.compose.ui.semantics.SemanticsNode> {
         val roots = composeRoots()
         val props = androidx.compose.ui.semantics.SemanticsProperties
         return roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }.filter { n ->

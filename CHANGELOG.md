@@ -1,3 +1,66 @@
+# Notara 3.1
+
+versionCode 25, versionName 3.1. Database naik dari skema 11 ke 12. Tabel jurnal yang baru ditambahkan, lalu jurnal lama
+dipindah ke sana di dalam satu transaksi: kalau satu hari saja tidak sampai, semuanya dibatalkan dan data lama tetap
+seperti semula. Tabel lain tidak disentuh. applicationId, kunci tanda tangan, Client ID Google, dan izin sama dengan 3.0,
+jadi APK-nya dipasang menimpa 3.0 tanpa menghapus apa pun.
+
+## Yang baru
+
+### Menulis curhatan
+- Di Diri, bagian Jurnal, tombol **+** langsung membuka halaman menulis layar penuh. Bukan menu, bukan editor catatan.
+- Judul boleh kosong, tulisan bebas, suasana hati, dua belas emosi (boleh beberapa), tanggal dan jam, penyebab, foto, rekaman suara,
+  pilihan huruf, format ringan, dan kertas polos sampai bergaris.
+- Tersimpan sendiri sesaat setelah berhenti mengetik dan paling lama lima detik sekali, dengan tanda "Tersimpan". Urungkan, ulangi,
+  dan mode fokus ada di halaman yang sama.
+- Sehari boleh berkali-kali. Tiap curhatan punya jam, suasana hati, dan isinya sendiri.
+- Setelah Selesai ada tiga pilihan yang semuanya boleh dilewati: simpan saja, refleksi diri (tiga pertanyaan), atau pesan untuk diri
+  sendiri.
+- Sepuluh panduan menulis, dari curhat bebas sampai evaluasi mingguan. Pertanyaannya muncul satu per satu.
+- Tombol + ikut bagian yang terbuka: Jurnal menulis curhatan, Kebiasaan menambah kebiasaan, Jaga diri menambah target atau aturan.
+
+### Halaman Jurnal
+- Pemandangan botani yang digambar sendiri dan berubah mengikuti suasana hati dan jam: hujan ringan dengan jendela menyala, kabut,
+  perbukitan, padang pagi, sampai bunga mekar dengan kupu-kupu. Geraknya berhenti saat tidak terlihat dan saat animasi HP dimatikan.
+- Lima wajah suasana hati baru: Sedih, Kurang baik, Biasa, Baik, Bahagia. Ekspresinya berubah perlahan saat dipilih, dan boleh
+  diganti kapan saja. Semua perubahan dalam sehari tercatat.
+- Tanggapan singkat memakai nama panggilanmu, disusun di HP dari aturan biasa. Isi curhatan tidak pernah dibaca untuk ini.
+- Lima belas penyebab dan kategori buatan sendiri, tidak pernah wajib.
+
+### Melihat ke belakang
+- Riwayat dengan pencarian dan saringan (suasana hati, kategori, waktu, favorit), tampilan linimasa atau kalender, ubah, hapus, dan
+  kembalikan selama 30 hari.
+- "Rata-ratanya buruk" sudah tidak ada. Gantinya kalimat netral seperti "Kamu sudah mencatat perasaanmu 1 dari 7 hari minggu ini."
+- Perjalanan emosi untuk 7 hari, 30 hari, 3 bulan, dan 1 tahun: grafik, sebaran suasana hati, emosi, dan kategori, seberapa sering
+  menulis, perbandingan, dan hari yang berkesan. Pola baru tampil setelah datanya cukup, dan hari kosong tidak dihitung buruk.
+- Kenangan seminggu, sebulan, dan setahun lalu, serta dari favorit. Hari yang berat tidak muncul sendiri kecuali diizinkan.
+- Surat untuk diri sendiri yang tersegel sampai tanggalnya. Notifikasinya tidak menyebut judul atau isinya.
+
+### Tanaman
+- Menulis jurnal menyiram tanaman sekali sehari. Suasana hati tidak dihitung, dan hari tanpa jurnal tidak mengurangi apa pun.
+
+### Privasi
+- Halaman baru di Pengaturan, Jurnal: kunci seluruh jurnal, sembunyikan di daftar aplikasi terakhir, ikut dicari atau tidak, ikut backup
+  atau tidak, kenangan, dan hapus semua jurnal dengan mengetik kata pengaman.
+- Tiap curhatan juga bisa dikunci sendiri. Yang terkunci tidak menampilkan judul, isi, foto, maupun suasana hatinya di mana pun.
+- Backup memuat curhatan, suasana hati, surat, foto, dan rekamannya. Kalau jurnal tidak disertakan, tidak ada jejaknya di file, dan
+  jurnal di HP tidak disentuh saat backup itu dipulihkan.
+- Dari laptop, jurnal yang terkunci tidak terlihat.
+
+## Bug lama yang diperbaiki
+- Setelah memulihkan backup, pengingat kebiasaan, tugas, tabungan, dan utang bisa jadi dobel dan berbunyi dua kali.
+@@BUG@@
+
+## Cara mengujinya
+@@TES@@
+
+## Yang perlu diketahui
+- Di Android 12 ke bawah, menyembunyikan jurnal di daftar aplikasi terakhir juga berarti layar jurnalnya tidak bisa difoto.
+- File backup 3.1 yang memuat jurnal bisa dibuka Notara 3.0, tetapi 3.0 tidak mengenal bentuk jurnalnya yang baru.
+- Kategori dan emosi dibandingkan sebagai jumlah saja. Notara tidak menyimpulkan apa yang menyebabkan apa.
+
+---
+
 # Notara 3.0
 
 versionCode 24, versionName 3.0. Database naik dari skema 10 ke 11 dengan migrasi yang hanya menambah tabel baru:

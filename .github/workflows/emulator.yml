@@ -1,4 +1,4 @@
-# v3.0: APK rilis dicoba di emulator Android sungguhan: naik dari versi lama, PDF asli, dan notifikasi kebiasaan.
+# v3.0: APK rilis dicoba di emulator Android sungguhan: naik dari versi lama, jurnal, PDF asli, dan notifikasi kebiasaan.
 # Jalan bila pesan commit di dev-* berisi [emu], atau manual lewat tab Actions.
 # APK-nya diambil dari hasil "Build APK" yang sudah ada, jadi yang dites persis yang dibagikan. Dengan [bangun],
 # APK-nya dibangun dari commit itu.
@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
-      LAMA: "51227832896"
+      LAMA: "51291112765"
     steps:
       - uses: actions/checkout@v4
 

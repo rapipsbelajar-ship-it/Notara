@@ -74,7 +74,11 @@ fun RichTextBox(
     val minPx = with(density) { minHeight.roundToPx() }
     val empty by remember(state) { derivedStateOf { state.rich.text.isEmpty() && state.rich.lines[0].kind == LineKind.TEXT && state.ink.objects.isEmpty() } }
     Box(modifier.fillMaxWidth()) {
-        if (empty && !readOnly) Text(placeholder, fontSize = Nt.size.body, color = c.tertiaryLabel)
+        if (empty && !readOnly) Text(
+            placeholder, color = c.tertiaryLabel, fontSize = if (base.size > 0) (base.size * zoom).sp else Nt.size.body,
+            // v3.1: petunjuknya memakai huruf yang nanti dipakai menulis.
+            fontFamily = if (base.font.isEmpty()) null else NoteFonts.family(base.font)
+        )
         AndroidView(
             factory = { RichEditText(it) },
             update = { v ->

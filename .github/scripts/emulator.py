@@ -1,4 +1,4 @@
-"""Tes APK rilis di emulator Android sungguhan (GitHub Actions): naik dari versi lama, PDF asli, dan notifikasi.
+"""Tes APK rilis di emulator Android sungguhan (GitHub Actions): naik dari versi lama, jurnal, PDF asli, dan notifikasi.
 
 Dijalankan oleh .github/workflows/emulator.yml. Semua langkah dilakukan lewat adb seperti orang memakai HP, dan tiap
 langkah difoto. Yang gagal ditulis GAGAL, lalu tesnya tetap lanjut supaya semua masalah kelihatan sekaligus.
@@ -15,6 +15,9 @@ PKG = "com.notara.app"
 OUT = Path("/tmp/emu")
 OUT.mkdir(exist_ok=True)
 failed: list[str] = []
+VERSION = "3.1"
+OLD_PAGE = "Jurnal lama sebelum naik versi"
+LETTER = "Rahasia untuk aku minggu depan"
 
 
 def adb(*args: str, timeout: int = 60) -> str:
@@ -159,7 +162,12 @@ def pdf(path: Path, pages: int) -> None:
 def upgrade(old: str, new: str) -> None:
     check("pasang versi lama", "Success" in adb("install", "-g", old, timeout=180))
     allow()
-    cold("2.9")
+    launch()
+    # 3.0 menyambut dengan perkenalan di pasang bersih.
+    if not tap("Langsung pakai", tries=2):
+        tap("Gunakan tanpa akun")
+    time.sleep(2)
+    cold("3.0")
     shot("01-lama-hari-ini")
     tap("Catatan")
     tap("Catatan baru")
@@ -174,14 +182,29 @@ def upgrade(old: str, new: str) -> None:
     time.sleep(1)
     shot("03-lama-daftar")
     check("catatan dibuat di versi lama", find("Catatan dari versi lama", exact=False) is not None)
+    # Jurnal bentuk lama: satu tulisan per hari. Hari ini berisi tulisan, kemarin hanya suasana hati.
+    start("--ei open_tab 6")
+    time.sleep(2)
+    tap("Senang")
+    tap("Isi jurnal")
+    write(OLD_PAGE)
+    time.sleep(2.5)
+    sh("input keyevent 4")
+    time.sleep(1)
+    tap("Hari sebelumnya")
+    tap("Buruk")
+    time.sleep(2.5)
+    shot("04-lama-jurnal")
+    tap("Hari berikutnya")
+    check("jurnal ditulis di versi lama", find(OLD_PAGE, exact=False) is not None)
     sh(f"am force-stop {PKG}")
     adb("logcat", "-b", "crash", "-c")
 
-    check("3.0 terpasang menimpa versi lama", "Success" in adb("install", "-r", "-g", new, timeout=180))
+    check(f"{VERSION} terpasang menimpa versi lama", "Success" in adb("install", "-r", "-g", new, timeout=180))
     info = sh(f"dumpsys package {PKG} | grep -E 'versionName|versionCode'")
-    check("versinya 3.0", "versionName=3.0" in info, info.strip().replace("\n", " "))
+    check(f"versinya {VERSION}", f"versionName={VERSION}" in info, info.strip().replace("\n", " "))
     allow()
-    cold("3.0")
+    cold(VERSION)
     time.sleep(3)
     shot("10-baru-hari-ini")
     check("aplikasi tidak tertutup sendiri", not crashes(), crashes()[:1500])
@@ -196,7 +219,7 @@ def upgrade(old: str, new: str) -> None:
         time.sleep(1)
     tap("Catatan baru")
     time.sleep(1.5)
-    write("Ditulis di 3.0")
+    write("Ditulis di versi baru")
     sh("input keyevent 66")
     time.sleep(1.5)
     line = "Kalimat ini diketik cepat dan harus utuh sampai titik."
@@ -212,6 +235,207 @@ def upgrade(old: str, new: str) -> None:
     time.sleep(3)
     shot("13-pengaturan")
     check("database terenkripsi di HP", find("Database tidak terenkripsi") is None and find("Pengaturan") is not None)
+
+
+def switch(label: str) -> bool:
+    """Geser saklar di baris berjudul [label]: letaknya di ujung kanan baris itu."""
+    n = find(label)
+    if n is None:
+        return False
+    sh(f"input tap 640 {spot(n)[1] + 14}")
+    time.sleep(1.2)
+    return True
+
+
+def digits(pin: str) -> None:
+    keys = {n.get("text"): spot(n) for n in nodes() if (n.get("text") or "") in "0123456789" and n.get("text")}
+    for d in pin:
+        if d in keys:
+            sh(f"input tap {keys[d][0]} {keys[d][1]}")
+    time.sleep(2.5)
+
+
+def journal() -> None:
+    """v3.1: jurnal lama pindah, curhatan dari tombol +, proses dimatikan saat menulis, foto dan suara, lalu kunci dan bocoran."""
+    start("--ei open_tab 6")
+    time.sleep(3)
+    shot("50-jurnal")
+    check("jurnal lama ada setelah naik versi", find(OLD_PAGE, exact=False) is not None)
+    check("kalimat yang menghakimi sudah tidak ada", find("Rata-ratanya", exact=False) is None)
+    tap("Hari sebelumnya")
+    time.sleep(1.5)
+    shot("51-kemarin")
+    check("suasana hati kemarin ikut pindah", any(n.get("content-desc") == "Pemandangan suasana hati, sedih" for n in nodes()))
+    tap("Hari berikutnya")
+
+    # Tombol + langsung ke halaman menulis.
+    tap("Tulis curhatan", last=True)
+    time.sleep(2)
+    shot("52-halaman-curhatan")
+    check("+ membuka halaman curhatan", find("kamu rasakan", exact=False) is not None and find("Isi curhatan") is not None)
+    write("Kalimat pertama yang harus selamat.")
+    tap("Kurang baik")
+    tap("Lelah")
+    time.sleep(6)
+    shot("53-menulis")
+    check("status tersimpan terlihat", find("Tersimpan") is not None)
+    tap("Isi curhatan")
+    sh("input keyevent 123")
+    write(" Lalu proses dimatikan")
+    # Seperti sistem mematikan aplikasi di latar, lalu dibuka lagi dari daftar aplikasi terakhir.
+    sh("input keyevent 3")
+    time.sleep(2)
+    sh(f"am kill {PKG}")
+    time.sleep(1.5)
+    check("prosesnya benar-benar mati", sh(f"pidof {PKG}").strip() == "")
+    sh(f"am start -n {PKG}/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10000000")
+    time.sleep(5)
+    shot("54-setelah-dimatikan")
+    check("tulisan selamat setelah proses dimatikan", find("Lalu proses dimatikan", exact=False) is not None and find("Kalimat pertama yang harus selamat", exact=False) is not None)
+    # Mati mendadak di tengah mengetik: yang sudah tersimpan otomatis tidak boleh hilang.
+    tap("Isi curhatan")
+    sh("input keyevent 123")
+    write(" Bagian ketiga")
+    time.sleep(6)
+    sh(f"kill -9 $(pidof {PKG})")
+    time.sleep(1)
+    launch()
+    start("--ei open_tab 6")
+    time.sleep(3)
+    shot("55-setelah-mati-mendadak")
+    check("tulisan selamat setelah mati mendadak", find("Bagian ketiga", exact=False) is not None)
+    check("tetap satu curhatan baru, bukan dobel", len([n for n in nodes() if "Kalimat pertama yang harus selamat" in (n.get("text") or "")]) == 1)
+
+    # Foto dari galeri dan rekaman suara di curhatan yang sama.
+    if tap("Kalimat pertama yang harus selamat", exact=False):
+        time.sleep(1)
+        sh("input keyevent 4")
+        time.sleep(1)
+        if find("Tambah foto") is None:
+            tap("Kalimat pertama yang harus selamat", exact=False)
+        tap("Tambah foto")
+        tap("Pilih dari galeri")
+        time.sleep(3)
+        shot("56-galeri")
+        tap("Foto")
+        tap("Tambah", exact=False, last=True)
+        time.sleep(4)
+        shot("57-berfoto")
+        tap("Rekam suara")
+        time.sleep(3)
+        shot("58-merekam")
+        if not tap("Simpan"):
+            tap("Batal")
+        time.sleep(2)
+        tap("Selesai")
+        time.sleep(2)
+        shot("59-curhatan-lengkap")
+    n = sh(f"ls /data/data/{PKG}/files/ | head -40")
+    print("berkas:", n.replace("\n", " "))
+
+    # Curhatan kedua di hari yang sama, sampai lembar penutup.
+    start("--ei open_tab 6")
+    time.sleep(2)
+    tap("Tulis curhatan", last=True)
+    time.sleep(1.5)
+    write("Curhatan kedua di hari yang sama")
+    tap("Bahagia")
+    tap("Selesai")
+    time.sleep(1.5)
+    shot("60-penutup")
+    check("tiga pilihan penutup", all(find(t) is not None for t in ("Simpan curhatan", "Refleksi diri", "Tulis pesan untuk diri sendiri")))
+    tap("Simpan curhatan", wait=0.6)
+    shot("61-tersimpan")
+    time.sleep(3)
+    shot("62-dua-curhatan")
+    check("dua curhatan dan jurnal lama di hari yang sama", all(find(t, exact=False) is not None for t in ("Curhatan kedua di hari yang sama",)))
+    check("aplikasi tetap jalan setelah jurnal", not crashes(), crashes()[:1500])
+
+    # Surat 7 hari; notifikasinya diperiksa paling akhir setelah jam HP dimajukan.
+    start("--ei open_tab 9")
+    time.sleep(2)
+    tap("Tulis surat")
+    time.sleep(1)
+    tap("Isi surat")
+    write(LETTER)
+    sh("input keyevent 4")
+    time.sleep(1)
+    tap("7 hari")
+    shot("63-surat")
+    tap("Segel surat")
+    time.sleep(2)
+    shot("64-surat-tersegel")
+    check("isi surat tersegel tidak terlihat", find(LETTER, exact=False) is None and find("Tersegel") is not None)
+
+    # Pratinjau di daftar aplikasi terakhir kosong selama jurnal terbuka.
+    start("--ei open_tab 6")
+    time.sleep(2)
+    sh("input keyevent 187")
+    time.sleep(2.5)
+    shot("65-aplikasi-terakhir")
+    sh("input keyevent 4")
+    time.sleep(1)
+
+    # Isi jurnal tidak boleh ada di log sistem maupun terbaca di berkas aplikasi.
+    log = adb("logcat", "-d", timeout=120)
+    words = (OLD_PAGE, "Kalimat pertama yang harus selamat", "Curhatan kedua", LETTER)
+    check("isi jurnal tidak ada di log sistem", not any(w in log for w in words), ", ".join(w for w in words if w in log))
+    left = [w for w in words if sh(f"grep -rla '{w}' /data/data/{PKG}/ 2>/dev/null", 120).strip()]
+    check("isi jurnal tidak terbaca di berkas aplikasi", not left, ", ".join(left))
+
+
+def lock() -> None:
+    """v3.1: PIN dan kunci seluruh jurnal. Dengan PIN, layar tidak bisa difoto, jadi hanya tulisannya yang diperiksa."""
+    start("--ei open_tab 4")
+    time.sleep(2)
+    tap("Jurnal")
+    time.sleep(1)
+    shot("66-pilihan-jurnal")
+    switch("Kunci seluruh jurnal")
+    time.sleep(1.5)
+    if check("diminta memasang PIN dulu", find("Masukkan PIN baru") is not None):
+        tap("Pakai PIN 4 digit", tries=1)
+        digits("2580")
+        digits("2580")
+    time.sleep(2)
+    print("setelah PIN:", seen()[:20])
+    launch()
+    check("Notara terkunci saat dibuka lagi", find("Notara terkunci") is not None)
+    digits("2580")
+    start("--ei open_tab 6")
+    time.sleep(3)
+    now = " | ".join(seen())
+    check("halaman Jurnal terkunci", "Jurnalmu terkunci" in now, now[:200])
+    check("isi jurnal tidak bocor saat terkunci", not any(w in now for w in (OLD_PAGE, "Kalimat pertama", "Curhatan kedua")))
+    start("--ei open_tab 5")
+    time.sleep(2)
+    sh("input swipe 360 1300 360 300 300")
+    time.sleep(1)
+    check("Hari ini tidak membocorkan jurnal", not any(w in " | ".join(seen()) for w in (OLD_PAGE, "Kalimat pertama", "Curhatan kedua")))
+    start("--ei open_tab 6")
+    time.sleep(2)
+    tap("Buka jurnal")
+    time.sleep(1)
+    digits("1111")
+    check("PIN salah ditolak", find("Curhatan kedua", exact=False) is None)
+    digits("2580")
+    time.sleep(1)
+    check("PIN benar membuka jurnal", find("Curhatan kedua", exact=False) is not None)
+    # Sebulan kemudian tidak perlu ditunggu: jam HP dimajukan ke pagi hari suratnya boleh dibuka.
+    sh("settings put global auto_time 0")
+    today = datetime.strptime(sh("date +%Y-%m-%d").strip().splitlines()[-1], "%Y-%m-%d")
+    when = today + timedelta(days=7, hours=8, minutes=59)
+    print("setel jam HP:", sh(f"date {when:%m%d%H%M%Y}.20").strip())
+    sh(f"am broadcast -a android.intent.action.TIME_SET -p {PKG}")
+    texts = ""
+    for _ in range(16):
+        time.sleep(6)
+        texts = sh("dumpsys notification --noredact | grep -E 'android.title|android.text'")
+        if "surat" in texts.lower():
+            break
+    check("pengingat surat muncul tepat harinya", "Ada surat untukmu" in texts, texts[:300])
+    check("pengingat surat tidak membocorkan isinya", LETTER not in texts and "Rahasia" not in texts)
+    check("aplikasi tetap jalan dengan jurnal terkunci", not crashes(), crashes()[:1500])
 
 
 def real_pdf() -> None:
@@ -258,7 +482,7 @@ def editor() -> None:
     """Huruf, coretan, dan gambar sungguhan di catatan, lalu catatannya dibuka lagi."""
     start("--ei open_tab 0")
     time.sleep(2)
-    if not tap("Ditulis di 3.0", exact=False):
+    if not tap("Ditulis di versi baru", exact=False):
         return
     tap("Tulis tangan")
     for i, tool in enumerate(("Pena tinta", "Stabilo")):
@@ -333,7 +557,7 @@ def tour() -> None:
 def habit(new: str) -> None:
     """Pasang bersih, perkenalan, lalu notifikasi kebiasaan yang ditekan Selesai."""
     adb("uninstall", PKG)
-    check("3.0 dipasang bersih", "Success" in adb("install", "-g", new, timeout=180))
+    check(f"{VERSION} dipasang bersih", "Success" in adb("install", "-g", new, timeout=180))
     adb("logcat", "-b", "crash", "-c")
     allow()
     launch()
@@ -404,7 +628,7 @@ def main() -> int:
     sh("cmd alarm set-timezone Asia/Jakarta")
     print("pengguna", sh("id -un").strip(), "zona", sh("getprop persist.sys.timezone").strip())
     print("ABI", sh("getprop ro.product.cpu.abilist").strip(), "Android", sh("getprop ro.build.version.release").strip())
-    for part, args in ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (habit, (new,))):
+    for part, args in ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (lock, ()), (habit, (new,))):
         try:
             part(*args)
         except Exception as e:  # noqa: BLE001 - satu bagian gagal tidak menghentikan yang lain

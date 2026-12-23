@@ -6,7 +6,7 @@ database terenkripsi (Room + SQLCipher). Internet hanya dipakai untuk hal yang k
 nyalakan sendiri: **Sinkron ke laptop** di Wi-Fi rumah, kurs, dan backup ke **Google Drive**
 (terenkripsi di HP sebelum diunggah). Tidak ada iklan, analitik, atau pelacakan.
 
-Yang baru di 3.0 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Drive ada di
+Yang baru di 3.1 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Drive ada di
 [docs/GOOGLE.md](docs/GOOGLE.md).
 
 ## Fitur
@@ -150,8 +150,8 @@ Yang baru di 3.0 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Dri
   nominal (rb/k/jt/Rp), tanggal (besok, lusa, kemarin, nama hari, tgl 5, 3 januari),
   jam (jam 3 = 15.00, jam 7 malam, 15.30), pengulangan, dan kategori. Semua diproses
   di HP tanpa internet, dan selalu tampil di lembar **Cek dulu** sebelum disimpan.
-- **Diri** (tab terakhir): jurnal harian dengan mood 5 wajah (bisa isi hari sebelumnya),
-  grafik mood 7 hari, rata-rata dan hari beruntun; **kebiasaan** dengan centang harian,
+- **Diri** (tab terakhir): **jurnal** dengan halaman menulis sendiri (tombol +), suasana hati, emosi, foto, suara,
+  panduan menulis, riwayat, perjalanan emosi, kenangan, dan surat untuk diri sendiri; **kebiasaan** dengan centang harian,
   7 hari terakhir (bisa dicentang mundur), hari beruntun, rekor, arsip, dan pengingat
   harian yang tidak berbunyi bila hari itu sudah dicentang.
 - **Catatan rahasia:** brankas dengan PIN 6 angka sendiri (berbeda dari PIN aplikasi).
@@ -901,3 +901,14 @@ Tampilan saja, tanpa fitur baru. Database, izin, format backup, dan pengaturan s
   tetap dibuang dari manifest.
 - Tes baru: `.github/workflows/emulator.yml` memasang APK rilis di emulator Android 14, menimpa 2.9.
 - versionCode 24, versionName 3.0.
+
+## Catatan versi 3.1
+
+- Daftar fitur, bug yang diperbaiki, dan yang belum selesai ada di `CHANGELOG.md`.
+- Database versi 12. `MIGRATION_11_12` menambah `journal_pages`, `mood_logs`, `journal_media`, dan `future_letters`, lalu
+  `data/JournalMove.kt` memindahkan isi `journal_entries` dan mencocokkannya sebelum tabel lama dikosongkan.
+- Semua urusan jurnal lewat `data/Diary.kt`. Kalimat tanggapan di `data/JournalVoice.kt`, panduan di `data/JournalGuide.kt`,
+  hitungan pola di `data/JournalStats.kt`, kenangan dan surat di `data/JournalRecall.kt`. Semuanya aturan biasa tanpa internet.
+- Pemandangan (`ui/scene/Landscape.kt`) dan wajah (`ui/scene/FaceArt.kt`) digambar dari bentuk vektor, tanpa berkas gambar.
+- Backup versi 12 menambah bagian jurnal (`data/Backup31.kt`). Backup lama tetap bisa dipulihkan.
+- Tidak ada izin baru. versionCode 25, versionName 3.1.

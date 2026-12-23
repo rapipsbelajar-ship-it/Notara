@@ -77,8 +77,10 @@ internal fun WeekVine(days: Map<Int, MoodDay>, todayKey: Int, modifier: Modifier
     val grow = remember { Animatable(0f) }
     val still = !loopsOn()
     LaunchedEffect(values) { if (still) grow.snapTo(1f) else if (grow.value < 1f) grow.animateTo(1f, tween(900, easing = Nt.motion.ease)) }
+    // Pekan yang masih kosong cukup satu garis dengan tujuh kuncup.
+    val tall = values.any { it != null }
     Box(modifier.fillMaxWidth()) {
-        Canvas(Modifier.fillMaxWidth().height(132.dp).clearAndSetSemantics { }) {
+        Canvas(Modifier.fillMaxWidth().height(if (tall) 132.dp else 40.dp).clearAndSetSemantics { }) {
             val step = size.width / 7
             val r = 15.dp.toPx()
             fun x(i: Int) = step * (i + 0.5f)
