@@ -1,20 +1,12 @@
 package com.notara.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -47,7 +39,6 @@ enum class StudyTab(val id: Int, val label: String, val add: String?) {
  * mata pelajaran (StudyTasks), rencana ujian (ExamsSection), nilai (GradesSection), kartu hafalan
  * (CardsUi), dan PDF (DocsSection). Dibuka dari Hari ini.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun StudyScreen(vm: StudyViewModel, learn: LearnViewModel, bottomPadding: Dp, onOpenDoc: (Long) -> Unit, onBoard: () -> Unit, onClose: () -> Unit) {
     val c = Nt.colors
@@ -67,13 +58,9 @@ fun StudyScreen(vm: StudyViewModel, learn: LearnViewModel, bottomPadding: Dp, on
         }
     ) {
         item(key = "segment") {
-            // Tujuh bagian tidak muat berjajar, jadi digeser; yang terpilih selalu terlihat.
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Nt.space.page, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudyTab.entries.forEach { p ->
-                    val seen = remember { BringIntoViewRequester() }
-                    if (p == part) LaunchedEffect(Unit) { runCatching { seen.bringIntoView() } }
-                    NtChip(p.label, p == part, { vm.section.value = p.id }, Modifier.bringIntoViewRequester(seen))
-                }
+            // Tujuh bagian tidak muat sebaris. Dilipat ke baris kedua, supaya Kartu dan PDF tetap terlihat tanpa digeser.
+            ChipFlow(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page, vertical = 6.dp)) {
+                StudyTab.entries.forEach { p -> NtChip(p.label, p == part, { vm.section.value = p.id }) }
             }
         }
         item(key = part.name) {

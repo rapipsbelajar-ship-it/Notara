@@ -168,7 +168,7 @@ class Upgrade28Test : ScreenshotTest() {
         // Tabel 3.0 ada dan kosong; hanya awal siraman tanaman dan hitungan pemakaian yang boleh terisi.
         val added = after.keys - before.keys
         assertTrue("tabel lama hilang: ${before.keys - after.keys}", after.keys.containsAll(before.keys))
-        assertEquals(setOf("note_meta", "note_versions", "note_templates", "note_links", "photo_texts", "flashcards", "pdf_docs", "pdf_ink", "personal", "memories", "usage_stats", "fonts", "journal_pages", "mood_logs", "journal_media", "future_letters"), added)
+        assertEquals(setOf("note_meta", "note_versions", "note_templates", "note_links", "photo_texts", "flashcards", "pdf_docs", "pdf_ink", "personal", "memories", "usage_stats", "fonts", "journal_pages", "mood_logs", "journal_media", "future_letters", "exams", "exam_topics", "grades", "grade_plans"), added)
         (added - setOf("personal", "usage_stats", "journal_pages")).forEach { assertTrue("$it terisi sendiri: ${after[it]}", after[it]!!.isEmpty()) }
     }
 }

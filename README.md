@@ -6,7 +6,7 @@ database terenkripsi (Room + SQLCipher). Internet hanya dipakai untuk hal yang k
 nyalakan sendiri: **Sinkron ke laptop** di Wi-Fi rumah, kurs, dan backup ke **Google Drive**
 (terenkripsi di HP sebelum diunggah). Tidak ada iklan, analitik, atau pelacakan.
 
-Yang baru di 3.1 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Drive ada di
+Yang baru di 3.2 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Drive ada di
 [docs/GOOGLE.md](docs/GOOGLE.md).
 
 ## Fitur
@@ -174,13 +174,11 @@ Yang baru di 3.1 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Dri
   dan tugas per mata pelajaran dengan tenggat, centang selesai, dan pengingat.
   Pelajaran dan tugas hari ini tampil di Hari ini.
 - **Mode fokus ketat:** aplikasi yang kamu pilih ditutup selama timer berjalan.
-  Berhenti lebih cepat butuh push up atau PIN kontrol.
-- **Hitung push up:** kamera depan + pembaca pose ML Kit (jalan di HP, model
-  ikut di APK) atau sensor jarak.
+  Berhenti lebih cepat butuh meditasi atau PIN kontrol.
 - **Diri › Jaga diri:** hitungan hari bersih (rekor, target berikutnya),
-  tombol "Lagi kepengen" (push up, napas, jalan kaki, fokus, baca alasan),
+  tombol "Lagi kepengen" (meditasi, napas, jalan kaki, fokus, baca alasan),
   dan pemblokir konten dewasa di browser serta kolom cari Google/YouTube.
-  Mematikannya butuh push up atau PIN kontrol. Semua dicek di HP.
+  Mematikannya butuh meditasi (bawaan 5 menit, bisa diatur) atau PIN kontrol. Semua dicek di HP.
 - **Suara sendiri:** nada HP atau file lagu untuk pengingat (bawaan atau per
   pengingat) dan timer fokus.
 
@@ -198,8 +196,17 @@ Yang baru di 3.1 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Dri
 - **Mode online** (Pengaturan › Keuangan & online, bawaan mati): kurs USD, SGD,
   EUR, MYR, JPY, SAR ke rupiah dan harga emas & perak dunia per gram, tampil di
   atas Keuangan. Saat offline tampil kurs terakhir beserta jam ambilnya.
-- **Push up kamera lebih ketat:** siku harus terlihat menekuk dan bahu ikut
-  turun; gerakan kepala saja tidak dihitung.
+
+### Alat sekolah dan suara (baru di 3.2)
+- **Nilai per mapel:** catat nilai dari skala berapa pun, bobot per jenis kalau gurumu memakainya, lalu Notara
+  menghitung rata-rata dan nilai yang dibutuhkan supaya target tercapai.
+- **Rencana ujian:** tempel materinya, Notara membaginya ke hari belajar yang kamu pilih, mengingatkan, menghitung mundur,
+  dan menaruh acaranya di Jadwal. Yang tertinggal bisa dibagi ulang.
+- **Foto papan tulis:** tepi papan dicari sendiri, foto miring diluruskan, bayangannya dibuang, lalu masuk ke catatan
+  mapel yang sedang berlangsung. Semuanya di HP, tanpa internet.
+- **Ngomong jadi tulisan** di catatan dan curhatan. Pengenal suara di HP dipakai lebih dulu. Kalau yang ada hanya lewat
+  internet, Notara menjelaskannya dan minta izin dulu.
+- **Tahan ikon Notara** di layar utama untuk langsung ke curhatan, catatan, atau pengeluaran.
 
 ### Tampilan (dirancang ulang di 2.9)
 - Bahasa desain sendiri, "herbarium": kertas gading dan tinta arang, pigmen tanaman yang diredam,
@@ -912,3 +919,18 @@ Tampilan saja, tanpa fitur baru. Database, izin, format backup, dan pengaturan s
 - Pemandangan (`ui/scene/Landscape.kt`) dan wajah (`ui/scene/FaceArt.kt`) digambar dari bentuk vektor, tanpa berkas gambar.
 - Backup versi 12 menambah bagian jurnal (`data/Backup31.kt`). Backup lama tetap bisa dipulihkan.
 - Tidak ada izin baru. versionCode 25, versionName 3.1.
+
+## Catatan versi 3.2
+
+- Daftar fitur, bug yang diperbaiki, dan yang belum selesai ada di `CHANGELOG.md`.
+- Database versi 13. `MIGRATION_12_13` hanya menambah tabel `grades`, `grade_plans`, `exams`, dan `exam_topics`. Materi ujian
+  adalah tugas sekolah biasa, jadi ikut Tugas, Hari ini, dan pengingatnya. Semua urusannya lewat `data/SchoolDesk.kt`.
+- Push up dibuang seluruhnya: kode, model pose ML Kit, CameraX, dan izin Kamera. Pengaturan `PUSHUP` lama dibaca sebagai
+  meditasi (`UnlockWay`), dan riwayat fokus yang berakhir dengan push up tetap terbaca.
+- Membuka database: berkasnya tidak diubah. Kunci jadinya (`data/RawKeyMath.kt`) dihitung sekali di latar, dicoba membuka
+  berkasnya, lalu disimpan terbungkus kunci Keystore yang sama. Setiap kali dibuka dicoba lagi dalam mode baca saja, dan kalau
+  tidak cocok dibuang lalu memakai cara lama. Alurnya di `data/DatabaseEncryption.kt`.
+- Foto papan: `data/BoardMath.kt` (mencari tepi, meratakan cahaya) tanpa pustaka tambahan.
+- Suara: `speech/`. Curhatan sengaja tidak punya pilihan "selalu boleh" untuk pengenal lewat internet.
+- Backup versi 13 menambah nilai dan ujian (`data/Backup32.kt`). Backup lama tetap bisa dipulihkan.
+- Izin Kamera dihapus, tidak ada izin baru. versionCode 26, versionName 3.2.

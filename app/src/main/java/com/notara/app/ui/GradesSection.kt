@@ -155,7 +155,7 @@ private fun SubjectGradesSheet(r: SubjectGrades, term: String, onDismiss: () -> 
     val haptics = rememberHaptics()
     var weighing by rememberSaveable { mutableStateOf(false) }
     // Coba-coba dimulai dari nilai yang dibutuhkan, supaya langsung kelihatan artinya.
-    var trial by rememberSaveable(r.subject.id) { mutableFloatStateOf(((r.need as? GradeMath.Need.Score)?.value ?: r.average ?: 80.0).toFloat() / 100f) }
+    var trial by rememberSaveable(r.subject.id, r.plan.target) { mutableFloatStateOf(((r.need as? GradeMath.Need.Score)?.value ?: r.average ?: 80.0).toFloat() / 100f) }
     NtSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             SheetTitle(r.subject.name, "Semester ${term.lowercase()}")

@@ -278,10 +278,21 @@ def install_new(new: str) -> None:
     allow()
 
 
+def footprint(label: str) -> None:
+    """Tempat yang dipakai aplikasinya sendiri, tanpa data: APK dan pustaka yang dibongkar Android."""
+    folder = sh(f"dirname $(pm path {PKG} | head -1 | cut -d: -f2)").strip()
+    apk = sh(f"du -sk {folder}/*.apk").split()
+    libs = sh(f"du -sk {folder}/lib").split()
+    kb = [int(v[0]) if v and v[0].isdigit() else 0 for v in (apk, libs)]
+    print(f"UKUR tempat terpasang {label}: {sum(kb) / 1000:.1f} MB (APK {kb[0] / 1000:.1f}, pustaka {kb[1] / 1000:.1f})", flush=True)
+
+
 def upgrade(old: str, new: str) -> None:
     install_old(old)
+    footprint(OLD)
     cold(OLD)
     install_new(new)
+    footprint(VERSION)
     cold(VERSION)
     time.sleep(3)
     shot("10-baru-hari-ini")
