@@ -60,6 +60,10 @@ object Guides {
     private val byKey = All.associateBy { it.key }
     fun of(key: String): Guide = byKey[key] ?: Free
 
+    /** Baru pertanyaan panduannya saja, belum ada satu jawaban pun: dianggap belum menulis. */
+    fun unanswered(text: String): Boolean = text.lineSequence().map { it.trim() }.all { it.isEmpty() || it in asked }
+    private val asked by lazy { All.flatMap { it.questions }.toSet() }
+
     /** Pertanyaan ringan untuk "Refleksi diri" setelah selesai menulis; [turn] menggeser pilihannya. */
     private val After = listOf(
         "Apa yang sebenarnya kamu butuhkan sekarang?", "Apa yang bisa kamu kendalikan?", "Apa satu hal kecil yang ingin kamu coba besok?", "Apa yang ingin kamu apresiasi dari dirimu hari ini?",

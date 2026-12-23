@@ -72,6 +72,8 @@ class JournalVoiceTest {
         assertEquals("Isi.\n\n**Apa?**\nItu", text)
         assertEquals("Isi.", Guides.withReflection("Isi.", listOf("Apa?" to " ")))
         assertEquals(10, Guides.All.size)
+        val ask = Guides.of("harian").questions.first()
+        assertTrue(Guides.unanswered("$ask\n")); assertTrue(Guides.unanswered("")); assertFalse(Guides.unanswered("$ask\nCapek.")); assertFalse(Guides.unanswered("Capek."))
         assertEquals("Curhat bebas", Guides.of("tidak ada").label)
     }
 }

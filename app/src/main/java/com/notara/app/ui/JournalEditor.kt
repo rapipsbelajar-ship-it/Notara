@@ -210,7 +210,7 @@ private fun DiaryPage(session: DiarySession, wasLocked: Boolean, vm: JournalView
     fun ask(question: String) { editor.append("**$question**\n"); editor.view?.openKeyboard() }
 
     LaunchedEffect(session) {
-        if (session.fresh && session.blank) {
+        if (session.fresh && session.blank && editor.isEmpty) {
             // Pertanyaan pertama langsung tersedia; selebihnya muncul satu per satu di atas papan ketik.
             if (guide.questions.isNotEmpty()) ask(guide.questions.first()) else { delay(180); editor.view?.openKeyboard() }
         }

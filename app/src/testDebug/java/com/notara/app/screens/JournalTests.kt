@@ -271,7 +271,7 @@ class JournalWriteTest : JournalKit() {
         } finally { TimeZone.setDefault(zone) }
 
         // 9. Panduan menulis: pertanyaannya masuk satu per satu.
-        openJournal(); write()
+        openJournal(); val before = pages().size; write()
         tap(act, "Bantu menulis"); shot("jt-13-panduan"); assertEquals(1, tapTop(act, "Jurnal rasa syukur")); settle(20)
         shot("jt-14-panduan-isi")
         assertTrue("pertanyaan panduan masuk: '${shown()}'", shown().contains("?") || shown().isNotBlank())
@@ -280,6 +280,10 @@ class JournalWriteTest : JournalKit() {
         tap(act, "Huruf dan kertas"); shot("jt-16-huruf"); back(act)
         tap(act, "Pilihan curhatan"); shot("jt-17-pilihan"); sheetBack(act)
         back(act)
+        assertEquals("pertanyaan yang belum dijawab tidak jadi curhatan", before, pages().size)
+        openJournal(); write(); tap(act, "Bantu menulis"); assertEquals(1, tapTop(act, "Jurnal rasa syukur")); settle(20)
+        keyboard().commitText("Teh hangat.", 1); settle(60); back(act)
+        assertTrue("jawaban tersimpan bersama pertanyaannya", pages().size == before + 1 && pages().any { "Teh hangat." in it.text && "?" in it.text })
 
         // 10. Tombol + mengikuti bagian yang sedang dibuka.
         androidx.lifecycle.ViewModelProvider(act)[SelfViewModel::class.java].section.value = 1; settle(20)

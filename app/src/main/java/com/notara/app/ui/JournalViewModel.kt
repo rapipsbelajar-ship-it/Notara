@@ -17,6 +17,7 @@ import com.notara.app.CrashReporter
 import com.notara.app.data.CalendarMath
 import com.notara.app.data.Diary
 import com.notara.app.data.FutureLetter
+import com.notara.app.data.Guides
 import com.notara.app.data.JournalMedia
 import com.notara.app.data.JournalPage
 import com.notara.app.data.JournalSettings
@@ -78,8 +79,8 @@ class DiarySession private constructor(val key: Long, val fresh: Boolean, page: 
     var discarded = false
     val createdAt get() = base.createdAt
 
-    /** Belum ada tulisan apa pun. */
-    val blank: Boolean by derivedStateOf { title.text.isBlank() && editor.isEmpty && selfNote.isBlank() }
+    /** Belum ada tulisan sendiri; pertanyaan panduan yang belum dijawab tidak dihitung. */
+    val blank: Boolean by derivedStateOf { title.text.isBlank() && selfNote.isBlank() && (editor.isEmpty || (editor.ink.items.isEmpty() && Guides.unanswered(editor.rich.text))) }
 
     /** Pindah ke jam lain menurut zona waktu HP sekarang. */
     fun moveTo(millis: Long) { at = millis; offsetMin = Diary.offset(millis); dayKey = CalendarMath.dayKey(millis) }
