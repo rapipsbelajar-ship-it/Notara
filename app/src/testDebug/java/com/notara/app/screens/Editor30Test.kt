@@ -210,10 +210,18 @@ class Editor30Test : ScreenshotTest() {
         edit.requestFocus(); settle(5)
         edit.setSelection(0, 14); settle(5)
         assertEquals(1, tap(activity, "Huruf dan format")); shot("e30-30-panel-huruf")
-        tap(activity, "Huruf Lora"); tap(activity, "Tambah ukuran"); tap(activity, "Tambah ukuran")
-        settle(80)
-        val format = runBlocking { db.metaDao().get(fontNote)!!.format }
-        val now = NoteFormat.decode(format, RichText.parse(runBlocking { db.noteDao().getById(fontNote)!! }.content)).first
+        // v3.2: mengetuk huruf baru mencoba: kelihatan di halaman, tapi belum tersimpan sampai Terapkan.
+        fun saved() = settle(80).let { NoteFormat.decode(runBlocking { db.metaDao().get(fontNote)!!.format }, RichText.parse(runBlocking { db.noteDao().getById(fontNote)!! }.content)) }
+        fun drawn(at: Int) = box().text.getSpans(at, at + 1, com.notara.app.ui.RunSpan::class.java).any { RichStyle.look(it.style).font == "lora" }
+        val before = saved()
+        tap(activity, "Huruf Lora"); shot("e30-31-huruf-dicoba")
+        assertTrue("yang dicoba kelihatan", drawn(0)); assertEquals("yang dicoba belum tersimpan", before, saved())
+        assertEquals(1, count(activity, "Terapkan"))
+        tap(activity, "Batal"); assertTrue("batal mengembalikan huruf", !drawn(0)); assertEquals(0, count(activity, "Terapkan"))
+        tap(activity, "Huruf Lora"); tap(activity, "Terapkan"); shot("e30-31-huruf-diterapkan")
+        assertTrue("Lora dipakai di teks terpilih" in labels(activity))
+        tap(activity, "Tambah ukuran"); tap(activity, "Tambah ukuran")
+        val now = saved().first
         assertEquals("lora", RichStyle.look(now.styles[0]).font); assertEquals(18, RichStyle.look(now.styles[13]).size); assertEquals("", RichStyle.look(now.styles[14]).font)
         shot("e30-31-huruf-diganti")
         tap(activity, "Warna"); shot("e30-32-panel-warna")
@@ -223,6 +231,15 @@ class Editor30Test : ScreenshotTest() {
         listOf("Kotak", "Titik", "Cornell").forEach { tap(activity, it); shot("e30-36-kertas-${it.lowercase()}") }
         tap(activity, "Warna kertas Gelap"); shot("e30-37-kertas-gelap")
         tap(activity, "Jenis huruf"); shot("e30-38-semua-huruf"); sheetBack(activity)
+        // Tanpa teks terpilih, seluruh catatan yang ditawarkan lebih dulu, dan huruf per bagian ikut disamakan.
+        tap(activity, "Huruf"); edit.setSelection(20, 20); settle(5)
+        tap(activity, "Huruf Lora"); shot("e30-39-seluruh-dicoba"); tap(activity, "Terapkan"); shot("e30-39-seluruh-diterapkan")
+        assertTrue("Lora dipakai di seluruh catatan" in labels(activity))
+        saved().let { (rich, sheet) -> assertEquals("lora", sheet.base.font); assertTrue(rich.styles.all { RichStyle.look(it).font.isEmpty() }) }
+        tap(activity, "Urungkan"); saved().let { (rich, sheet) -> assertEquals("satu langkah urungkan", "", sheet.base.font); assertEquals("lora", RichStyle.look(rich.styles[0]).font) }
+        // Panel ditutup tanpa Terapkan: hurufnya kembali.
+        tap(activity, "Huruf Lora"); assertEquals("Lora", 1, count(activity, "Terapkan"))
+        tap(activity, "Batal"); assertEquals("", saved().second.base.font)
         tap(activity, "Tutup panel"); tap(activity, "Selesai")
 
         // 6. Lembar-lembarnya.

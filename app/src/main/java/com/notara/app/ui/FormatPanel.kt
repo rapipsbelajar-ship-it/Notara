@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.rounded.FormatAlignRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FormatAlignCenter
@@ -41,8 +42,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.notara.app.data.CharLook
@@ -54,6 +58,7 @@ import com.notara.app.data.PaperKind
 import com.notara.app.data.PaperTone
 import com.notara.app.data.TextAlign
 import com.notara.app.data.UserFont
+import com.notara.app.ui.NoteEditorState.FontScope
 import com.notara.app.ui.kit.BarTextButton
 import com.notara.app.ui.kit.Hairline
 import com.notara.app.ui.kit.Nt
@@ -67,21 +72,27 @@ import kotlin.math.roundToInt
 /**
  * v3.0: panel huruf dan format di bawah halaman, menggantikan papan ketik sementara. Halamannya tetap
  * terlihat, jadi setiap pilihan langsung tampak hasilnya pada teks yang dipilih.
+ *
+ * v3.2: jenis huruf dicoba dulu di halaman, lalu diterapkan ke teks terpilih atau seluruh catatan.
  */
 @Composable
 fun FormatPanel(
-    editor: NoteEditorState, choices: EditorChoices, fonts: List<UserFont>, startTab: Int, onAllFonts: (whole: Boolean) -> Unit, onTools: (() -> Unit)?, onClose: () -> Unit,
+    editor: NoteEditorState, choices: EditorChoices, fonts: List<UserFont>, startTab: Int, onAllFonts: (whole: Boolean) -> Unit, onTools: (() -> Unit)?, onSay: (String) -> Unit, onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val c = Nt.colors
     var tab by rememberSaveable(startTab) { mutableIntStateOf(startTab) }
     Column(Modifier.fillMaxWidth().background(c.bar).then(modifier)) {
         Hairline()
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val trial = editor.trial
+        if (trial != null) TrialBar(editor, trial, choices, fonts, onSay, onClose)
+        else Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             NtSegmented(listOf("Huruf", "Warna", "Paragraf", "Halaman"), tab, { tab = it }, Modifier.weight(1f))
             ToolIcon(Icons.Rounded.Close, "Tutup panel", onClick = onClose)
         }
-        Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).height(286.dp).verticalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 14.dp)) {
+        editor.applied?.let { AppliedRow(appliedText(fontLabel(it.key, fonts), it.scope, choices.what)) }
+        // Bilah percobaan lebih tinggi; isinya yang mengalah supaya halamannya tidak terdorong.
+        Column(Modifier.fillMaxWidth().height(if (trial != null || editor.applied != null) 244.dp else 286.dp).verticalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 14.dp)) {
             when (tab) {
                 0 -> LetterTab(editor, choices, fonts, { onAllFonts(false) }, onTools)
                 1 -> ColorTab(editor)
@@ -89,6 +100,65 @@ fun FormatPanel(
                 else -> PageTab(editor, choices, fonts) { onAllFonts(true) }
             }
         }
+    }
+}
+
+/** "Lora dipakai di seluruh catatan". */
+fun appliedText(font: String, scope: FontScope, what: String): String = when (scope) {
+    FontScope.SELECTION -> "$font dipakai di teks terpilih"
+    FontScope.WHOLE -> "$font dipakai di seluruh $what"
+    FontScope.NEXT -> "$font dipakai mulai ketikan berikutnya"
+}
+
+/** Tutup panel tanpa menerapkan huruf yang sedang dicoba: hurufnya kembali, dan itu dikatakan. */
+fun leaveFontTrial(editor: NoteEditorState, fonts: List<UserFont>, say: (String) -> Unit) {
+    val key = editor.trial?.key
+    if (editor.dropFont() && key != null) say("${fontLabel(key, fonts)} belum diterapkan, jadi hurufnya kembali seperti semula")
+}
+
+/** Sedang mencoba huruf: pilih untuk bagian mana, lalu Terapkan. */
+@Composable
+private fun TrialBar(editor: NoteEditorState, trial: NoteEditorState.FontTrial, choices: EditorChoices, fonts: List<UserFont>, onSay: (String) -> Unit, onClose: () -> Unit) {
+    val c = Nt.colors
+    val haptics = rememberHaptics()
+    val label = fontLabel(trial.key, fonts)
+    Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 14.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        BarTextButton("Batal") { haptics.tap(); editor.dropFont() }
+        Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Mencoba", fontSize = Nt.size.caption, color = c.secondaryLabel)
+            Text(label, fontFamily = remember(trial.key) { NoteFonts.family(trial.key) }, fontSize = Nt.size.callout, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(
+            Modifier.clip(CircleShape).background(c.accent).bounceClick {
+                haptics.success()
+                choices.used(trial.key)
+                val done = editor.applyFont()
+                // Belum ada yang berubah di halaman: langsung siap mengetik dengan huruf itu.
+                if (done?.scope == FontScope.NEXT) { onSay(appliedText(label, done.scope, choices.what)); onClose() }
+            }.heightIn(min = 40.dp).padding(horizontal = 18.dp, vertical = 9.dp),
+            contentAlignment = Alignment.Center
+        ) { Text("Terapkan", fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.onTint, maxLines = 1) }
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 2.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+        Text("Untuk", fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(end = 3.dp))
+        val picked = editor.selStart != editor.selEnd
+        if (picked) NtChip("Teks terpilih", trial.scope == FontScope.SELECTION, { editor.tryFont(trial.key, FontScope.SELECTION) })
+        NtChip("Seluruh ${choices.what}", trial.scope == FontScope.WHOLE, { editor.tryFont(trial.key, FontScope.WHOLE) })
+        if (!picked) NtChip("Ketikan berikutnya", trial.scope == FontScope.NEXT, { editor.tryFont(trial.key, FontScope.NEXT) })
+    }
+}
+
+/** Tanda huruf sudah benar-benar dipakai. */
+@Composable
+private fun AppliedRow(text: String) {
+    val c = Nt.colors
+    Row(
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp).clip(Nt.shape.medium).background(c.accentWash)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Rounded.CheckCircle, null, tint = c.accent, modifier = Modifier.size(19.dp))
+        Text(text, fontSize = Nt.size.callout, color = c.label, modifier = Modifier.padding(start = 9.dp))
     }
 }
 
@@ -111,18 +181,21 @@ fun Stepper(label: String, value: String, modifier: Modifier = Modifier, onLess:
     }
 }
 
-/** Kartu satu huruf: contoh "Aa" dengan huruf itu sendiri. */
+/** Kartu satu huruf: contoh "Aa" dengan huruf itu sendiri. [on] = sedang dipakai, [tried] = sedang dicoba. */
 @Composable
-private fun FontCard(label: String, key: String, on: Boolean, onClick: () -> Unit) {
+private fun FontCard(label: String, key: String, on: Boolean, tried: Boolean, onClick: () -> Unit) {
     val c = Nt.colors
-    Column(
-        Modifier.width(92.dp).clip(Nt.shape.medium).background(if (on) c.accentWash else c.fill)
-            .then(if (on) Modifier.border(1.5.dp, c.accent, Nt.shape.medium) else Modifier)
-            .bounceClick(onClick = onClick).semantics { contentDescription = "Huruf $label" + if (on) ", dipakai" else "" }.padding(vertical = 9.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    val state = if (tried) ", sedang dicoba" else if (on) ", dipakai" else ""
+    Box(
+        Modifier.width(92.dp).clip(Nt.shape.medium).background(if (on || tried) c.accentWash else c.fill)
+            .then(if (tried) Modifier.border(2.dp, c.accent, Nt.shape.medium) else Modifier)
+            .bounceClick(onClick = onClick).semantics { contentDescription = "Huruf $label$state" }
     ) {
-        Text(if (key == "naskh") "أبج" else "Aa", fontFamily = remember(key) { NoteFonts.family(key) }, fontSize = Nt.size.title, color = if (on) c.accent else c.label, maxLines = 1)
-        Text(label, fontSize = Nt.size.caption, color = if (on) c.accent else c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
+        Column(Modifier.fillMaxWidth().padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (key == "naskh") "أبج" else "Aa", fontFamily = remember(key) { NoteFonts.family(key) }, fontSize = Nt.size.title, color = if (on || tried) c.accent else c.label, maxLines = 1)
+            Text(label, fontSize = Nt.size.caption, color = if (on || tried) c.accent else c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
+        }
+        if (on) Icon(Icons.Rounded.CheckCircle, null, tint = c.accent, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(16.dp))
     }
 }
 
@@ -145,12 +218,14 @@ private fun LetterTab(editor: NoteEditorState, choices: EditorChoices, fonts: Li
     val now = editor.activeLook { it.font }
     val base = editor.sheet.base
     val shown = now?.ifEmpty { base.font }
-    PanelLabel(if (editor.selStart != editor.selEnd) "Huruf teks terpilih" else "Huruf untuk ketikan berikutnya")
+    PanelLabel((if (editor.selStart != editor.selEnd) "Huruf teks terpilih: " else "Huruf sekarang: ") + (shown?.let { fontLabel(it, fonts) } ?: "campur") + ". Ketuk untuk mencoba.")
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val first = (choices.favorites + choices.recent).distinct()
+        // Urutannya tetap selama panel terbuka, supaya kartunya tidak berpindah saat huruf diterapkan.
+        val first = remember(choices.favorites) { (choices.favorites + choices.recent).distinct() }
         val rest = NoteFontList.builtIn.map { it.key } + fonts.map { NoteFontList.USER + it.key }
         (first + rest).distinct().filter { k -> NoteFontList.find(k) != null || fonts.any { NoteFontList.USER + it.key == k } }.take(9).forEach { k ->
-            FontCard(fontLabel(k, fonts), k, shown == k) { haptics.tick(); choices.used(k); editor.setLook { it.copy(font = if (k == base.font) "" else k) } }
+            val t = editor.trial
+            FontCard(fontLabel(k, fonts), k, shown == k, t?.key == k) { haptics.tick(); if (t == null) editor.tryFont(k) else editor.tryFont(k, t.scope) }
         }
         Column(
             Modifier.width(92.dp).height(72.dp).clip(Nt.shape.medium).background(Nt.colors.fill).bounceClick(onClick = onAllFonts),
@@ -288,7 +363,7 @@ private fun PageTab(editor: NoteEditorState, choices: EditorChoices, fonts: List
     val base = sheet.base
     Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).bounceClick(onClick = onAllFonts).padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text("Jenis huruf", fontSize = Nt.size.callout, color = c.label)
-        Text(fontLabel(base.font, fonts), fontSize = Nt.size.callout, color = c.accent)
+        Text(fontLabel(editor.shownSheet.base.font, fonts), fontSize = Nt.size.callout, color = c.accent)
     }
     val size = if (base.size > 0) base.size else DEFAULT_SIZE
     Stepper("Ukuran dasar", size.toString(), onLess = { editor.changeSheet(sheet.copy(base = base.copy(size = (size - 1).coerceAtLeast(CharLook.MIN_SIZE))), "dasar") }, onMore = { editor.changeSheet(sheet.copy(base = base.copy(size = (size + 1).coerceAtMost(CharLook.MAX_SIZE))), "dasar") })

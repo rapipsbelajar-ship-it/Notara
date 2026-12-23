@@ -203,8 +203,8 @@ private fun ObjectArt(state: NoteEditorState, o: InkObject, box: ObjectBox, phot
         }
         ObjectKind.TABLE -> {
             val ref = o.native * 100
-            val painter = remember(o.text, c, state.sheet.base.font, ref, density) {
-                TablePainter(TableData.decode(o.text), ref * density, density, state.sheet.base.font, c.label.toArgb(), c.separator.toArgb(), c.accentWash.toArgb())
+            val painter = remember(o.text, c, state.shownSheet.base.font, ref, density) {
+                TablePainter(TableData.decode(o.text), ref * density, density, state.shownSheet.base.font, c.label.toArgb(), c.separator.toArgb(), c.accentWash.toArgb())
             }
             Spacer(modifier.drawBehind {
                 rotate(o.rotation) {

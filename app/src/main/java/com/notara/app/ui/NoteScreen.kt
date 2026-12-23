@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.notara.app.data.CharLook
 import com.notara.app.data.DrawInput
 import com.notara.app.data.InkDoc
 import com.notara.app.data.InkObject
@@ -332,6 +331,7 @@ private fun NoteEditor(
     LaunchedEffect(brush.active) { if (brush.active) { calmDown(); panel = -1; closeKeyboard() } }
     LaunchedEffect(editing) { if (editing) { draw(false); calmDown() } }
     LaunchedEffect(titleFocused) { if (titleFocused) panel = -1 }
+    LaunchedEffect(panel) { if (panel < 0) leaveFontTrial(editor, userFonts, vm::say) }
     // Papan ketik muncul lagi (halaman diketuk): panelnya memberi tempat.
     val ime = WindowInsets.isImeVisible
     var settled by remember(panel >= 0) { mutableStateOf(false) }
@@ -451,7 +451,7 @@ private fun NoteEditor(
                         onInsert = { open = Open.Insert }, onDraw = { haptics.tap(); brush.active = true }, onCommand = { haptics.tick() }
                     )
                     if (panel >= 0) FormatPanel(
-                        editor, choices, userFonts, panel, onAllFonts = { open = Open.Fonts(it) }, onTools = { open = Open.Tools }, onClose = { panel = -1; editor.view?.openKeyboard() }
+                        editor, choices, userFonts, panel, onAllFonts = { open = Open.Fonts(it) }, onTools = { open = Open.Tools }, onSay = vm::say, onClose = { panel = -1; editor.view?.openKeyboard() }
                     )
                 }
             }
@@ -561,13 +561,12 @@ private fun NoteEditor(
             }
         }
         is Open.Fonts -> FontSheet(
-            if (o.whole) "Huruf seluruh catatan" else if (editor.selStart != editor.selEnd) "Huruf teks terpilih" else "Huruf untuk ketikan berikutnya",
+            if (!o.whole && editor.selStart != editor.selEnd) "Huruf teks terpilih" else "Huruf catatan",
             if (o.whole) editor.sheet.base.font else editor.activeLook { it.font }?.ifEmpty { editor.sheet.base.font }, choices, userFonts,
             onImport = vm::importFont, onDelete = vm::deleteFont, onDismiss = close
         ) { k ->
             close()
-            if (o.whole) editor.changeSheet(editor.sheet.copy(base = editor.sheet.base.copy(font = k)))
-            else editor.setLook { it: CharLook -> it.copy(font = if (k == editor.sheet.base.font) "" else k) }
+            if (o.whole) editor.tryFont(k, NoteEditorState.FontScope.WHOLE) else editor.tryFont(k)
         }
         is Open.Table -> TableSheet(o.item?.let { TableData.decode(it.text) }, close) { data -> close(); put(o.item, tableObject(o.item, data, editor.sheet.base.font, column)) }
         is Open.Math -> MathSheet(o.item?.text, close) { tex -> close(); put(o.item, mathObject(o.item, tex, column)) }

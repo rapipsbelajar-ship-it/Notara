@@ -251,7 +251,7 @@ class RichEditText(context: Context) : EditText(context) {
     private fun spans(s: Editable, from: Int, to: Int) {
         val e = editor ?: return
         val look = look ?: return
-        val rich = e.rich
+        val rich = e.shown
         val starts = e.starts()
         val begin = starts[from]
         val finish = if (to + 1 < starts.size) starts[to + 1] else rich.text.length + 1

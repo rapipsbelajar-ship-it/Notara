@@ -39,7 +39,7 @@ import com.notara.app.ui.kit.SheetTitle
 import com.notara.app.ui.kit.rowClick
 import com.notara.app.ui.kit.topDivider
 
-/** Semua huruf dengan contohnya. [selected] = huruf yang sedang dipakai, null = campur. */
+/** Semua huruf dengan contohnya. [selected] = huruf yang sedang dipakai, null = campur. Yang diketuk dicoba dulu di halaman. */
 @Composable
 fun FontSheet(
     title: String, selected: String?, choices: EditorChoices, fonts: List<UserFont>, onImport: (android.net.Uri) -> Unit, onDelete: (UserFont) -> Unit,
@@ -63,7 +63,7 @@ fun FontSheet(
                     FontRow(
                         k, fontLabel(k, fonts), NoteFontList.find(k)?.about ?: "Huruf tambahanmu", k == selected, k in choices.favorites,
                         onStar = { choices.toggleFavorite(k) }, onDelete = fonts.firstOrNull { NoteFontList.USER + it.key == k }?.let { f -> { removing = f } }
-                    ) { choices.used(k); onPick(k) }
+                    ) { onPick(k) }
                 }
             }
             group("Favorit dan terakhir dipakai", top)

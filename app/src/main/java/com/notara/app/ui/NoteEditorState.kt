@@ -77,6 +77,74 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
 
     fun snapshot() = Snapshot(rich, ink, sheet, selStart, selEnd)
 
+    // ------------------------------------------------------------ mencoba huruf
+
+    /** Yang terkena huruf pilihan. */
+    enum class FontScope { SELECTION, WHOLE, NEXT }
+    data class FontTrial(val key: String, val scope: FontScope)
+
+    /**
+     * v3.2: huruf yang sedang dicoba. Hanya tampilan: tidak ikut disimpan dan tidak masuk riwayat
+     * urungkan sampai [applyFont]. Mengetik atau mengurungkan sesuatu mengakhiri percobaannya.
+     */
+    var trial by mutableStateOf<FontTrial?>(null)
+        private set
+    /** Huruf yang baru saja diterapkan, untuk tandanya di panel huruf. */
+    var applied by mutableStateOf<FontTrial?>(null)
+        private set
+    private var preview: RichText? = null
+
+    /** Isi dengan huruf yang sedang dicoba; teks dan barisnya selalu sama dengan [rich]. */
+    internal val shown: RichText get() = preview ?: rich
+    val shownSheet: NoteSheet get() = trial?.takeIf { it.scope == FontScope.WHOLE }?.let { sheet.copy(base = sheet.base.copy(font = it.key)) } ?: sheet
+
+    /** Tanpa teks terpilih, huruf untuk "teks terpilih" berlaku mulai ketikan berikutnya. */
+    fun tryFont(key: String, scope: FontScope = if (selStart != selEnd) FontScope.SELECTION else FontScope.WHOLE) {
+        val real = if (scope == FontScope.SELECTION && selStart == selEnd) FontScope.NEXT else scope
+        trial = FontTrial(key, real)
+        applied = null
+        preview = when (real) {
+            FontScope.SELECTION -> rich.setLook(minOf(selStart, selEnd), maxOf(selStart, selEnd)) { it.copy(font = if (key == sheet.base.font) "" else key) }
+            FontScope.WHOLE -> rich.setLook(0, rich.text.length) { it.copy(font = "") }
+            FontScope.NEXT -> null
+        }
+        view?.render()
+    }
+
+    /** Jadikan huruf yang dicoba isi catatan, sebagai satu langkah urungkan. */
+    fun applyFont(): FontTrial? {
+        val t = trial ?: return null
+        val next = preview ?: rich
+        trial = null
+        preview = null
+        when (t.scope) {
+            FontScope.SELECTION -> change(next)
+            FontScope.WHOLE -> { pending = null; change(next, sheet = sheet.copy(base = sheet.base.copy(font = t.key))) }
+            FontScope.NEXT -> setLook { it.copy(font = if (t.key == sheet.base.font) "" else t.key) }
+        }
+        applied = t
+        return t
+    }
+
+    /** Kembali ke huruf semula. Benar bila memang ada yang sedang dicoba. */
+    fun dropFont(): Boolean {
+        applied = null
+        if (trial == null) return false
+        trial = null
+        preview = null
+        view?.render()
+        return true
+    }
+
+    /** Isinya berubah dari arah lain: percobaan huruf selesai, tampilannya menyusul. */
+    private fun endTrial() {
+        applied = null
+        if (trial == null) return
+        trial = null
+        preview = null
+        view?.let { v -> v.post { v.render() } }
+    }
+
     /** Isi untuk disimpan. Selama belum disunting, persis teks aslinya. */
     fun markdown(): String = markdownOf(rich)
 
@@ -104,6 +172,7 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
         val caret = selStart
         val first = rich.isBlank
         opened = open(markdown, format)
+        endTrial()
         rich = opened.rich
         sheet = opened.sheet
         this.ink = ink
@@ -120,6 +189,7 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     /** Terapkan perubahan sebagai satu langkah urungkan ([group] sama & beruntun = digabung). */
     internal fun commit(before: Snapshot, rich: RichText, ink: InkDoc, group: String?, sheet: NoteSheet = this.sheet) {
         if (rich === before.rich && ink === before.ink && sheet == before.sheet) return
+        endTrial()
         history.record(before, group, android.os.SystemClock.uptimeMillis())
         this.rich = rich
         this.ink = ink
@@ -133,12 +203,16 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     }
 
     internal fun selection(start: Int, end: Int, jumped: Boolean) {
+        val moved = start != selStart || end != selEnd
         selStart = start.coerceIn(0, rich.text.length)
         selEnd = end.coerceIn(0, rich.text.length)
         if (jumped) {
             pending = null
             history.breakGroup()
         }
+        // Pilihannya digeser sambil mencoba huruf: yang dicoba ikut pindah.
+        val t = trial
+        if (moved && t != null && t.scope != FontScope.WHOLE) view?.let { v -> v.post { if (trial === t) tryFont(t.key, FontScope.SELECTION) } }
     }
 
     internal fun usePending(): Int? = pending.also { pending = null }
@@ -147,6 +221,7 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     fun redo() = history.redo(snapshot())?.let(::restore)
 
     private fun restore(s: Snapshot) {
+        endTrial()
         rich = s.rich
         ink = s.ink
         sheet = s.sheet

@@ -82,7 +82,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.notara.app.data.CharLook
 import com.notara.app.data.Diary
 import com.notara.app.data.Guides
 import com.notara.app.data.JournalMedia
@@ -221,6 +220,7 @@ private fun DiaryPage(session: DiarySession, wasLocked: Boolean, vm: JournalView
     LaunchedEffect(ime, panel) { if (panel >= 0) { if (!ime) settled = true else if (settled) panel = -1 } }
     KeepCaretVisible(editor, page, scroll)
     CalmBars(calm)
+    LaunchedEffect(panel) { if (panel < 0) leaveFontTrial(editor, userFonts, vm::say) }
     BackHandler { if (panel >= 0) panel = -1 else if (calm) calm = false else leave() }
 
     val tone = editor.sheet.paper.tone
@@ -283,7 +283,7 @@ private fun DiaryPage(session: DiarySession, wasLocked: Boolean, vm: JournalView
                 editor, panel >= 0, onPanel = { haptics.tick(); showPanel(if (panel >= 0) panel else 0) }, onGallery = { closeKeyboard(); attach(actions.onPickPhoto) }, onCamera = { closeKeyboard(); attach(actions.onTakePhoto) },
                 onVoice = { closeKeyboard(); attach(actions.onRecordVoice) }, onGuide = { closeKeyboard(); open = DiaryOpen.Guide }, onFocus = { panel = -1; calm = !calm; haptics.tick() }, calm = calm
             )
-            if (panel >= 0) FormatPanel(editor, choices, userFonts, panel, onAllFonts = { open = DiaryOpen.Fonts(it) }, onTools = null, onClose = { panel = -1; editor.view?.openKeyboard() })
+            if (panel >= 0) FormatPanel(editor, choices, userFonts, panel, onAllFonts = { open = DiaryOpen.Fonts(it) }, onTools = null, onSay = vm::say, onClose = { panel = -1; editor.view?.openKeyboard() })
         }
     }
 
@@ -329,11 +329,11 @@ private fun DiaryPage(session: DiarySession, wasLocked: Boolean, vm: JournalView
             onConfirm = { closeKeyboard(); vm.delete(session); onBack() }, onDismiss = close
         )
         is DiaryOpen.Fonts -> FontSheet(
-            if (o.whole) "Huruf seluruh curhatan" else if (editor.selStart != editor.selEnd) "Huruf teks terpilih" else "Huruf untuk ketikan berikutnya",
+            if (!o.whole && editor.selStart != editor.selEnd) "Huruf teks terpilih" else "Huruf curhatan",
             if (o.whole) editor.sheet.base.font else editor.activeLook { it.font }?.ifEmpty { editor.sheet.base.font }, choices, userFonts, onImport = notes::importFont, onDelete = notes::deleteFont, onDismiss = close
         ) { k ->
             close()
-            if (o.whole) editor.changeSheet(editor.sheet.copy(base = editor.sheet.base.copy(font = k))) else editor.setLook { it: CharLook -> it.copy(font = if (k == editor.sheet.base.font) "" else k) }
+            if (o.whole) editor.tryFont(k, NoteEditorState.FontScope.WHOLE) else editor.tryFont(k)
         }
         is DiaryOpen.Photo -> PhotoViewerDialog(photos.map { it.asPhoto() }, o.at, close, onShare = actions.onSharePhoto, onDelete = { a -> photos.firstOrNull { it.id == a.id }?.let(vm::deleteMedia) })
     }

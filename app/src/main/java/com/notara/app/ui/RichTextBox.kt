@@ -57,7 +57,7 @@ fun RichTextBox(
     state.textScale = scale
     NoteFonts.init(context)
     val ink by remember(state) { derivedStateOf { state.ink.look } }
-    val sheet by remember(state) { derivedStateOf { state.sheet } }
+    val sheet by remember(state) { derivedStateOf { state.shownSheet } }
     val unit = density.density * zoom
     val base = sheet.base
     val sizeUnit = unit * (if (ink.scale > 0) ink.scale else scale) / 100f
