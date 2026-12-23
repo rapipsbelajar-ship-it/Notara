@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#4C6FFF</color>
-    <!-- v1.4: latar jendela sebelum Compose tampil (sama dengan latar terang di Theme.kt). -->
-    <color name="notara_window_background">#EEF3EE</color>
+    <!-- Sama dengan ui/Theme.kt: kertas gading di terang, arang hangat di gelap. w_* untuk widget. -->
+    <color name="ic_launcher_background">#23482F</color>
+    <color name="notara_window_background">#F3F2EA</color>
+    <color name="mark_stem">#23482F</color>
+    <color name="mark_leaf">#7FB389</color>
+    <color name="mark_leaf_deep">#4E8A5F</color>
+    <color name="w_card">#F8F7F1</color>
+    <color name="w_line">#DDDCCF</color>
+    <color name="w_text">#20261F</color>
+    <color name="w_muted">#565E52</color>
+    <color name="w_accent">#2C5A41</color>
+    <color name="w_on_accent">#F8F7F1</color>
+    <color name="w_wash">#DCE3D8</color>
+    <color name="w_income">#2C5A41</color>
 </resources>

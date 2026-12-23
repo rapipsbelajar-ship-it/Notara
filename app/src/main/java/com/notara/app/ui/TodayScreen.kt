@@ -185,7 +185,7 @@ fun TodayScreen(
         TopBar(
             title = "Hari ini", alpha = { barAlpha },
             trailing = {
-                BarIconButton(Icons.Rounded.Search, "Cari semua", onClick = onSearch)
+                BarIconButton(Icons.Rounded.Search, "Cari di semua data", onClick = onSearch)
                 BarIconButton(Icons.Rounded.Settings, "Pengaturan", onClick = onOpenSettings)
             }
         )

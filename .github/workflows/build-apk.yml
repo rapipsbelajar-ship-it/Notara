@@ -36,6 +36,22 @@ jobs:
     if: github.ref != 'refs/heads/main' && !contains(github.event.head_commit.message, '[cek]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # v2.9: dibagi supaya selesai bersamaan. Kelas yang tidak disebut di sini tidak ikut jalan.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nama: utama
+            tes: ScreenshotTest PlantScreenshotTest BackupSetupScreenshotTest
+          - nama: editor
+            tes: NoteEditorTest EditorLifeTest
+          - nama: panjang
+            tes: TallScreenshotTest DetailScreenshotTest
+          - nama: ukuran
+            tes: BigTextTest SmallScreenTest TabletTest EmptyTest
+          - nama: data
+            tes: MigrationRealTest Upgrade28Test ManyDataTest
+    name: layar ${{ matrix.nama }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -45,7 +61,8 @@ jobs:
         run: |
           set +e
           chmod +x ./gradlew
-          ./gradlew --no-daemon --build-cache testDebugUnitTest --tests 'com.notara.app.screens.*' 2>&1 | grep -vE "^w: |^$"
+          PILIH=""; for t in ${{ matrix.tes }}; do PILIH="$PILIH --tests com.notara.app.screens.$t"; done
+          ./gradlew --no-daemon --build-cache testDebugUnitTest --continue $PILIH 2>&1 | grep -vE "^w: |^$"
           RESULT=${PIPESTATUS[0]}
           ls -l app/build/screens || true
           for f in app/build/test-results/testDebugUnitTest/*.xml; do grep -A20 "<failure" "$f" | head -60; done || true

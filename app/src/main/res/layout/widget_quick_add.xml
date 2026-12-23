@@ -18,8 +18,8 @@
         android:background="@drawable/widget_pill_accent"
         android:gravity="center"
         android:maxLines="1"
-        android:text="− Pengeluaran"
-        android:textColor="#FFFFFF"
+        android:text="Pengeluaran"
+        android:textColor="@color/w_on_accent"
         android:textSize="14sp"
         android:textStyle="bold" />
 
@@ -32,8 +32,8 @@
         android:background="@drawable/widget_pill_green"
         android:gravity="center"
         android:maxLines="1"
-        android:text="+ Pemasukan"
-        android:textColor="#FFFFFF"
+        android:text="Pemasukan"
+        android:textColor="@color/w_text"
         android:textSize="14sp"
         android:textStyle="bold" />
 
@@ -47,6 +47,6 @@
         android:gravity="center"
         android:maxLines="1"
         android:text="Scan struk"
-        android:textColor="#FFFFFF"
+        android:textColor="@color/w_text"
         android:textSize="13sp" />
 </LinearLayout>

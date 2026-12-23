@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Notara" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/notara_window_background</item>
+        <!-- Layar pembuka Android 12+: tanda Notara di atas kertas, tanpa kotak ikon. -->
+        <item name="android:windowSplashScreenBackground">@color/notara_window_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
+    </style>
+</resources>

@@ -60,11 +60,16 @@ open class ScreenshotTest {
     protected open val prefix = ""
     protected open val lightToo = true
 
+    /** v2.9: isi database contoh; kelas turunan bisa mengosongkan atau membanjirinya. */
+    protected open suspend fun seedAll(db: AppDatabase) = seed(db)
+
+    protected lateinit var controller: org.robolectric.android.controller.ActivityController<MainActivity>
+
     @Before
-    fun setUp() {
+    open fun setUp() {
         val db = Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java).allowMainThreadQueries().build()
         AppDatabase.useForTests(db)
-        runBlocking { seed(db) }
+        runBlocking { seedAll(db) }
         Preferences(app).glassBlur = false
         com.notara.app.ui.Motion.infinite = false
     }
@@ -76,7 +81,7 @@ open class ScreenshotTest {
     @Test
     fun screens() {
         Preferences(app).themeMode = ThemeMode.DARK
-        val controller = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
+        controller = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
         val activity = controller.get()
         val appVm = androidx.lifecycle.ViewModelProvider(activity)[com.notara.app.ui.AppViewModel::class.java]
         settle(60)
@@ -97,7 +102,7 @@ open class ScreenshotTest {
         }
         extra(activity, appVm) { name ->
             settle()
-            runCatching { activity.window.decorView.captureRoboImage("build/screens/$name.png") }.onFailure { println("GAGAL gambar $name: $it") }
+            runCatching { controller.get().window.decorView.captureRoboImage("build/screens/$name.png") }.onFailure { println("GAGAL gambar $name: $it") }
         }
         runCatching { controller.pause().stop().destroy() }
     }
@@ -137,8 +142,7 @@ open class ScreenshotTest {
 
     /** v2.7: ketuk semua komponen yang teks/deskripsinya sama dengan [label] (diawali, bila [label] berakhir spasi); hasilnya jumlah yang diketuk. */
     protected fun tap(activity: MainActivity, label: String): Int {
-        var tapped = 0
-        nodes(activity, label).forEach { n -> if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke() == true) tapped++ }
+        val tapped = tapQuick(activity, label)
         settle()
         println("KETUK '$label': $tapped")
         return tapped
@@ -149,6 +153,20 @@ open class ScreenshotTest {
         val props = androidx.compose.ui.semantics.SemanticsProperties
         n.config.getOrNull(props.Text).orEmpty().map { it.text } + n.config.getOrNull(props.ContentDescription).orEmpty()
     }.take(60)
+
+    /** v2.9: tekan lama komponen berlabel [label]; hasilnya jumlah yang ditekan. */
+    protected fun hold(activity: MainActivity, label: String): Int {
+        val n = nodes(activity, label).count { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)?.action?.invoke() == true }
+        settle()
+        return n
+    }
+
+    /** v2.9: [tap] tanpa menunggu layar tenang. */
+    protected fun tapQuick(activity: MainActivity, label: String): Int {
+        var tapped = 0
+        nodes(activity, label).forEach { n -> if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke() == true) tapped++ }
+        return tapped
+    }
 
     private fun nodes(activity: MainActivity, label: String): List<androidx.compose.ui.semantics.SemanticsNode> {
         val roots = mutableListOf<androidx.compose.ui.node.RootForTest>()
@@ -172,7 +190,7 @@ open class ScreenshotTest {
     }
 
     /** Stiker contoh buatan sendiri: bintang laut tersenyum. */
-    private fun demoSticker(): androidx.compose.ui.graphics.ImageBitmap {
+    protected fun demoSticker(): androidx.compose.ui.graphics.ImageBitmap {
         val bmp = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bmp)
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -196,7 +214,7 @@ open class ScreenshotTest {
         return bmp.asImageBitmap()
     }
 
-    private suspend fun seed(db: AppDatabase) {
+    protected suspend fun seed(db: AppDatabase) {
         val now = System.currentTimeMillis()
         val day = CalendarMath.startOfDay(now)
         val hour = 60 * 60_000L

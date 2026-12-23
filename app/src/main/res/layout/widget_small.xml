@@ -14,14 +14,15 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="0"
-        android:textColor="#FFFFFF"
-        android:textSize="22sp"
+        android:textColor="@color/w_text"
+        android:fontFamily="serif"
+        android:textSize="28sp"
         android:textStyle="bold" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="hari ini"
-        android:textColor="#FFFFFF"
-        android:textSize="10sp" />
+        android:textColor="@color/w_muted"
+        android:textSize="12sp" />
 </LinearLayout>
