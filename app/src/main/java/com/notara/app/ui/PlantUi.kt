@@ -154,13 +154,14 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (garden.started) plant.speciesName else "Biji pertama", style = Nt.text.own, fontSize = Nt.size.title, color = c.label)
-                Text(if (garden.started) "${plant.stageName}, hari ke-${plant.ageDays}" else "Tumbuh begitu hitungan hari bersih dimulai", fontSize = Nt.size.callout, color = c.secondaryLabel)
+                Text(if (garden.started) "${plant.stageName}, hari ke-${plant.ageDays}" else "Tumbuh begitu kamu mencentang kebiasaan atau memulai hari bersih", fontSize = Nt.size.callout, color = c.secondaryLabel)
             }
             BarIconButton(Icons.Outlined.Info, if (info) "Tutup penjelasan" else "Cara merawat", tint = c.secondaryLabel) { info = !info }
         }
         AnimatedVisibility(info, enter = expandVertically(Nt.motion.move()) + fadeIn(), exit = shrinkVertically(Nt.motion.move()) + fadeOut()) {
             Text(
-                "Tumbuh satu poin tiap hari bersih. Tiap kali kamu menahan, dia disiram: setengah poin, paling banyak tiga kali sehari.\n\n" +
+                "Tumbuh satu poin tiap hari bersih. Tiap kebiasaan yang kamu centang dan tiap kali kamu menahan juga menyiramnya: setengah poin, paling banyak tiga kali sehari. " +
+                    "Tanpa hitungan hari bersih, siraman pertama tiap hari bernilai satu poin.\n\n" +
                     "Kalau kambuh, dia layu dan separuh pertumbuhannya hilang, tapi tidak pernah mati. Di ${PlantMath.HARVEST_POINTS} poin dia mekar penuh, pindah ke kebun, dan biji baru ditanam.",
                 fontSize = Nt.size.callout, color = c.secondaryLabel, modifier = Modifier.padding(top = 8.dp)
             )
@@ -176,7 +177,7 @@ fun PlantCard(garden: PlantMath.Garden, hour: Int = -1) {
             )
             Text(
                 when {
-                    plant.wilt >= 2 -> "Sedang layu, tapi masih hidup. Satu hari bersih atau satu kali menahan sudah menyegarkannya."
+                    plant.wilt >= 2 -> "Sedang layu, tapi masih hidup. Satu hari bersih, satu kebiasaan, atau satu kali menahan sudah menyegarkannya."
                     plant.wilt == 1 -> "Hampir segar lagi."
                     plant.wateredToday > 0 -> "Sudah disiram ${plant.wateredToday} kali hari ini."
                     else -> "Disiram ${plant.totalWater} kali sejauh ini."

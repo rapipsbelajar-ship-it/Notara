@@ -98,7 +98,7 @@ class NoteEditorTest : ScreenshotTest() {
 
         // 2. Mode coret: satu goresan spidol, lalu urungkan & ulangi.
         val before = runBlocking { repo.inkOf(rich.id) }.items.size
-        assertEquals(1, tap(activity, "Coret dengan spidol"))
+        assertEquals(1, tap(activity, "Tulis tangan"))
         val w = activity.window.decorView.width.toFloat()
         val h = activity.window.decorView.height.toFloat()
         touch((0..20).map { w * (0.3f + it * 0.02f) to h * (0.62f + 0.03f * kotlin.math.sin(it * 0.6f)) })
@@ -126,7 +126,7 @@ class NoteEditorTest : ScreenshotTest() {
         val edit = box()!!
         edit.requestFocus()
         settle(5)
-        assertEquals(1, tap(activity, "Format teks"))
+        assertEquals(1, tap(activity, "Huruf dan format"))
         val ic = edit.onCreateInputConnection(EditorInfo())!!
         tap(activity, "Tebal")
         // Gboard mengirim kata utuh setiap ketukan.

@@ -5,15 +5,25 @@ import android.graphics.BitmapFactory
 import androidx.room.withTransaction
 import com.notara.app.CrashReporter
 import com.notara.app.data.AppDatabase
+import com.notara.app.data.Backup30
+import com.notara.app.data.Flashcard
 import com.notara.app.data.InkDoc
 import com.notara.app.data.LocalKeys
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.NoteInk
+import com.notara.app.data.NoteLink
+import com.notara.app.data.NoteMeta
+import com.notara.app.data.NoteVersion
+import com.notara.app.data.PdfDoc
+import com.notara.app.data.PhotoText
 import com.notara.app.data.SecretVault
 import com.notara.app.data.StreamGcm
+import com.notara.app.data.UserFont
 import com.notara.app.finance.RecurringScheduler
 import com.notara.app.media.AttachmentStore
+import com.notara.app.media.FontStore
 import com.notara.app.media.MediaFiles
+import com.notara.app.media.PdfStore
 import com.notara.app.media.StickerStore
 import com.notara.app.media.VoiceStore
 import com.notara.app.reminder.ReminderScheduler
@@ -62,6 +72,12 @@ internal class RestoreStage(private val context: Context) {
     fun adopt(item: Item, target: File) {
         File(dir, JOURNAL).appendText(target.absolutePath + "\n")
         check(item.file.renameTo(target)) { "Media backup gagal dipindahkan" }
+    }
+
+    /** Seperti [adopt], untuk file yang disimpan tanpa enkripsi. */
+    fun adoptPlain(item: Item, target: File) {
+        File(dir, JOURNAL).appendText(target.absolutePath + "\n")
+        requireNotNull(MediaFiles.open(context, item.file)) { "Media backup rusak" }.use { input -> target.outputStream().use { input.copyTo(it, 64 * 1024) } }
     }
 
     /** Hapus tempat singgah. [undo] juga menghapus yang sudah dipindahkan. */
@@ -126,7 +142,8 @@ object RestoreEngine {
         SecretVault.finishRestore(context, SecretVault.rowsId(db.secretDao().getAll()))
         val dir = RestoreStage.folder(context)
         if (RestoreStage.busy || !dir.exists()) return@withContext
-        val used = db.attachmentDao().getAll().map { it.fileName }.toSet() + db.voiceDao().getAll().map { it.fileName } + db.stickerDao().getAll().map { it.key + ".enc" }
+        val used = db.attachmentDao().getAll().map { it.fileName }.toSet() + db.voiceDao().getAll().map { it.fileName } + db.stickerDao().getAll().map { it.key + ".enc" } +
+            db.learnDao().docs().map { it.fileName } + db.fontDao().getAll().map { FontStore.file(context, it.key).name }
         RestoreStage.adopted(dir).filter { it.name !in used }.forEach { it.delete() }
         dir.deleteRecursively()
         CrashReporter.log(context, "Pemulihan yang terputus sudah dibereskan")
@@ -162,6 +179,22 @@ object RestoreEngine {
             s.meta
         }
 
+        val v30 = parsed.v30
+        val restoredDocs = v30.docs.map { d ->
+            val item = stage[d.data]
+            val name = UUID.randomUUID().toString() + ".enc"
+            stage.adopt(item, PdfStore.file(context, name))
+            d.meta.copy(fileName = name, sizeBytes = item.size)
+        }
+        val restoredFonts = v30.fonts.mapNotNull { f ->
+            val item = stage[f.data]
+            if (item.sha256.joinToString("") { "%02x".format(it) }.take(f.meta.key.length) != f.meta.key) return@mapNotNull null
+            val target = FontStore.file(context, f.meta.key)
+            // Huruf disimpan polos supaya bisa dibuka Android langsung.
+            if (!target.exists()) stage.adoptPlain(item, target)
+            f.meta.copy(fileName = target.name, sizeBytes = item.size)
+        }
+
         // Backup tanpa Tempat sampah: isi sampah di HP tidak ikut hilang, kecuali catatan yang sama
         // memang ada di backup (berarti dipulihkan jadi aktif).
         val noteDao = database.noteDao()
@@ -190,7 +223,9 @@ object RestoreEngine {
         val voices = database.voiceDao().getAll()
         val photos = database.attachmentDao().getAll()
         val keptVoices = if (parsed.voices != null) voices.filter { it.noteId in localTrash }.map { it.copy(id = 0) } else voices.filter { it.noteId in newNoteIds }
-        val keptPhotos = if (parsed.hasAttachments) photos.filter { it.noteId in localTrash }.map { it.copy(id = 0) } else photos.filter { it.noteId in newNoteIds }
+        val keptPhotos = if (parsed.hasAttachments) photos.filter { it.noteId in localTrash } else photos.filter { it.noteId in newNoteIds }
+        val takenPhotoIds = restoredPhotos.map { it.id }.toSet()
+        val kept = KeptRows.of(database, newNoteIds, localTrash, v30.present)
 
         val extras = parsed.extras
         val secrets = if (!extras.hasSecret) null else {
@@ -208,7 +243,7 @@ object RestoreEngine {
                 database.reminderDao().deleteAll()
                 noteDao.deleteAll()
                 (parsed.notes + trashRows).forEach { noteDao.insert(it) }
-                (restoredInks + keptInks).forEach { database.inkDao().put(it) }
+                restoredInks.forEach { database.inkDao().put(it) }
                 restoredStickers.forEach { s ->
                     val mine = database.stickerDao().get(s.key)
                     database.stickerDao().put(if (mine?.starred == true) s.copy(starred = true) else s)
@@ -217,11 +252,17 @@ object RestoreEngine {
                 parsed.events.forEach { database.eventDao().insert(it) }
                 // Catatan diganti, jadi baris foto lama ikut terhapus (CASCADE); pasang foto dari backup.
                 database.attachmentDao().deleteAll()
-                (restoredPhotos + keptPhotos).forEach { database.attachmentDao().insert(it) }
+                restoredPhotos.forEach { database.attachmentDao().insert(it) }
+                // Foto HP yang nomornya sudah dipakai foto dari backup mendapat nomor baru, begitu juga gambar yang menunjuknya.
+                val moved = HashMap<Long, Long>()
+                keptPhotos.forEach { a -> if (a.id in takenPhotoIds) moved[a.id] = database.attachmentDao().insert(a.copy(id = 0)) else database.attachmentDao().insert(a) }
+                keptInks.forEach { ink -> database.inkDao().put(if (moved.isEmpty()) ink else NoteInk.of(ink.noteId, ink.doc().rephotographed(moved))) }
                 database.voiceDao().deleteAll()
                 (restoredVoices + keptVoices).forEach { database.voiceDao().insert(it) }
                 replaceFinance(database, parsed)
                 replaceSelf(database, extras)
+                // Paling akhir, karena menunjuk catatan, foto, mata pelajaran, dan tugas yang baru dipasang.
+                replaceBook(database, v30, restoredDocs, restoredFonts, kept, moved)
                 if (secrets != null) {
                     database.secretDao().deleteAll()
                     secrets.forEach { database.secretDao().insert(it) }
@@ -236,9 +277,71 @@ object RestoreEngine {
         VoiceStore.cleanupOrphans(context, database.voiceDao().getAll().map { it.fileName }.toSet())
         StickerStore.cleanupOrphans(context, database.stickerDao().getAll().map { it.key }.toSet())
         AttachmentStore.cleanupOrphans(context, database.attachmentDao().getAll().map { it.fileName }.toSet())
+        PdfStore.cleanupOrphans(context, database.learnDao().docs().map { it.fileName }.toSet())
+        FontStore.cleanupOrphans(context, database.fontDao().getAll().map { it.key }.toSet())
         tidy(context, "Pengingat kebiasaan") { database.habitDao().getHabits().forEach { repo.syncHabitReminder(it.id) } }
         tidy(context, "Pengingat tugas") { database.studyDao().getTasks().forEach { repo.syncTaskReminder(it.id) } }
         tidy(context, "Pengingat tabungan/utang") { repo.resyncFinanceReminders() }
+    }
+
+    /** Yang melengkapi catatan di HP dan perlu dipasang lagi, karena ikut terhapus bersama catatan atau pelajarannya. */
+    private class KeptRows(
+        val metas: List<NoteMeta>, val versions: List<NoteVersion>, val links: List<NoteLink>, val photoTexts: List<PhotoText>, val cards: List<Flashcard>, val docs: List<PdfDoc>
+    ) {
+        companion object {
+            suspend fun of(db: AppDatabase, notes: Set<Long>, trash: Set<Long>, replaced: Boolean): KeptRows {
+                // Backup 3.0 mengganti semuanya, kecuali milik catatan di Tempat sampah HP yang dipertahankan.
+                val mine = if (replaced) trash else notes
+                val meta = db.metaDao()
+                val photos = db.attachmentDao().getAll().filter { it.noteId in mine }.map { it.id }.toSet()
+                return KeptRows(
+                    meta.getAll().filter { it.noteId in mine }, meta.versionIdsBlocking().mapNotNull { meta.versionBlocking(it) }.filter { it.noteId in mine },
+                    meta.links().filter { it.noteId in mine }, meta.photoTexts().filter { it.attachmentId in photos }, if (replaced) emptyList() else db.learnDao().cards(), if (replaced) emptyList() else db.learnDao().docs()
+                )
+            }
+        }
+    }
+
+    private suspend fun replaceBook(db: AppDatabase, v30: Backup30.Data, docs: List<PdfDoc>, fonts: List<UserFont>, kept: KeptRows, moved: Map<Long, Long>) {
+        val meta = db.metaDao()
+        val learn = db.learnDao()
+        val notes = db.noteDao().getAll().map { it.id }.toSet()
+        val photos = db.attachmentDao().getAll().map { it.id }.toSet()
+        val subjects = db.studyDao().getSubjects().map { it.id }.toSet()
+        val tasks = db.studyDao().getTasks().map { it.id }.toSet()
+        fun Long?.of(known: Set<Long>) = takeIf { it != null && it in known }
+        (v30.metas + kept.metas).filter { it.noteId in notes }.forEach { meta.put(it.copy(subjectId = it.subjectId.of(subjects))) }
+        v30.versions.forEach { meta.addVersion(it) }
+        val taken = v30.versions.map { it.id }.toSet()
+        kept.versions.filter { it.noteId in notes }.forEach { v ->
+            val doc = v.ink?.takeIf { moved.isNotEmpty() }?.let { NoteInk.pack(InkDoc.decode(NoteInk.unpack(it)).rephotographed(moved).encode()) } ?: v.ink
+            meta.addVersion(NoteVersion(if (v.id in taken) 0 else v.id, v.noteId, v.title, v.content, v.format, doc, v.createdAt, v.reason))
+        }
+        (v30.links + kept.links).filter { it.noteId in notes && it.taskId in tasks }.forEach { meta.addLink(it) }
+        v30.photoTexts.filter { it.attachmentId in photos }.forEach { meta.putPhotoText(it) }
+        val read = v30.photoTexts.map { it.attachmentId }.toSet()
+        kept.photoTexts.map { it.copy(attachmentId = moved[it.attachmentId] ?: it.attachmentId) }.filter { it.attachmentId in photos && it.attachmentId !in read }.forEach { meta.putPhotoText(it) }
+        if (v30.present) {
+            meta.deleteTemplates()
+            v30.templates.forEach { meta.addTemplate(it) }
+            learn.deleteCards()
+            v30.cards.forEach { learn.addCard(it.copy(noteId = it.noteId.of(notes), subjectId = it.subjectId.of(subjects))) }
+            learn.deleteDocs()
+            docs.forEach { learn.addDoc(it.copy(noteId = it.noteId.of(notes), subjectId = it.subjectId.of(subjects))) }
+            v30.docInk.forEach { learn.putInk(it) }
+            db.fontDao().deleteAll()
+            fonts.forEach { db.fontDao().put(it) }
+            db.personalDao().deleteAll()
+            v30.personal.forEach { db.personalDao().put(it) }
+            db.personalDao().deleteMemories()
+            v30.memories.forEach { db.personalDao().putMemory(it) }
+            db.personalDao().deleteUsage()
+            v30.usage.forEach { db.personalDao().putUsage(it) }
+        } else {
+            // Kaitannya dilepas database saat catatan lama dihapus; sambungkan lagi yang catatannya masih ada.
+            kept.cards.forEach { learn.updateCard(it.copy(noteId = it.noteId.of(notes), subjectId = it.subjectId.of(subjects))) }
+            kept.docs.forEach { learn.updateDoc(it.copy(noteId = it.noteId.of(notes), subjectId = it.subjectId.of(subjects))) }
+        }
     }
 
     /** Bagian yang tidak ada di backup lama tidak menghapus data sejenis di HP. */

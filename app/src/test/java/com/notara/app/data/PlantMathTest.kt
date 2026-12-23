@@ -69,4 +69,39 @@ class PlantMathTest {
         assertEquals(10f, g.plant.points)
         assertTrue(g.plant.ageDays == 10)
     }
+
+    // ------------------------------------------------------------ v3.0: kebiasaan ikut menyiram
+
+    private fun check(habit: Long, day: Long) = HabitCheck(habitId = habit, dayKey = CalendarMath.dayKey(day), createdAt = day)
+
+    @Test
+    fun habitsWaterTheSamePlant() {
+        val start = listOf(CleanEvent(1, at(2026, 12, 1, 8), CleanEvent.START), CleanEvent(2, at(2026, 12, 2, 9), CleanEvent.URGE))
+        val waters = PlantMath.waters(listOf(check(1, at(2026, 12, 2, 10)), check(2, at(2026, 12, 2, 11)), check(3, at(2026, 12, 2, 12))), at(2026, 12, 1))
+        val g = PlantMath.garden(start, at(2026, 12, 2, 20), waters)
+        // Satu hari bersih + tiga siraman; siraman keempat di hari yang sama tidak menambah poin.
+        assertEquals(2.5f, g.plant.points)
+        assertEquals(4, g.plant.wateredToday)
+        assertTrue(g.clean)
+    }
+
+    @Test
+    fun habitsAloneGrowAPlant() {
+        val waters = PlantMath.waters((1..3).map { check(1, at(2026, 12, it)) } + check(2, at(2026, 12, 3)), at(2026, 12, 1))
+        val g = PlantMath.garden(emptyList(), at(2026, 12, 3, 20), waters)
+        assertTrue(g.started); assertFalse(g.clean)
+        assertEquals(3.5f, g.plant.points)
+        // Tanpa centang, tidak tumbuh sendiri.
+        assertEquals(3.5f, PlantMath.garden(emptyList(), at(2026, 12, 9), waters).plant.points)
+    }
+
+    @Test
+    fun oldChecksDoNotCount() {
+        val checks = listOf(check(1, at(2026, 11, 1)), check(1, at(2026, 12, 20)))
+        assertEquals(1, PlantMath.waters(checks, at(2026, 12, 20, 0)).size)
+        assertEquals(emptyList<Long>(), PlantMath.waters(checks, 0L))
+        // Tanpa siraman, hasilnya sama persis seperti 2.9.
+        val events = listOf(CleanEvent(1, at(2026, 11, 1), CleanEvent.START), CleanEvent(2, at(2026, 11, 21), CleanEvent.RESET))
+        assertEquals(PlantMath.garden(events, at(2026, 11, 23)), PlantMath.garden(events, at(2026, 11, 23), emptyList()))
+    }
 }

@@ -51,7 +51,7 @@ class SmallScreenTest : ScreenshotTest() {
         tap(activity, "Transaksi baru"); shot("kecil-10-transaksi"); closeSheet(activity)
         vm.openNoteRequest.value = runBlocking { AppDatabase.get(app).noteDao().getAll().first { it.title == "Persiapan ujian" }.id }
         settle(40); shot("kecil-11-catatan")
-        tap(activity, "Coret dengan spidol"); shot("kecil-12-coret")
+        tap(activity, "Tulis tangan"); shot("kecil-12-coret")
     }
 }
 
@@ -78,7 +78,7 @@ class LandscapeTest : ScreenshotTest() {
         tap(activity, "Transaksi baru"); shot("miring-10-transaksi"); closeSheet(activity)
         vm.openNoteRequest.value = runBlocking { AppDatabase.get(app).noteDao().getAll().first { it.title == "Persiapan ujian" }.id }
         settle(40); shot("miring-11-catatan")
-        tap(activity, "Coret dengan spidol"); shot("miring-12-coret")
+        tap(activity, "Tulis tangan"); shot("miring-12-coret")
     }
 }
 

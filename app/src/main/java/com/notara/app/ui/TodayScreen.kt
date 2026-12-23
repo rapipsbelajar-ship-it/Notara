@@ -194,7 +194,8 @@ fun TodayScreen(
 private fun DayHead(vm: TodayViewModel, dayStart: Long, now: Long, items: List<DayItem>, loaded: Boolean, showPlant: Boolean, onOpenPlant: () -> Unit) {
     val c = Nt.colors
     val clean by vm.cleanEvents.collectAsStateWithLifecycle()
-    val garden = remember(clean, dayStart) { PlantMath.garden(clean, now) }
+    val waters by vm.plantWaters.collectAsStateWithLifecycle()
+    val garden = remember(clean, waters, dayStart) { PlantMath.garden(clean, now, waters) }
     val plant = garden.plant.takeIf { showPlant && garden.started }
     val summary = remember(items, now) {
         val open = items.filter { it.state == DayItem.State.NEXT || it.state == DayItem.State.LATER }

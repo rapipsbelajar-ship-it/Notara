@@ -74,6 +74,10 @@ class NotaraRepository private constructor(private val app: Context) {
     val journal: Flow<List<JournalEntry>> = dbFlow(emptyList()) { it.journalDao().observeAll() }
     val habits: Flow<List<Habit>> = dbFlow(emptyList()) { it.habitDao().observeHabits() }
     val habitChecks: Flow<List<HabitCheck>> = dbFlow(emptyList()) { it.habitDao().observeChecks() }
+    /** v3.0: centang kebiasaan yang ikut menyiram tanaman, mulai hari pertama memakai 3.0. */
+    val plantWaters: Flow<List<Long>> by lazy {
+        kotlinx.coroutines.flow.combine(habitChecks, book.personal) { checks, personal -> PlantMath.waters(checks, personal[PersonalKeys.PLANT_HABITS]?.toLongOrNull() ?: 0L) }
+    }
     val secretNotes: Flow<List<SecretNote>> = dbFlow(emptyList()) { it.secretDao().observeAll() }
     val voiceNotes: Flow<List<VoiceNote>> = dbFlow(emptyList()) { it.voiceDao().observeAll() }
     // v2.1

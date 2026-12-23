@@ -34,7 +34,7 @@ object Backup {
     /** Format export JSON (media base64 di dalam teks). */
     const val FORMAT_VERSION = 9
     /** Format terbaru yang dikenal; angka lebih besar berarti file dari Notara yang lebih baru. */
-    const val NEWEST_VERSION = 10
+    const val NEWEST_VERSION = 11
 
     internal fun noteJson(n: Note): JSONObject = JSONObject()
         .put("id", n.id)
@@ -78,7 +78,8 @@ object Backup {
         /** Null = bagian itu tidak ditulis, dan saat dipulihkan data sejenis di HP dipertahankan. */
         val photos: List<NoteAttachment>? = null,
         val voices: List<VoiceNote>? = null,
-        val stickers: List<Sticker>? = null
+        val stickers: List<Sticker>? = null,
+        val v30: Backup30.Content = Backup30.Content()
     )
 
     /** Penulis JSON bagian demi bagian: satu baris data jadi teks lalu langsung ditulis. */
@@ -258,6 +259,7 @@ object Backup {
         }
         Backup20.write(s, c.extras)
         Backup28.write(s, c.trash, c.inks)
+        Backup30.write(s, c.v30)
     }
 
     /**
@@ -288,6 +290,8 @@ object Backup {
         section(MediaKind.PHOTO, c.photos, { it.id.toString() }, ::attachmentMeta)
         section(MediaKind.VOICE, c.voices, { it.id.toString() }, Backup20::voiceMeta)
         section(MediaKind.STICKER, c.stickers, { it.key }, Backup28::stickerMeta)
+        section(MediaKind.PDF, c.v30.docs, { it.id.toString() }, Backup30::docMeta)
+        section(MediaKind.FONT, c.v30.fonts, { it.key }, Backup30::fontMeta)
     }
 
     private const val B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -351,7 +355,8 @@ object Backup {
         /** Null = backup tanpa bagian rekaman suara (rekaman yang ada dipertahankan). */
         val voices: List<Backup20.BackupVoice>? = null,
         // v2.8
-        val v28: Backup28.Data = Backup28.Data()
+        val v28: Backup28.Data = Backup28.Data(),
+        val v30: Backup30.Data = Backup30.Data()
     )
 
     /** Untuk teks kecil yang sudah ada di memori. File backup dibaca lewat BackupReader. */
@@ -596,6 +601,7 @@ object Backup {
             }
         }
 
+        val extras = Backup20.parse(root, noteIds)
         return Parsed(
             notes, reminders, events, finance,
             hasFinance = financeArray != null,
@@ -611,9 +617,10 @@ object Backup {
             payments = payments,
             hasGoals = goalsArray != null,
             hasDebts = debtsArray != null,
-            extras = Backup20.parse(root, noteIds),
+            extras = extras,
             voices = Backup20.parseVoices(root, noteIds),
-            v28 = Backup28.parse(root, trash, noteIds, now)
+            v28 = Backup28.parse(root, trash, noteIds, now),
+            v30 = Backup30.parse(root, noteIds, attachments.map { it.meta.id }.toSet(), extras.v21.subjects.map { it.id }.toSet(), extras.v21.tasks.map { it.id }.toSet(), now)
         )
     }
 }

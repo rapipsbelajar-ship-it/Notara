@@ -162,6 +162,10 @@ class InkDoc(
     /** Keluarkan benda beserta coretan di atasnya. */
     fun remove(id: Int): InkDoc = with(items.filterNot { (it is InkObject && it.id == id) || (it is InkStroke && it.host == id) })
 
+    /** Nomor foto berganti (pemulihan backup): gambar yang menunjuknya ikut. */
+    fun rephotographed(ids: Map<Long, Long>): InkDoc =
+        InkDoc(items.map { if (it is InkObject && it.ref in ids) it.copy(ref = ids.getValue(it.ref)) else it }, look, gone.map { ids[it] ?: it }.toSet())
+
     /** Tinggi yang disisihkan (dp) di bawah tiap baris untuk benda di antara paragraf. */
     fun reserves(column: Float, unit: Float): Map<Int, Float> {
         if (items.none { it is InkObject && it.inline }) return emptyMap()

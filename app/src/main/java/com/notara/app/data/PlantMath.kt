@@ -8,6 +8,8 @@ package com.notara.app.data
  *
  * Aturan:
  * - Tiap pergantian hari sejak mulai = +1 poin (tumbuh).
+ * - v3.0: tiap kebiasaan yang dicentang juga menyiram, dengan jatah harian yang sama. Tanpa hitungan
+ *   hari bersih, siraman pertama tiap hari bernilai satu poin penuh, jadi tanaman tetap tumbuh dari kebiasaan.
  * - Tiap "Lagi kepengen" yang ditahan = disiram: +½ poin (maks 3 kali dihitung per hari)
  *   dan mengurangi layu.
  * - Kambuh (mulai lagi dari 0) = tanaman layu 3 hari dan kehilangan separuh poinnya,
@@ -69,21 +71,29 @@ object PlantMath {
         val speciesName: String get() = SpeciesNames[species % SpeciesNames.size]
     }
 
-    data class Garden(val started: Boolean, val plant: Plant, val harvested: List<Harvest>)
+    /** [started] = ada tanaman yang dirawat; [clean] = hitungan hari bersih berjalan. */
+    data class Garden(val started: Boolean, val plant: Plant, val harvested: List<Harvest>, val clean: Boolean = started)
 
-    fun garden(events: List<CleanEvent>, now: Long): Garden {
+    private class Step(val at: Long, val event: CleanEvent?)
+
+    /** [waters] = waktu kebiasaan dicentang yang ikut menyiram (lihat [waters]). */
+    fun garden(events: List<CleanEvent>, now: Long, waters: List<Long> = emptyList()): Garden {
         val sorted = events.filter { it.at <= now }.sortedBy { it.at }
         val firstStart = sorted.firstOrNull { it.kind == CleanEvent.START || it.kind == CleanEvent.RESET }
-            ?: return Garden(false, Plant(0, 0, 0, 0, 0, 0), emptyList())
-        val origin = firstStart.at
+        val counted = if (firstStart == null) emptyList() else sorted.dropWhile { it !== firstStart }
+        // Urutan kejadian yang sama waktunya tetap: hari bersih dulu, baru kebiasaan.
+        val steps = (counted.map { Step(it.at, it) } + waters.filter { it <= now }.map { Step(it, null) }).sortedBy { it.at }
+        val origin = steps.firstOrNull()?.at ?: return Garden(false, Plant(0, 0, 0, 0, 0, 0), emptyList())
 
+        var clean = false
         var species = 0
         var halves = 0
         var wilt = 0
         var totalWater = 0
         var plantedDay = 0
         var day = 0
-        val wateredPerDay = HashMap<Int, Int>()
+        var wateredDay = -1
+        var wateredCount = 0
         val harvested = mutableListOf<Harvest>()
         var lastTime = origin
 
@@ -100,48 +110,63 @@ object PlantMath {
         fun advanceTo(targetDay: Int, at: Long) {
             while (day < targetDay) {
                 day++
-                halves += HALVES_PER_DAY
+                if (clean) halves += HALVES_PER_DAY
                 if (wilt > 0) wilt--
                 harvestIfReady(at)
             }
         }
 
-        for (e in sorted.dropWhile { it !== firstStart }.drop(1)) {
-            val d = CleanMath.daysBetween(origin, e.at).coerceAtLeast(day)
-            advanceTo(d, e.at)
-            when (e.kind) {
-                CleanEvent.URGE -> {
-                    val n = wateredPerDay[day] ?: 0
-                    if (n < MAX_WATER_PER_DAY) {
-                        halves += HALVES_PER_WATER
-                        wateredPerDay[day] = n + 1
-                    }
-                    totalWater++
-                    if (wilt > 0) wilt--
-                    harvestIfReady(e.at)
-                }
-                CleanEvent.RESET -> {
+        fun water(at: Long) {
+            if (wateredDay != day) { wateredDay = day; wateredCount = 0 }
+            if (wateredCount < MAX_WATER_PER_DAY) halves += if (!clean && wateredCount == 0) HALVES_PER_DAY else HALVES_PER_WATER
+            wateredCount++
+            totalWater++
+            if (wilt > 0) wilt--
+            harvestIfReady(at)
+        }
+
+        for (step in steps) {
+            advanceTo(CleanMath.daysBetween(origin, step.at).coerceAtLeast(day), step.at)
+            val e = step.event
+            when {
+                e == null -> water(step.at)
+                e === firstStart -> clean = true
+                e.kind == CleanEvent.URGE -> water(step.at)
+                e.kind == CleanEvent.RESET -> {
                     halves /= 2
                     wilt = WILT_DAYS
                 }
                 // START kedua (mis. ganti tanggal mulai): tidak dihukum.
                 else -> Unit
             }
-            lastTime = e.at
+            lastTime = step.at
         }
         advanceTo(CleanMath.daysBetween(origin, now).coerceAtLeast(day), maxOf(lastTime, now))
-        val today = day
+        val today = CalendarMath.dayKey(now)
         return Garden(
             started = true,
             plant = Plant(
                 species = species,
                 halves = halves,
                 wilt = wilt,
-                wateredToday = sorted.count { it.kind == CleanEvent.URGE && CalendarMath.dayKey(it.at) == CalendarMath.dayKey(now) },
+                wateredToday = steps.count { (it.event == null || it.event.kind == CleanEvent.URGE) && CalendarMath.dayKey(it.at) == today },
                 totalWater = totalWater,
-                ageDays = (today - plantedDay).coerceAtLeast(0)
+                ageDays = (day - plantedDay).coerceAtLeast(0)
             ),
-            harvested = harvested
+            harvested = harvested,
+            clean = firstStart != null
         )
+    }
+
+    /**
+     * Centang kebiasaan sejak [from] sebagai waktu siram. Yang dicentang belakangan untuk hari lain dihitung di
+     * harinya sendiri, dan satu kebiasaan hanya sekali per hari (dijaga tabelnya).
+     */
+    fun waters(checks: List<HabitCheck>, from: Long): List<Long> {
+        if (from <= 0L) return emptyList()
+        val first = CalendarMath.dayKey(from)
+        return checks.filter { it.dayKey >= first }.map { c ->
+            if (CalendarMath.dayKey(c.createdAt) == c.dayKey) c.createdAt else HabitMath.startOfDayKey(c.dayKey) + 12 * 60 * 60_000L
+        }.sorted()
     }
 }

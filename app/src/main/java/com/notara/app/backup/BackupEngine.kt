@@ -7,11 +7,14 @@ import com.notara.app.data.Backup
 import com.notara.app.data.Backup20
 import com.notara.app.data.Backup21
 import com.notara.app.data.Backup28
+import com.notara.app.data.Backup30
 import com.notara.app.data.BackupCrypto
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.SecretVault
 import com.notara.app.media.AttachmentStore
+import com.notara.app.media.FontStore
 import com.notara.app.media.MediaFiles
+import com.notara.app.media.PdfStore
 import com.notara.app.media.StickerStore
 import com.notara.app.media.VoiceStore
 import java.io.File
@@ -51,13 +54,15 @@ object BackupEngine {
         val stickers = content.stickers.orEmpty()
         val lost = photos.filterNot { AttachmentStore.file(context, it.fileName).exists() }.map { missing(db, MediaKind.PHOTO, it.id.toString(), it.noteId) } +
             voices.filterNot { VoiceStore.file(context, it.fileName).exists() }.map { missing(db, MediaKind.VOICE, it.id.toString(), it.noteId) } +
-            stickers.filterNot { StickerStore.exists(context, it.key) }.map { MissingMedia(MediaKind.STICKER, it.key, "") }
+            stickers.filterNot { StickerStore.exists(context, it.key) }.map { MissingMedia(MediaKind.STICKER, it.key, "") } +
+            content.v30.docs.filterNot { PdfStore.file(context, it.fileName).exists() }.map { MissingMedia(MediaKind.PDF, it.id.toString(), it.title) }
         val counts = BackupCounts.of(content, db.noteDao().idsBlocking(false).size, trash.size, db.inkDao().noteIdsBlocking().size)
         val rows = counts.total - counts[BackupCounts.NOTES] - counts[BackupCounts.TRASH]
         BackupEstimate(
             counts = counts,
             textBytes = db.noteDao().textSize() + db.inkDao().dataSize() + (counts.total + rows) * 220L,
-            mediaBytes = photos.sumOf { it.sizeBytes } + voices.sumOf { it.sizeBytes } + stickers.sumOf { it.sizeBytes },
+            mediaBytes = photos.sumOf { it.sizeBytes } + voices.sumOf { it.sizeBytes } + stickers.sumOf { it.sizeBytes } +
+                content.v30.docs.sumOf { it.sizeBytes } + content.v30.fonts.sumOf { it.sizeBytes },
             trashNotes = trash.size,
             trashMediaBytes = photos.filter { it.noteId in trash }.sumOf { it.sizeBytes } + voices.filter { it.noteId in trash }.sumOf { it.sizeBytes },
             lost = lost
@@ -81,7 +86,7 @@ object BackupEngine {
             val source = source(context, content)
             val owner = { kind: MediaKind, id: String -> missing(db, kind, id, noteOf(content, kind, id)).owner }
             val total = (content.photos.orEmpty().sumOf { it.sizeBytes } + content.voices.orEmpty().sumOf { it.sizeBytes } +
-                content.stickers.orEmpty().sumOf { it.sizeBytes }).coerceAtLeast(1L)
+                content.stickers.orEmpty().sumOf { it.sizeBytes } + content.v30.docs.sumOf { it.sizeBytes } + content.v30.fonts.sumOf { it.sizeBytes }).coerceAtLeast(1L)
             val written = Counting(target.open())
             val missing: List<MissingMedia>
             written.use { file ->
@@ -169,7 +174,21 @@ object BackupEngine {
             ),
             photos = db.attachmentDao().getAll().filter { keeps(it.noteId) },
             voices = db.voiceDao().getAll().filter { keeps(it.noteId) },
-            stickers = db.stickerDao().getAll()
+            stickers = db.stickerDao().getAll(),
+            v30 = Backup30.Content(
+                metas = db.metaDao().getAll().filter { keeps(it.noteId) },
+                versions = lazyRows({ db.metaDao().versionIdsBlocking() }) { id -> db.metaDao().versionBlocking(id)?.takeIf { keeps(it.noteId) } },
+                templates = db.metaDao().templates(),
+                links = db.metaDao().links().filter { keeps(it.noteId) },
+                photoTexts = db.metaDao().photoTexts(),
+                cards = db.learnDao().cards(),
+                docs = db.learnDao().docs(),
+                docInk = db.learnDao().allInk(),
+                fonts = db.fontDao().getAll(),
+                personal = db.personalDao().getAll(),
+                memories = db.personalDao().memories(),
+                usage = db.personalDao().usage()
+            )
         )
     }
 
@@ -179,11 +198,16 @@ object BackupEngine {
     private fun source(context: Context, content: Backup.Content): MediaSource {
         val photos = content.photos.orEmpty().associate { it.id.toString() to it.fileName }
         val voices = content.voices.orEmpty().associate { it.id.toString() to it.fileName }
+        val docs = content.v30.docs.associate { it.id.toString() to it.fileName }
         return MediaSource { kind, id ->
+            // Huruf tidak dienkripsi di HP (bukan data pribadi), jadi dibaca langsung.
+            if (kind == MediaKind.FONT) return@MediaSource FontStore.file(context, id).takeIf { it.exists() }?.inputStream()
             val file: File? = when (kind) {
                 MediaKind.PHOTO -> photos[id]?.let { AttachmentStore.file(context, it) }
                 MediaKind.VOICE -> voices[id]?.let { VoiceStore.file(context, it) }
                 MediaKind.STICKER -> StickerStore.file(context, id)
+                MediaKind.PDF -> docs[id]?.let { PdfStore.file(context, it) }
+                MediaKind.FONT -> null
             }
             file?.let { MediaFiles.open(context, it) }
         }
@@ -192,7 +216,8 @@ object BackupEngine {
     private fun noteOf(content: Backup.Content, kind: MediaKind, id: String): Long = when (kind) {
         MediaKind.PHOTO -> content.photos?.firstOrNull { it.id.toString() == id }?.noteId
         MediaKind.VOICE -> content.voices?.firstOrNull { it.id.toString() == id }?.noteId
-        MediaKind.STICKER -> null
+        MediaKind.PDF -> content.v30.docs.firstOrNull { it.id.toString() == id }?.noteId
+        MediaKind.STICKER, MediaKind.FONT -> null
     } ?: 0L
 
     private fun missing(db: AppDatabase, kind: MediaKind, id: String, noteId: Long) =

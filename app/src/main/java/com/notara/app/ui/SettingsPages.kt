@@ -2,11 +2,15 @@ package com.notara.app.ui
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.notara.app.data.SnoozeChoices
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.notara.app.BuildConfig
@@ -158,6 +163,9 @@ internal fun AlertsPage(access: AlertAccess) {
     val timerSound = remember(guard) { GuardPrefs.timerSound(context) }
     var reliable by remember { mutableStateOf(ReminderPrefs.reliable(context)) }
     var checking by remember { mutableStateOf(false) }
+    val changes by ReminderPrefs.changes.collectAsStateWithLifecycle()
+    val snoozes = remember(changes) { ReminderPrefs.snoozes(context) }
+    var snoozing by remember { mutableStateOf(false) }
     var target by remember { mutableStateOf<String?>(null) }
     Column {
         NtSection(header = "Izin dari HP") {
@@ -181,6 +189,8 @@ internal fun AlertsPage(access: AlertAccess) {
                 })
             })
             SectionDivider()
+            NtRow("Tombol tunda", subtitle = "Dua pilihan tunda di notifikasi", value = snoozes.joinToString(" dan ") { SnoozeChoices.label(it) }, chevron = true, onClick = { snoozing = true })
+            SectionDivider()
             NtRow("Cek pengingat", subtitle = "Kalau ada yang tidak bunyi", chevron = true, onClick = { checking = true })
         }
         NtSection(header = "Suara", footer = "Tiap pengingat juga bisa punya suara sendiri di halamannya.") {
@@ -192,6 +202,7 @@ internal fun AlertsPage(access: AlertAccess) {
         }
     }
     if (checking) ReminderCheckSheet(onDismiss = { checking = false })
+    if (snoozing) SnoozeSheet(snoozes, onDismiss = { snoozing = false }) { ReminderPrefs.setSnoozes(context, it) }
     target?.let { t ->
         val timer = t == "timer"
         SoundPickerSheet(
@@ -199,6 +210,21 @@ internal fun AlertsPage(access: AlertAccess) {
             kindLabel = if (timer) "suara timer" else "suara pengingat", onDismiss = { target = null },
             onPick = { uri -> if (timer) GuardPrefs.setTimerSound(context, uri) else GuardPrefs.setReminderSound(context, uri); target = null }
         )
+    }
+}
+
+/** Dua durasi untuk tombol tunda di notifikasi. */
+@Composable
+internal fun SnoozeSheet(current: List<Int>, onDismiss: () -> Unit, onChange: (List<Int>) -> Unit) {
+    com.notara.app.ui.kit.NtSheet(onDismissRequest = onDismiss) {
+        com.notara.app.ui.kit.SheetTitle("Tombol tunda", "Dua pilihan ini tampil di notifikasi pengingat dan alarm.")
+        listOf("Tombol pertama", "Tombol kedua").forEachIndexed { slot, label ->
+            com.notara.app.ui.kit.SectionHeader(label)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Nt.space.page), Arrangement.spacedBy(8.dp)) {
+                SnoozeChoices.All.forEach { m -> com.notara.app.ui.kit.NtChip(SnoozeChoices.longLabel(m), selected = current.getOrNull(slot) == m, onClick = { onChange(SnoozeChoices.with(current, slot, m)) }) }
+            }
+        }
+        Spacer(Modifier.height(30.dp))
     }
 }
 

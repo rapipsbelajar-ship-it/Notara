@@ -208,12 +208,14 @@ private fun ReminderRow(
 ) {
     val c = Nt.colors
     var menu by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val snoozes = remember(menu) { com.notara.app.reminder.ReminderPrefs.snoozes(context) }
     val done = !reminder.enabled
     Box(modifier) {
         SwipeRow(
             endActions = listOf(
                 SwipeAction("Hapus", Icons.Rounded.Delete, c.red, onDelete),
-                SwipeAction("Tunda", Icons.Rounded.Snooze, c.orange) { onPostpone(60) }
+                SwipeAction("Tunda", Icons.Rounded.Snooze, c.orange) { onPostpone(snoozes.last()) }
             ),
             startActions = listOf(SwipeAction(if (done) "Aktifkan" else "Selesai", Icons.Rounded.CheckCircle, c.green, onToggleDone))
         ) {
@@ -264,8 +266,7 @@ private fun ReminderRow(
                     if (isEvent) Icons.Rounded.Event else Icons.Rounded.Edit, onClick = onOpen
                 ),
                 MenuAction(if (done) "Aktifkan lagi" else "Tandai selesai", Icons.Rounded.CheckCircle, onClick = onToggleDone),
-                MenuAction("Tunda 10 menit", Icons.Rounded.Snooze) { onPostpone(10) },
-                MenuAction("Tunda 1 jam", Icons.Rounded.Alarm) { onPostpone(60) },
+                *snoozes.map { m -> MenuAction("Tunda ${com.notara.app.data.SnoozeChoices.longLabel(m)}", Icons.Rounded.Snooze) { onPostpone(m) } }.toTypedArray(),
                 MenuAction("Hapus", Icons.Rounded.Delete, destructive = true, onClick = onDelete)
             )
         )

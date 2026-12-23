@@ -112,7 +112,8 @@ fun SelfGuardSection(onOpenStudy: () -> Unit, createRequest: Int = 0, onCreateHa
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { now = System.currentTimeMillis() }
     val status = remember(events, now) { CleanMath.status(events, now) }
     // v2.4: tanaman motivasi dari catatan hari bersih yang sama.
-    val garden = remember(events, now) { com.notara.app.data.PlantMath.garden(events, now) }
+    val waters by vm.plantWaters.collectAsStateWithLifecycle()
+    val garden = remember(events, waters, now) { com.notara.app.data.PlantMath.garden(events, now, waters) }
     var urgeOpen by remember { mutableStateOf(false) }
     LaunchedEffect(createRequest) { if (createRequest > 0) { urgeOpen = true; onCreateHandled() } }
     var confirmReset by remember { mutableStateOf(false) }

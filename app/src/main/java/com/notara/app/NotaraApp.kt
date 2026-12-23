@@ -41,6 +41,16 @@ class NotaraApp : Application() {
                 }.onFailure { CrashReporter.logError(this, "Jadwal ulang pengingat saat start gagal", it) }
                 runCatching { AutoBackup.reschedule(this) }
                 runCatching { AttachmentStore.cleanupTemp(this) }
+                // v3.0: kebiasaan yang dicentang mulai hari ini ikut menyiram tanaman; yang lama tidak dihitung ulang.
+                runCatching {
+                    kotlinx.coroutines.runBlocking {
+                        val book = com.notara.app.data.NotaraRepository.get(this@NotaraApp).book
+                        if (book.value(com.notara.app.data.PersonalKeys.PLANT_HABITS) == null) {
+                            book.put(com.notara.app.data.PersonalKeys.PLANT_HABITS, com.notara.app.data.CalendarMath.startOfDay(System.currentTimeMillis()).toString())
+                        }
+                    }
+                }.onFailure { CrashReporter.logError(this, "Awal siraman kebiasaan gagal dicatat", it) }
+                runCatching { com.notara.app.media.PdfStore.cleanupTemp(this) }
                 // v2.9: pemulihan backup yang terputus karena aplikasi mati.
                 runCatching { kotlinx.coroutines.runBlocking { com.notara.app.backup.RestoreEngine.recover(this@NotaraApp) } }
                     .onFailure { CrashReporter.logError(this, "Pemulihan terputus gagal dibereskan", it) }

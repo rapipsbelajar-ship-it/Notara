@@ -9,7 +9,9 @@ import org.json.JSONObject
 enum class MediaKind(val section: String, val folder: String, val label: String) {
     PHOTO("attachments", "foto", "Foto"),
     VOICE("voiceNotes", "suara", "Rekaman suara"),
-    STICKER("stickers", "stiker", "Stiker");
+    STICKER("stickers", "stiker", "Stiker"),
+    PDF("pdfDocs", "pdf", "PDF"),
+    FONT("fonts", "huruf", "Huruf");
 
     companion object { fun of(section: String) = entries.firstOrNull { it.section == section } }
 }
@@ -29,18 +31,21 @@ data class BackupCounts(val items: List<Pair<String, Int>>) {
 
         fun of(p: Backup.Parsed): BackupCounts = build(
             p.notes.size, p.v28.trash.size, p.v28.inks.size, p.attachments.size, p.voices?.size ?: 0, p.v28.stickers.size,
-            p.reminders.size, p.events.size, p.finance.size, p.budgets.size + p.recurring.size, p.goals.size + p.debts.size, p.extras
+            p.reminders.size, p.events.size, p.finance.size, p.budgets.size + p.recurring.size, p.goals.size + p.debts.size, p.extras,
+            p.v30.docs.size, p.v30.fonts.size, p.v30.cards.size, p.v30.templates.size
         )
 
         /** Isi catatan, sampah, dan coretan dibaca malas, jadi jumlahnya diberikan pemanggil. */
         fun of(c: Backup.Content, notes: Int, trash: Int, inks: Int): BackupCounts = build(
             notes, trash, inks, c.photos.orEmpty().size, c.voices.orEmpty().size, c.stickers.orEmpty().size,
-            c.reminders.size, c.events.size, c.finance.size, c.budgets.size + c.recurring.size, c.goals.size + c.debts.size, c.extras
+            c.reminders.size, c.events.size, c.finance.size, c.budgets.size + c.recurring.size, c.goals.size + c.debts.size, c.extras,
+            c.v30.docs.size, c.v30.fonts.size, c.v30.cards.size, c.v30.templates.size
         )
 
         private fun build(
             notes: Int, trash: Int, inks: Int, photos: Int, voices: Int, stickers: Int,
-            reminders: Int, events: Int, finance: Int, plans: Int, goals: Int, extras: Backup20.Extras
+            reminders: Int, events: Int, finance: Int, plans: Int, goals: Int, extras: Backup20.Extras,
+            docs: Int, fonts: Int, cards: Int, templates: Int
         ) = BackupCounts(
             listOf(
                 NOTES to notes, TRASH to trash, "Coretan" to inks,
@@ -48,7 +53,8 @@ data class BackupCounts(val items: List<Pair<String, Int>>) {
                 "Pengingat" to reminders, "Acara" to events,
                 "Transaksi" to finance, "Anggaran & transaksi rutin" to plans, "Tabungan & utang" to goals,
                 "Jurnal" to extras.journal.size, "Kebiasaan" to extras.habits.size, "Catatan rahasia" to extras.secretNotes.size,
-                "Pelajaran & tugas" to extras.v21.subjects.size + extras.v21.tasks.size, "Sesi fokus" to extras.v21.sessions.size
+                "Pelajaran & tugas" to extras.v21.subjects.size + extras.v21.tasks.size, "Sesi fokus" to extras.v21.sessions.size,
+                MediaKind.PDF.label to docs, "Kartu hafalan" to cards, "Template" to templates, MediaKind.FONT.label to fonts
             )
         )
     }

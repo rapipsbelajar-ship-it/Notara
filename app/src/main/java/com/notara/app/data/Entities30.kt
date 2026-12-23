@@ -336,4 +336,6 @@ interface FontDao {
     suspend fun put(font: UserFont)
     @Query("DELETE FROM fonts WHERE `key` = :key")
     suspend fun delete(key: String)
+    @Query("DELETE FROM fonts")
+    suspend fun deleteAll()
 }

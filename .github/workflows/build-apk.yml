@@ -29,6 +29,11 @@ jobs:
           ./gradlew --no-daemon --build-cache compileDebugKotlin compileDebugUnitTestKotlin testDebugUnitTest --tests 'com.notara.app.data.*' 2>&1 | grep -vE "^w: |^$" | tail -n 400
           exit ${PIPESTATUS[0]}
         shell: bash
+      # Schema database baru dicetak supaya bisa disimpan di repo tanpa menunggu build lengkap.
+      - name: Tampilkan schema Room
+        if: always()
+        run: |
+          for f in $(git ls-files --others app/schemas); do echo "SCHEMA $f"; base64 -w 2000 "$f"; echo "SCHEMA_END"; done
 
   # v2.3: gambar layar UI tanpa HP (Robolectric) dan tes tampilan; hanya di branch dev-*.
   # Hasil PNG dicetak ke log (base64 tar.gz) di antara penanda SCREENS_BEGIN/SCREENS_END.
@@ -45,6 +50,8 @@ jobs:
             tes: ScreenshotTest PlantScreenshotTest BackupSetupScreenshotTest
           - nama: editor
             tes: NoteEditorTest EditorLifeTest
+          - nama: editor30
+            tes: Editor30Test
           - nama: panjang
             tes: TallScreenshotTest DetailScreenshotTest
           - nama: ukuran

@@ -137,6 +137,8 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
 class GuardViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = NotaraRepository.get(app)
 
+    val plantWaters: StateFlow<List<Long>> =
+        repo.plantWaters.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_21), emptyList())
     val cleanEvents: StateFlow<List<CleanEvent>> =
         repo.cleanEvents.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_21), emptyList())
     val reasons: StateFlow<SelfText?> =

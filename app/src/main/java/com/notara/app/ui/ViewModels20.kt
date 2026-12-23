@@ -78,6 +78,7 @@ class TodayViewModel(app: Application) : AndroidViewModel(app) {
 
     // v2.9: tanaman di samping sapaan, menit fokus, dan susunan halaman.
     val cleanEvents: StateFlow<List<com.notara.app.data.CleanEvent>> = state(repo.cleanEvents, emptyList())
+    val plantWaters: StateFlow<List<Long>> = state(repo.plantWaters, emptyList())
     val sessions: StateFlow<List<com.notara.app.data.FocusSession>> = state(repo.focusSessions, emptyList())
     private val prefs = com.notara.app.data.Preferences(app)
     private val _layout = MutableStateFlow(prefs.todayLayout)
