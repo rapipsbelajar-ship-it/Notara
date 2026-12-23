@@ -383,6 +383,9 @@ private fun StudyPart(vm: TodayViewModel, now: Long, dayStart: Long, onOpen: (In
     }
     due.take(3).forEach { t -> TaskLine(t, subjects.firstOrNull { it.id == t.subjectId }, now, onToggle = { haptics.success(); vm.completeTask(t) }) { onOpen(2) } }
     if (due.size > 3) MoreLink("${due.size - 3} tugas lagi", Modifier.padding(start = 12.dp)) { onOpen(2) }
+    val cards by vm.cardsDue.collectAsStateWithLifecycle()
+    val waiting = remember(cards, now) { cards.count { it <= now } }
+    if (waiting > 0) MoreLink("$waiting kartu hafalan menunggu diulang", Modifier.padding(start = 12.dp)) { onOpen(3) }
 }
 
 // ------------------------------------------------------------------ mood

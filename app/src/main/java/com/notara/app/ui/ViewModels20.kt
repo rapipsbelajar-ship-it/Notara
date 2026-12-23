@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,6 +76,8 @@ class TodayViewModel(app: Application) : AndroidViewModel(app) {
     val classSlots: StateFlow<List<com.notara.app.data.ClassSlot>> = state(repo.classSlots, emptyList())
     val schoolTasks: StateFlow<List<com.notara.app.data.SchoolTask>> = state(repo.schoolTasks, emptyList())
     val guardVersion: StateFlow<Int> = com.notara.app.guard.GuardPrefs.changes(app)
+    /** v3.0: kapan tiap kartu hafalan ditanyakan lagi. */
+    val cardsDue: StateFlow<List<Long>> = state(repo.book.cards.map { l -> l.map { it.dueAt } }, emptyList())
 
     // v2.9: tanaman di samping sapaan, menit fokus, dan susunan halaman.
     val cleanEvents: StateFlow<List<com.notara.app.data.CleanEvent>> = state(repo.cleanEvents, emptyList())

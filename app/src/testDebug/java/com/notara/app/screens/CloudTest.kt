@@ -6,8 +6,6 @@ import com.notara.app.cloud.CloudBackup
 import com.notara.app.cloud.FakeDrive
 import com.notara.app.cloud.GoogleAccess
 import com.notara.app.data.AppDatabase
-import com.notara.app.data.Preferences
-import com.notara.app.data.Setup
 import com.notara.app.data.ThemeMode
 import com.notara.app.ui.AppViewModel
 import kotlinx.coroutines.runBlocking
@@ -22,11 +20,12 @@ class CloudTest : ScreenshotTest() {
     private val drive = FakeDrive()
 
     override suspend fun seedAll(db: AppDatabase) {
+        FakeKeyStore.install()
         seed(db)
         GoogleAccess.testClientId = "1234-tes.apps.googleusercontent.com"
         CloudBackup.base = drive.base
         CloudBackup.grant = { _, _ -> GoogleAccess.Grant.Token("baik") }
-        AutoBackup.setPassword(app, "sandi-uji-123")
+        assertTrue(AutoBackup.setPassword(app, "sandi-uji-123"))
     }
 
     @After fun done() { drive.close(); GoogleAccess.testClientId = null }

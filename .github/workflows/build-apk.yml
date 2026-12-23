@@ -55,7 +55,7 @@ jobs:
           - nama: pribadi
             tes: PersonalTest CloudTest
           - nama: belajar
-            tes: LearnTest
+            tes: LearnTest ShelfTest
           - nama: panjang
             tes: TallScreenshotTest DetailScreenshotTest
           - nama: ukuran
