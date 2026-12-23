@@ -759,6 +759,53 @@ def habit(new: str) -> None:
     check("tidak ada yang tertutup sendiri", not crashes(), crashes()[:1500])
 
 
+def ramp(label: str) -> None:
+    """Foto layar berturut-turut setelah ikon ditekan: kapan isinya muncul?"""
+    sh("rm -rf /sdcard/r; mkdir /sdcard/r")
+    sh(f"am kill {PKG}")
+    time.sleep(1.5)
+    print("mati:", sh(f"pidof {PKG}").strip() == "")
+    out = sh(f"logcat -c; date +%s.%N > /sdcard/r/t; am start {ICON} > /dev/null; for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do screencap -p /sdcard/r/$i.png; date +%s.%N >> /sdcard/r/t; done; cat /sdcard/r/t; ls -l /sdcard/r | awk '{{print $5}}' | tr '\\n' ' '", 120)
+    t = [float(x) for x in re.findall(r"\d{10}\.\d+", out)]
+    print("RAMP", label, [round(x - t[0], 1) for x in t[1:]], out.splitlines()[-1])
+    adb("pull", "/sdcard/r", str(OUT / f"r-{label}"))
+    print("\n".join(l for l in adb("logcat", "-d", "-v", "time").splitlines() if re.search(r"Displayed|Choreographer|sqlcipher|Skipped|Davey|notara", l))[:2500])
+    for f in sorted((OUT / f"r-{label}").glob("*.png")):
+        f.rename(OUT / f"r-{label}-{f.name}")
+
+
+def waktu(new: str) -> None:
+    adb("install", "-g", new, timeout=180)
+    allow()
+    launch()
+    if not tap("Langsung pakai", tries=1):
+        tap("Gunakan tanpa akun")
+    time.sleep(2)
+    launch()
+    sh("input keyevent 3")
+    time.sleep(2)
+    ramp("hari-ini")
+    start("--ei open_tab 6")
+    time.sleep(3)
+    tap("Tulis curhatan", last=True)
+    time.sleep(2)
+    write("Tulisan untuk diukur")
+    time.sleep(2)
+    sh("input keyevent 3")
+    time.sleep(2)
+    ramp("curhatan")
+    tap("Kembali ke Jurnal")
+    start("--ei open_tab 0")
+    time.sleep(2)
+    tap("Catatan baru", last=True)
+    time.sleep(3)
+    write("Catatan untuk diukur")
+    time.sleep(2)
+    sh("input keyevent 3")
+    time.sleep(2)
+    ramp("catatan")
+
+
 def main() -> int:
     old, new = sys.argv[1:3]
     # Bagian yang dijalankan di emulator ini; tanpa pilihan = semuanya berurutan.
@@ -767,6 +814,7 @@ def main() -> int:
         "jurnal": ((upgrade, (old, new)), (journal, ())),
         "kunci": ((upgrade, (old, new)), (motion, ()), (seed, ()), (lock, ())),
         "kebiasaan": ((habit, (new,)),),
+        "waktu": ((waktu, (new,)),),
     }
     chosen = parts[sys.argv[3]] if len(sys.argv) > 3 else ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (motion, ()), (lock, ()), (habit, (new,)))
     sh("wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
