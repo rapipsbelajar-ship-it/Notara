@@ -185,7 +185,7 @@ class CalmTest : SchoolKit() {
     override fun extra(activity: MainActivity, vm: AppViewModel, shot: (String) -> Unit) {
         // Pengaturan 3.1 yang memakai push up: sesudah naik versi jadi meditasi, dan tidak ada yang terkunci.
         val raw = app.getSharedPreferences("notara_guard", android.content.Context.MODE_PRIVATE)
-        raw.edit().putString("unlock_method", "PUSHUP").putInt("pushup_reps", 25).commit()
+        raw.edit().putString("unlock_method", "PUSHUP").putInt("pushup_target", 25).commit()
         assertEquals(UnlockWay.CALM, GuardPrefs.unlockWay(app))
         GuardPrefs.setBlockerOn(app, true)
 

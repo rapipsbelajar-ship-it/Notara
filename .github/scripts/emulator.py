@@ -15,7 +15,8 @@ PKG = "com.notara.app"
 OUT = Path("/tmp/emu")
 OUT.mkdir(exist_ok=True)
 failed: list[str] = []
-VERSION = "3.1"
+VERSION = "3.2"
+OLD = "3.1"
 OLD_PAGE = "Jurnal lama sebelum naik versi"
 LETTER = "Rahasia untuk aku minggu depan"
 # Persis seperti ikon Notara ditekan di layar utama.
@@ -188,15 +189,14 @@ def pdf(path: Path, pages: int) -> None:
     path.write_bytes(out)
 
 
-def upgrade(old: str, new: str) -> None:
+def install_old(old: str) -> None:
+    """Versi lama dengan satu catatan, dua curhatan, dan pemblokir yang dibuka lewat push up."""
     check("pasang versi lama", "Success" in adb("install", "-g", old, timeout=180))
     allow()
     launch()
-    # 3.0 menyambut dengan perkenalan di pasang bersih.
     if not tap("Langsung pakai", tries=2):
         tap("Gunakan tanpa akun")
     time.sleep(2)
-    cold("3.0")
     shot("01-lama-hari-ini")
     tap("Catatan")
     tap("Catatan baru")
@@ -211,28 +211,77 @@ def upgrade(old: str, new: str) -> None:
     time.sleep(1)
     shot("03-lama-daftar")
     check("catatan dibuat di versi lama", find("Catatan dari versi lama", exact=False) is not None)
-    # Jurnal bentuk lama: satu tulisan per hari. Hari ini berisi tulisan, kemarin hanya suasana hati.
     start("--ei open_tab 6")
     time.sleep(2)
-    tap("Senang")
-    tap("Isi jurnal")
-    write(OLD_PAGE)
-    time.sleep(2.5)
-    sh("input keyevent 4")
-    time.sleep(1)
     tap("Hari sebelumnya")
-    tap("Buruk")
-    time.sleep(2.5)
+    time.sleep(1)
+    tap("Sedih")
+    time.sleep(2)
+    if find("Simpan curhatan") is not None:
+        tap("Simpan curhatan")
+        time.sleep(3)
+    start("--ei open_tab 6")
+    time.sleep(2)
+    if find("Hari berikutnya") is not None:
+        tap("Hari berikutnya")
+    tap("Tulis curhatan", last=True)
+    time.sleep(2)
+    write(OLD_PAGE)
+    tap("Selesai")
+    time.sleep(1.5)
+    tap("Simpan curhatan")
+    time.sleep(3)
+    start("--ei open_tab 6")
+    time.sleep(2)
     shot("04-lama-jurnal")
-    tap("Hari berikutnya")
-    check("jurnal ditulis di versi lama", find(OLD_PAGE, exact=False) is not None)
+    check("jurnal ditulis di versi lama", look(OLD_PAGE) is not None)
+    # Pemblokir menyala dengan push up, seperti pengaturan yang disimpan 3.1.
+    sh(f"am force-stop {PKG}")
+    time.sleep(1)
+    put_prefs("notara_guard", {"blocker_on": True, "unlock_method": "PUSHUP", "pushup_target": 25})
+
+
+def put_prefs(name: str, values: dict) -> None:
+    """Tulis pengaturan langsung ke berkasnya. Hanya saat aplikasinya mati; pemilik berkasnya dipertahankan."""
+    path = f"{DATA}/shared_prefs/{name}.xml"
+    raw = sh(f"cat {path} 2>/dev/null")
+    root = ET.fromstring(raw) if "<map" in raw else ET.Element("map")
+    for key, value in values.items():
+        for n in [n for n in root if n.get("name") == key]:
+            root.remove(n)
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            ET.SubElement(root, "boolean", name=key, value="true" if value else "false")
+        elif isinstance(value, int):
+            ET.SubElement(root, "int", name=key, value=str(value))
+        else:
+            ET.SubElement(root, "string", name=key).text = value
+    local = Path("/tmp/prefs.xml")
+    local.write_bytes(b"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n" + ET.tostring(root))
+    adb("push", str(local), "/data/local/tmp/prefs.xml")
+    owner = sh(f"stat -c %U:%G {DATA}/shared_prefs").strip()
+    sh(f"cat /data/local/tmp/prefs.xml > {path}; chown {owner} {path}; chmod 660 {path}; restorecon {path}")
+
+
+def get_prefs(name: str) -> dict:
+    raw = sh(f"cat {DATA}/shared_prefs/{name}.xml 2>/dev/null")
+    return {n.get("name"): (n.text or "") if n.tag == "string" else n.get("value") for n in ET.fromstring(raw)} if "<map" in raw else {}
+
+
+def install_new(new: str) -> None:
     sh(f"am force-stop {PKG}")
     adb("logcat", "-b", "crash", "-c")
-
     check(f"{VERSION} terpasang menimpa versi lama", "Success" in adb("install", "-r", "-g", new, timeout=180))
     info = sh(f"dumpsys package {PKG} | grep -E 'versionName|versionCode'")
     check(f"versinya {VERSION}", f"versionName={VERSION}" in info, info.strip().replace("\n", " "))
     allow()
+
+
+def upgrade(old: str, new: str) -> None:
+    install_old(old)
+    cold(OLD)
+    install_new(new)
     cold(VERSION)
     time.sleep(3)
     shot("10-baru-hari-ini")
@@ -264,6 +313,475 @@ def upgrade(old: str, new: str) -> None:
     time.sleep(3)
     shot("13-pengaturan")
     check("database terenkripsi di HP", find("Database tidak terenkripsi") is None and find("Pengaturan") is not None)
+
+
+# ------------------------------------------------------------ v3.2: membuka database
+
+DATA = f"/data/data/{PKG}"
+DB = f"{DATA}/databases/notara-secure.db"
+KEEP = "/data/local/tmp/simpanan"
+
+
+def journal_log() -> str:
+    return sh(f"cat {DATA}/files/notara_diagnostic.log 2>/dev/null")
+
+
+def content_time() -> float:
+    """Detik dari ikon ditekan sampai isi layarnya tidak berubah lagi, dari foto layar beruntun."""
+    sh(f"am force-stop {PKG}")
+    sh("input keyevent 3")
+    time.sleep(2)
+    frames = []
+    subprocess.Popen(["adb", "shell", f"am start {ICON}"], stdout=subprocess.DEVNULL)
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < 8:
+        t = time.monotonic() - t0
+        raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=30).stdout
+        frames.append((t, raw[720 * 4 * 70:720 * 4 * 1500:389]))
+    end = frames[-1][1]
+    done = frames[-1][0]
+    for t, f in reversed(frames):
+        if len(f) != len(end) or sum(x != y for x, y in zip(f, end)) > len(end) * 0.004:
+            break
+        done = t
+    return done
+
+
+def times(label: str) -> float:
+    adb("logcat", "-c")
+    got = sorted(content_time() for _ in range(7))
+    keyed = adb("logcat", "-d").count("Database keying operation returned")
+    print(f"UKUR isi muncul {label}: {got[3]:.2f} detik (tengah dari {[round(g, 2) for g in got]}), sambungan dikunci {keyed} kali dalam 7 pembukaan", flush=True)
+    return got[3]
+
+
+def keep(name: str) -> None:
+    sh(f"am force-stop {PKG}")
+    time.sleep(1)
+    sh(f"rm -rf {KEEP}/{name}; mkdir -p {KEEP}/{name}; cp -a {DATA}/databases {DATA}/shared_prefs {KEEP}/{name}/")
+
+
+def bring(name: str, prefs: bool = True) -> None:
+    """Kembalikan database (dan pengaturan) persis seperti saat disimpan."""
+    sh(f"am force-stop {PKG}")
+    time.sleep(1)
+    for part in ("databases", "shared_prefs") if prefs else ("databases",):
+        sh(f"rm -f {DATA}/{part}/notara-secure* {DATA}/{part}/notara_secure*; cp -a {KEEP}/{name}/{part}/. {DATA}/{part}/")
+
+
+def old_data(name: str) -> bool:
+    """Buka Notara, lalu pastikan catatan dan curhatan lama ada dan bisa dibaca."""
+    launch()
+    start("--ei open_tab 0")
+    time.sleep(2)
+    note = find("Isi ini harus tetap ada", exact=False) is not None or find("Catatan dari versi lama", exact=False) is not None
+    start("--ei open_tab 6")
+    time.sleep(2)
+    page = look(OLD_PAGE, swipes=2) is not None
+    return check(name, note and page and not crashes(), f"catatan {note}, curhatan {page}")
+
+
+def learned(seconds: int = 60) -> bool:
+    for _ in range(seconds // 3):
+        if "Kunci cepat database siap dipakai" in journal_log():
+            return True
+        time.sleep(3)
+    return False
+
+
+def forget_log() -> None:
+    sh(f"am force-stop {PKG}")
+    sh(f"cp /dev/null {DATA}/files/notara_diagnostic.log")
+
+
+def fast(old: str, new: str) -> None:
+    """Database lama dibuka lebih cepat, dan tidak pernah hilang walau prosesnya mati atau kuncinya salah."""
+    install_old(old)
+    before = times(OLD)
+    keep("lama")
+    size = sh(f"stat -c %s {DB}").strip()
+    check("database terenkripsi versi lama ada", size.isdigit() and int(size) >= 4096 and "SQLite format" not in sh(f"head -c 16 {DB} | strings"), size)
+    install_new(new)
+
+    # Prosesnya dimatikan di berbagai saat selama pembukaan pertama sesudah naik versi.
+    for ms in (150, 300, 500, 800, 1200, 1700, 2300, 3000, 4000):
+        bring("lama")
+        adb("shell", f"am start {ICON}; sleep {ms / 1000}; kill -9 $(pidof {PKG})")
+        time.sleep(0.8)
+        left = sh(f"stat -c %s {DB}").strip()
+        print(f"  dimatikan {ms} ms sesudah dibuka: berkas {left} byte, proses {sh(f'pidof {PKG}').strip() or 'mati'}")
+        if not old_data(f"data utuh setelah dimatikan di {ms} ms"):
+            shot(f"70-mati-{ms}")
+
+    # Mati di tengah menghitung kunci jadi (dimulai 5 detik sesudah dibuka).
+    bring("lama")
+    forget_log()
+    for ms in (5100, 5400, 5900):
+        launch_quiet = f"am start {ICON}; sleep {ms / 1000}; kill -9 $(pidof {PKG})"
+        adb("shell", launch_quiet)
+        time.sleep(0.5)
+        have = [k for k in get_prefs("notara_secure") if k.startswith("db_raw")]
+        check(f"kunci jadi tersimpan utuh atau tidak sama sekali ({ms} ms)", len(have) in (0, 3), str(have))
+    old_data("data utuh setelah hitungan kuncinya terputus")
+
+    launch()
+    check("kunci jadi terhitung di latar", learned(), journal_log()[-400:])
+    forget_log()
+    after = times(VERSION)
+    log = journal_log()
+    check("pembukaan berikutnya memakai kunci jadi", log.count("kunci cepat)") >= 7, log[-300:])
+    check("isi muncul lebih cepat dari versi lama", after < before, f"{before:.2f} menjadi {after:.2f} detik")
+    old_data("data utuh setelah dibuka cepat")
+    keep("satu")
+    one = get_prefs("notara_secure")
+    print("yang tersimpan:", sorted(one))
+
+    # Kunci jadi yang rusak: dibuang, lalu dibuka dengan cara lama.
+    forget_log()
+    raw = one["db_raw_wrapped"]
+    put_prefs("notara_secure", {"db_raw_wrapped": ("B" if raw[0] != "B" else "C") + raw[1:]})
+    old_data("data utuh dengan kunci jadi yang rusak")
+    check("kunci jadi yang rusak dibuang", "Kunci cepat database dibuang" in journal_log(), journal_log()[-300:])
+
+    # Kunci sah milik database lain: Notara dikosongkan, dibiarkan membuat database baru, lalu kuncinya dipinjam.
+    sh(f"am force-stop {PKG}; rm -f {DATA}/databases/* {DATA}/shared_prefs/notara_secure.xml")
+    launch()
+    time.sleep(4)
+    forget_log()
+    launch()
+    check("database kedua punya kunci jadi sendiri", learned(), journal_log()[-300:])
+    sh(f"am force-stop {PKG}")
+    two = get_prefs("notara_secure")
+    bring("satu")
+    forget_log()
+    put_prefs("notara_secure", {"db_raw_wrapped": two["db_raw_wrapped"], "db_raw_iv": two["db_raw_iv"]})
+    hash_before = sh(f"md5sum {DB}").split()[0]
+    old_data("data utuh dengan kunci jadi milik database lain")
+    check("kunci yang salah ketahuan sebelum dipakai", "tidak bisa membuka berkas" in journal_log(), journal_log()[-300:])
+
+    # Kata kunci utamanya yang salah: isinya memang tidak terbaca, tetapi berkasnya tidak boleh disentuh.
+    bring("satu")
+    put_prefs("notara_secure", {"db_key_wrapped": two["db_key_wrapped"], "db_key_iv": two["db_key_iv"], "db_raw_wrapped": None, "db_raw_iv": None, "db_raw_salt": None})
+    launch()
+    time.sleep(6)
+    shot("71-kunci-salah")
+    print("dengan kunci utama yang salah:", seen()[:20])
+    sh(f"am force-stop {PKG}")
+    check("berkas database tidak berubah sebyte pun dengan kunci salah", sh(f"md5sum {DB}").split()[0] == hash_before, sh(f"ls -l {DATA}/databases"))
+    adb("logcat", "-b", "crash", "-c")
+    put_prefs("notara_secure", {k: one[k] for k in ("db_key_wrapped", "db_key_iv", "db_raw_wrapped", "db_raw_iv", "db_raw_salt")})
+    old_data("data kembali terbaca setelah kuncinya benar")
+
+
+def backup() -> None:
+    """Backup ke berkas lewat pemilih berkas Android, Notara dikosongkan, lalu dipulihkan dan dibuka lagi dengan cepat."""
+    secret = "melati77 sungai"
+    start("--ei open_tab 4")
+    time.sleep(2)
+    if look("Backup") is None or not tap("Backup", exact=False):
+        check("halaman backup terbuka", False)
+        return
+    time.sleep(1.5)
+    shot("72-halaman-backup")
+    tap("Buat file backup")
+    time.sleep(1.5)
+    tap("Kata sandi baru")
+    write(secret)
+    tap("Tulis sekali lagi")
+    write(secret)
+    sh("input keyevent 4")
+    time.sleep(1)
+    for _ in range(3):
+        if find("Pilih tempat simpan") is not None:
+            break
+        sh("input swipe 360 1200 360 500 400")
+        time.sleep(0.8)
+    shot("73-buat-backup")
+    tap("Pilih tempat simpan")
+    time.sleep(3)
+    shot("74-tempat-simpan")
+    tap("SAVE", tries=2) or tap("Save", tries=2)
+    time.sleep(6)
+    shot("75-backup-jadi")
+    check("backup lengkap dan sudah diperiksa ulang", find("Backup lengkap") is not None and find("sudah dibuka lagi dan isinya cocok", exact=False) is not None)
+    print("berkas backup:", sh("ls -l /sdcard/Download /sdcard/Documents 2>/dev/null").strip()[-400:])
+
+    sh(f"pm clear {PKG}")
+    allow()
+    launch()
+    if not tap("Langsung pakai", tries=3):
+        tap("Gunakan tanpa akun")
+    time.sleep(2)
+    start("--ei open_tab 0")
+    time.sleep(2)
+    check("Notara benar-benar kosong", find("Catatan dari versi lama", exact=False) is None)
+    start("--ei open_tab 4")
+    time.sleep(2)
+    look("Backup")
+    tap("Backup", exact=False)
+    time.sleep(1.5)
+    tap("Pulihkan dari file")
+    time.sleep(3)
+    shot("76-pilih-berkas")
+    print("pemilih berkas:", seen()[:30])
+    if not tap("otara", exact=False, last=True, tries=2):
+        # Buka folder Download lewat menu samping pemilih berkas.
+        tap("Show roots")
+        tap("Downloads", last=True)
+        time.sleep(1.5)
+        tap("otara", exact=False, last=True)
+    time.sleep(3)
+    tap("Kata sandi")
+    write(secret)
+    tap("Buka", last=True)
+    time.sleep(6)
+    shot("77-bandingkan")
+    look("Ganti dengan backup ini", swipes=3)
+    tap("Ganti dengan backup ini")
+    time.sleep(8)
+    shot("78-dipulihkan")
+    check("backup dipulihkan", find("Selesai dipulihkan") is not None)
+    old_data("isi backup kembali setelah dipulihkan")
+    check("kunci jadi terhitung lagi untuk database baru", learned(), journal_log()[-300:])
+    forget_log()
+    old_data("isi backup tetap ada saat dibuka cepat")
+    check("database yang dipulihkan juga dibuka cepat", "kunci cepat)" in journal_log(), journal_log()[-300:])
+
+
+# ------------------------------------------------------------ v3.2: alat baru
+
+def camera(label: str) -> bool:
+    """Kamera dari menu Sisipkan catatan. Benar bila aplikasi kamera HP benar-benar terbuka."""
+    sh(f"am force-stop {PKG}")
+    sh(f"pm revoke {PKG} android.permission.CAMERA")
+    launch()
+    start("--ei open_tab 0")
+    time.sleep(2)
+    tap("Catatan dari versi lama", exact=False)
+    time.sleep(2)
+    tap("Sisipkan")
+    time.sleep(1)
+    tap("Kamera")
+    time.sleep(5)
+    top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -2")
+    shot(f"80-kamera-{label}")
+    print(f"kamera di {label}:", top.strip(), seen()[:12])
+    return "camera" in top.lower() and PKG not in top
+
+
+def board_picture() -> None:
+    from PIL import Image, ImageDraw, ImageFont
+    font = lambda n: ImageFont.truetype(next(iter(sorted(Path("/usr/share/fonts").rglob("DejaVuSans.ttf"))), "DejaVuSans.ttf"), n)
+    b = Image.new("RGB", (1400, 900), (244, 245, 242))
+    d = ImageDraw.Draw(b)
+    d.text((90, 70), "Turunan fungsi", fill=(31, 63, 143), font=font(92))
+    for i, t in enumerate(("f(x) = 3x + 2x", "Contoh: x = 4 hasilnya 26", "PR hal. 42 no. 1 sampai 5")):
+        d.text((90, 240 + i * 150), t, fill=(34, 34, 34) if i < 2 else (179, 38, 30), font=font(66))
+    out = Image.new("RGB", (1600, 1200), (140, 123, 102))
+    src = [(0, 0), (1400, 0), (1400, 900), (0, 900)]
+    dst = [(210, 260), (1390, 130), (1450, 1010), (260, 890)]
+    rows, right = [], []
+    for (u, v), (x, y) in zip(src, dst):
+        rows += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]
+        right += [u, v]
+    n = 8
+    m = [r + [k] for r, k in zip(rows, right)]
+    for i in range(n):
+        p = max(range(i, n), key=lambda r: abs(m[r][i]))
+        m[i], m[p] = m[p], m[i]
+        m[i] = [v / m[i][i] for v in m[i]]
+        for r in range(n):
+            if r != i:
+                m[r] = [a - m[r][i] * c for a, c in zip(m[r], m[i])]
+    flat = b.transform(out.size, Image.PERSPECTIVE, [r[-1] for r in m], Image.BICUBIC)
+    mask = Image.new("L", out.size, 0)
+    ImageDraw.Draw(mask).polygon(dst, fill=255)
+    out.paste(flat, (0, 0), mask)
+    shade = Image.linear_gradient("L").resize(out.size).point(lambda v: 255 - v // 3)
+    Image.merge("RGB", [Image.composite(c, Image.new("L", out.size, 0), shade) for c in out.split()]).save("/tmp/papan.jpg", quality=90)
+    adb("push", "/tmp/papan.jpg", "/sdcard/Pictures/papan.jpg")
+    sh("content call --method scan_volume --uri content://media --arg external_primary")
+    time.sleep(3)
+
+
+def tools(old: str, new: str) -> None:
+    install_old(old)
+    print(f"UKUR kamera di {OLD} tanpa izin kamera:", "terbuka" if camera("lama") else "tidak terbuka", flush=True)
+    install_new(new)
+    check("izin kamera sudah tidak diminta", "android.permission.CAMERA" not in sh(f"dumpsys package {PKG}"))
+
+    # Pemblokir dari versi lama yang memakai push up.
+    launch()
+    start("--ei open_tab 8")
+    time.sleep(2)
+    left = all_seen(("Meditasi",), swipes=8)
+    shot("81-jaga-diri")
+    check("cara membuka pindah ke meditasi", not left)
+    check("push up sudah tidak ada", find("ush up", exact=False) is None)
+    sh(f"am force-stop {PKG}")
+    time.sleep(1)
+    check("pemblokirnya tetap menyala setelah naik versi", get_prefs("notara_guard").get("blocker_on") == "true", str(get_prefs("notara_guard")))
+    put_prefs("notara_guard", {"calm_minutes": 2})
+    guard = f"am start -n {PKG}/.guard.GuardActivity --es guard_mode UNLOCK --es guard_action BLOCKER_OFF"
+    sh("settings put global animator_duration_scale 1")
+    print(sh(guard).strip())
+    time.sleep(12)
+    shot("82-meditasi")
+    # Selama daunnya bergerak, uiautomator bisa menunggu lama, jadi keadaannya dibaca dari foto dan pengaturan.
+    sh("input keyevent 3")
+    time.sleep(6)
+    sh(guard)
+    time.sleep(9)
+    shot("83-mulai-lagi")
+    time.sleep(40)
+    shot("84-setengah")
+    check("belum selesai, pemblokir masih menyala", get_prefs("notara_guard").get("blocker_on") == "true")
+    time.sleep(85)
+    sh("settings put global animator_duration_scale 0")
+    shot("85-meditasi-selesai")
+    done = check("meditasi selesai setelah waktunya penuh", find("Biarkan menyala") is not None and find("Matikan pemblokir") is not None)
+    check("pemblokir belum mati sendiri", get_prefs("notara_guard").get("blocker_on") == "true")
+    if done:
+        tap("Matikan pemblokir")
+        time.sleep(2)
+        check("pemblokir mati setelah dipilih", get_prefs("notara_guard").get("blocker_on") == "false")
+    check("aplikasi tetap jalan setelah meditasi", not crashes(), crashes()[:1500])
+
+    # Kamera sungguhan di catatan, sampai fotonya masuk.
+    if check("kamera terbuka dari catatan", camera("baru")):
+        for label in ("NEXT", "Next", "Got it"):
+            if find(label) is not None:
+                tap(label, tries=1)
+        sh("input keyevent 27")
+        time.sleep(5)
+        shot("86-kamera-jepret")
+        tap("Done", tries=2) or tap("OK", tries=1) or tap("Selesai", tries=1)
+        time.sleep(6)
+        shot("87-foto-masuk")
+        check("foto kamera masuk ke catatan", find("Gambar, ketuk untuk mengatur", exact=False) is not None or find("Bingkai gambar terpilih") is not None)
+    sh("input keyevent 4")
+
+    # Pilihan saat ikon ditahan.
+    listed = sh(f"dumpsys shortcut | grep -A400 'Package: {PKG}' | grep -E 'ShortcutInfo|shortLabel' | head -12")
+    print(listed)
+    check("tiga pilihan terdaftar di Android", all(k in listed for k in ("journal", "note", "expense")), listed[:300])
+    sh("input keyevent 3")
+    time.sleep(1.5)
+    sh("input swipe 360 1300 360 300 250")
+    time.sleep(2)
+    n = find("Notara", last=True)
+    if n is not None:
+        x, y = spot(n)
+        sh(f"input swipe {x} {y} {x} {y} 1200")
+        time.sleep(1.5)
+    shot("88-tahan-ikon")
+    text = " | ".join(seen())
+    if check("menahan ikon memunculkan pilihannya", all(t in text for t in ("Tulis curhatan", "Catatan baru", "Catat pengeluaran")), text[:300]):
+        tap("Catat pengeluaran")
+        time.sleep(3)
+        shot("89-pengeluaran")
+        check("pengeluaran terbuka dari ikon", find("Transaksi baru") is not None or find("Nominal", exact=False) is not None)
+        sh("input keyevent 4")
+        sh("input keyevent 4")
+    for action, name, mark in (("JOURNAL", "curhatan", "Isi curhatan"), ("NOTE", "catatan", "Judul")):
+        sh(f"am force-stop {PKG}")
+        sh(f"am start -n {PKG}/.ShortcutActivity -a {PKG}.shortcut.{action}")
+        time.sleep(5)
+        shot(f"90-pintasan-{name}")
+        check(f"pintasan {name} dari keadaan tertutup", find(mark, exact=False) is not None)
+        sh("input keyevent 4")
+        time.sleep(1)
+
+    # Foto papan tulis dari galeri sampai masuk catatan.
+    board_picture()
+    start("--ei open_tab 7")
+    time.sleep(2)
+    tap("Jadwal")
+    look("Foto papan tulis")
+    tap("Foto papan tulis")
+    time.sleep(1.5)
+    tap("Pemilih foto sistem")
+    time.sleep(4)
+    shot("91-pilih-foto")
+    if not tap("Photo taken", exact=False, tries=2):
+        sh("input tap 120 760")
+        time.sleep(1)
+    if find("Add", exact=False) is not None and find("Luruskan") is None:
+        tap("Add", exact=False, last=True)
+    time.sleep(4)
+    shot("92-sudut-papan")
+    check("tepi papan ketemu di HP", find("Tepi papannya ketemu", exact=False) is not None)
+    if tap("Luruskan"):
+        time.sleep(4)
+        shot("93-papan-lurus")
+        tap("Simpan")
+        time.sleep(5)
+        shot("94-papan-di-catatan")
+        check("papan masuk ke catatan baru", find("Papan tulis,", exact=False) is not None)
+    check("aplikasi tetap jalan setelah foto papan", not crashes(), crashes()[:1500])
+    sh("input keyevent 4")
+
+    # Ngomong jadi tulisan: pengenal yang ada di HP ini, dan izinnya.
+    start("--ei open_tab 0")
+    time.sleep(2)
+    tap("Catatan dari versi lama", exact=False)
+    time.sleep(2)
+    tap("Ngomong jadi tulisan") or (tap("Sisipkan") and tap("Ngomong jadi tulisan"))
+    time.sleep(3)
+    shot("95-ngomong")
+    now = " | ".join(seen())
+    print("ngomong:", now[:500])
+    check("ngomong menjelaskan keadaan HP ini", any(t in now for t in ("Silakan bicara", "Suaramu dikirim lewat internet", "belum punya pengenal suara", "belum terpasang")), now[:300])
+    if "Suaramu dikirim lewat internet" in now:
+        tap("Setuju, kali ini saja")
+        time.sleep(4)
+        shot("96-mendengar")
+        print("sesudah setuju:", " | ".join(seen())[:400])
+    check("aplikasi tetap jalan setelah ngomong", not crashes(), crashes()[:1500])
+    sh("input keyevent 4")
+    sh("input keyevent 4")
+
+    # Nilai dan ujian diketik seperti orang memakainya.
+    start("--ei open_tab 7")
+    time.sleep(2)
+    tap("Nilai")
+    tap("Catat nilai")
+    time.sleep(1)
+    tap("Nilai", last=True)
+    write("85")
+    tap("Nama mapel", exact=False)
+    write("Biologi")
+    sh("input keyevent 4")
+    time.sleep(1)
+    shot("97-nilai")
+    tap("Simpan")
+    time.sleep(2)
+    shot("98-nilai-tersimpan")
+    check("nilai tercatat", find("Rata-rata 1 mapel", exact=False) is not None and find("Biologi") is not None)
+    tap("Ujian")
+    tap("Tambah ujian")
+    time.sleep(1)
+    tap("Nama ujian", exact=False)
+    write("UAS")
+    tap("Trigonometri", exact=False)
+    for i, t in enumerate(("Sel", "Jaringan", "Organ")):
+        if i:
+            sh("input keyevent 66")
+        write(t)
+    sh("input keyevent 4")
+    time.sleep(1)
+    shot("99-ujian")
+    tap("Simpan")
+    time.sleep(3)
+    shot("99b-ujian-tersimpan")
+    check("ujian terbagi per hari", find("0 dari 4 materi selesai", exact=False) is not None)
+    adb("logcat", "-c")
+    launch()
+    start("--ei open_tab 5")
+    time.sleep(2)
+    check("ujian tampil di Hari ini", look("UAS") is not None)
+    shot("99c-hari-ini")
+    check("tidak ada yang tertutup sendiri", not crashes(), crashes()[:1500])
 
 
 def switch(label: str) -> bool:
@@ -558,6 +1076,11 @@ def lock() -> None:
     digits("2580")
     time.sleep(1)
     check("PIN benar membuka jurnal", look("Curhatan kedua") is not None)
+    # Pilihan dari ikon Notara tidak boleh melewati PIN.
+    sh(f"am force-stop {PKG}")
+    sh(f"am start -n {PKG}/.ShortcutActivity -a {PKG}.shortcut.JOURNAL")
+    time.sleep(5)
+    check("pintasan ikon tetap meminta PIN", find("Notara terkunci") is not None and find("Isi curhatan") is None)
     # Sebulan kemudian tidak perlu ditunggu: jam HP dimajukan ke pagi hari suratnya boleh dibuka.
     sh("settings put global auto_time 0")
     today = datetime.strptime(sh("date +%Y-%m-%d").strip().splitlines()[-1], "%Y-%m-%d")
@@ -767,6 +1290,8 @@ def main() -> int:
         "jurnal": ((upgrade, (old, new)), (journal, ())),
         "kunci": ((upgrade, (old, new)), (motion, ()), (seed, ()), (lock, ())),
         "kebiasaan": ((habit, (new,)),),
+        "cepat": ((fast, (old, new)), (backup, ())),
+        "alat": ((tools, (old, new)),),
     }
     chosen = parts[sys.argv[3]] if len(sys.argv) > 3 else ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (motion, ()), (lock, ()), (habit, (new,)))
     sh("wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
