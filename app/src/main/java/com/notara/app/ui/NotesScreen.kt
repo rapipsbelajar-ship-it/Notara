@@ -1,10 +1,10 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,17 +22,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,22 +55,21 @@ import com.notara.app.data.Note
 import com.notara.app.data.NoteInkInfo
 import com.notara.app.data.NoteText
 import com.notara.app.data.RichText
-import com.notara.app.ui.kit.topDivider
-import com.notara.app.ui.kit.PageHeader
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.foundation.border
 import com.notara.app.ui.kit.BarIconButton
 import com.notara.app.ui.kit.EmptyState
+import com.notara.app.ui.kit.LargeTitleScreen
+import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtChip
 import com.notara.app.ui.kit.NtContextMenu
 import com.notara.app.ui.kit.NtSearchField
-import com.notara.app.ui.kit.LargeTitleScreen
-import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.PageHeader
 import com.notara.app.ui.kit.SectionHeader
 import com.notara.app.ui.kit.SwipeAction
 import com.notara.app.ui.kit.SwipeRow
 import com.notara.app.ui.kit.bounceClick
 import com.notara.app.ui.kit.rowClick
+import com.notara.app.ui.kit.topDivider
 
 /**
  * Daftar catatan di atas kertas: judul serif, dua baris isi, dan garis tipis di antaranya. Baris bisa
@@ -109,7 +109,7 @@ fun NotesScreen(
     val browsing = query.isBlank() && filter == null
 
     val plusUi by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
-    val plusHidden = remember(plusUi) { com.notara.app.finance.FinanceUiPrefs.plusMode(context) == com.notara.app.finance.PlusMode.HIDDEN }
+    val plusHidden = rememberPlusHidden()
 
     LargeTitleScreen(
         title = "Catatan",

@@ -1,46 +1,32 @@
 package com.notara.app.ui
 
-import com.notara.app.ui.kit.Nt
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.NoteAlt
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Snooze
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import com.notara.app.ui.kit.NtSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,7 +37,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +44,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notara.app.data.Note
 import com.notara.app.data.Reminder
@@ -67,33 +51,26 @@ import com.notara.app.data.RepeatType
 import com.notara.app.ui.kit.BarIconButton
 import com.notara.app.ui.kit.CheckCircle
 import com.notara.app.ui.kit.EmptyState
-import com.notara.app.ui.kit.InSheet
-import com.notara.app.ui.kit.NtActionRow
-import com.notara.app.ui.kit.NtAlert
-import com.notara.app.ui.kit.NtContextMenu
-import com.notara.app.ui.kit.NtRow
-import com.notara.app.ui.kit.NtSection
-import com.notara.app.ui.kit.NtSwitch
 import com.notara.app.ui.kit.LargeTitleScreen
 import com.notara.app.ui.kit.MenuAction
-import com.notara.app.ui.kit.SectionDivider
+import com.notara.app.ui.kit.Nt
+import com.notara.app.ui.kit.NtAlert
+import com.notara.app.ui.kit.NtChip
+import com.notara.app.ui.kit.NtContextMenu
 import com.notara.app.ui.kit.SectionHeader
-import com.notara.app.ui.kit.SheetHeader
 import com.notara.app.ui.kit.SwipeAction
 import com.notara.app.ui.kit.SwipeRow
-import com.notara.app.ui.kit.bounceClick
-import com.notara.app.ui.kit.cellColor
-import com.notara.app.ui.kit.groupedCell
+import com.notara.app.ui.kit.TitleTabs
 import com.notara.app.ui.kit.rememberHaptics
 import com.notara.app.ui.kit.rowClick
+import com.notara.app.ui.kit.topDivider
 
-private enum class SmartList(val title: String) { TODAY("Hari ini"), SCHEDULED("Terjadwal"), ALL("Semua"), DONE("Selesai") }
+private enum class ReminderFilter(val label: String) { ALL("Semua"), TODAY("Hari ini"), SCHEDULED("Terjadwal"), DONE("Selesai") }
 
 /**
- * Tab "Pengingat" v1.4 ala aplikasi Pengingat iOS: kartu daftar pintar
- * (Hari ini, Terjadwal, Semua, Selesai), lingkaran centang untuk
- * menyelesaikan, geser untuk tunda/hapus, tekan lama untuk menu, dan
- * lembar editor dengan kalender + roda jam di tempat.
+ * Pengingat, dikelompokkan per hari. Lingkaran untuk menyelesaikan, geser untuk tunda atau hapus,
+ * tekan lama untuk pilihan lain. v2.9: empat kotak besar jadi satu baris saringan, jadi pengingat
+ * terdekat langsung terlihat.
  */
 @Composable
 fun RemindersScreen(
@@ -102,127 +79,72 @@ fun RemindersScreen(
     createRequest: Int,
     onCreateHandled: () -> Unit,
     onOpenCalendarAt: (Long) -> Unit,
-    // v1.8: pencarian global
     onSearch: () -> Unit = {},
     openRequest: Reminder? = null,
     onOpenHandled: () -> Unit = {},
     // v1.9: pengingat setoran tabungan / jatuh tempo utang dibuka di tab Keuangan.
     onOpenFinance: () -> Unit = {},
-    // v2.3: tab Jadwal (Pengingat · Kalender) memakai judul berupa pilihan.
-    titleTabs: com.notara.app.ui.kit.TitleTabs? = null
+    titleTabs: TitleTabs? = null
 ) {
-    val c = Nt.colors
     val haptics = rememberHaptics()
     val remindersOrNull by vm.reminders.collectAsStateWithLifecycle()
     val notes by vm.notes.collectAsStateWithLifecycle()
     val eventIds by vm.eventReminderIds.collectAsStateWithLifecycle()
     val financeIds by vm.financeReminderIds.collectAsStateWithLifecycle()
-    // v1.9: cari catatan terkait lewat peta, bukan pencarian ulang per baris.
     val notesById = remember(notes) { notes.associateBy { it.id } }
     val reminders = remindersOrNull.orEmpty()
 
-    var list by rememberSaveable { mutableStateOf(SmartList.ALL) }
+    var filter by rememberSaveable { mutableStateOf(ReminderFilter.ALL) }
     var editing by remember { mutableStateOf<Reminder?>(null) }
     var creating by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Reminder?>(null) }
 
-    LaunchedEffect(createRequest) {
-        if (createRequest > 0) {
-            creating = true
-            onCreateHandled()
-        }
-    }
-    LaunchedEffect(openRequest) {
-        if (openRequest != null) {
-            creating = false
-            editing = openRequest
-            onOpenHandled()
-        }
-    }
+    LaunchedEffect(createRequest) { if (createRequest > 0) { creating = true; onCreateHandled() } }
+    LaunchedEffect(openRequest) { if (openRequest != null) { creating = false; editing = openRequest; onOpenHandled() } }
 
     val now = System.currentTimeMillis()
-    val active = reminders.filter { it.enabled }.sortedBy { it.triggerAt }
-    val done = reminders.filterNot { it.enabled }.sortedByDescending { it.triggerAt }
-    val today = active.filter { Fmt.isToday(it.triggerAt) || it.triggerAt < now }
-    val scheduled = active.filter { it.triggerAt >= now }
+    val lists = remember(reminders, now / 60_000L) { ReminderLists(reminders, now) }
 
     LargeTitleScreen(
         title = "Pengingat",
-                titleTabs = titleTabs,
-        subtitle = if (active.isEmpty()) "Semua beres" else "${active.size} aktif",
-        bottomPadding = bottomPadding + 56.dp,
+        titleTabs = titleTabs,
+        bottomPadding = bottomPadding + 24.dp,
         trailing = {
             BarIconButton(Icons.Rounded.Search, "Cari di semua data", onClick = onSearch)
-            BarIconButton(Icons.Rounded.AddCircle, "Pengingat baru") { creating = true }
+            if (rememberPlusHidden()) BarIconButton(Icons.Rounded.Add, "Pengingat baru") { creating = true }
         }
     ) {
-        item(key = "smart") {
-            Column(
-                Modifier.padding(horizontal = 16.dp).padding(top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        if (reminders.isNotEmpty()) item(key = "filter") {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Nt.space.sheet).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SmartTile("Hari ini", today.size, Icons.Rounded.CalendarToday, c.blue, list == SmartList.TODAY, Modifier.weight(1f)) { list = SmartList.TODAY }
-                    SmartTile("Terjadwal", scheduled.size, Icons.Rounded.CalendarMonth, c.red, list == SmartList.SCHEDULED, Modifier.weight(1f)) { list = SmartList.SCHEDULED }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SmartTile("Semua", reminders.size, Icons.Rounded.Inbox, c.gray, list == SmartList.ALL, Modifier.weight(1f)) { list = SmartList.ALL }
-                    SmartTile("Selesai", done.size, Icons.Rounded.CheckCircle, c.green, list == SmartList.DONE, Modifier.weight(1f)) { list = SmartList.DONE }
+                ReminderFilter.entries.forEach { f ->
+                    val n = lists.count(f.ordinal)
+                    NtChip(if (n > 0) "${f.label} $n" else f.label, filter == f, { filter = f })
                 }
             }
         }
-
-        val shown: List<Pair<String, List<Reminder>>> = when (list) {
-            SmartList.TODAY -> listOf("Hari ini" to today)
-            SmartList.SCHEDULED -> scheduled.groupBy { Fmt.capitalized(Fmt.relativeDay(it.triggerAt)) }.toList()
-            SmartList.ALL -> buildList {
-                val overdue = active.filter { it.triggerAt < now }
-                if (overdue.isNotEmpty()) add("Terlewat" to overdue)
-                scheduled.groupBy { Fmt.capitalized(Fmt.relativeDay(it.triggerAt)) }.forEach { add(it.key to it.value) }
-                if (done.isNotEmpty()) add("Selesai" to done)
-            }
-            SmartList.DONE -> listOf("Selesai" to done)
-        }.filter { it.second.isNotEmpty() }
-
-        item(key = "list-title") {
-            Text(
-                list.title,
-                fontSize = Nt.size.display,
-                fontWeight = FontWeight.Bold,
-                color = when (list) {
-                    SmartList.TODAY -> c.blue
-                    SmartList.SCHEDULED -> c.red
-                    SmartList.ALL -> c.label
-                    SmartList.DONE -> c.green
-                },
-                modifier = Modifier.padding(start = 20.dp, top = 24.dp)
-            )
-        }
-
-        if (remindersOrNull != null && shown.isEmpty()) {
-            item(key = "empty") {
-                EmptyState(
-                    if (list == SmartList.DONE) "Belum ada yang selesai" else "Tidak ada pengingat",
-                    "Ketuk + untuk membuat pengingat. Notifikasi berbunyi walau aplikasi ditutup."
+        val shown = lists.groups(filter.ordinal)
+        if (remindersOrNull != null && shown.isEmpty()) item(key = "empty") {
+            when {
+                filter == ReminderFilter.DONE -> EmptyState("Belum ada yang selesai", "Pengingat yang dicentang pindah ke sini.")
+                filter == ReminderFilter.TODAY && reminders.isNotEmpty() -> EmptyState("Hari ini lowong", "Tidak ada pengingat yang jatuh hari ini.")
+                else -> EmptyState(
+                    "Belum ada pengingat", "Tulis saja \"bayar kos besok jam 7\". Tetap berbunyi walau Notara ditutup.",
+                    action = "Buat pengingat", onAction = { creating = true }
                 )
             }
         }
-
         shown.forEach { (header, items) ->
-            item(key = "h-$header") { SectionHeader(header, Modifier.animateItem()) }
+            item(key = "h-$header") { SectionHeader(header) }
             itemsIndexed(items, key = { _, r -> "r${r.id}" }) { index, reminder ->
-                val linkedNote = reminder.noteId?.let { id -> notesById[id] }
                 val isEvent = reminder.id in eventIds
                 val isFinance = reminder.id in financeIds
                 ReminderRow(
-                    reminder = reminder,
-                    isEvent = isEvent,
-                    isFinance = isFinance,
-                    linkedNote = linkedNote,
-                    modifier = Modifier.animateItem().groupedCell(index, items.size, dividerInset = 56.dp),
-                    onToggleDone = {
-                        if (reminder.enabled) vm.complete(reminder) else vm.setEnabled(reminder, true)
-                    },
+                    reminder = reminder, late = header == LATE, isEvent = isEvent, isFinance = isFinance,
+                    linkedNote = reminder.noteId?.let { notesById[it] },
+                    modifier = Modifier.animateItem().then(if (index > 0) Modifier.topDivider(62.dp) else Modifier),
+                    onToggleDone = { if (reminder.enabled) vm.complete(reminder) else vm.setEnabled(reminder, true) },
                     onOpen = {
                         when {
                             isEvent -> onOpenCalendarAt(reminder.triggerAt)
@@ -230,219 +152,117 @@ fun RemindersScreen(
                             else -> editing = reminder
                         }
                     },
-                    onPostpone = { minutes ->
-                        haptics.tap()
-                        vm.postpone(reminder, minutes)
-                    },
+                    onPostpone = { minutes -> haptics.tap(); vm.postpone(reminder, minutes) },
                     onDelete = { pendingDelete = reminder }
                 )
             }
         }
-
-        item(key = "new-row") {
-            Row(
-                Modifier
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
-                    .clip(Nt.shape.small)
-                    .bounceClick { creating = true }
-                    .padding(vertical = 6.dp, horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.AddCircle, null, tint = c.accent, modifier = Modifier.size(26.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Pengingat Baru", color = c.accent, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold)
-            }
-        }
     }
 
-    if (creating || editing != null) {
-        // v1.9: lembar baru untuk pengingat lain (isian lama tidak terbawa).
-        androidx.compose.runtime.key(editing?.id ?: -1L) {
+    // v1.9: lembar baru untuk pengingat lain (isian lama tidak terbawa).
+    if (creating || editing != null) androidx.compose.runtime.key(editing?.id ?: -1L) {
         ReminderEditorSheet(
-            initial = editing,
-            notes = notes,
+            initial = editing, notes = notes,
             onDismiss = { creating = false; editing = null },
-            onSave = { r ->
-                vm.save(r)
-                haptics.success()
-                creating = false; editing = null
-            },
-            onDelete = { r ->
-                creating = false; editing = null
-                pendingDelete = r
-            }
+            onSave = { vm.save(it); haptics.success(); creating = false; editing = null },
+            onDelete = { creating = false; editing = null; pendingDelete = it }
         )
-        }
     }
-
     pendingDelete?.let { r ->
         NtAlert(
-            title = "Hapus pengingat?",
-            message = "\"${r.title.ifBlank { "Pengingat" }}\" dan alarmnya akan dihapus.",
-            confirmText = "Hapus",
-            destructive = true,
-            onConfirm = { vm.delete(r) },
-            onDismiss = { pendingDelete = null }
+            title = "Hapus pengingat?", message = "\"${r.title.ifBlank { "Pengingat" }}\" dan alarmnya dihapus permanen.",
+            confirmText = "Hapus pengingat", destructive = true, onConfirm = { vm.delete(r) }, onDismiss = { pendingDelete = null }
         )
     }
 }
 
-@Composable
-private fun SmartTile(
-    label: String,
-    count: Int,
-    icon: ImageVector,
-    color: Color,
-    selected: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit
-) {
-    val c = Nt.colors
-    val border by animateColorAsState(if (selected) color else Color.Transparent, label = "tileBorder")
-    // v2.5: ikon tile terpilih memantul membesar.
-    val iconScale by androidx.compose.animation.core.animateFloatAsState(
-        if (selected) 1.15f else 1f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium),
-        label = "tileIcon"
-    )
-    Column(
-        modifier
-            .clip(Nt.shape.large)
-            .background(cellColor())
-            .then(Modifier.background(border.copy(alpha = if (selected) (if (c.dark) 0.14f else 0.24f) else 0f)))
-            .bounceClick(onClick = onClick)
-            .padding(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(32.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale }.clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Nt.colors.onTint, modifier = Modifier.size(18.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            Text(animatedInt(count).toString(), fontSize = Nt.size.display, fontWeight = FontWeight.Bold, color = c.label)
+private const val LATE = "Terlewat"
+
+/** Pengingat per saringan, sudah dikelompokkan per hari. */
+private class ReminderLists(all: List<Reminder>, now: Long) {
+    private val active = all.filter { it.enabled }.sortedBy { it.triggerAt }
+    private val late = active.filter { it.triggerAt < now }
+    private val coming = active.filter { it.triggerAt >= now }
+    private val today = coming.filter { Fmt.isToday(it.triggerAt) }
+    private val done = all.filterNot { it.enabled }.sortedByDescending { it.triggerAt }
+
+    fun count(filter: Int): Int = when (filter) { 0 -> late.size + coming.size; 1 -> late.size + today.size; 2 -> coming.size; else -> done.size }
+
+    fun groups(filter: Int): List<Pair<String, List<Reminder>>> = buildList {
+        if (filter <= 1 && late.isNotEmpty()) add(LATE to late)
+        when (filter) {
+            0, 2 -> coming.groupBy { Fmt.capitalized(Fmt.relativeDay(it.triggerAt)) }.forEach { add(it.key to it.value) }
+            1 -> if (today.isNotEmpty()) add("Hari ini" to today)
         }
-        Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.secondaryLabel)
+        // Yang selesai tidak ikut memenuhi daftar utama, cukup beberapa yang terakhir.
+        if (filter == 0 && done.isNotEmpty()) add("Selesai" to done.take(5))
+        if (filter == 3 && done.isNotEmpty()) add("Selesai" to done)
     }
 }
 
 @Composable
 private fun ReminderRow(
-    reminder: Reminder,
-    isEvent: Boolean,
-    linkedNote: Note?,
-    isFinance: Boolean = false,
-    modifier: Modifier,
-    onToggleDone: () -> Unit,
-    onOpen: () -> Unit,
-    onPostpone: (Int) -> Unit,
-    onDelete: () -> Unit
+    reminder: Reminder, late: Boolean, isEvent: Boolean, isFinance: Boolean, linkedNote: Note?, modifier: Modifier,
+    onToggleDone: () -> Unit, onOpen: () -> Unit, onPostpone: (Int) -> Unit, onDelete: () -> Unit
 ) {
     val c = Nt.colors
     var menu by remember { mutableStateOf(false) }
-    val overdue = reminder.enabled && reminder.triggerAt < System.currentTimeMillis()
+    val done = !reminder.enabled
     Box(modifier) {
         SwipeRow(
             endActions = listOf(
                 SwipeAction("Hapus", Icons.Rounded.Delete, c.red, onDelete),
                 SwipeAction("Tunda", Icons.Rounded.Snooze, c.orange) { onPostpone(60) }
             ),
-            startActions = listOf(
-                SwipeAction(if (reminder.enabled) "Selesai" else "Aktifkan", Icons.Rounded.CheckCircle, c.green, onToggleDone)
-            )
+            startActions = listOf(SwipeAction(if (done) "Aktifkan" else "Selesai", Icons.Rounded.CheckCircle, c.green, onToggleDone))
         ) {
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(cellColor())
-                    .rowClick(onLongClick = { menu = true }, onClick = onOpen)
-                    .heightIn(min = 56.dp)
-                    .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                Modifier.fillMaxWidth().background(c.groupedBackground).rowClick(onLongClick = { menu = true }, onClick = onOpen)
+                    .heightIn(min = 60.dp).padding(start = 12.dp, end = Nt.space.page, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CheckCircle(
-                    checked = !reminder.enabled,
-                    onToggle = onToggleDone,
-                    color = if (isEvent) c.red else c.accent
-                )
-                Spacer(Modifier.width(8.dp))
+                CheckCircle(checked = done, onToggle = onToggleDone, label = reminder.title.ifBlank { "Pengingat" })
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        reminder.title.ifBlank { "Pengingat" },
-                        fontSize = Nt.size.body,
-                        color = if (reminder.enabled) c.label else c.secondaryLabel,
-                        textDecoration = if (reminder.enabled) TextDecoration.None else TextDecoration.LineThrough,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        reminder.title.ifBlank { "Pengingat" }, fontSize = Nt.size.body, color = if (done) c.secondaryLabel else c.label,
+                        textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None, maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
-                    if (reminder.description.isNotBlank()) {
-                        Text(
-                            reminder.description,
-                            fontSize = Nt.size.small,
-                            color = c.secondaryLabel,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    if (reminder.description.isNotBlank()) Text(
+                        reminder.description, fontSize = Nt.size.small, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    val source = when {
+                        isEvent -> Icons.Rounded.Event to "Acara kalender"
+                        isFinance -> Icons.Rounded.AccountBalanceWallet to "Keuangan"
+                        linkedNote != null -> Icons.Rounded.NoteAlt to linkedNote.title.ifBlank { "Catatan" }
+                        else -> null
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                        Text(
-                            Fmt.reminderTime(reminder.triggerAt),
-                            fontSize = Nt.size.small,
-                            color = if (overdue) c.red else c.secondaryLabel
-                        )
-                        if (reminder.repeatType != RepeatType.NONE) {
-                            Spacer(Modifier.width(6.dp))
-                            Icon(Icons.Rounded.Repeat, null, tint = c.secondaryLabel, modifier = Modifier.size(13.dp))
-                            Text(" " + reminder.repeatType.label, fontSize = Nt.size.small, color = c.secondaryLabel)
-                        }
-                        if (reminder.alarm) {
-                            Spacer(Modifier.width(6.dp))
-                            Icon(Icons.Rounded.Alarm, null, tint = c.orange, modifier = Modifier.size(13.dp))
-                            Text(" Alarm", fontSize = Nt.size.small, color = c.orange)
-                        }
+                    if (reminder.repeatType != RepeatType.NONE || reminder.alarm || source != null) Row(
+                        Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (reminder.alarm) Mark(Icons.Rounded.Alarm, "Alarm", c.orange)
+                        if (reminder.repeatType != RepeatType.NONE) Mark(Icons.Rounded.Repeat, reminder.repeatType.label, c.secondaryLabel)
+                        if (source != null) Mark(source.first, source.second, c.secondaryLabel)
                     }
-                    if (isEvent || isFinance || linkedNote != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
-                            Icon(
-                                when {
-                                    isEvent -> Icons.Rounded.Event
-                                    isFinance -> Icons.Rounded.AccountBalanceWallet
-                                    else -> Icons.Rounded.NoteAlt
-                                },
-                                null,
-                                tint = c.accent,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                when {
-                                    isEvent -> "Acara kalender"
-                                    isFinance -> "Keuangan"
-                                    else -> linkedNote?.title?.ifBlank { "Catatan" } ?: "Catatan"
-                                },
-                                fontSize = Nt.size.footnote,
-                                color = c.accent,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        Fmt.time(reminder.triggerAt), style = Nt.text.number, fontSize = Nt.size.body, fontWeight = FontWeight.Medium,
+                        color = if (late) c.red else if (done) c.secondaryLabel else c.label
+                    )
+                    if (late || done) Text(Fmt.capitalized(Fmt.relativeDay(reminder.triggerAt)), fontSize = Nt.size.footnote, color = if (late) c.red else c.secondaryLabel)
                 }
             }
         }
         NtContextMenu(
-            expanded = menu,
-            onDismiss = { menu = false },
+            expanded = menu, onDismiss = { menu = false },
             actions = listOf(
                 MenuAction(
-                    when {
-                        isEvent -> "Buka di kalender"
-                        isFinance -> "Buka di Keuangan"
-                        else -> "Edit"
-                    },
-                    if (isEvent) Icons.Rounded.Event else Icons.Rounded.Edit,
-                    onClick = onOpen
+                    when { isEvent -> "Buka di kalender"; isFinance -> "Buka di Keuangan"; else -> "Ubah" },
+                    if (isEvent) Icons.Rounded.Event else Icons.Rounded.Edit, onClick = onOpen
                 ),
-                MenuAction(if (reminder.enabled) "Tandai selesai" else "Aktifkan lagi", Icons.Rounded.CheckCircle, onClick = onToggleDone),
+                MenuAction(if (done) "Aktifkan lagi" else "Tandai selesai", Icons.Rounded.CheckCircle, onClick = onToggleDone),
                 MenuAction("Tunda 10 menit", Icons.Rounded.Snooze) { onPostpone(10) },
                 MenuAction("Tunda 1 jam", Icons.Rounded.Alarm) { onPostpone(60) },
                 MenuAction("Hapus", Icons.Rounded.Delete, destructive = true, onClick = onDelete)
@@ -451,139 +271,11 @@ private fun ReminderRow(
     }
 }
 
-/** Waktu awal pengingat baru: jam bulat berikutnya. */
-private fun defaultTrigger(): Long {
-    val hourMs = 60 * 60_000L
-    return (System.currentTimeMillis() / hourMs + 1) * hourMs
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReminderEditorSheet(
-    initial: Reminder?,
-    notes: List<Note>,
-    onDismiss: () -> Unit,
-    onSave: (Reminder) -> Unit,
-    onDelete: (Reminder) -> Unit
-) {
-    val c = Nt.colors
-    var title by rememberSaveable { mutableStateOf(initial?.title ?: "") }
-    var description by rememberSaveable { mutableStateOf(initial?.description ?: "") }
-    var triggerAt by rememberSaveable { mutableStateOf(initial?.triggerAt ?: defaultTrigger()) }
-    var repeat by rememberSaveable { mutableStateOf(initial?.repeatType ?: RepeatType.NONE) }
-    var noteId by rememberSaveable { mutableStateOf(initial?.noteId) }
-    var enabled by rememberSaveable { mutableStateOf(initial?.enabled ?: true) }
-    // v2.1: suara sendiri untuk pengingat ini (null = suara pengingat bawaan).
-    var soundUri by rememberSaveable { mutableStateOf(initial?.soundUri) }
-    // v2.4: mode alarm (layar penuh, nada dering terus sampai dimatikan).
-    var alarm by rememberSaveable { mutableStateOf(initial?.alarm ?: false) }
-    var pickSound by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    // v2.6: tanggal asli pengulangan (tanggal 31 tetap 31 walau bunyi berikutnya 28 Februari).
-    val anchorAt = remember(initial, triggerAt, repeat) {
-        com.notara.app.data.ReminderRepeat.anchorAfterEdit(initial, triggerAt, repeat)
-    }
-    val past = repeat == RepeatType.NONE && triggerAt < System.currentTimeMillis()
-
-    NtSheet(
-        onDismissRequest = onDismiss
-    ) {
-        InSheet {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .imePadding()
-                    .padding(bottom = 32.dp)
-            ) {
-                SheetHeader(
-                    title = if (initial == null) "Pengingat Baru" else "Detail",
-                    confirmText = if (initial == null) "Tambah" else "Simpan",
-                    confirmEnabled = title.isNotBlank(),
-                    onCancel = onDismiss,
-                    onConfirm = {
-                        val base = initial ?: Reminder(title = "", triggerAt = triggerAt)
-                        onSave(
-                            base.copy(
-                                title = title.trim(),
-                                description = description.trim(),
-                                triggerAt = triggerAt,
-                                repeat = repeat.name,
-                                noteId = noteId,
-                                enabled = enabled,
-                                soundUri = soundUri,
-                                alarm = alarm,
-                                anchorAt = anchorAt
-                            )
-                        )
-                    }
-                )
-                NtSection {
-                    CellTextField(title, { title = it }, "Judul", big = true)
-                    SectionDivider()
-                    CellTextField(description, { description = it }, "Keterangan", singleLine = false, minHeight = 70)
-                }
-                NtSection(
-                    footer = if (past) "Waktunya sudah lewat. Pengingat sekali tidak akan berbunyi; pilih waktu yang akan datang."
-                    else com.notara.app.data.ReminderRepeat.shortMonthNote(anchorAt, repeat)
-                ) {
-                    DateTimeRows("Waktu", triggerAt, { triggerAt = it })
-                    SectionDivider(56.dp)
-                    MenuPickerRow(
-                        title = "Ulangi",
-                        value = repeatLabel(repeat),
-                        options = RepeatOptions,
-                        onPick = { repeat = it },
-                        icon = Icons.Rounded.Repeat
-                    )
-                }
-                NtSection {
-                    MenuPickerRow(
-                        title = "Catatan terkait",
-                        value = noteId?.let { id -> notes.firstOrNull { it.id == id }?.title?.ifBlank { "Tanpa judul" } } ?: "Tidak ada",
-                        options = listOf<Pair<Long?, String>>(null to "Tidak ada") +
-                            notes.map { it.id to it.title.ifBlank { "Tanpa judul" } },
-                        onPick = { noteId = it },
-                        icon = Icons.Rounded.NoteAlt
-                    )
-                    SectionDivider(56.dp)
-                    NtRow(
-                        title = "Aktif",
-                        icon = Icons.Rounded.Notifications,
-                        trailing = { NtSwitch(enabled, { enabled = it }) }
-                    )
-                    SectionDivider(56.dp)
-                    NtRow(
-                        title = "Bunyi seperti alarm",
-                        subtitle = if (alarm) "Layar penuh, nada dering terus sampai kamu matikan" else "Mati: notifikasi biasa",
-                        icon = Icons.Rounded.Alarm,
-                        trailing = { NtSwitch(alarm, { alarm = it }) }
-                    )
-                    SectionDivider(56.dp)
-                    NtRow(
-                        title = "Suara",
-                        value = if (soundUri == null) (if (alarm) "Nada alarm HP" else "Bawaan") else com.notara.app.sound.SoundStore.label(context, soundUri),
-                        icon = Icons.Rounded.MusicNote,
-                        chevron = true,
-                        onClick = { pickSound = true }
-                    )
-                }
-                if (initial != null) {
-                    NtSection {
-                        NtActionRow("Hapus Pengingat", color = c.red, centered = true) { onDelete(initial) }
-                    }
-                }
-            }
-        }
-    }
-    if (pickSound) {
-        SoundPickerSheet(
-            title = "Suara pengingat ini",
-            target = "reminder_edit",
-            current = soundUri,
-            kindLabel = "suara pengingat ini",
-            onDismiss = { pickSound = false },
-            onPick = { soundUri = it; pickSound = false }
-        )
+private fun Mark(icon: ImageVector, text: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(text, fontSize = Nt.size.footnote, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

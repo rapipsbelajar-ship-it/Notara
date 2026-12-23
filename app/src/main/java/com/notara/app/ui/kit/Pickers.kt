@@ -207,7 +207,8 @@ fun withDate(millis: Long, day: Long): Long {
 
 // ----------------------------------------------------- Kalender bulan
 
-val WeekdayInitials = listOf("S", "S", "R", "K", "J", "S", "M") // Sen..Min
+/** Huruf awal saja membuat Senin, Selasa, dan Sabtu sama; tiga huruf tidak. */
+val WeekdayInitials = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
 
 /**
  * Grid bulan ringkas (dipakai sebagai pemilih tanggal di lembar editor).
@@ -244,8 +245,8 @@ fun MonthDatePicker(
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             WeekdayInitials.forEach {
                 Text(
-                    it.uppercase(),
-                    fontSize = Nt.size.footnote,
+                    it,
+                    fontSize = Nt.size.caption,
                     fontWeight = FontWeight.SemiBold,
                     color = c.tertiaryLabel,
                     modifier = Modifier.weight(1f),

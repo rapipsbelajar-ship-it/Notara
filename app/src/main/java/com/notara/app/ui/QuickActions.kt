@@ -26,6 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -113,3 +115,13 @@ fun QuickActionMenu(open: Boolean, actions: List<QuickAction>, onDismiss: () -> 
 }
 
 private val RowHeight = 62.dp
+
+/** v2.7: tombol + bawah dimatikan, jadi tiap halaman menaruh tombol tambahnya di kanan atas. */
+@Composable
+fun rememberPlusHidden(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val version by com.notara.app.finance.FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
+    return androidx.compose.runtime.remember(version) {
+        com.notara.app.finance.FinanceUiPrefs.plusMode(context) == com.notara.app.finance.PlusMode.HIDDEN
+    }
+}
