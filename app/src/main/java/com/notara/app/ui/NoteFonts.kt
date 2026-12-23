@@ -29,7 +29,8 @@ object NoteFonts {
         cache.get(id)?.let { return it }
         val made = runCatching { load(key, weight).let { if (italic) Typeface.create(it, Typeface.ITALIC or it.style) else it } }
             .getOrElse { Typeface.create(Typeface.DEFAULT, (if (weight >= 600) Typeface.BOLD else 0) or (if (italic) Typeface.ITALIC else 0)) }
-        cache.put(id, made)
+        // Sebelum [init], hurufnya belum bisa dibuka: jangan sampai pengganti sementaranya terpakai terus.
+        if (app != null) cache.put(id, made)
         return made
     }
 

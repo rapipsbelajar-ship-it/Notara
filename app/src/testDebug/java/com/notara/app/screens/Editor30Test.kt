@@ -135,6 +135,7 @@ class Editor30Test : ScreenshotTest() {
         assertTrue("catatan tidak berubah hanya karena dibuka", ink(photoNote).items.isEmpty())
         assertEquals(before, runBlocking { db.noteDao().getById(photoNote) })
 
+        assertTrue("huruf bawaan Notara dipakai, bukan huruf HP", box().paint.typeface != android.graphics.Typeface.DEFAULT)
         // Ruang gambar hanya di atas baris pertama, tidak berulang di baris-baris berikutnya.
         box().layout!!.let { l ->
             fun tall(i: Int) = l.getLineBottom(i) - l.getLineTop(i)

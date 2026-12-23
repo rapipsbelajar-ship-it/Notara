@@ -18,6 +18,7 @@ class NotaraApp : Application() {
         // Pasang penangkap crash paling awal agar kegagalan startup pun
         // tercatat dan bisa dilaporkan pengguna.
         runCatching { CrashReporter.install(this) }
+        com.notara.app.ui.NoteFonts.init(this)
         // Startup tidak boleh gagal hanya karena channel notifikasi atau
         // penjadwalan berkala bermasalah di perangkat tertentu.
         runCatching { Notifications.ensureChannel(this) }
