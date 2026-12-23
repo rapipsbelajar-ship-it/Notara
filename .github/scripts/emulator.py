@@ -117,6 +117,9 @@ def shot(name: str) -> None:
 
 def check(name: str, ok: bool, detail: str = "") -> bool:
     print(("LULUS " if ok else "GAGAL ") + name + (f" ({detail})" if detail else ""), flush=True)
+    if not ok and "device" not in adb("get-state").split():
+        print("EMULATORNYA MATI. Hasil sesudah ini bukan tentang Notara, jadi tesnya dihentikan.", flush=True)
+        sys.exit(2)
     if not ok:
         failed.append(name)
         print("  terlihat:", seen()[:50], flush=True)
