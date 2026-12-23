@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17", cache: gradle }
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository/org/robolectric, key: robolectric-4.13-14 }
       - run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon --build-cache compileDebugKotlin compileDebugUnitTestKotlin testDebugUnitTest --tests 'com.notara.app.data.*' --tests 'com.notara.app.cloud.*' 2>&1 | grep -vE "^w: |^$" | tail -n 400
@@ -56,6 +58,12 @@ jobs:
             tes: PersonalTest CloudTest
           - nama: belajar
             tes: LearnTest ShelfTest
+          - nama: baru-sekolah
+            tes: SchoolTest
+          - nama: baru-alat
+            tes: CalmTest BoardTest DictationTest
+          - nama: baru-ukuran
+            tes: SchoolBigTextTest SchoolSmallTest
           - nama: panjang
             tes: TallScreenshotTest DetailScreenshotTest
           - nama: ukuran
