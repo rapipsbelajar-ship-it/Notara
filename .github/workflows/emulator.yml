@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix: { bagian: [waktu] }
+      matrix: { bagian: [jurnal] }
     name: emulator ${{ matrix.bagian }}
     steps:
       - uses: actions/checkout@v4

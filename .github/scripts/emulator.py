@@ -759,65 +759,6 @@ def habit(new: str) -> None:
     check("tidak ada yang tertutup sendiri", not crashes(), crashes()[:1500])
 
 
-def ramp(label: str) -> None:
-    """Satu foto layar per detik setelah ikon ditekan, lalu sekali lagi dengan jejak benang utama."""
-    sh("rm -rf /sdcard/r; mkdir /sdcard/r")
-    sh(f"am kill {PKG}")
-    time.sleep(1.5)
-    out = sh(f"logcat -c; date +%s.%N > /sdcard/r/t; am start {ICON} > /dev/null; for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14; do sleep 1; date +%s.%N >> /sdcard/r/t; screencap -p /sdcard/r/$i.png; done; cat /sdcard/r/t; ls -l /sdcard/r | awk '{{print $5}}' | tr '\\n' ' '", 120)
-    t = [float(x) for x in re.findall(r"\d{10}\.\d+", out)]
-    print("RAMP", label, [round(x - t[0], 1) for x in t[1:]], out.splitlines()[-1])
-    adb("pull", "/sdcard/r", str(OUT / f"r-{label}"))
-    for f in sorted((OUT / f"r-{label}").glob("*.png")):
-        f.rename(OUT / f"r-{label}-{f.name}")
-    print("\n".join("LOG " + l[:220] for l in adb("logcat", "-d", "-v", "time").splitlines() if re.search(r"Displayed|Fully|Choreographer|Skipped|Davey|Waiting|nota", l))[:6000])
-    sh("input keyevent 3")
-    time.sleep(2)
-    sh(f"am kill {PKG}; rm -rf /data/anr/*")
-    time.sleep(1.5)
-    sh(f"am start {ICON} > /dev/null; for i in 1 2 3 4 5 6 7 8; do sleep 0.9; kill -3 $(pidof {PKG}); top -H -b -n 1 -p $(pidof {PKG}) | sed -n '6,12p' >> /data/local/tmp/top-{label}; done; sleep 1", 60)
-    print(sh(f"cat /data/local/tmp/top-{label}")[:5000])
-    raw = sh("cat /data/anr/* 2>/dev/null", 60)
-    for i, chunk in enumerate(re.split(r"\n(?=----- pid )", raw)):
-        m = re.search(r'"main" prio.*?(?=\n\n)', chunk, re.S)
-        if m: print(f"JEJAK {label} {i}\n" + m.group(0)[:3500])
-
-
-def waktu(new: str) -> None:
-    adb("install", "-g", new, timeout=180)
-    allow()
-    launch()
-    if not tap("Langsung pakai", tries=1):
-        tap("Gunakan tanpa akun")
-    time.sleep(2)
-    launch()
-    sh("input keyevent 3")
-    time.sleep(2)
-    ramp("hari-ini")
-    start("--ei open_tab 6")
-    time.sleep(3)
-    sh("input keyevent 3")
-    time.sleep(2)
-    ramp("jurnal")
-    tap("Tulis curhatan", last=True)
-    time.sleep(2)
-    write("Tulisan untuk diukur")
-    time.sleep(2)
-    sh("input keyevent 3")
-    time.sleep(2)
-    ramp("curhatan")
-    tap("Kembali ke Jurnal")
-    start("--ei open_tab 0")
-    time.sleep(2)
-    tap("Catatan baru", last=True)
-    time.sleep(3)
-    write("Catatan untuk diukur")
-    time.sleep(2)
-    sh("input keyevent 3")
-    time.sleep(2)
-    ramp("catatan")
-
-
 def main() -> int:
     old, new = sys.argv[1:3]
     # Bagian yang dijalankan di emulator ini; tanpa pilihan = semuanya berurutan.
@@ -826,7 +767,6 @@ def main() -> int:
         "jurnal": ((upgrade, (old, new)), (journal, ())),
         "kunci": ((upgrade, (old, new)), (motion, ()), (seed, ()), (lock, ())),
         "kebiasaan": ((habit, (new,)),),
-        "waktu": ((waktu, (new,)),),
     }
     chosen = parts[sys.argv[3]] if len(sys.argv) > 3 else ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (motion, ()), (lock, ()), (habit, (new,)))
     sh("wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
