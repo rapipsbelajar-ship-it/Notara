@@ -81,7 +81,6 @@ sama dengan 2.8, jadi APK-nya bisa dipasang menimpa 2.8.
 17. Stiker bergerak di luar layar tetap berjalan.
 18. Pengingat harian menandai semua tanggal di kalender.
 19. Kolom hari di kalender memakai huruf yang sama untuk hari berbeda (S, S, R, K, J, S, M).
-20. Judul, tombol, dan jam terpotong di HP kecil dan ukuran huruf besar.
 
 ## Performa
 - Mengetik tidak lagi menggambar ulang seluruh editor dan kartu catatan.

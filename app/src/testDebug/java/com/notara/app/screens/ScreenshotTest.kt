@@ -171,16 +171,17 @@ open class ScreenshotTest {
         val path = "build/screens/$name.png"
         runCatching {
             val all = windows()
-            if (name.contains("transaksi")) println("JENDELA $name: ${allWindows().map { "${it.javaClass.simpleName} ${it.width}x${it.height} pasang=${it.isAttachedToWindow} tampil=${it.isShown}" }} batal=${nodes(controller.get(), "Batal").size}")
             all.first().captureRoboImage(path)
             if (all.size > 1) {
                 val base = android.graphics.BitmapFactory.decodeFile(path).copy(android.graphics.Bitmap.Config.ARGB_8888, true)
                 val canvas = android.graphics.Canvas(base)
-                all.drop(1).forEachIndexed { i, w ->
-                    val part = "build/lapis-$i.png"
-                    w.captureRoboImage(part)
+                all.drop(1).forEach { w ->
                     val at = IntArray(2).also { w.getLocationOnScreen(it) }
-                    canvas.drawBitmap(android.graphics.BitmapFactory.decodeFile(part), at[0].toFloat(), at[1].toFloat(), null)
+                    canvas.save()
+                    canvas.translate(at[0].toFloat(), at[1].toFloat())
+                    // Bayangan di belakang lembar digambar sistem di HP; di sini lembar digambar langsung.
+                    w.draw(canvas)
+                    canvas.restore()
                 }
                 java.io.File(path).outputStream().use { base.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             }
