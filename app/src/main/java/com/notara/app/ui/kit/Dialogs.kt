@@ -154,3 +154,18 @@ fun NtDialog(
         }
     }
 }
+
+/** Dialog isian pendek: satu tombol simpan dan Batal. */
+@Composable
+fun NtDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    confirmText: String,
+    confirmEnabled: Boolean = true,
+    onConfirm: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) = NtDialog(title, onDismiss, buttons = {
+    BarTextButton("Batal", color = Nt.colors.secondaryLabel, onClick = onDismiss)
+    Spacer(Modifier.width(6.dp))
+    BarTextButton(confirmText, bold = true, enabled = confirmEnabled, onClick = onConfirm)
+}, content = content)

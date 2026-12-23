@@ -83,6 +83,19 @@ object FinanceMath {
             .sortedByDescending { it.second }
 
     /** Selisih bersih satu hari (untuk judul kelompok harian). */
+    /** v2.9: pengeluaran tiap hari di bulan [monthStart]; indeks 0 = tanggal 1. */
+    fun dailyExpense(txs: List<FinanceTx>, monthStart: Long): LongArray {
+        val end = addMonths(monthStart, 1)
+        val cal = Calendar.getInstance().apply { timeInMillis = monthStart }
+        val out = LongArray(cal.getActualMaximum(Calendar.DAY_OF_MONTH))
+        counted(txs).forEach {
+            if (it.txType != TxType.EXPENSE || it.occurredAt < monthStart || it.occurredAt >= end) return@forEach
+            cal.timeInMillis = it.occurredAt
+            out[cal.get(Calendar.DAY_OF_MONTH) - 1] += it.amount
+        }
+        return out
+    }
+
     fun dayNet(txs: List<FinanceTx>): Long = counted(txs).sumOf {
         when (it.txType) {
             TxType.INCOME -> it.amount

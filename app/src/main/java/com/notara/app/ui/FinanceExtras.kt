@@ -1,9 +1,7 @@
 package com.notara.app.ui
 
 import com.notara.app.ui.kit.Nt
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,21 +44,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.notara.app.data.Budget
 import com.notara.app.data.FinanceCatalog
 import com.notara.app.data.FinanceMath
@@ -91,7 +82,7 @@ import com.notara.app.ui.kit.rowClick
 
 @Composable
 private fun levelColor(level: FinanceMath.BudgetLevel): Color = when (level) {
-    FinanceMath.BudgetLevel.OK -> Nt.colors.green
+    FinanceMath.BudgetLevel.OK -> Nt.colors.accent
     FinanceMath.BudgetLevel.WARNING -> Nt.colors.orange
     FinanceMath.BudgetLevel.OVER -> Nt.colors.red
 }
@@ -101,7 +92,7 @@ private fun levelColor(level: FinanceMath.BudgetLevel): Color = when (level) {
 internal fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
         modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = Nt.space.sheet)
             .fillMaxWidth()
             .clip(Nt.shape.large)
             .background(cellColor())
@@ -109,22 +100,7 @@ internal fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit
 }
 
 @Composable
-internal fun HeaderWithAction(title: String, action: String?, onAction: () -> Unit) {
-    val c = Nt.colors
-    SectionHeader(title) {
-        if (action != null) {
-            Text(
-                action,
-                fontSize = Nt.size.callout,
-                color = c.accent,
-                modifier = Modifier
-                    .clip(Nt.shape.small)
-                    .bounceClick(onClick = onAction)
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
-            )
-        }
-    }
-}
+internal fun HeaderWithAction(title: String, action: String?, onAction: () -> Unit) = com.notara.app.ui.kit.PageHeader(title, action = action, onAction = onAction)
 
 @Composable
 internal fun ProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
@@ -389,182 +365,6 @@ internal fun BudgetSheet(
     }
 }
 
-// --------------------------------------------------------------- Grafik
-
-@Composable
-internal fun MonthlyChartCard(
-    totals: List<FinanceMath.MonthTotal>,
-    selectedMonth: Long,
-    onSelect: (Long) -> Unit
-) {
-    if (totals.isEmpty()) return
-    val c = Nt.colors
-    val incomeColor = c.green
-    val expenseColor = c.red
-    val grid = c.separator
-    val maxValue = totals.maxOf { maxOf(it.income, it.expense) }.coerceAtLeast(1L)
-    val selected = totals.firstOrNull { it.monthStart == selectedMonth } ?: totals.last()
-
-    SectionHeader("Grafik ${totals.size} bulan")
-    Card {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LegendDot(expenseColor, "Pengeluaran")
-                Spacer(Modifier.width(14.dp))
-                LegendDot(incomeColor, "Pemasukan")
-            }
-            Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(130.dp)
-                    .pointerInput(totals) {
-                        detectTapGestures { offset ->
-                            val slot = size.width.toFloat() / totals.size
-                            val index = (offset.x / slot).toInt().coerceIn(0, totals.size - 1)
-                            onSelect(totals[index].monthStart)
-                        }
-                    }
-            ) {
-                Canvas(Modifier.fillMaxWidth().height(130.dp)) {
-                    val n = totals.size
-                    val slot = size.width / n
-                    val barW = (slot * 0.26f).coerceAtMost(18.dp.toPx())
-                    val gap = 3.dp.toPx()
-                    val radius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                    val minH = 2.dp.toPx()
-                    listOf(0.5f, 1f).forEach { f ->
-                        val y = size.height * (1f - f)
-                        drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-                    }
-                    drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.5f)
-                    totals.forEachIndexed { i, t ->
-                        val alpha = if (t.monthStart == selected.monthStart) 1f else 0.4f
-                        val cx = slot * i + slot / 2f
-                        val hE = if (t.expense > 0) (size.height * t.expense / maxValue).coerceAtLeast(minH) else 0f
-                        val hI = if (t.income > 0) (size.height * t.income / maxValue).coerceAtLeast(minH) else 0f
-                        if (hE > 0f) drawRoundRect(
-                            expenseColor.copy(alpha = alpha),
-                            topLeft = Offset(cx - barW - gap / 2f, size.height - hE),
-                            size = Size(barW, hE),
-                            cornerRadius = radius
-                        )
-                        if (hI > 0f) drawRoundRect(
-                            incomeColor.copy(alpha = alpha),
-                            topLeft = Offset(cx + gap / 2f, size.height - hI),
-                            size = Size(barW, hI),
-                            cornerRadius = radius
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth()) {
-                totals.forEach { t ->
-                    val isSel = t.monthStart == selected.monthStart
-                    Text(
-                        Fmt.capitalized(Fmt.monthShort(t.monthStart)),
-                        fontSize = Nt.size.caption,
-                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSel) c.label else c.secondaryLabel,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            val avgExpense = totals.map { it.expense }.filter { it > 0 }.let { if (it.isEmpty()) 0L else it.sum() / it.size }
-            Text(
-                "${Fmt.capitalized(Fmt.monthName(selected.monthStart))}: keluar ${fmtMoney(selected.expense)}, masuk ${fmtMoney(selected.income)}." +
-                    (if (avgExpense > 0) " Rata-rata pengeluaran ${fmtMoney(avgExpense)}/bulan." else ""),
-                fontSize = Nt.size.footnote,
-                color = c.secondaryLabel
-            )
-        }
-    }
-}
-
-@Composable
-private fun LegendDot(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(5.dp))
-        Text(label, fontSize = Nt.size.caption, color = Nt.colors.secondaryLabel)
-    }
-}
-
-/** Diagram donat kategori + 4 kategori terbesar. */
-@Composable
-internal fun CategoryDonutCard(items: List<Pair<String, Long>>, type: TxType) {
-    if (items.isEmpty()) return
-    val c = Nt.colors
-    val colors = items.map { categoryStyle(it.first, type).second }
-    val total = items.sumOf { it.second }.coerceAtLeast(1L)
-    val track = c.fill
-    Card(Modifier.padding(bottom = 8.dp)) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(116.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(116.dp)) {
-                    val stroke = 18.dp.toPx()
-                    val inset = stroke / 2f
-                    val arcSize = Size(size.width - stroke, size.height - stroke)
-                    drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-                    var start = -90f
-                    items.forEachIndexed { i, (_, v) ->
-                        val sweep = 360f * v / total
-                        val gapDeg = if (items.size > 1) 1.5f else 0f
-                        drawArc(
-                            colors[i], start + gapDeg / 2f, (sweep - gapDeg).coerceAtLeast(0.5f), false,
-                            Offset(inset, inset), arcSize, style = Stroke(stroke)
-                        )
-                        start += sweep
-                    }
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Total", fontSize = Nt.size.tiny, color = c.secondaryLabel)
-                    Text(
-                        maskOr(compactAmount(total)),
-                        fontSize = Nt.size.small,
-                        fontWeight = FontWeight.SemiBold,
-                        color = c.label,
-                        maxLines = 1
-                    )
-                }
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items.take(4).forEachIndexed { i, (name, v) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(9.dp).clip(CircleShape).background(colors[i]))
-                        Spacer(Modifier.width(6.dp))
-                        Text(name, fontSize = Nt.size.footnote, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text("${(100.0 * v / total).toInt()}%", fontSize = Nt.size.footnote, color = c.secondaryLabel)
-                    }
-                }
-                if (items.size > 4) {
-                    Text("+${items.size - 4} kategori lain", fontSize = Nt.size.caption, color = c.tertiaryLabel)
-                }
-            }
-        }
-    }
-}
-
-/** 1.250.000 -> "Rp1,25 jt"; 850.000 -> "Rp850 rb". */
-internal fun compactAmount(amount: Long): String {
-    val abs = kotlin.math.abs(amount)
-    val sign = if (amount < 0) "-" else ""
-    fun one(v: Double): String {
-        val s = String.format(java.util.Locale("id", "ID"), "%.2f", v).trimEnd('0').trimEnd(',')
-        return s
-    }
-    return when {
-        abs >= 1_000_000_000L -> "${sign}Rp${one(abs / 1_000_000_000.0)} M"
-        abs >= 1_000_000L -> "${sign}Rp${one(abs / 1_000_000.0)} jt"
-        abs >= 10_000L -> "${sign}Rp${abs / 1_000} rb"
-        else -> Money.format(amount)
-    }
-}
-
 // ------------------------------------------------------- Transaksi rutin
 
 private fun repeatShort(type: RepeatType): String = when (type) {
@@ -663,7 +463,7 @@ internal fun RecurringRow(item: RecurringTx, now: Long, onOpen: () -> Unit, onLo
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                (if (item.txType == TxType.INCOME) "+" else if (item.txType == TxType.EXPENSE) "-" else "") + fmtMoney(item.amount),
+                (if (item.txType == TxType.INCOME) "+" else if (item.txType == TxType.EXPENSE) "−" else "") + fmtMoney(item.amount),
                 fontSize = Nt.size.body,
                 fontWeight = FontWeight.Medium,
                 color = amountColor(item.txType)

@@ -298,6 +298,7 @@ private class InkPen(
         tool?.let { live.start(at, it) } ?: erase(at)
     }
 
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     fun move(change: PointerInputChange) {
         if (tool == null) erase(change.position + shift) else {
             change.historical.forEach { live.add(it.position + shift) }

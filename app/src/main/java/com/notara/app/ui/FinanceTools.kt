@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -42,7 +41,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.notara.app.data.Budget
 import com.notara.app.data.FinanceMath
 import com.notara.app.data.FinanceReport
@@ -264,29 +262,5 @@ private fun ReportLine(label: String, value: String, color: Color) {
         Text(label, fontSize = Nt.size.body, color = c.label)
         Spacer(Modifier.width(12.dp))
         Text(value, fontSize = Nt.size.body, color = color, fontWeight = FontWeight.Medium)
-    }
-}
-
-/** Kartu alat di tab Keuangan: scan struk dan laporan. */
-@Composable
-fun FinanceToolsCard(monthLabel: String, onScan: () -> Unit, onReport: () -> Unit) {
-    val c = Nt.colors
-    NtSection {
-        NtRow(
-            title = "Scan struk",
-            subtitle = "Foto struk, nominal dan toko terisi otomatis",
-            icon = Icons.Rounded.CameraAlt,
-            iconColor = c.accent,
-            chevron = true,
-            onClick = onScan
-        )
-        SectionDivider(59.dp)
-        NtRow(
-            title = "Laporan bulanan",
-            subtitle = "Simpan $monthLabel ke PDF atau Excel",
-            icon = Icons.Rounded.PictureAsPdf,
-            chevron = true,
-            onClick = onReport
-        )
     }
 }
