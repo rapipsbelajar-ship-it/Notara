@@ -80,6 +80,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun schoolDao(): SchoolDao
 
     companion object {
+        private const val LEARN_DELAY_MS = 5_000L
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -121,8 +123,13 @@ abstract class AppDatabase : RoomDatabase() {
             CrashReporter.log(
                 app,
                 "Database dibuka: ${target.fileName} (" +
-                    (if (isEncrypted) "terenkripsi" else "TIDAK terenkripsi") + ")"
+                    (if (isEncrypted) "terenkripsi" else "TIDAK terenkripsi") + (if (target.quick) ", kunci cepat" else "") + ")"
             )
+            target.learn?.let { learn ->
+                // Menunggu sebentar supaya tidak berebut prosesor dengan layar pertama.
+                Thread({ Thread.sleep(LEARN_DELAY_MS); learn() }, "kunci-cepat")
+                    .apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+            }
             return builder.build()
         }
     }

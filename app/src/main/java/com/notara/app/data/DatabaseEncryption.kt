@@ -5,7 +5,9 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.notara.app.CrashReporter
+import net.zetetic.database.DatabaseErrorHandler
 import net.zetetic.database.sqlcipher.SQLiteDatabase
+import java.io.DataInputStream
 import java.io.File
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -30,6 +32,12 @@ import javax.crypto.spec.GCMParameterSpec
  * Bila langkah mana pun gagal: file sementara dibuang, database lama tetap
  * dipakai apa adanya (tidak ada data yang hilang), kegagalan dicatat ke log
  * diagnostik, dan migrasi dicoba lagi saat aplikasi dibuka berikutnya.
+ *
+ * Buka cepat (v3.2): berkas database TIDAK pernah diubah untuk ini. Kunci jadi
+ * (lihat [RawKeyMath]) dihitung di latar setelah pembukaan biasa, dicoba dulu
+ * membuka berkasnya, baru disimpan terbungkus kunci Keystore yang sama. Setiap
+ * kali dibuka, kunci jadi dicoba lagi dalam mode baca saja. Bila ragu sedikit
+ * pun, kunci jadi dibuang dan database dibuka dengan cara lama.
  */
 object DatabaseEncryption {
 
@@ -44,11 +52,20 @@ object DatabaseEncryption {
     private const val PREF_WRAPPED = "db_key_wrapped"
     private const val PREF_IV = "db_key_iv"
     private const val PREF_MIGRATED_AT = "plain_migrated_at"
+    private const val PREF_RAW = "db_raw_wrapped"
+    private const val PREF_RAW_IV = "db_raw_iv"
+    private const val PREF_RAW_SALT = "db_raw_salt"
+
+    /** Halaman pertama SQLCipher 4. Berkas yang lebih pendek belum berisi apa-apa. */
+    private const val FIRST_PAGE = 4096L
     private const val KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "notara_db_kek"
 
-    /** Database yang harus dibuka Room: nama file + passphrase (null = polos). */
-    class Target(val fileName: String, val passphrase: ByteArray?)
+    /**
+     * Database yang harus dibuka Room: nama file + passphrase (null = polos).
+     * [learn] = hitung kunci jadi di latar supaya pembukaan berikutnya cepat.
+     */
+    class Target(val fileName: String, val passphrase: ByteArray?, val quick: Boolean = false, val learn: (() -> Unit)? = null)
 
     @Volatile
     private var nativeLoaded = false
@@ -56,6 +73,11 @@ object DatabaseEncryption {
     fun prepare(app: Context): Target {
         val secureFile = app.getDatabasePath(SECURE_NAME)
         val plainFile = app.getDatabasePath(PLAIN_NAME)
+
+        quickKey(app, secureFile)?.let { key ->
+            if (plainFile.exists()) deletePlain(app)
+            return Target(SECURE_NAME, key, quick = true)
+        }
 
         val passphrase: String? = try {
             loadNative()
@@ -82,7 +104,11 @@ object DatabaseEncryption {
             // sisa file polos (mis. proses terhenti sebelum sempat menghapus)
             // aman dibersihkan sekarang.
             if (plainFile.exists()) deletePlain(app)
-            return Target(SECURE_NAME, passphrase.toByteArray(Charsets.US_ASCII))
+            // Garam dibaca di sini, sebelum ada sambungan ke berkas ini: menutup
+            // berkas yang sedang dibuka SQLite akan melepas gemboknya.
+            val salt = saltOf(secureFile)
+            val learn: (() -> Unit)? = if (salt == null) null else ({ learnQuickKey(app, secureFile, passphrase, salt) })
+            return Target(SECURE_NAME, passphrase.toByteArray(Charsets.US_ASCII), learn = learn)
         }
 
         if (plainFile.exists()) {
@@ -96,6 +122,83 @@ object DatabaseEncryption {
     /** Waktu migrasi enkripsi berhasil (0 bila belum pernah / install baru). */
     fun migratedAt(context: Context): Long =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(PREF_MIGRATED_AT, 0L)
+
+    // ------------------------------------------------------------------
+    // Buka cepat dengan kunci jadi (v3.2)
+    // ------------------------------------------------------------------
+
+    /**
+     * Kunci jadi yang sudah terbukti membuka berkas ini barusan, atau null.
+     * Tidak pernah melempar dan tidak pernah menulis ke berkas database.
+     */
+    private fun quickKey(app: Context, file: File): ByteArray? {
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val wrapped = prefs.getString(PREF_RAW, null) ?: return null
+        return try {
+            val salt = checkNotNull(saltOf(file)) { "berkas database belum ada isinya" }
+            check(Base64.encodeToString(salt, Base64.NO_WRAP) == prefs.getString(PREF_RAW_SALT, null)) { "berkas database berbeda" }
+            loadNative()
+            val key = checkNotNull(existingKey()) { "kunci Keystore tidak ada" }
+            val literal = unwrap(key, wrapped, checkNotNull(prefs.getString(PREF_RAW_IV, null))).toByteArray(Charsets.US_ASCII)
+            check(opens(file, literal)) { "tidak bisa membuka berkas" }
+            literal
+        } catch (e: Throwable) {
+            CrashReporter.log(app, "Kunci cepat database dibuang, memakai cara lama: ${e.message}")
+            runCatching { forgetQuickKey(app) }
+            null
+        }
+    }
+
+    /** Hitung, buktikan bisa membuka berkas, baru simpan. Boleh terhenti kapan saja. */
+    private fun learnQuickKey(app: Context, file: File, passphrase: String, salt: ByteArray) {
+        try {
+            val literal = RawKeyMath.literal(RawKeyMath.derive(passphrase.toByteArray(Charsets.US_ASCII), salt))
+            check(opens(file, literal)) { "kunci jadi tidak cocok" }
+            val key = checkNotNull(existingKey()) { "kunci Keystore tidak ada" }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val wrapped = Base64.encodeToString(cipher.doFinal(literal), Base64.NO_WRAP)
+            val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+            check(unwrap(key, wrapped, iv) == String(literal, Charsets.US_ASCII)) { "uji bungkus kunci gagal" }
+            // Satu commit: ketiganya tersimpan bersama atau tidak sama sekali.
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(PREF_RAW, wrapped)
+                .putString(PREF_RAW_IV, iv)
+                .putString(PREF_RAW_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+                .commit()
+            CrashReporter.log(app, "Kunci cepat database siap dipakai")
+        } catch (e: Throwable) {
+            CrashReporter.log(app, "Kunci cepat database belum bisa dibuat: ${e.message}")
+        }
+    }
+
+    private fun forgetQuickKey(app: Context) {
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove(PREF_RAW).remove(PREF_RAW_IV).remove(PREF_RAW_SALT).commit()
+    }
+
+    /** Hanya membaca: true bila [key] bisa membaca daftar tabel di [file]. */
+    private fun opens(file: File, key: ByteArray): Boolean {
+        val db = runCatching {
+            SQLiteDatabase.openDatabase(file.path, key, null, SQLiteDatabase.OPEN_READONLY, KEEP_FILE, null)
+        }.getOrNull() ?: return false
+        return try {
+            db.rawQuery("SELECT COUNT(*) FROM sqlite_master", arrayOf<String>()).use { it.moveToFirst() && it.getLong(0) > 0 }
+        } catch (_: Throwable) {
+            false
+        } finally {
+            runCatching { db.close() }
+        }
+    }
+
+    /** Berkas yang tidak terbaca dibiarkan apa adanya, tidak pernah dihapus. */
+    private val KEEP_FILE = DatabaseErrorHandler { _, _ -> }
+
+    private fun saltOf(file: File): ByteArray? {
+        if (!file.exists() || file.length() < FIRST_PAGE) return null
+        val salt = ByteArray(RawKeyMath.SALT_SIZE)
+        return runCatching { DataInputStream(file.inputStream()).use { it.readFully(salt) }; salt }.getOrNull()
+    }
 
     // ------------------------------------------------------------------
     // Migrasi polos -> terenkripsi

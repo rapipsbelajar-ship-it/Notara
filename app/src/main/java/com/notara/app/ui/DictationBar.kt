@@ -80,7 +80,7 @@ fun DictationBar(
     val hearing = remember { Dictation(context.applicationContext) { target.dictate(it) } }
     var ask by remember { mutableStateOf(DictationAsk.NONE) }
     fun begin(route: VoiceRoute) { ask = DictationAsk.NONE; mic { haptics.tap(); hearing.start(route) } }
-    LaunchedEffect(Unit) {
+    fun choose() {
         when {
             routes.isEmpty() -> ask = DictationAsk.NO_EARS
             VoiceRoute.DEVICE in routes -> begin(VoiceRoute.DEVICE)
@@ -88,6 +88,7 @@ fun DictationBar(
             else -> ask = DictationAsk.ONLINE
         }
     }
+    LaunchedEffect(Unit) { choose() }
     LaunchedEffect(hearing.missingLanguage) { if (hearing.missingLanguage) { hearing.missingLanguage = false; ask = DictationAsk.LANGUAGE } }
     // Notara ditinggal: mikrofon langsung dilepas.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { hearing.stop() }
@@ -99,7 +100,7 @@ fun DictationBar(
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             MicButton(hearing.listening, hearing.level) {
                 haptics.tap()
-                if (hearing.listening) hearing.stop() else if (hearing.route != null) mic { hearing.resume() } else ask = if (routes.isEmpty()) DictationAsk.NO_EARS else DictationAsk.ONLINE
+                if (hearing.listening) hearing.stop() else if (hearing.route != null) mic { hearing.resume() } else choose()
             }
             Text(
                 hearing.message ?: hearing.partial.ifEmpty { if (hearing.listening) "Silakan bicara" else "Dijeda. Ketuk mikrofon untuk lanjut." },
@@ -125,7 +126,7 @@ fun DictationBar(
         DictationAsk.NONE -> Unit
         DictationAsk.ONLINE -> OnlineSheet(
             private, allowed = !private && DictationPrefs.onlineNotes(context), onDismiss = { ask = DictationAsk.NONE; if (hearing.route == null) onClose() },
-            onOnce = { DictationPrefs.setOnlineNotes(context, false); begin(VoiceRoute.ONLINE) }, onAlways = { DictationPrefs.setOnlineNotes(context, true); begin(VoiceRoute.ONLINE) },
+            onOnce = { if (!private) DictationPrefs.setOnlineNotes(context, false); begin(VoiceRoute.ONLINE) }, onAlways = { DictationPrefs.setOnlineNotes(context, true); begin(VoiceRoute.ONLINE) },
             onRecord = { ask = DictationAsk.NONE; onClose(); onRecord() }
         )
         DictationAsk.LANGUAGE -> LanguageSheet(
