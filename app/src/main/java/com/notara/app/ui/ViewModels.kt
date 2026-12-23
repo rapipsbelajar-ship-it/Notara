@@ -256,6 +256,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Catatan yang dibuka setelah kunci dibuka (mis. hasil Simpan cepat dari aplikasi lain). 0 = tidak ada. */
     val openNoteRequest = MutableStateFlow(0L)
+    /** v3.0: PDF dari menu Bagikan, menunggu disimpan. */
+    val pdfRequest = MutableStateFlow<android.net.Uri?>(null)
 
     /**
      * Baca struk dari [uri] (galeri/pemilih) atau [file] (hasil kamera, dihapus sesudahnya).
@@ -488,6 +490,10 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     val links: StateFlow<List<com.notara.app.data.NoteLink>> = book.links.held(emptyList())
     val tasks: StateFlow<List<com.notara.app.data.SchoolTask>> = repo.schoolTasks.held(emptyList())
     val subjects: StateFlow<List<com.notara.app.data.Subject>> = repo.subjects.held(emptyList())
+
+    val docs: StateFlow<List<com.notara.app.data.PdfDoc>> = book.docs.held(emptyList())
+    fun setSubject(noteId: Long, subject: Long?) = act("Pelajaran gagal disimpan") { book.changeMeta(noteId) { it.copy(subjectId = subject) } }
+    fun setTask(noteId: Long, task: Long, on: Boolean) = act("Tugas gagal dihubungkan") { book.link(noteId, task, on) }
 
     /** Jalankan perubahan kecil; gagal = pesan singkat. */
     fun act(fail: String, block: suspend () -> Unit) = launchSafe(repo, fail, block)

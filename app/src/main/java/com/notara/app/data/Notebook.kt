@@ -157,6 +157,7 @@ class Notebook internal constructor(private val app: Context, private val mutex:
     // ------------------------------------------------------------ PDF
 
     suspend fun importPdf(uri: Uri): Long = io { d -> mutex.withLock { d.learnDao().addDoc(PdfStore.import(app, uri)) } }
+    suspend fun doc(id: Long): PdfDoc? = io { it.learnDao().doc(id) }
     suspend fun updateDoc(doc: PdfDoc) = io { it.learnDao().updateDoc(doc) }
     suspend fun deleteDoc(doc: PdfDoc) = io { it.learnDao().deleteDoc(doc.id); PdfStore.delete(app, doc.fileName) }
     suspend fun pdfInk(docId: Long): Map<Int, InkDoc> = io { d -> d.learnDao().ink(docId).associate { it.page to it.doc() } }

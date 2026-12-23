@@ -115,6 +115,11 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
             <intent-filter android:label="Simpan ke Notara">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <intent-filter android:label="Simpan ke Notara">
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />

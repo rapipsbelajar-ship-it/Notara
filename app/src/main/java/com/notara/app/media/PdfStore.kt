@@ -1,9 +1,7 @@
 package com.notara.app.media
 
 import android.content.Context
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import com.notara.app.data.PdfDoc
 import java.io.File
@@ -16,6 +14,9 @@ import java.util.UUID
  */
 object PdfStore {
     const val MAX_BYTES = 300L * 1024 * 1024
+
+    /** Pembaca halamannya; diganti di tes, karena pembaca PDF Android hanya ada di HP. */
+    @Volatile var pages: (File) -> PageSource = ::RenderedPages
 
     private fun dir(context: Context) = File(context.applicationContext.filesDir, "documents").apply { mkdirs() }
     private fun temp(context: Context) = File(context.applicationContext.cacheDir, "pdf").apply { mkdirs() }
@@ -39,7 +40,7 @@ object PdfStore {
                 }
             }
             val pages = try {
-                ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY).use { fd -> PdfRenderer(fd).use { it.pageCount } }
+                pages(tmp).use { it.count }
             } catch (e: SecurityException) {
                 error("PDF ini dikunci kata sandi. Buka kuncinya dulu di aplikasi lain.")
             } catch (e: java.io.IOException) {
@@ -72,6 +73,13 @@ object PdfStore {
 
     /** Sisa salinan sementara bila aplikasi mati saat PDF terbuka. */
     fun cleanupTemp(context: Context) { temp(context).listFiles()?.forEach { it.delete() } }
+
+    /** Berkas asli untuk dibagikan, di folder sementara yang dibersihkan sendiri. */
+    fun shareCopy(context: Context, doc: PdfDoc, name: String): File {
+        val out = File(File(context.cacheDir, "shared/${System.currentTimeMillis()}").apply { mkdirs() }, "$name.pdf")
+        (MediaFiles.open(context, file(context, doc.fileName)) ?: error("Berkas PDF-nya tidak ada atau rusak")).use { input -> out.outputStream().use { input.copyTo(it, 64 * 1024) } }
+        return out
+    }
 
     private fun title(context: Context, uri: Uri): String = runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }

@@ -182,6 +182,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     val todayVm: TodayViewModel = viewModel()
     val selfVm: SelfViewModel = viewModel()
     val studyVm: StudyViewModel = viewModel()
+    val learnVm: LearnViewModel = viewModel()
     val vaultVm: VaultViewModel = viewModel()
     val backupVm: BackupViewModel = viewModel()
     val personalVm: PersonalViewModel = viewModel()
@@ -193,7 +194,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     val extras by Extras.changes(context).collectAsStateWithLifecycle()
     val studyOn = remember(extras) { Extras.study(context) }
     val syncOn = remember(extras) { Extras.laptopSync(context) }
-    LaunchedEffect(studyOn, syncOn) { if (!studyOn) nav.close(Layer.STUDY); if (!syncOn) nav.close(Layer.SYNC) }
+    LaunchedEffect(studyOn, syncOn) { if (!studyOn) { nav.close(Layer.STUDY); nav.close(Layer.PDF) }; if (!syncOn) nav.close(Layer.SYNC) }
     var quickOpen by rememberSaveable { mutableStateOf(false) }
     /** Yang dilanjutkan setelah PIN Notara dipasang (mengunci satu catatan). */
     var lockFirst by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -211,6 +212,11 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     }
     val studying = nav.isOpen(Layer.STUDY)
     LaunchedEffect(studying) { if (studying) personalVm.used("study") }
+    val sharedPdf by vm.pdfRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(sharedPdf) { sharedPdf?.let { uri -> vm.pdfRequest.value = null; learnVm.say("Menyimpan PDF…"); learnVm.import(uri) { nav.openDoc(it) } } }
+    // Salinan sementara PDF dihapus begitu halamannya selesai bergeser keluar.
+    val pdfOpen = nav.isOpen(Layer.PDF)
+    LaunchedEffect(pdfOpen) { if (!pdfOpen) { delay(400); learnVm.close() } }
     OutsideRequests(vm, activity, nav, asks, notesVm, selfVm, studyOn)
     BackHandler(enabled = !nav.covered && nav.tab != MainActivity.SCREEN_TODAY) { nav.show(MainActivity.SCREEN_TODAY) }
 
@@ -344,7 +350,18 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
                 onOpenSync = { if (syncOn) nav.open(Layer.SYNC) }, onOpenTrash = { nav.open(Layer.TRASH) }
             )
         }
-        LayerPage(nav, Layer.STUDY, holder) { StudyScreen(vm = studyVm, bottomPadding = navBottom, onClose = { nav.close(Layer.STUDY) }) }
+        LayerPage(nav, Layer.STUDY, holder) { StudyScreen(vm = studyVm, learn = learnVm, bottomPadding = navBottom, onOpenDoc = { nav.openDoc(it) }, onClose = { nav.close(Layer.STUDY) }) }
+        LayerPage(nav, Layer.PDF, null) {
+            val drawInput by vm.drawInput.collectAsStateWithLifecycle()
+            val notes by notesVm.allNotes.collectAsStateWithLifecycle()
+            PdfScreen(learnVm, nav.doc, notes, nav.beside, onBeside = { nav.beside = it }, drawInput, vm::setDrawInput, onClose = { nav.close(Layer.PDF) }) { id ->
+                // Tautan ke catatan lain dibuka di bagian yang sama, jadi PDF-nya tetap terlihat.
+                NoteScreen(
+                    noteId = id, vm = notesVm, drawInput = drawInput, onDrawInput = vm::setDrawInput,
+                    actions = noteActions(vm, activity, follow = { _, to -> nav.beside = to }, openDoc = nav::openDoc) { lockFirst = it }, onBack = { nav.beside = 0L }
+                )
+            }
+        }
         LayerPage(nav, Layer.VAULT, null) { VaultScreen(vm = vaultVm, onClose = { nav.close(Layer.VAULT) }) }
         LayerPage(nav, Layer.SYNC, null) { SyncScreen(onClose = { nav.close(Layer.SYNC) }) }
         LayerPage(nav, Layer.TRASH, null) { TrashScreen(notesVm, bottomPadding = navBottom, onClose = { nav.close(Layer.TRASH) }) }
@@ -365,14 +382,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
                 val drawInput by vm.drawInput.collectAsStateWithLifecycle()
                 NoteScreen(
                     noteId = nav.note ?: nav.lastNote, vm = notesVm, drawInput = drawInput, onDrawInput = vm::setDrawInput,
-                    actions = remember(activity) {
-                        NoteActions(
-                            onPickPhoto = activity::launchPickImage, onTakePhoto = activity::launchCamera, onPickPhotoSystem = activity::launchSystemPhotoPicker,
-                            onSharePhoto = activity::shareAttachment, onRecordVoice = activity::launchRecordVoice, onPickStickerFolder = activity::launchPickStickerFolder,
-                            onFollow = nav::followNote, onNeedLock = { then -> if (vm.hasPin.value) then() else lockFirst = then },
-                            gate = { title, onOpen, onClose -> NoteGate(vm, title, onOpen, onClose) }
-                        )
-                    },
+                    actions = noteActions(vm, activity, nav::followNote, nav::openDoc) { lockFirst = it },
                     onBack = nav::closeNote
                 )
             }
@@ -386,6 +396,16 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
             if (message != null) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show(); then() }
         }
     }
+}
+
+@Composable
+private fun noteActions(vm: AppViewModel, activity: MainActivity, follow: (Long, Long) -> Unit, openDoc: (Long, Long) -> Unit, needLock: (() -> Unit) -> Unit): NoteActions = remember(activity) {
+    NoteActions(
+        onPickPhoto = activity::launchPickImage, onTakePhoto = activity::launchCamera, onPickPhotoSystem = activity::launchSystemPhotoPicker,
+        onSharePhoto = activity::shareAttachment, onRecordVoice = activity::launchRecordVoice, onPickStickerFolder = activity::launchPickStickerFolder,
+        onFollow = follow, onOpenDoc = openDoc, onNeedLock = { then -> if (vm.hasPin.value) then() else needLock(then) },
+        gate = { title, onOpen, onClose -> NoteGate(vm, title, onOpen, onClose) }
+    )
 }
 
 /** Isi tab. Pindah tab cukup memudar singkat; halaman yang menutupinya mendorong tab sedikit ke kiri. */

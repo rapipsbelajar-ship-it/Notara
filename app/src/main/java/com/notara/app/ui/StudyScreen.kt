@@ -27,13 +27,16 @@ fun subjectColor(subject: Subject?) = if (subject == null) Nt.colors.gray else e
 
 /**
  * Belajar: timer fokus (StudyFocus), jadwal pelajaran mingguan (StudySchedule), dan tugas per
- * mata pelajaran (StudyTasks). Dibuka dari Hari ini (menutupi tab).
+ * mata pelajaran (StudyTasks), kartu hafalan (CardsUi), dan PDF (DocsSection). Dibuka dari Hari ini.
  */
 @Composable
-fun StudyScreen(vm: StudyViewModel, bottomPadding: Dp, onClose: () -> Unit) {
+fun StudyScreen(vm: StudyViewModel, learn: LearnViewModel, bottomPadding: Dp, onOpenDoc: (Long) -> Unit, onClose: () -> Unit) {
     val c = Nt.colors
     val section by vm.section.collectAsStateWithLifecycle()
     var newTask by remember { mutableIntStateOf(0) }
+    var newCard by remember { mutableIntStateOf(0) }
+    var newDoc by remember { mutableIntStateOf(0) }
+    if (learn.review != null) { ReviewPage(learn); return }
     BackHandler { onClose() }
     LargeTitleScreen(
         title = "Belajar",
@@ -41,12 +44,16 @@ fun StudyScreen(vm: StudyViewModel, bottomPadding: Dp, onClose: () -> Unit) {
         bottomPadding = bottomPadding + 24.dp,
         leading = { BackButton(onClick = onClose) },
         trailing = {
-            if (section == 2) BarIconButton(Icons.Rounded.Add, "Tugas baru") { newTask++ }
+            when (section) {
+                2 -> BarIconButton(Icons.Rounded.Add, "Tugas baru") { newTask++ }
+                3 -> BarIconButton(Icons.Rounded.Add, "Kartu baru") { newCard++ }
+                4 -> BarIconButton(Icons.Rounded.Add, "Tambah PDF") { newDoc++ }
+            }
         }
     ) {
         item(key = "segment") {
             NtSegmented(
-                options = listOf("Fokus", "Jadwal", "Tugas"),
+                options = listOf("Fokus", "Jadwal", "Tugas", "Kartu", "PDF"),
                 selected = section,
                 onSelect = { vm.section.value = it },
                 modifier = Modifier.padding(horizontal = Nt.space.page, vertical = 6.dp)
@@ -55,7 +62,9 @@ fun StudyScreen(vm: StudyViewModel, bottomPadding: Dp, onClose: () -> Unit) {
         when (section) {
             0 -> item(key = "focus") { FocusSection(vm) }
             1 -> item(key = "schedule") { ScheduleSection(vm) }
-            else -> item(key = "tasks") { TasksSection(vm, newTask) }
+            2 -> item(key = "tasks") { TasksSection(vm, newTask) }
+            3 -> item(key = "cards") { CardsSection(learn, newCard) }
+            else -> item(key = "docs") { DocsSection(learn, newDoc, onOpenDoc) }
         }
     }
 }

@@ -486,6 +486,8 @@ class MainActivity : FragmentActivity() {
                 }
                 intent.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i)?.uri?.let { add(it) } }
             }.distinct()
+            // v3.0: PDF yang dibagikan disimpan ke Belajar lalu dibuka.
+            streams.firstOrNull { uri -> runCatching { contentResolver.getType(uri) }.getOrNull() == "application/pdf" || type == "application/pdf" }?.let { appViewModel.pdfRequest.value = it; return@runCatching }
             val images = streams.filter { uri ->
                 val mime = runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
                 mime.startsWith("image/") || (mime.isEmpty() && type.startsWith("image/"))

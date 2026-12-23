@@ -69,7 +69,12 @@ import com.notara.app.ui.kit.rememberHaptics
 import kotlin.math.roundToInt
 
 /** Yang dibuka atau diubah dari bilah coret di luar alatnya sendiri. */
-class InkCommands(val onType: () -> Unit, val onPaper: () -> Unit, val onRuler: () -> Unit, val onResetZoom: () -> Unit)
+class InkCommands(
+    val onType: () -> Unit, val onResetZoom: () -> Unit,
+    /** Yang null tidak ditampilkan (halaman PDF tidak punya kertas, penggaris, dan laso). */
+    val onPaper: (() -> Unit)? = null, val onRuler: (() -> Unit)? = null, val lasso: Boolean = true,
+    val typeIcon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Rounded.Keyboard, val typeLabel: String = "Kembali mengetik"
+)
 
 /**
  * Bilah saat mencoret, dua baris: alat di atas, warna (atau tebal dan kepekatan) di bawah. Tebal dibuka lewat
@@ -102,7 +107,7 @@ fun InkToolbar(
                     ToolButton(t.label, brush.tool == t && !brush.lasso, { pick(t) }) { toolArt(t, inkColor(c, brush.colorOf(t)), c) }
                 }
                 ToolButton("Penghapus", brush.tool == null && !brush.lasso, { pick(null) }) { eraserArt(c) }
-                ToolButton("Laso, pilih coretan", brush.lasso, { haptics.tick(); sizing = false; brush.useLasso() }) { lassoArt(c) }
+                if (commands.lasso) ToolButton("Laso, pilih coretan", brush.lasso, { haptics.tick(); sizing = false; brush.useLasso() }) { lassoArt(c) }
                 if (brush.presets.isNotEmpty()) {
                     ToolDivider()
                     brush.presets.forEach { p ->
@@ -118,11 +123,11 @@ fun InkToolbar(
                 fun mark(on: Boolean) = if (on) Icons.Rounded.Check else null
                 NtContextMenu(
                     expanded = menu, onDismiss = { menu = false },
-                    actions = listOf(
-                        MenuAction("Penggaris", if (ruler) Icons.Rounded.Check else Icons.Rounded.Straighten) { commands.onRuler() },
+                    actions = listOfNotNull(
+                        commands.onRuler?.let { MenuAction("Penggaris", if (ruler) Icons.Rounded.Check else Icons.Rounded.Straighten) { it() } },
                         MenuAction("Rapikan bentuk", if (brush.shapes) Icons.Rounded.Check else Icons.Rounded.Category) { brush.useShapes(!brush.shapes) },
                         MenuAction("Hapus satu goresan utuh", if (brush.wholeStroke) Icons.Rounded.Check else Icons.Rounded.CleaningServices) { brush.eraseWhole(!brush.wholeStroke) },
-                        MenuAction("Kertas dan huruf", Icons.Rounded.Description) { commands.onPaper() }
+                        commands.onPaper?.let { MenuAction("Kertas dan huruf", Icons.Rounded.Description) { it() } }
                     ) + (if (zoomed) listOf(MenuAction("Kembalikan ukuran layar", Icons.Rounded.ZoomOutMap) { commands.onResetZoom() }) else emptyList()) +
                         DrawInput.entries.map { m -> MenuAction(m.label, mark(m == input) ?: Icons.Rounded.TouchApp) { onInput(m) } }
                 )
@@ -174,7 +179,7 @@ fun InkToolbar(
         // HP dimiringkan atau tablet: satu baris saja, supaya halamannya tetap luas.
         if (LocalConfiguration.current.screenWidthDp >= 600) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                ToolIcon(Icons.Rounded.Keyboard, "Kembali mengetik", onClick = commands.onType)
+                ToolIcon(commands.typeIcon, commands.typeLabel, onClick = commands.onType)
                 tools(Modifier.weight(1.1f).padding(horizontal = 8.dp))
                 Box(Modifier.width(1.dp).height(22.dp).background(c.separator))
                 ink(Modifier.weight(1f))
@@ -182,7 +187,7 @@ fun InkToolbar(
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                ToolIcon(Icons.Rounded.Keyboard, "Kembali mengetik", onClick = commands.onType)
+                ToolIcon(commands.typeIcon, commands.typeLabel, onClick = commands.onType)
                 tools(Modifier.weight(1f).padding(horizontal = 4.dp))
                 more()
             }

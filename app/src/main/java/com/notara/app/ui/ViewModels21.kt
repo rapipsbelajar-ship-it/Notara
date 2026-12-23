@@ -53,7 +53,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     val tasks: StateFlow<List<SchoolTask>> = state(repo.schoolTasks, emptyList())
     val sessions: StateFlow<List<FocusSession>> = state(repo.focusSessions, emptyList())
 
-    /** Bagian yang dibuka: 0 Fokus, 1 Jadwal, 2 Tugas. */
+    /** Bagian yang dibuka: 0 Fokus, 1 Jadwal, 2 Tugas, 3 Kartu, 4 PDF. */
     val section = MutableStateFlow(0)
 
     /** Naik setiap pengaturan penjaga berubah (status fokus). */

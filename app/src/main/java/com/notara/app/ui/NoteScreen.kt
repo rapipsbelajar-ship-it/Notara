@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -103,6 +104,8 @@ class NoteActions(
     val onPickStickerFolder: () -> Unit = {},
     /** Buka catatan [to] dari tautan di catatan [from]. */
     val onFollow: (from: Long, to: Long) -> Unit = { _, _ -> },
+    /** Buka PDF [doc] dengan catatan ini di sebelahnya. */
+    val onOpenDoc: (doc: Long, note: Long) -> Unit = { _, _ -> },
     /** Pastikan kunci Notara sudah dipasang sebelum mengunci satu catatan. */
     val onNeedLock: (then: () -> Unit) -> Unit = { it() },
     /** Halaman PIN untuk catatan terkunci. */
@@ -169,6 +172,7 @@ private sealed interface Open {
     data object Link : Open
     data object NotePick : Open
     data object SaveTemplate : Open
+    data object Cards : Open
     class Fonts(val whole: Boolean) : Open
     class Table(val item: InkObject?) : Open
     class Math(val item: InkObject?) : Open
@@ -220,6 +224,7 @@ private fun NoteEditor(
     val stickers by vm.stickers.collectAsStateWithLifecycle()
     val animatedKeys = remember(stickers) { stickers.filter { it.animated }.map { it.key }.toSet() }
     val starredKeys = remember(stickers) { stickers.filter { it.starred }.map { it.key }.toSet() }
+    val allNotesNow by vm.allNotes.collectAsStateWithLifecycle()
     val metas by vm.metas.collectAsStateWithLifecycle()
     val meta = metas[session.noteId]
     val userFonts by vm.userFonts.collectAsStateWithLifecycle()
@@ -461,7 +466,8 @@ private fun NoteEditor(
             onTool = { it.use(editor, commands) }, onTemplates = { open = Open.Templates }, onDismiss = close
         )
         Open.Menu -> NoteMenuSheet(
-            session, meta?.favorite == true, meta?.locked == true, reading, emptyList(),
+            session, meta?.favorite == true, meta?.locked == true, reading,
+            listOf(Tile(Icons.Rounded.Style, "Kartu hafalan") { closeKeyboard(); save(); open = Open.Cards }),
             NoteMenuActions(
                 onRead = { finish(); reading = !reading }, onFocus = { finish(); calm = true }, onFind = { finish(); finding = true }, onInfo = { open = Open.Info },
                 onVersions = { save(); open = Open.Versions }, onFavorite = { withNoteId { id -> vm.setFavorite(id, meta?.favorite != true) } },
@@ -483,7 +489,34 @@ private fun NoteEditor(
         )
         Open.Info -> {
             val tags by vm.allTags.collectAsStateWithLifecycle()
-            NoteInfoSheet(session, photos.size, tags) { close(); save() }
+            val folders by vm.folders.collectAsStateWithLifecycle()
+            val subjects by vm.subjects.collectAsStateWithLifecycle()
+            val tasks by vm.tasks.collectAsStateWithLifecycle()
+            val links by vm.links.collectAsStateWithLifecycle()
+            val docs by vm.docs.collectAsStateWithLifecycle()
+            val id = session.noteId
+            val backlinks = remember(allNotesNow, id) { if (id == 0L) emptyList() else allNotesNow.orEmpty().filter { it.id != id && it.content.contains("(${NoteLinks.to(id)})") } }
+            NoteInfoSheet(
+                session, photos.size, tags,
+                NoteTies(
+                    folders, subjects, meta?.subjectId, { s -> withNoteId { vm.setSubject(it, s) } },
+                    tasks, remember(links, id) { links.filter { it.noteId == id }.map { it.taskId }.toSet() }, { task, on -> withNoteId { vm.setTask(it, task, on) } },
+                    docs.filter { it.noteId == id && id != 0L }, { doc -> leave(); actions.onOpenDoc(doc, session.noteId) },
+                    backlinks, { to -> save(); actions.onFollow(session.noteId, to) }
+                )
+            ) { close(); save() }
+        }
+        Open.Cards -> {
+            val picked = editor.selStart != editor.selEnd
+            val found = remember(o) {
+                if (picked) com.notara.app.data.CardMath.suggest(editor.rich.slice(editor.selStart, editor.selEnd))
+                else com.notara.app.data.CardMath.suggest(editor.rich, editor.ink.objects.filter { it.kind == ObjectKind.TABLE }.map { TableData.decode(it.text) })
+            }
+            CardDraftSheet(
+                androidx.lifecycle.viewmodel.compose.viewModel(), found, session.noteId, meta?.subjectId,
+                empty = "Notara mengenali baris seperti \"Osmosis: perpindahan air\", pertanyaan dan jawabannya, serta kata yang distabilo. Kamu juga bisa menulis kartunya sendiri.",
+                start = if (picked && found.isEmpty()) editor.rich.text.substring(editor.selStart, editor.selEnd).take(300) else "", onDismiss = close
+            )
         }
         Open.Stickers -> StickerSheet(
             stickers = stickers, onDismiss = close, onPick = { close(); place(it) }, onPickFile = { uri -> close(); vm.importSticker(uri) { place(it) } },

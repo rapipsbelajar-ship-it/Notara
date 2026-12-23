@@ -11,11 +11,11 @@ import androidx.compose.runtime.setValue
 import com.notara.app.MainActivity
 
 /** Halaman yang menutupi tab. Urutannya = urutan tumpukan (yang belakangan di atas). */
-enum class Layer { PROFILE, SETTINGS, STUDY, VAULT, SYNC, TRASH, SEARCH }
+enum class Layer { PROFILE, SETTINGS, STUDY, PDF, VAULT, SYNC, TRASH, SEARCH }
 
 /** Posisi pengguna di dalam aplikasi: tab, halaman di atasnya, dan catatan yang terbuka. */
 @Stable
-class RootNav(tab: Int = MainActivity.SCREEN_TODAY, schedule: Int = MainActivity.SCREEN_REMINDERS, layers: Set<Layer> = emptySet(), note: Long? = null) {
+class RootNav(tab: Int = MainActivity.SCREEN_TODAY, schedule: Int = MainActivity.SCREEN_REMINDERS, layers: Set<Layer> = emptySet(), note: Long? = null, doc: Long = 0L, beside: Long = 0L) {
     /** Nomor layar (MainActivity.SCREEN_*); nilainya dipakai juga oleh notifikasi dan widget. */
     var tab by mutableIntStateOf(tab)
         private set
@@ -29,6 +29,12 @@ class RootNav(tab: Int = MainActivity.SCREEN_TODAY, schedule: Int = MainActivity
     /** Tetap diingat selama halaman catatan bergeser keluar. */
     var lastNote by mutableStateOf(note ?: 0L)
         private set
+
+    /** Dokumen PDF yang terbuka, dan catatan di sebelahnya (0 = tidak ada). */
+    var doc by mutableStateOf(doc)
+        private set
+    var beside by mutableStateOf(beside)
+    fun openDoc(id: Long, note: Long = 0L) { doc = id; beside = note; this.note = null; open(Layer.PDF) }
 
     fun isOpen(layer: Layer) = layer in layers
     fun open(layer: Layer) { layers = layers + layer }
@@ -73,10 +79,10 @@ class RootNav(tab: Int = MainActivity.SCREEN_TODAY, schedule: Int = MainActivity
         fun isTab(screen: Int) = screen in TABS || screen in SCHEDULE
 
         val Saver = listSaver<RootNav, Any>(
-            save = { listOf(it.tab, it.schedule, it.layers.joinToString(",") { l -> l.name }, it.note ?: -1L) },
+            save = { listOf(it.tab, it.schedule, it.layers.joinToString(",") { l -> l.name }, it.note ?: -1L, it.doc, it.beside) },
             restore = { s ->
                 val names = (s[2] as String).split(',')
-                RootNav(s[0] as Int, s[1] as Int, Layer.entries.filter { it.name in names }.toSet(), (s[3] as Long).takeIf { it >= 0 })
+                RootNav(s[0] as Int, s[1] as Int, Layer.entries.filter { it.name in names }.toSet(), (s[3] as Long).takeIf { it >= 0 }, s[4] as Long, s[5] as Long)
             }
         )
     }
