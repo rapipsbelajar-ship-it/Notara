@@ -177,6 +177,12 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     val syncOn = remember(extras) { Extras.laptopSync(context) }
     LaunchedEffect(studyOn, syncOn) { if (!studyOn) nav.close(Layer.STUDY); if (!syncOn) nav.close(Layer.SYNC) }
     var quickOpen by rememberSaveable { mutableStateOf(false) }
+    /** Yang dilanjutkan setelah PIN Notara dipasang (mengunci satu catatan). */
+    var lockFirst by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // Catatan terkunci minta PIN lagi setelah Notara ditinggal lebih dari semenit.
+    var leftAt by remember { mutableStateOf(0L) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leftAt = System.currentTimeMillis() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (leftAt > 0 && System.currentTimeMillis() - leftAt > 60_000) notesVm.unlocked = emptySet() }
 
     OutsideRequests(vm, activity, nav, asks, notesVm, selfVm, studyOn)
     BackHandler(enabled = !nav.covered && nav.tab != MainActivity.SCREEN_TODAY) { nav.show(MainActivity.SCREEN_TODAY) }
@@ -321,7 +327,9 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
                     actions = remember(activity) {
                         NoteActions(
                             onPickPhoto = activity::launchPickImage, onTakePhoto = activity::launchCamera, onPickPhotoSystem = activity::launchSystemPhotoPicker,
-                            onSharePhoto = activity::shareAttachment, onRecordVoice = activity::launchRecordVoice, onPickStickerFolder = activity::launchPickStickerFolder
+                            onSharePhoto = activity::shareAttachment, onRecordVoice = activity::launchRecordVoice, onPickStickerFolder = activity::launchPickStickerFolder,
+                            onFollow = nav::followNote, onNeedLock = { then -> if (vm.hasPin.value) then() else lockFirst = then },
+                            gate = { title, onOpen, onClose -> NoteGate(vm, title, onOpen, onClose) }
                         )
                     },
                     onBack = nav::closeNote
@@ -330,6 +338,12 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
         }
     }
     BackupHost(backupVm)
+    lockFirst?.let { then ->
+        PinFlowSheet(PinFlow.SET, vm) { message ->
+            lockFirst = null
+            if (message != null) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show(); then() }
+        }
+    }
 }
 
 /** Isi tab. Pindah tab cukup memudar singkat; halaman yang menutupinya mendorong tab sedikit ke kiri. */

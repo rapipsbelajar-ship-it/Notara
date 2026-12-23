@@ -326,3 +326,28 @@ internal class ReserveSpan(val px: Int, val above: Boolean) : LineHeightSpan, Up
         } else if (end >= s.getSpanEnd(this)) { fm.descent += px; fm.bottom = fm.descent }
     }
 }
+
+/** Seluruh isi [rich] siap ditata, dengan ruang gambar [spaces] (px per baris). Untuk halaman cetak. */
+internal fun richSpannable(rich: com.notara.app.data.RichText, look: RichLook, spaces: Map<Int, Int>): android.text.SpannableStringBuilder {
+    val s = android.text.SpannableStringBuilder(rich.text + "\n")
+    val starts = rich.starts()
+    val numbers = rich.numbers
+    val flag = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+    fun end(l: Int) = if (l + 1 < starts.size) starts[l + 1] - 1 else rich.text.length
+    rich.lines.forEachIndexed { l, attr ->
+        s.setSpan(BlockSpan(attr, look, numbers[l]), starts[l], end(l) + 1, flag)
+        if (attr.kind == LineKind.CODE) return@forEachIndexed
+        var i = starts[l]
+        while (i < end(l)) {
+            var j = i + 1
+            while (j < end(l) && rich.styles[j] == rich.styles[i]) j++
+            if (rich.styles[i] != 0) s.setSpan(RunSpan(rich.styles[i], look, attr.kind.isHeading), i, j, flag)
+            i = j
+        }
+    }
+    spaces.forEach { (para, px) ->
+        val p = para.coerceIn(0, rich.lines.size - 1)
+        s.setSpan(ReserveSpan(px, above = para < 0), starts[p], end(p) + 1, flag)
+    }
+    return s
+}

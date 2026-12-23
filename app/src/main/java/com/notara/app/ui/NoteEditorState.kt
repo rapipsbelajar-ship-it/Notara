@@ -97,7 +97,7 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
         return NoteFormat.encode(rich, sheet)
     }
 
-    val isEmpty: Boolean get() = rich.isBlank && ink.isEmpty
+    val isEmpty: Boolean get() = rich.isBlank && ink.items.isEmpty()
 
     /** Ganti seluruh isi (data baru dari luar editor). Riwayat dimulai lagi. */
     fun load(markdown: String, ink: InkDoc, format: String = "") {
@@ -204,6 +204,51 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
             change(text, at + 1, at + 1, ink.plus(made, textScale))
         } else changeInk(ink.plus(made, textScale))
         return made
+    }
+
+    /** Baris tempat benda baru disisipkan: di bawah baris kursor, atau di tempat baris kosongnya. */
+    val insertPara: Int
+        get() {
+            val l = rich.lineAt(selEnd.coerceIn(0, rich.text.length))
+            val blank = rich.lines[l].kind == LineKind.TEXT && rich.lineStart(selEnd) == rich.lineEnd(selEnd)
+            return if (blank) l - 1 else l
+        }
+
+    /** Keluarkan benda dari halaman. Fotonya baru dibuang saat catatan ditutup, jadi masih bisa diurungkan. */
+    fun removeObject(item: InkObject) {
+        val next = ink.remove(item.id)
+        changeInk(if (item.ref != 0L && item.ref !in next.photos) next.without(setOf(item.ref)) else next)
+    }
+
+    /** Sisipkan tulisan jadi di baris baru di bawah kursor. */
+    fun insertRich(piece: RichText) = insertAt(rich.lineEnd(maxOf(selStart, selEnd)), piece)
+
+    /** Tulis [text] di baris baru di bawah baris [para]. */
+    fun insertBelow(para: Int, text: String) {
+        val l = para.coerceIn(0, rich.lines.size - 1)
+        val starts = rich.starts()
+        insertAt(if (l + 1 < starts.size) starts[l + 1] - 1 else rich.text.length, RichText.parse(text))
+    }
+
+    private fun insertAt(at: Int, piece: RichText) {
+        val empty = rich.lineStart(at) == at && rich.lines[rich.lineAt(at)].kind == LineKind.TEXT
+        val first = if (empty) null else rich.replace(at, 0, "\n")
+        val base = first?.text?.withLines(first.text.lineAt(at + 1)..first.text.lineAt(at + 1)) { LineAttr() } ?: rich
+        val ink1 = if (first == null) ink else ink.spliced(first.line, first.removedLines, first.insertedLines, first.atLineStart)
+        val from = if (empty) at else at + 1
+        val done = base.insert(from, 0, piece)
+        val end = from + piece.text.length
+        change(done.text, end, end, ink1.spliced(done.line, done.removedLines, done.insertedLines, done.atLineStart))
+    }
+
+    /** Tautkan teks terpilih ke catatan lain; tanpa pilihan, judulnya ditulis di kursor (menggantikan "[["). */
+    fun linkNote(title: String, id: Long) {
+        val a = minOf(selStart, selEnd)
+        if (selStart == selEnd && rich.text.startsWith("[[", a - 2)) {
+            val bare = rich.replace(a - 2, 2, "").text
+            change(bare, a - 2, a - 2)
+        }
+        setLink(NoteLinks.to(id), title)
     }
 
     fun putObject(item: InkObject, group: String? = null) = changeInk(ink.put(item), group)
@@ -432,7 +477,9 @@ class NoteEditorState(markdown: String, ink: InkDoc = InkDoc.EMPTY, val private:
     /** Atas baris [para] (px dari atas kotak teks). */
     fun paraTop(para: Int): Float {
         val s = starts()
-        return view?.offsetTop(s[para.coerceIn(0, s.size - 1)]) ?: 0f
+        // Ruang gambar paling atas berada di dalam baris pertama.
+        val head = if (para <= 0) view?.reservedFor(com.notara.app.data.InkItem.HEADER) ?: 0 else 0
+        return (view?.offsetTop(s[para.coerceIn(0, s.size - 1)]) ?: 0f) + head
     }
 
     /** Bawah baris [para] termasuk ruang gambarnya (px dari atas kotak teks). */

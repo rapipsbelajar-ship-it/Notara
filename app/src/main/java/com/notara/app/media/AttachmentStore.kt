@@ -21,15 +21,15 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * v1.6: penyimpanan foto catatan.
  *
- * Foto diperkecil (sisi terpanjang maks [MAX_SIDE] px, JPEG kualitas 85),
+ * Foto diperkecil (sisi terpanjang maks [MAX_SIDE] px, JPEG kualitas 88),
  * diputar sesuai EXIF, lalu disimpan TERENKRIPSI (AES-256-GCM, kunci acak
  * yang dibungkus Android Keystore) di penyimpanan internal aplikasi:
  * files/attachments/<acak>.enc. Galeri dan aplikasi lain tidak bisa melihatnya.
  */
 object AttachmentStore {
 
-    const val MAX_SIDE = 1600
-    private const val QUALITY = 85
+    const val MAX_SIDE = 2048
+    private const val QUALITY = 88
     private const val DIR = "attachments"
     private const val IV_BYTES = 12
 
@@ -234,7 +234,7 @@ object AttachmentStore {
     fun cleanupTemp(context: Context) {
         val limit = System.currentTimeMillis() - 60 * 60_000L
         listOf("shared", "camera").forEach { name ->
-            File(context.cacheDir, name).listFiles()?.forEach { if (it.lastModified() < limit) runCatching { it.delete() } }
+            File(context.cacheDir, name).listFiles()?.forEach { if (it.lastModified() < limit) runCatching { it.deleteRecursively() } }
         }
         File(context.filesDir, "incoming").listFiles()?.forEach { if (it.lastModified() < limit) runCatching { it.delete() } }
     }

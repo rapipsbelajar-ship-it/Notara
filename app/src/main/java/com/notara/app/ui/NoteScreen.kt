@@ -12,46 +12,30 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.ScrollableDefaults
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Draw
-import androidx.compose.material.icons.rounded.EmojiEmotions
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -63,26 +47,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,45 +63,55 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.notara.app.data.CharLook
 import com.notara.app.data.DrawInput
 import com.notara.app.data.InkDoc
+import com.notara.app.data.InkObject
 import com.notara.app.data.InkSticker
+import com.notara.app.data.InkTool
 import com.notara.app.data.Note
 import com.notara.app.data.NoteAttachment
+import com.notara.app.data.NoteInk
 import com.notara.app.data.NoteTemplate
-import com.notara.app.data.PageSpec
+import com.notara.app.data.ObjectKind
+import com.notara.app.data.PaperTone
+import com.notara.app.data.RichText
 import com.notara.app.data.SaveClock
 import com.notara.app.data.Sticker
-import com.notara.app.data.VoiceNote
+import com.notara.app.data.TableData
+import com.notara.app.data.UserTemplate
 import com.notara.app.ui.kit.BackButton
 import com.notara.app.ui.kit.BarIconButton
 import com.notara.app.ui.kit.BarTextButton
-import com.notara.app.ui.kit.MenuAction
+import com.notara.app.ui.kit.Hairline
 import com.notara.app.ui.kit.Nt
-import com.notara.app.ui.kit.NtAlert
-import com.notara.app.ui.kit.NtChip
-import com.notara.app.ui.kit.NtContextMenu
-import com.notara.app.ui.kit.StemProgress
 import com.notara.app.ui.kit.bounceClick
 import com.notara.app.ui.kit.rememberHaptics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-/** Yang bisa diminta halaman catatan ke luar Compose (pemilih foto, kamera, perekam). */
+/** Yang bisa diminta halaman catatan ke luar Compose (pemilih foto, kamera, perekam, catatan lain). */
 class NoteActions(
     val onPickPhoto: (Long) -> Unit = {},
     val onTakePhoto: (Long) -> Unit = {},
     val onPickPhotoSystem: (Long) -> Unit = {},
     val onSharePhoto: (NoteAttachment) -> Unit = {},
     val onRecordVoice: (Long) -> Unit = {},
-    val onPickStickerFolder: () -> Unit = {}
+    val onPickStickerFolder: () -> Unit = {},
+    /** Buka catatan [to] dari tautan di catatan [from]. */
+    val onFollow: (from: Long, to: Long) -> Unit = { _, _ -> },
+    /** Pastikan kunci Notara sudah dipasang sebelum mengunci satu catatan. */
+    val onNeedLock: (then: () -> Unit) -> Unit = { it() },
+    /** Halaman PIN untuk catatan terkunci. */
+    val gate: @Composable (title: String, onOpen: () -> Unit, onBack: () -> Unit) -> Unit = { _, _, _ -> }
 )
 
 /**
  * Halaman satu catatan: membaca, menulis, dan mencoret di tempat yang sama. Tulisan langsung tampil
- * jadi ([RichTextBox]); coretan dan stiker di lapisannya sendiri ([InkLayer], [StickerLayer]).
+ * jadi ([RichTextBox]); gambar, coretan, dan stiker di lapisannya sendiri ([NotePage]).
  * v2.9: isi dan penyimpanannya di [NoteSession], jadi halaman ini hanya menampilkan.
  */
 @Composable
@@ -143,34 +126,59 @@ fun NoteScreen(
         vm.openNote?.takeIf { it.key == key }
     }
     val allNotes by vm.allNotes.collectAsStateWithLifecycle()
-    // Coretan dibaca sekali di awal, sebelum halaman bisa disunting.
-    val firstInk by produceState<InkDoc?>(if (live != null || currentId == 0L) InkDoc.EMPTY else null) {
-        if (value == null) value = runCatching { vm.loadInk(currentId) }.getOrNull() ?: InkDoc.EMPTY
-    }
-    val ink = firstInk
+    // Coretan, format, dan kuncinya dibaca sekali di awal, sebelum halaman bisa disunting.
+    val files by produceState<NoteFiles?>(null) { value = runCatching { vm.loadFiles(currentId) }.getOrNull() ?: NoteFiles() }
+    val first = files
     val opened = allNotes?.firstOrNull { it.id == currentId }
-    if (live == null && (ink == null || (currentId != 0L && opened == null && allNotes == null))) {
+    if (first == null || (live == null && currentId != 0L && opened == null && allNotes == null)) {
         Box(Modifier.fillMaxSize().background(Nt.colors.background))
         return
     }
-    val session = rememberSaveable(saver = NoteSession.saver { live }) {
-        live ?: NoteSession(key, opened ?: Note(title = "", content = ""), ink ?: InkDoc.EMPTY)
+    if (currentId != 0L && first.locked && currentId !in vm.unlocked) {
+        actions.gate(opened?.title.orEmpty(), { vm.unlocked = vm.unlocked + currentId }, onBack)
+        return
     }
-    remember(session) { vm.openNote = session; if (live == null) session.knownInk(ink ?: InkDoc.EMPTY) }
+    val session = rememberSaveable(saver = NoteSession.saver { live }) {
+        live ?: NoteSession(key, opened ?: Note(title = "", content = ""), first.ink, first.format)
+    }
+    remember(session) { vm.openNote = session; if (live == null) session.knownInk(first.ink) }
 
     val stored = allNotes?.firstOrNull { it.id == session.noteId && it.id != 0L }
     // Isi berubah dari luar (laptop) dan di sini tidak ada yang belum tersimpan: tampilkan.
     LaunchedEffect(stored, session.reload) {
         if (stored != null && session.shouldLoad(stored)) {
-            val doc = vm.loadInk(stored.id)
-            if (session.shouldLoad(stored)) session.load(stored, doc)
+            val now = vm.loadFiles(stored.id)
+            if (session.shouldLoad(stored)) session.load(stored, now.ink, now.format)
         }
     }
     NoteEditor(session, vm, drawInput, onDrawInput, actions, onId = { currentId = it }, onBack = { vm.openNote = null; onBack() })
 }
 
-private enum class NoteMode { TYPE, DRAW, STICKER }
+private enum class NoteMode { TYPE, DRAW, STICKER, OBJECT, READ }
 
+/** Lembar atau dialog yang sedang terbuka di atas halaman; paling banyak satu. */
+private sealed interface Open {
+    data object Insert : Open
+    data object Menu : Open
+    data object Info : Open
+    data object Stickers : Open
+    data object Tools : Open
+    data object Templates : Open
+    data object Versions : Open
+    data object Export : Open
+    data object Link : Open
+    data object NotePick : Open
+    data object SaveTemplate : Open
+    class Fonts(val whole: Boolean) : Open
+    class Table(val item: InkObject?) : Open
+    class Math(val item: InkObject?) : Open
+    class Crop(val item: InkObject) : Open
+    class Caption(val item: InkObject) : Open
+    class PhotoText(val item: InkObject) : Open
+    class Viewer(val photo: Long) : Open
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NoteEditor(
     session: NoteSession, vm: NotesViewModel, drawInput: DrawInput, onDrawInput: (DrawInput) -> Unit, actions: NoteActions,
@@ -181,52 +189,88 @@ private fun NoteEditor(
     val density = LocalDensity.current
     val haptics = rememberHaptics()
     val focusManager = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
     val editor = session.editor
     val scroll = rememberScrollState()
     val brush = remember { InkBrush(context) }
     val live = remember { LiveStroke() }
     val page = remember(editor) { PageGeometry(editor, scroll) }
     val selection = remember { StickerSelection() }
+    val objects = remember { ObjectSelection() }
+    val lasso = remember { LassoSelection() }
+    val ruler = remember { RulerState() }
     var titleFocused by remember { mutableStateOf(false) }
     val editing = titleFocused || editor.focused
 
-    var stickerSheet by remember { mutableStateOf(false) }
-    var showInfo by remember { mutableStateOf(false) }
-    var viewerIndex by remember { mutableStateOf<Int?>(null) }
-    var pendingPhotoDelete by remember { mutableStateOf<NoteAttachment?>(null) }
+    var open by remember { mutableStateOf<Open?>(null) }
+    /** Panel huruf terbuka di tab ini; -1 = tertutup. */
+    var panel by rememberSaveable { mutableIntStateOf(-1) }
+    var finding by rememberSaveable { mutableStateOf(false) }
+    var reading by rememberSaveable { mutableStateOf(false) }
+    var calm by rememberSaveable { mutableStateOf(false) }
+    /** Tempat foto yang sedang diambil, dan gambar yang akan digantinya (0 = tidak ada). */
+    var photoPara by rememberSaveable { mutableStateOf<Int?>(null) }
+    var replacing by rememberSaveable { mutableIntStateOf(0) }
+
     val allAttachments by vm.attachments.collectAsStateWithLifecycle()
     val photos = remember(allAttachments, session.noteId) { allAttachments.filter { it.noteId == session.noteId && it.noteId != 0L } }
+    val photoById = remember(photos) { photos.associateBy { it.id } }
     val allVoices by vm.voiceNotes.collectAsStateWithLifecycle()
     val voices = remember(allVoices, session.noteId) { allVoices.filter { it.noteId == session.noteId && it.noteId != 0L } }
-    val tagSuggestions by vm.allTags.collectAsStateWithLifecycle()
     val stickers by vm.stickers.collectAsStateWithLifecycle()
     val animatedKeys = remember(stickers) { stickers.filter { it.animated }.map { it.key }.toSet() }
     val starredKeys = remember(stickers) { stickers.filter { it.starred }.map { it.key }.toSet() }
+    val metas by vm.metas.collectAsStateWithLifecycle()
+    val meta = metas[session.noteId]
+    val userFonts by vm.userFonts.collectAsStateWithLifecycle()
+    val personal by vm.personal.collectAsStateWithLifecycle()
+    val choices = remember(personal) { EditorChoices(personal, vm::setPersonal) }
 
     fun save(leaving: Boolean = false) = session.save(leaving, vm::saveFromEditor, onId)
     val latestSave by rememberUpdatedState<() -> Unit> { save() }
     AutoSave(session) { latestSave() }
+
+    // Foto yang belum punya tempat di halaman: foto lama ditata rapi, foto baru di tempat kursor tadi.
+    LaunchedEffect(photos, session) {
+        val added = session.welcome(photos, photoPara, replacing)
+        if (added.isNotEmpty()) {
+            replacing = 0
+            photoPara = null
+            if (added.size == 1 && !editor.focused && !brush.active) objects.select(added[0].id)
+        }
+    }
 
     fun closeKeyboard() {
         editor.view?.closeKeyboard()
         focusManager.clearFocus()
     }
 
+    fun calmDown() { selection.select(null); objects.clear(); lasso.clear() }
+
     fun leave() {
         closeKeyboard()
         save(leaving = true)
+        vm.tidy(session)
         onBack()
     }
 
+    fun draw(on: Boolean) {
+        brush.active = on
+        lasso.clear()
+        if (!on) { ruler.visible = false; page.resetZoom() }
+    }
+
     fun finish() {
-        brush.active = false
-        selection.select(null)
+        draw(false)
+        calmDown()
+        panel = -1
         closeKeyboard()
         save()
     }
 
     /** Pastikan catatan sudah tersimpan (punya id) lalu jalankan [action]. */
     fun withNoteId(action: (Long) -> Unit) = session.ensure(vm::saveFromEditor) { id -> onId(id); if (id != 0L) action(id) }
+    fun addPhoto(action: (Long) -> Unit) { photoPara = editor.insertPara; withNoteId(action) }
 
     /** Tempel stiker di tengah bagian halaman yang terlihat (atau di kursor bila sedang menulis). */
     fun place(sticker: Sticker, atCaret: Boolean = false) {
@@ -243,43 +287,75 @@ private fun NoteEditor(
         haptics.success()
     }
 
+    val column = page.bodyWidth / density.density
+    /** Taruh tabel atau rumus: ganti yang lama, atau sisipkan di bawah kursor. */
+    fun put(old: InkObject?, item: InkObject) {
+        if (old != null) editor.putObject(item) else { closeKeyboard(); objects.select(editor.insertObject(item.copy(para = editor.insertPara)).id) }
+        haptics.success()
+    }
+
+    fun seek() { scope.launch { editor.found.getOrNull(editor.foundAt)?.let { r -> editor.view?.span(r.first)?.let { (top, _) -> scroll.animateScrollTo((page.bodyTop + top - page.viewport * 0.3f).roundToInt().coerceAtLeast(0)) } } } }
+
+    fun showPanel(tab: Int) {
+        if (panel == tab) { panel = -1; editor.view?.openKeyboard(); return }
+        if (!editor.focused) editor.view?.requestFocus()
+        editor.view?.hideKeyboard()
+        panel = tab
+    }
+
+    val commands = remember(editor) {
+        EditorCommands(
+            photo = { open = Open.Insert }, voice = { withNoteId(actions.onRecordVoice) }, sticker = { closeKeyboard(); open = Open.Stickers }, table = { open = Open.Table(null) },
+            math = { open = Open.Math(null) }, link = { open = Open.Link }, note = { open = Open.NotePick }, find = { panel = -1; finding = true }, colors = { showPanel(1) }
+        )
+    }
+
     BackHandler {
         when {
+            objects.id != 0 -> objects.clear()
             selection.item != null -> selection.select(null)
-            brush.active -> brush.active = false
+            lasso.active(editor) -> lasso.clear()
+            brush.active -> draw(false)
+            panel >= 0 -> panel = -1
+            finding -> { finding = false; editor.find("") }
+            calm -> calm = false
             else -> leave()
         }
     }
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (session.noteId == 0L && session.blank) runCatching { titleFocus.requestFocus() } }
-    LaunchedEffect(brush.active) { if (brush.active) { selection.select(null); closeKeyboard() } }
-    LaunchedEffect(editing) { if (editing) { brush.active = false; selection.select(null) } }
+    LaunchedEffect(brush.active) { if (brush.active) { calmDown(); panel = -1; closeKeyboard() } }
+    LaunchedEffect(editing) { if (editing) { draw(false); calmDown() } }
+    LaunchedEffect(titleFocused) { if (titleFocused) panel = -1 }
+    // Papan ketik muncul lagi (halaman diketuk): panelnya memberi tempat.
+    val ime = WindowInsets.isImeVisible
+    var settled by remember(panel >= 0) { mutableStateOf(false) }
+    LaunchedEffect(ime, panel) { if (panel >= 0) { if (!ime) settled = true else if (settled) panel = -1 } }
     KeepCaretVisible(editor, page, scroll)
+    CalmBars(calm)
 
-    val mode = when { brush.active -> NoteMode.DRAW; selection.item != null -> NoteMode.STICKER; else -> NoteMode.TYPE }
+    val mode = when {
+        reading -> NoteMode.READ
+        brush.active -> NoteMode.DRAW
+        selection.item != null -> NoteMode.STICKER
+        objects.id != 0 && editor.ink.obj(objects.id) != null -> NoteMode.OBJECT
+        else -> NoteMode.TYPE
+    }
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!calm) Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             BackButton("Kembali ke daftar catatan") { leave() }
-            SaveLabel(session, Modifier.weight(1f).padding(start = 4.dp)) { latestSave() }
-            UndoButtons(editor, visible = editing || mode != NoteMode.TYPE || editor.canUndo || editor.canRedo) { selection.select(null); haptics.tick() }
-            NoteMenu(
-                session,
-                onShare = { shareNote(context, session.note()) },
-                onInfo = { showInfo = true },
-                onDelete = {
-                    // Langsung ke Tempat sampah; bisa diurungkan dari daftar.
-                    closeKeyboard()
-                    vm.deleteFromEditor(session.request())
-                    session.discarded = true
-                    haptics.success()
-                    onBack()
-                }
-            )
-            AnimatedVisibility(editing || mode != NoteMode.TYPE, enter = fadeIn(Nt.motion.quick()), exit = fadeOut(Nt.motion.quick())) {
-                BarTextButton("Selesai", bold = true) { finish(); haptics.success() }
+            if (reading) Text("Mode baca", fontSize = Nt.size.callout, color = c.secondaryLabel, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            else SaveLabel(session, Modifier.weight(1f).padding(start = 4.dp)) { latestSave() }
+            UndoButtons(editor, visible = !reading && (editing || mode != NoteMode.TYPE || editor.canUndo || editor.canRedo)) { selection.select(null); lasso.clear(); haptics.tick() }
+            BarIconButton(Icons.Rounded.MoreHoriz, "Pilihan catatan") { open = Open.Menu }
+            AnimatedVisibility(reading || editing || mode != NoteMode.TYPE, enter = fadeIn(Nt.motion.quick()), exit = fadeOut(Nt.motion.quick())) {
+                BarTextButton(if (reading) "Tulis" else "Selesai", bold = true) { if (reading) reading = false else finish(); haptics.success() }
             }
         }
-        AnimatedVisibility(session.split) {
+        if (finding) FindBar(
+            editor, onSeek = ::seek, onReplaced = { n -> vm.say(if (n == 0) "Tidak ada yang diganti" else "$n teks diganti") }, onClose = { finding = false; editor.find(""); focusManager.clearFocus() }
+        )
+        AnimatedVisibility(session.split, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Row(Modifier.fillMaxWidth().background(c.accentWash).padding(start = Nt.space.page, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "Catatan ini juga diubah dari laptop. Versi laptop disimpan sebagai catatan terpisah.",
@@ -288,30 +364,60 @@ private fun NoteEditor(
                 BarTextButton("Oke") { session.split = false }
             }
         }
+        val tone = editor.sheet.paper.tone
+        if (tone != PaperTone.DEFAULT) Hairline()
 
         val fling = ScrollableDefaults.flingBehavior()
-        val scope = rememberCoroutineScope()
         val currentInput by rememberUpdatedState(drawInput)
         Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { page.viewport = it.height; page.viewportWidth = it.width }) {
-            NotePage(
-                session, page, live, brush, selection, photos, voices, animatedKeys, titleFocus,
-                onTitleFocus = { titleFocused = it },
-                onSelectSticker = { if (selection.item == null) closeKeyboard(); selection.select(it); haptics.tick() },
-                onInfo = { showInfo = true },
-                onOpenPhoto = { viewerIndex = it }, onSharePhoto = actions.onSharePhoto, onDeletePhoto = { pendingPhotoDelete = it },
-                onDeleteVoice = { vm.deleteVoice(it) },
-                onSticker = { uri, release -> vm.importSticker(uri, release = release) { place(it, atCaret = true) } }
-            )
-            if (brush.active) Box(
-                Modifier.fillMaxSize().semantics { contentDescription = "Halaman untuk dicoret" }
-                    .inkInput(editor, page, live, brush, { currentInput }, scope, fling)
-            )
+            OnPaper(tone) {
+                NotePage(
+                    session, page, live, brush, selection, objects, photoById, voices, animatedKeys, PageMode(reading, calm), titleFocus,
+                    PageEvents(
+                        onTitleFocus = { titleFocused = it }, onInfo = { open = Open.Info },
+                        onSelectSticker = { if (!reading) { closeKeyboard(); objects.clear(); selection.select(it); haptics.tick() } },
+                        onSelect = { closeKeyboard(); panel = -1; selection.select(null); objects.select(it.id); haptics.tick() },
+                        onOpen = { o ->
+                            when (o.kind) {
+                                ObjectKind.IMAGE -> open = Open.Viewer(o.ref)
+                                ObjectKind.TABLE -> if (!reading) open = Open.Table(o)
+                                ObjectKind.MATH -> if (!reading) open = Open.Math(o)
+                            }
+                        },
+                        onDeleteVoice = { vm.deleteVoice(it) },
+                        onSticker = { uri, release -> vm.importSticker(uri, release = release) { place(it, atCaret = true) } },
+                        onLink = { url ->
+                            val id = NoteLinks.idOf(url)
+                            if (id == null) NoteLinks.open(context, url)
+                            else if (vm.allNotes.value?.any { it.id == id } != true) vm.say("Catatan yang ditautkan sudah tidak ada")
+                            else if (id != session.noteId) { save(); actions.onFollow(session.noteId, id) }
+                        },
+                        onLinkNote = { open = Open.NotePick }, onTemplates = { open = Open.Templates }
+                    )
+                )
+                if (brush.active) {
+                    Box(
+                        Modifier.fillMaxSize().semantics { contentDescription = "Halaman untuk dicoret" }
+                            .inkInput(editor, page, live, brush, lasso, ruler, { currentInput }, scope, fling)
+                    )
+                    LassoOverlay(editor, page, lasso, Modifier.fillMaxSize())
+                    RulerOverlay(ruler, Modifier.fillMaxSize())
+                }
+            }
+            if (calm) BarIconButton(Icons.Rounded.Close, "Keluar dari mode fokus", Modifier.align(Alignment.TopEnd).padding(6.dp), tint = c.tertiaryLabel) { calm = false }
         }
 
         // Satu bilah yang berganti isi; tingginya di luar halaman, jadi tulisan tidak pernah tertutup.
         AnimatedContent(mode, transitionSpec = { fadeIn(Nt.motion.quick()) togetherWith fadeOut(Nt.motion.quick()) }, label = "bar") { m ->
             when (m) {
-                NoteMode.DRAW -> InkToolbar(brush, drawInput, onDrawInput, onType = { brush.active = false; editor.view?.openKeyboard() }, Modifier.navigationBarsPadding())
+                NoteMode.READ -> Box(Modifier.fillMaxWidth().navigationBarsPadding())
+                NoteMode.DRAW -> InkToolbar(
+                    brush, drawInput, onDrawInput, ruler.visible, page.zoom > 1f,
+                    InkCommands(
+                        onType = { draw(false); editor.view?.openKeyboard() }, onPaper = { draw(false); showPanel(3) },
+                        onRuler = { ruler.toggle(page) }, onResetZoom = { page.resetZoom() }
+                    ), Modifier.navigationBarsPadding()
+                )
                 NoteMode.STICKER -> {
                     val key = selection.item?.key
                     StickerBar(
@@ -319,161 +425,162 @@ private fun NoteEditor(
                         onStar = { if (key != null) { vm.starSticker(key, key !in starredKeys); haptics.success() } }, Modifier.navigationBarsPadding()
                     )
                 }
-                NoteMode.TYPE -> NoteToolbar(editor, formatOnly = false, onCommand = { haptics.tick() }, Modifier.navigationBarsPadding()) {
-                    PhotoTool(
-                        onGallery = { withNoteId(actions.onPickPhoto) }, onCamera = { withNoteId(actions.onTakePhoto) }, onSystem = { withNoteId(actions.onPickPhotoSystem) }
-                    )
-                    ToolIcon(Icons.Rounded.Mic, "Rekam suara") { withNoteId(actions.onRecordVoice) }
-                    ToolIcon(Icons.Rounded.EmojiEmotions, "Stiker") { closeKeyboard(); stickerSheet = true }
-                    ToolIcon(Icons.Rounded.Draw, "Coret dengan spidol", accent = true) { haptics.tap(); brush.active = true }
-                }
-            }
-        }
-    }
-
-    if (stickerSheet) StickerSheet(
-        stickers = stickers,
-        onDismiss = { stickerSheet = false },
-        onPick = { stickerSheet = false; place(it) },
-        onPickFile = { uri -> stickerSheet = false; vm.importSticker(uri) { place(it) } },
-        onStar = { key, on -> vm.starSticker(key, on) },
-        onStarFile = { uri -> vm.importSticker(uri, starred = true); haptics.success() },
-        onPickFolder = actions.onPickStickerFolder
-    )
-    if (showInfo) NoteInfoSheet(session, photos.size, tagSuggestions) { showInfo = false; save() }
-    viewerIndex?.let { start ->
-        PhotoViewerDialog(
-            attachments = photos, startIndex = start, onDismiss = { viewerIndex = null },
-            onShare = actions.onSharePhoto, onDelete = { vm.deleteAttachment(it) }
-        )
-    }
-    pendingPhotoDelete?.let { a ->
-        NtAlert(
-            title = "Hapus foto ini?", message = "Foto dihapus permanen dari catatan.", confirmText = "Hapus foto", destructive = true,
-            onConfirm = { vm.deleteAttachment(a) }, onDismiss = { pendingPhotoDelete = null }
-        )
-    }
-}
-
-/** Isi halaman yang bergulir: stabilo, judul, tulisan, stiker, lalu pena dan spidol. */
-@Composable
-private fun NotePage(
-    session: NoteSession, page: PageGeometry, live: LiveStroke, brush: InkBrush, selection: StickerSelection,
-    photos: List<NoteAttachment>, voices: List<VoiceNote>, animatedKeys: Set<String>, titleFocus: FocusRequester,
-    onTitleFocus: (Boolean) -> Unit, onSelectSticker: (InkSticker) -> Unit, onInfo: () -> Unit,
-    onOpenPhoto: (Int) -> Unit, onSharePhoto: (NoteAttachment) -> Unit, onDeletePhoto: (NoteAttachment) -> Unit, onDeleteVoice: (VoiceNote) -> Unit,
-    onSticker: (Uri, () -> Unit) -> Unit
-) {
-    val c = Nt.colors
-    val density = LocalDensity.current
-    val haptics = rememberHaptics()
-    val context = LocalContext.current
-    val config = LocalConfiguration.current
-    val editor = session.editor
-    val inkWidth by remember(editor) { derivedStateOf { editor.ink.pageWidth } }
-    val spec = PageSpec.of(inkWidth, brush.active, config.screenWidthDp, config.smallestScreenWidthDp)
-    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    // Tinggi minimal kotak tulisan: isi layar, atau sampai coretan terbawah ditambah ruang lega.
-    val minBody by remember(page, density) {
-        derivedStateOf {
-            editor.layoutTick
-            with(density) {
-                val room = if (brush.active) page.viewport * 0.7f else 80.dp.toPx()
-                maxOf(page.viewport - page.bodyTop - 24.dp.toPx(), page.inkBottom(this.density) - page.bodyTop + room, 200.dp.toPx()).toDp()
-            }
-        }
-    }
-    val viewport = with(density) { page.viewport.toDp() }
-    val layer = Modifier.fillMaxWidth().height(viewport)
-    Box(Modifier.fillMaxSize().verticalScroll(page.scroll, enabled = !brush.active), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.width(spec.width.dp).onGloballyPositioned {
-            coords = it
-            page.width = it.size.width
-        }) {
-            InkLayer(editor, page, highlight = true, layer)
-            LiveInk(live, brush, highlight = true, layer)
-            Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page * spec.zoom)) {
-                NoteHead(session, spec.zoom, titleFocus, onTitleFocus, onInfo)
-                if (photos.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    AttachmentStrip(photos, onOpen = onOpenPhoto, onShare = onSharePhoto, onDelete = onDeletePhoto)
-                }
-                if (voices.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    VoiceStrip(voices, onDelete = onDeleteVoice)
-                }
-                AnimatedVisibility(session.blank && !brush.active, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                    TemplateChips { t ->
-                        val text = t.title(Fmt.dayMonth(System.currentTimeMillis()))
-                        session.title = TextFieldValue(text, TextRange(text.length))
-                        editor.change(com.notara.app.data.RichText.parse(t.markdown), 0, 0)
-                        haptics.tap()
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                RichTextBox(
-                    state = editor, placeholder = "Tulis sesuatu…", minHeight = minBody, zoom = spec.zoom,
-                    modifier = Modifier.onGloballyPositioned { me ->
-                        coords?.takeIf { it.isAttached && me.isAttached }?.let { page.bodyTop = it.localPositionOf(me, Offset.Zero).y }
-                    },
-                    onSticker = onSticker, onCheckTap = { haptics.tap() },
-                    onFull = {
-                        android.widget.Toast.makeText(context, "Catatan ini sudah sangat panjang. Lanjutkan di catatan baru.", android.widget.Toast.LENGTH_LONG).show()
-                    }
+                NoteMode.OBJECT -> ObjectBar(
+                    editor, page, objects,
+                    ObjectActions(
+                        onOpen = { open = Open.Viewer(it.ref) }, onCrop = { open = Open.Crop(it) }, onCaption = { open = Open.Caption(it) },
+                        onAnnotate = { o ->
+                            if (brush.tool == null || brush.lasso) brush.use(InkTool.PEN)
+                            brush.active = true
+                            page.zoomTo(page.box(o, density.density), density.density)
+                        },
+                        onReplace = { o -> replacing = o.id; withNoteId(actions.onPickPhoto) }, onText = { open = Open.PhotoText(it) },
+                        onEdit = { open = if (it.kind == ObjectKind.TABLE) Open.Table(it) else Open.Math(it) },
+                        onDelete = { o -> objects.clear(); editor.removeObject(o) }
+                    ), Modifier.navigationBarsPadding()
                 )
-                Spacer(Modifier.height(24.dp))
+                NoteMode.TYPE -> if (!calm || editing) Column(Modifier.navigationBarsPadding()) {
+                    NoteToolbar(
+                        editor, choices.tools, commands, panel >= 0, onPanel = { showPanel(if (panel >= 0) panel else 0) },
+                        onInsert = { open = Open.Insert }, onDraw = { haptics.tap(); brush.active = true }, onCommand = { haptics.tick() }
+                    )
+                    if (panel >= 0) FormatPanel(
+                        editor, choices, userFonts, panel, onAllFonts = { open = Open.Fonts(it) }, onTools = { open = Open.Tools }, onClose = { panel = -1; editor.view?.openKeyboard() }
+                    )
+                }
             }
-            StickerLayer(editor, page, selection, onSelectSticker, animatedKeys)
-            InkLayer(editor, page, highlight = false, layer)
-            LiveInk(live, brush, highlight = false, layer)
+        }
+    }
+
+    // ------------------------------------------------------------ lembar dan dialog
+    val close = { open = null }
+    when (val o = open) {
+        null -> Unit
+        Open.Insert -> InsertSheet(
+            PhotoSources({ addPhoto(actions.onPickPhoto) }, { addPhoto(actions.onTakePhoto) }, { addPhoto(actions.onPickPhotoSystem) }),
+            onTool = { it.use(editor, commands) }, onTemplates = { open = Open.Templates }, onDismiss = close
+        )
+        Open.Menu -> NoteMenuSheet(
+            session, meta?.favorite == true, meta?.locked == true, reading, emptyList(),
+            NoteMenuActions(
+                onRead = { finish(); reading = !reading }, onFocus = { finish(); calm = true }, onFind = { finish(); finding = true }, onInfo = { open = Open.Info },
+                onVersions = { save(); open = Open.Versions }, onFavorite = { withNoteId { id -> vm.setFavorite(id, meta?.favorite != true) } },
+                onLock = {
+                    val on = meta?.locked != true
+                    val run = { withNoteId { id -> vm.unlocked = vm.unlocked + id; vm.setLocked(id, on) } }
+                    if (on) actions.onNeedLock(run) else run()
+                },
+                onTemplate = { open = Open.SaveTemplate }, onExport = { save(); open = Open.Export },
+                onDelete = {
+                    // Langsung ke Tempat sampah; bisa diurungkan dari daftar.
+                    closeKeyboard()
+                    vm.deleteFromEditor(session.request())
+                    session.discarded = true
+                    haptics.success()
+                    onBack()
+                }
+            ), close
+        )
+        Open.Info -> {
+            val tags by vm.allTags.collectAsStateWithLifecycle()
+            NoteInfoSheet(session, photos.size, tags) { close(); save() }
+        }
+        Open.Stickers -> StickerSheet(
+            stickers = stickers, onDismiss = close, onPick = { close(); place(it) }, onPickFile = { uri -> close(); vm.importSticker(uri) { place(it) } },
+            onStar = { key, on -> vm.starSticker(key, on) }, onStarFile = { uri -> vm.importSticker(uri, starred = true); haptics.success() }, onPickFolder = actions.onPickStickerFolder
+        )
+        Open.Tools -> ToolsSheet(choices, close)
+        Open.Templates -> {
+            val own by vm.templates.collectAsStateWithLifecycle()
+            TemplateSheet(own, vm::deleteTemplate, close, onOwn = { close(); useTemplate(session, it) }) { close(); useTemplate(session, it) }
+        }
+        Open.Versions -> {
+            val versions by remember(session.noteId) { vm.versions(session.noteId) }.collectAsStateWithLifecycle(null)
+            VersionsSheet(versions, close) { v ->
+                close()
+                vm.restoreVersion(v) { note, files -> session.load(note, files.ink, files.format); haptics.success() }
+            }
+        }
+        Open.Export -> {
+            var busy by remember { mutableStateOf(false) }
+            ExportSheet(busy, close) { kind ->
+                busy = true
+                vm.export(context, session, kind, photoById) { close() }
+            }
+        }
+        Open.Link -> LinkDialog(
+            editor.activeLink, needsLabel = editor.selStart == editor.selEnd && editor.activeLink.isEmpty(), close, onRemove = { close(); editor.setLink("") }
+        ) { url, label -> close(); editor.setLink(url, label) }
+        Open.NotePick -> {
+            val notes by vm.allNotes.collectAsStateWithLifecycle()
+            NotePickerSheet("Tautkan ke catatan", notes.orEmpty().filter { it.id != session.noteId }, close) { n -> close(); editor.linkNote(n.title.ifBlank { "Tanpa judul" }, n.id) }
+        }
+        Open.SaveTemplate -> {
+            var name by rememberSaveable { mutableStateOf(session.title.text.trim()) }
+            com.notara.app.ui.kit.NtDialog("Simpan sebagai template", close, confirmText = "Simpan", confirmEnabled = name.isNotBlank(), onConfirm = {
+                close()
+                vm.saveTemplate(name, session)
+                haptics.success()
+            }) {
+                Text("Isi, format, tabel, dan coretannya ikut. Foto tidak ikut.", fontSize = Nt.size.callout, color = c.secondaryLabel)
+                DialogField(name, { name = it }, "Nama template")
+            }
+        }
+        is Open.Fonts -> FontSheet(
+            if (o.whole) "Huruf seluruh catatan" else if (editor.selStart != editor.selEnd) "Huruf teks terpilih" else "Huruf untuk ketikan berikutnya",
+            if (o.whole) editor.sheet.base.font else editor.activeLook { it.font }?.ifEmpty { editor.sheet.base.font }, choices, userFonts,
+            onImport = vm::importFont, onDelete = vm::deleteFont, onDismiss = close
+        ) { k ->
+            close()
+            if (o.whole) editor.changeSheet(editor.sheet.copy(base = editor.sheet.base.copy(font = k)))
+            else editor.setLook { it: CharLook -> it.copy(font = if (k == editor.sheet.base.font) "" else k) }
+        }
+        is Open.Table -> TableSheet(o.item?.let { TableData.decode(it.text) }, close) { data -> close(); put(o.item, tableObject(o.item, data, editor.sheet.base.font, column)) }
+        is Open.Math -> MathSheet(o.item?.text, close) { tex -> close(); put(o.item, mathObject(o.item, tex, column)) }
+        is Open.Crop -> photoById[o.item.ref]?.let { photo -> CropDialog(o.item, photo, close) { crop -> close(); editor.putObject(o.item.copy(crop = crop).let { if (it.free) it else it.copy(aspect = it.natural) }) } } ?: close()
+        is Open.Caption -> CaptionDialog(o.item.caption, close) { text -> close(); editor.ink.obj(o.item.id)?.let { editor.putObject(it.copy(caption = text)) } }
+        is Open.PhotoText -> photoById[o.item.ref]?.let { photo ->
+            val texts by vm.photoTexts.collectAsStateWithLifecycle()
+            PhotoTextSheet(photo, texts[photo.id], onRead = { vm.setPhotoText(photo.id, it) }, onDismiss = close) { text -> close(); objects.clear(); editor.insertBelow(o.item.para, text) }
+        } ?: close()
+        is Open.Viewer -> {
+            val shown = editor.ink.objects.filter { it.kind == ObjectKind.IMAGE }.mapNotNull { photoById[it.ref] }.distinctBy { it.id }
+            PhotoViewerDialog(
+                attachments = shown, startIndex = shown.indexOfFirst { it.id == o.photo }.coerceAtLeast(0), onDismiss = close,
+                onShare = actions.onSharePhoto, onDelete = { a -> objects.clear(); editor.ink.objects.filter { it.ref == a.id }.forEach { editor.removeObject(it) } }
+            )
         }
     }
 }
 
-/** Tanggal, judul, lalu folder dan tag. */
+/** Pakai kerangka: mengisi catatan kosong, atau ditambahkan di bawah kursor. */
+private fun useTemplate(session: NoteSession, t: NoteTemplate) {
+    if (session.title.text.isBlank()) t.title(Fmt.dayMonth(System.currentTimeMillis())).let { session.title = TextFieldValue(it, TextRange(it.length)) }
+    val editor = session.editor
+    if (editor.isEmpty) editor.change(RichText.parse(t.markdown), 0, 0, sheet = t.paper?.let { editor.sheet.copy(paper = it) } ?: editor.sheet) else editor.insertRich(RichText.parse(t.markdown))
+}
+
+private fun useTemplate(session: NoteSession, t: UserTemplate) {
+    val editor = session.editor
+    val (rich, sheet) = com.notara.app.data.NoteFormat.decode(t.format, RichText.parse(t.content))
+    if (editor.isEmpty) {
+        if (session.title.text.isBlank()) session.title = TextFieldValue(t.name, TextRange(t.name.length))
+        editor.change(rich, 0, 0, ink = t.ink?.let { InkDoc.decode(NoteInk.unpack(it)) } ?: editor.ink, sheet = sheet)
+    } else editor.insertRich(rich)
+}
+
+/** Mode fokus menyembunyikan bilah sistem; muncul lagi begitu keluar. */
 @Composable
-private fun NoteHead(session: NoteSession, zoom: Float, titleFocus: FocusRequester, onTitleFocus: (Boolean) -> Unit, onInfo: () -> Unit) {
-    val c = Nt.colors
-    val inter by remember(session) { derivedStateOf { session.editor.ink.look.inter } }
-    val style = TextStyle(
-        fontFamily = if (inter) Nt.font.serif else androidx.compose.ui.text.font.FontFamily.Default, fontWeight = FontWeight.Bold,
-        fontSize = Nt.size.display * zoom, lineHeight = 34.sp * zoom, color = c.label
-    )
-    Text(
-        Fmt.capitalized(Fmt.fullDate(session.updatedAt)) + ", " + Fmt.time(session.updatedAt),
-        fontSize = Nt.size.footnote * zoom, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp)
-    )
-    Box {
-        if (session.title.text.isEmpty()) Text("Judul", style = style, color = c.tertiaryLabel)
-        BasicTextField(
-            value = session.title,
-            onValueChange = {
-                // Enter di judul: lanjut menulis isi.
-                if (it.text.contains('\n')) {
-                    session.title = it.copy(text = it.text.replace("\n", ""))
-                    session.editor.view?.openKeyboard()
-                } else session.title = it
-            },
-            textStyle = style, cursorBrush = SolidColor(c.accent),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
-            modifier = Modifier.fillMaxWidth().focusRequester(titleFocus).onFocusChanged { onTitleFocus(it.isFocused) }
-        )
-    }
-    val parts = listOf(session.folder, session.category).map { it.trim() }.filter { it.isNotEmpty() } +
-        session.tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { "#$it" }
-    if (parts.isNotEmpty()) Text(
-        parts.joinToString("   "), fontSize = Nt.size.small * zoom, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.clip(Nt.shape.small).bounceClick(onClick = onInfo).padding(vertical = 4.dp)
-    )
-    val (done, total) = session.progress
-    if (total > 0) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        StemProgress(done.toFloat() / total, Modifier.width(96.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(
-            if (done == total) "Semua selesai" else "$done dari $total selesai", fontSize = Nt.size.footnote * zoom,
-            color = if (done == total) c.accent else c.secondaryLabel
-        )
+private fun CalmBars(calm: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val window = LocalContext.current.findFragmentActivity()?.window ?: return
+    DisposableEffect(calm) {
+        val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
+        if (calm) {
+            bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { if (calm) bars.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
     }
 }
 
@@ -503,54 +610,6 @@ private fun SaveLabel(session: NoteSession, modifier: Modifier, onRetry: () -> U
     }
 }
 
-@Composable
-private fun NoteMenu(session: NoteSession, onShare: () -> Unit, onInfo: () -> Unit, onDelete: () -> Unit) {
-    val haptics = rememberHaptics()
-    var open by remember { mutableStateOf(false) }
-    Box {
-        BarIconButton(Icons.Rounded.MoreHoriz, "Pilihan catatan") { open = true }
-        val checks = if (session.progress.second == 0) emptyList() else listOf(
-            MenuAction("Hapus semua centang", Icons.Rounded.CheckCircleOutline) { session.editor.uncheckAll(); haptics.tap() },
-            MenuAction("Pindah yang selesai ke bawah", Icons.Rounded.Checklist) { session.editor.checkedToBottom(); haptics.tap() }
-        )
-        NtContextMenu(
-            expanded = open, onDismiss = { open = false },
-            actions = listOf(
-                MenuAction("Info catatan", Icons.Rounded.Info, onClick = onInfo),
-                MenuAction(if (session.pinned) "Lepas sematan" else "Sematkan", if (session.pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin) {
-                    session.pinned = !session.pinned
-                    haptics.tap()
-                },
-                MenuAction("Bagikan sebagai teks", Icons.Rounded.Share, onClick = onShare)
-            ) + checks + MenuAction("Hapus catatan", Icons.Rounded.Delete, destructive = true, onClick = onDelete)
-        )
-    }
-}
-
-@Composable
-private fun PhotoTool(onGallery: () -> Unit, onCamera: () -> Unit, onSystem: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        ToolIcon(Icons.Rounded.AddPhotoAlternate, "Tambah foto") { open = true }
-        NtContextMenu(
-            expanded = open, onDismiss = { open = false },
-            actions = listOf(
-                MenuAction("Galeri HP", Icons.Rounded.PhotoLibrary, onClick = onGallery),
-                MenuAction("Ambil foto", Icons.Rounded.PhotoCamera, onClick = onCamera),
-                MenuAction("Pemilih foto sistem", Icons.Rounded.Image, onClick = onSystem)
-            )
-        )
-    }
-}
-
-/** Kerangka siap isi, hanya tampil selama catatan baru masih kosong. */
-@Composable
-private fun TemplateChips(onPick: (NoteTemplate) -> Unit) {
-    Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        NoteTemplate.entries.forEach { t -> NtChip(t.label, selected = false, onClick = { onPick(t) }) }
-    }
-}
-
 /**
  * Simpan otomatis: sesaat setelah berhenti menulis atau mencoret, dan paling lama lima detik sekali
  * selama terus menulis. Juga saat aplikasi masuk latar dan saat halaman ditutup dengan cara lain.
@@ -567,7 +626,7 @@ private fun AutoSave(session: NoteSession, save: () -> Unit) {
         val clock = SaveClock()
         snapshotFlow {
             // Yang dibaca di sini yang memicu simpan.
-            session.title.text; session.editor.rich; session.editor.ink; session.category; session.folder; session.tags; session.pinned
+            session.title.text; session.editor.rich; session.editor.ink; session.editor.sheet; session.category; session.folder; session.tags; session.pinned
             Any()
         }.collectLatest {
             // Catatan yang sedang dikosongkan tidak disimpan di tengah menulis (nanti saat ditutup).

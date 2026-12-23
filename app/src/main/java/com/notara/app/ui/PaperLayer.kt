@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import com.notara.app.data.Paper
 import com.notara.app.data.PaperKind
@@ -41,44 +42,43 @@ const val CORNELL_CUE = 92f
 fun PaperLayer(paper: Paper, page: PageGeometry, modifier: Modifier = Modifier) {
     if (!paper.ruled) return
     val c = Nt.colors
-    val rule = (if (c.dark) Color(0xFF7E93A6) else Color(0xFF5C84A8)).copy(alpha = if (c.dark) 0.26f else 0.3f)
-    val margin = c.red.copy(alpha = if (c.dark) 0.42f else 0.4f)
     Spacer(modifier.graphicsLayer().drawBehind {
-        val gap = paperGapPx(paper, density * page.unit).toFloat()
         val w = page.window()
-        val from = w.start.coerceAtLeast(0f)
-        val to = w.endInclusive
-        val wide = page.width.toFloat()
-        // Garisnya sejajar dengan dasar tulisan, jadi dihitung dari atas kotak tulisan.
-        val base = page.bodyTop
-        fun first(step: Float): Float { val n = kotlin.math.ceil((from - base) / step); return base + n * step }
-        val thin = 1f.coerceAtLeast(0.8f * density)
-        when (paper.kind) {
-            PaperKind.PLAIN -> Unit
-            PaperKind.LINED, PaperKind.CORNELL -> {
-                var y = first(gap)
-                while (y < to) { if (y >= base) drawLine(rule, Offset(0f, y), Offset(wide, y), thin); y += gap }
-                if (paper.kind == PaperKind.LINED) return@drawBehind
-                val x = CORNELL_CUE * density * page.unit
-                drawLine(margin, Offset(x, base.coerceAtLeast(from)), Offset(x, to), 1.4f * density)
-            }
-            PaperKind.GRID -> {
-                val step = gap * 0.75f
-                var y = first(step)
-                while (y < to) { drawLine(rule, Offset(0f, y), Offset(wide, y), thin); y += step }
+        paperLines(paper, page.unit, w.start.coerceAtLeast(0f), w.endInclusive, page.width.toFloat(), page.bodyTop, c)
+    })
+}
+
+/** Garis [paper] dari [from] sampai [to] px. Sejajar dengan dasar tulisan, jadi dihitung dari atas kotak tulisan [base]. */
+internal fun DrawScope.paperLines(paper: Paper, unit: Float, from: Float, to: Float, wide: Float, base: Float, c: NotaraColors) {
+    val rule = (if (c.dark) Color(0xFF7E93A6) else Color(0xFF5C84A8)).copy(alpha = if (c.dark) 0.26f else 0.3f)
+    val gap = paperGapPx(paper, density * unit).toFloat()
+    fun first(step: Float): Float { val n = kotlin.math.ceil((from - base) / step); return base + n * step }
+    val thin = 1f.coerceAtLeast(0.8f * density)
+    when (paper.kind) {
+        PaperKind.PLAIN -> Unit
+        PaperKind.LINED, PaperKind.CORNELL -> {
+            var y = first(gap)
+            while (y < to) { if (y >= base) drawLine(rule, Offset(0f, y), Offset(wide, y), thin); y += gap }
+            if (paper.kind == PaperKind.LINED) return
+            val x = CORNELL_CUE * density * unit
+            drawLine(c.red.copy(alpha = if (c.dark) 0.42f else 0.4f), Offset(x, base.coerceAtLeast(from)), Offset(x, to), 1.4f * density)
+        }
+        PaperKind.GRID -> {
+            val step = gap * 0.75f
+            var y = first(step)
+            while (y < to) { drawLine(rule, Offset(0f, y), Offset(wide, y), thin); y += step }
+            var x = (wide % step) / 2
+            while (x < wide) { drawLine(rule, Offset(x, from), Offset(x, to), thin); x += step }
+        }
+        PaperKind.DOTS -> {
+            val step = gap * 0.75f
+            val r = 1.15f * density
+            var y = first(step)
+            while (y < to) {
                 var x = (wide % step) / 2
-                while (x < wide) { drawLine(rule, Offset(x, from), Offset(x, to), thin); x += step }
-            }
-            PaperKind.DOTS -> {
-                val step = gap * 0.75f
-                val r = 1.15f * density
-                var y = first(step)
-                while (y < to) {
-                    var x = (wide % step) / 2
-                    while (x < wide) { drawCircle(rule.copy(alpha = rule.alpha * 1.9f), r, Offset(x, y)); x += step }
-                    y += step
-                }
+                while (x < wide) { drawCircle(rule.copy(alpha = rule.alpha * 1.9f), r, Offset(x, y)); x += step }
+                y += step
             }
         }
-    })
+    }
 }

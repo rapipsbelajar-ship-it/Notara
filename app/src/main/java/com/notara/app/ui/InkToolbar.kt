@@ -8,11 +8,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,12 +19,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ZoomOutMap
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,59 +66,107 @@ import com.notara.app.ui.kit.NtContextMenu
 import com.notara.app.ui.kit.NtSlider
 import com.notara.app.ui.kit.bounceClick
 import com.notara.app.ui.kit.rememberHaptics
+import kotlin.math.roundToInt
+
+/** Yang dibuka atau diubah dari bilah coret di luar alatnya sendiri. */
+class InkCommands(val onType: () -> Unit, val onPaper: () -> Unit, val onRuler: () -> Unit, val onResetZoom: () -> Unit)
 
 /**
- * Bilah saat mencoret, dua baris: alat di atas, warna (atau tebal) di bawah. Tebal dibuka lewat
- * tombol titik, jadi pilihan yang jarang dipakai tidak memenuhi bilah.
+ * Bilah saat mencoret, dua baris: alat di atas, warna (atau tebal dan kepekatan) di bawah. Tebal dibuka lewat
+ * tombol titik, dan yang jarang dipakai ada di menu pengaturannya.
  */
 @Composable
-fun InkToolbar(brush: InkBrush, input: DrawInput, onInput: (DrawInput) -> Unit, onType: () -> Unit, modifier: Modifier = Modifier) {
+fun InkToolbar(
+    brush: InkBrush, input: DrawInput, onInput: (DrawInput) -> Unit, ruler: Boolean, zoomed: Boolean, commands: InkCommands, modifier: Modifier = Modifier
+) {
     val c = Nt.colors
     val haptics = rememberHaptics()
     var sizing by remember { mutableStateOf(false) }
-    var inputMenu by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(c.bar).then(modifier)) {
         Hairline()
         if (brush.hint) {
             Text(
-                if (input == DrawInput.STYLUS) "Stylus mencoret, jari menggulir halaman" else "Satu jari mencoret, dua jari menggulir halaman",
+                if (input == DrawInput.STYLUS) "Stylus mencoret, jari menggulir halaman" else "Satu jari mencoret, dua jari menggeser dan membesarkan",
                 style = Nt.text.number, fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = 18.dp, top = 9.dp)
             )
         }
-        val tools: @Composable RowScope.(Modifier) -> Unit = { m ->
-            Row(m, horizontalArrangement = Arrangement.Center) {
-                val pick = { t: InkTool? ->
-                    haptics.tick()
-                    // Alat yang sama diketuk lagi: atur tebalnya.
-                    if (brush.tool == t && t != null) sizing = !sizing else { brush.use(t); sizing = false }
+        val pick = { t: InkTool? ->
+            haptics.tick()
+            // Alat yang sama diketuk lagi: atur tebalnya.
+            if (brush.tool == t && t != null && !brush.lasso) sizing = !sizing else { brush.use(t); sizing = false }
+        }
+        val tools: @Composable (Modifier) -> Unit = { m ->
+            Row(m.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                InkTool.entries.forEach { t ->
+                    ToolButton(t.label, brush.tool == t && !brush.lasso, { pick(t) }) { toolArt(t, inkColor(c, brush.colorOf(t)), c) }
                 }
-                ToolButton("Pena", brush.tool == InkTool.PEN, { pick(InkTool.PEN) }) { penArt(inkColor(c, brush.colorOf(InkTool.PEN)), c) }
-                ToolButton("Spidol", brush.tool == InkTool.MARKER, { pick(InkTool.MARKER) }) { markerArt(inkColor(c, brush.colorOf(InkTool.MARKER)), c) }
-                ToolButton("Stabilo", brush.tool == InkTool.HIGHLIGHT, { pick(InkTool.HIGHLIGHT) }) { highlighterArt(inkColor(c, brush.colorOf(InkTool.HIGHLIGHT)), c) }
-                ToolButton("Penghapus", brush.tool == null, { pick(null) }) { eraserArt(c) }
+                ToolButton("Penghapus", brush.tool == null && !brush.lasso, { pick(null) }) { eraserArt(c) }
+                ToolButton("Laso, pilih coretan", brush.lasso, { haptics.tick(); sizing = false; brush.useLasso() }) { lassoArt(c) }
+                if (brush.presets.isNotEmpty()) {
+                    ToolDivider()
+                    brush.presets.forEach { p ->
+                        val on = !brush.lasso && brush.asPreset == p
+                        ToolButton("Favorit: ${p.tool.label.lowercase()}", on, { haptics.tick(); sizing = false; brush.apply(p) }, small = true) { toolArt(p.tool, inkColor(c, p.color).copy(alpha = 1f), c) }
+                    }
+                }
             }
         }
-        val who: @Composable () -> Unit = {
+        val more: @Composable () -> Unit = {
             Box {
-                ToolIcon(Icons.Rounded.TouchApp, "Yang mencoret: ${input.label}") { inputMenu = true }
+                ToolIcon(Icons.Rounded.Tune, "Pengaturan coret") { menu = true }
+                fun mark(on: Boolean) = if (on) Icons.Rounded.Check else null
                 NtContextMenu(
-                    expanded = inputMenu, onDismiss = { inputMenu = false },
-                    actions = DrawInput.entries.map { m -> MenuAction(m.label, if (m == input) Icons.Rounded.Check else null) { onInput(m) } }
+                    expanded = menu, onDismiss = { menu = false },
+                    actions = listOf(
+                        MenuAction("Penggaris", if (ruler) Icons.Rounded.Check else Icons.Rounded.Straighten) { commands.onRuler() },
+                        MenuAction("Rapikan bentuk", if (brush.shapes) Icons.Rounded.Check else Icons.Rounded.Category) { brush.useShapes(!brush.shapes) },
+                        MenuAction("Hapus satu goresan utuh", if (brush.wholeStroke) Icons.Rounded.Check else Icons.Rounded.CleaningServices) { brush.eraseWhole(!brush.wholeStroke) },
+                        MenuAction("Kertas dan huruf", Icons.Rounded.Description) { commands.onPaper() }
+                    ) + (if (zoomed) listOf(MenuAction("Kembalikan ukuran layar", Icons.Rounded.ZoomOutMap) { commands.onResetZoom() }) else emptyList()) +
+                        DrawInput.entries.map { m -> MenuAction(m.label, mark(m == input) ?: Icons.Rounded.TouchApp) { onInput(m) } }
                 )
             }
         }
         val ink: @Composable (Modifier) -> Unit = { m ->
-            AnimatedContent(sizing || brush.tool == null, m.height(50.dp), transitionSpec = { fadeIn(Nt.motion.quick()) togetherWith fadeOut(Nt.motion.quick()) }, label = "ink") { size ->
+            val mode = when { brush.lasso -> InkRow.LASSO; sizing || brush.tool == null -> InkRow.SIZE; else -> InkRow.COLORS }
+            AnimatedContent(mode, m.height(50.dp), transitionSpec = { fadeIn(Nt.motion.quick()) togetherWith fadeOut(Nt.motion.quick()) }, label = "ink") { row ->
                 Row(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (size) {
-                        if (brush.tool != null) SizeDot(brush, open = true) { haptics.tick(); sizing = false }
-                        ThicknessSlider(brush, Modifier.weight(1f).padding(horizontal = 10.dp))
-                    } else {
-                        InkColorNames.forEachIndexed { i, name ->
-                            InkDot(inkColor(c, i), name, brush.color == i, Modifier.weight(1f)) { haptics.tick(); brush.color = i }
+                    when (row) {
+                        InkRow.LASSO -> Text(
+                            "Lingkari coretan untuk memindah, memutar, atau mengubah ukurannya", fontSize = Nt.size.footnote, color = c.secondaryLabel, maxLines = 2,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                        InkRow.SIZE -> {
+                            if (brush.tool != null) SizeDot(brush, open = true) { haptics.tick(); sizing = false }
+                            ThicknessSlider(brush, Modifier.weight(1f).padding(horizontal = 8.dp))
+                            if (brush.tool != null) {
+                                OpacitySlider(brush, Modifier.weight(1f).padding(horizontal = 8.dp))
+                                val saved = brush.asPreset in brush.presets
+                                ToolIcon(if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (saved) "Hapus dari favorit" else "Simpan sebagai alat favorit", on = saved) {
+                                    haptics.success(); brush.togglePreset()
+                                }
+                            }
                         }
-                        Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(22.dp).background(c.separator))
-                        SizeDot(brush, open = false) { haptics.tick(); sizing = true }
+                        InkRow.COLORS -> {
+                            var custom by remember { mutableStateOf(false) }
+                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                                val dot = Modifier.width(41.dp)
+                                InkColorNames.forEachIndexed { i, name -> InkDot(inkColor(c, i), name, brush.color == i, dot) { haptics.tick(); brush.color = i } }
+                                brush.customs.forEach { v -> InkDot(inkColor(c, v), "Warna sendiri", brush.color == v, dot) { haptics.tick(); brush.color = v } }
+                                Box(
+                                    dot.height(44.dp).bounceClick(pressedScale = 0.85f) { custom = true }.semantics { contentDescription = "Buat warna sendiri" },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(Modifier.size(22.dp).clip(CircleShape).background(Rainbow), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                    }
+                                }
+                            }
+                            if (custom) ColorPickerDialog(brush.color.takeIf { it !in 0..7 }, { custom = false }) { custom = false; brush.addCustom(it) }
+                            Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(c.separator))
+                            SizeDot(brush, open = false) { haptics.tick(); sizing = true }
+                        }
                     }
                 }
             }
@@ -116,23 +174,25 @@ fun InkToolbar(brush: InkBrush, input: DrawInput, onInput: (DrawInput) -> Unit, 
         // HP dimiringkan atau tablet: satu baris saja, supaya halamannya tetap luas.
         if (LocalConfiguration.current.screenWidthDp >= 600) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                ToolIcon(Icons.Rounded.Keyboard, "Kembali mengetik", onClick = onType)
-                tools(Modifier.padding(horizontal = 14.dp))
+                ToolIcon(Icons.Rounded.Keyboard, "Kembali mengetik", onClick = commands.onType)
+                tools(Modifier.weight(1.1f).padding(horizontal = 8.dp))
                 Box(Modifier.width(1.dp).height(22.dp).background(c.separator))
                 ink(Modifier.weight(1f))
-                who()
+                more()
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                ToolIcon(Icons.Rounded.Keyboard, "Kembali mengetik", onClick = onType)
-                tools(Modifier.weight(1f))
-                who()
+                ToolIcon(Icons.Rounded.Keyboard, "Kembali mengetik", onClick = commands.onType)
+                tools(Modifier.weight(1f).padding(horizontal = 4.dp))
+                more()
             }
             Hairline(startInset = 0.dp, color = c.separator.copy(alpha = c.separator.alpha * 0.6f))
             ink(Modifier.fillMaxWidth())
         }
     }
 }
+
+private enum class InkRow { COLORS, SIZE, LASSO }
 
 @Composable
 private fun InkDot(color: Color, name: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
@@ -174,11 +234,22 @@ private fun ThicknessSlider(brush: InkBrush, modifier: Modifier = Modifier) {
     )
 }
 
+/** Kepekatan 10..100 persen; tulisannya ikut memudar supaya jelas akibatnya. */
 @Composable
-private fun ToolButton(label: String, selected: Boolean, onClick: () -> Unit, art: DrawScope.() -> Unit) {
+private fun OpacitySlider(brush: InkBrush, modifier: Modifier = Modifier) {
+    val c = Nt.colors
+    NtSlider(
+        value = (brush.opacity - 10) / 90f, description = "Kepekatan ${brush.opacity} persen", modifier = modifier,
+        color = brush.tool?.let { inkColor(c, brush.colorOf(it)).copy(alpha = brush.opacity / 100f) } ?: c.secondaryLabel,
+        onChange = { brush.opacity = 10 + (it * 90).roundToInt() }, onDone = { brush.keepLevel() }
+    )
+}
+
+@Composable
+private fun ToolButton(label: String, selected: Boolean, onClick: () -> Unit, small: Boolean = false, art: DrawScope.() -> Unit) {
     val lift by animateDpAsState(if (selected) 2.dp else 13.dp, Nt.motion.settle(), label = "tool")
     Box(
-        Modifier.width(50.dp).height(50.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+        Modifier.width(if (small) 38.dp else 46.dp).height(50.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
             .bounceClick(onClick = onClick)
             .semantics { contentDescription = label + if (selected) ", dipilih" else "" }
     ) {
@@ -202,6 +273,46 @@ private fun DrawScope.cone(top: Float, bottom: Float, wTop: Float, wBottom: Floa
     drawPath(Path().apply {
         moveTo(x - wTop / 2, top); lineTo(x + wTop / 2, top); lineTo(x + wBottom / 2, bottom); lineTo(x - wBottom / 2, bottom); close()
     }, color)
+}
+
+private fun DrawScope.toolArt(tool: InkTool, ink: Color, c: NotaraColors) = when (tool) {
+    InkTool.PEN -> penArt(ink, c)
+    InkTool.FOUNTAIN -> fountainArt(ink, c)
+    InkTool.PENCIL -> pencilArt(ink, c)
+    InkTool.MARKER -> markerArt(ink, c)
+    InkTool.HIGHLIGHT -> highlighterArt(ink, c)
+}
+
+private fun DrawScope.fountainArt(ink: Color, c: NotaraColors) {
+    val u = 1.dp.toPx()
+    val x = size.width / 2
+    // Mata pena: lancip, melebar, lalu menyempit ke lehernya.
+    drawPath(Path().apply {
+        moveTo(x, 2 * u); cubicTo(x + 2 * u, 8 * u, x + 6.5f * u, 11 * u, x + 5 * u, 19 * u)
+        lineTo(x - 5 * u, 19 * u); cubicTo(x - 6.5f * u, 11 * u, x - 2 * u, 8 * u, x, 2 * u); close()
+    }, metal(c))
+    drawLine(ink, Offset(x, 3 * u), Offset(x, 12 * u), 1.4f * u)
+    drawCircle(ink, 1.6f * u, Offset(x, 13 * u))
+    toolBody(19 * u, 13 * u, c, ink)
+}
+
+private fun DrawScope.pencilArt(ink: Color, c: NotaraColors) {
+    val u = 1.dp.toPx()
+    cone(3 * u, 8 * u, 1.2f * u, 4.6f * u, ink)
+    cone(8 * u, 19 * u, 4.6f * u, 14 * u, if (c.dark) Color(0xFFB59B72) else Color(0xFFE2C79C))
+    val x = size.width / 2
+    drawRect(ink, Offset(x - 7 * u, 19 * u), Size(14 * u, size.height - 19 * u))
+    drawRect(lerp(ink, Color.White, 0.25f), Offset(x - 2.4f * u, 19 * u), Size(4.8f * u, size.height - 19 * u))
+}
+
+private fun DrawScope.lassoArt(c: NotaraColors) {
+    val u = 1.dp.toPx()
+    val x = size.width / 2
+    drawOval(
+        c.accent, Offset(x - 11 * u, 5 * u), Size(22 * u, 17 * u),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(2 * u, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4 * u, 3 * u)))
+    )
+    drawPath(Path().apply { moveTo(x - 4 * u, 21 * u); cubicTo(x - 9 * u, 27 * u, x + 3 * u, 29 * u, x - 2 * u, 38 * u) }, c.accent, style = androidx.compose.ui.graphics.drawscope.Stroke(2 * u))
 }
 
 private fun DrawScope.penArt(ink: Color, c: NotaraColors) {

@@ -57,6 +57,35 @@ import kotlin.math.roundToInt
  * Compose, dan menggulir tidak menggambar ulang goresan yang tidak terlihat.
  */
 
+/** Ukuran halaman dan letak baris-barisnya (dp, letak baris dari atas kotak tulisan). */
+internal class BodyMetrics(
+    val width: Float, val top: Float, val left: Float, val column: Float, val unit: Float,
+    val paraTop: (Int) -> Float, val paraBottom: (Int) -> Float, val reserved: (Int) -> Float
+) {
+    fun box(o: InkObject, items: List<InkItem>): ObjectBox {
+        if (!o.inline) {
+            val w = width.roundToInt()
+            val k = if (o.page > 0 && w in 1 until o.page) w.toFloat() / o.page else 1f
+            val size = o.measure(column, k)
+            val y = if (o.para == InkItem.HEADER) 0f else top + paraTop(o.para)
+            return ObjectBox(o, o.x * k, y + o.y * k, size.w, size.h)
+        }
+        val size = o.measure(column, unit)
+        // Ruangnya ada di dasar paragraf; beberapa gambar di paragraf yang sama disusun ke bawah.
+        var y = top + if (o.para == InkItem.HEADER) 0f else paraBottom(o.para) - reserved(o.para)
+        for (other in items) {
+            if (other is InkObject && other.id == o.id) break
+            if (other is InkObject && other.inline && other.para == o.para) y += other.measure(column, unit).reserve(unit)
+        }
+        val cx = when (o.align) {
+            TextAlign.START -> left + size.boundW / 2
+            TextAlign.CENTER -> left + column / 2
+            TextAlign.END -> left + column - size.boundW / 2
+        }
+        return ObjectBox(o, cx, y + InkObject.GAP * unit + size.boundH / 2, size.w, size.h)
+    }
+}
+
 /** Letak halaman: kolom tulisan (px) dan pembuat [InkFrame] sesuai tata letak terakhir. */
 @Stable
 class PageGeometry(private val state: NoteEditorState, val scroll: ScrollState) {
@@ -98,6 +127,21 @@ class PageGeometry(private val state: NoteEditorState, val scroll: ScrollState) 
         pan = Offset(x, y)
     }
 
+    /** Besarkan satu gambar sampai hampir selebar layar, supaya mudah dicoret. */
+    fun zoomTo(box: ObjectBox, density: Float) {
+        val w = box.w * density
+        val h = box.h * density
+        if (w <= 0f || h <= 0f || viewport == 0) return
+        val top = (box.cy - box.h / 2) * density
+        scroll.dispatchRawDelta(top - 24 * density - scroll.value)
+        zoom = minOf(viewportWidth * 0.94f / w, viewport * 0.86f / h).coerceIn(1f, MAX_ZOOM)
+        val c = Offset(box.cx * density, box.cy * density)
+        pan = Offset(
+            (viewportWidth / 2f - (c.x + left) * zoom).coerceIn(viewportWidth * (1 - zoom), 0f),
+            (viewport / 2f - (c.y - scroll.value) * zoom).coerceIn(viewport * (1 - zoom), 0f)
+        )
+    }
+
     fun frame(density: Float): InkFrame {
         val boxes = HashMap<Int, ObjectBox?>()
         return InkFrame((width / density).roundToInt(), { id -> if (id in boxes) boxes[id] else state.ink.obj(id)?.let { box(it, density) }.also { boxes[id] = it } }) { para ->
@@ -106,31 +150,10 @@ class PageGeometry(private val state: NoteEditorState, val scroll: ScrollState) 
     }
 
     /** Letak satu gambar, tabel, atau rumus di halaman (dp). */
-    fun box(o: InkObject, density: Float): ObjectBox {
-        val column = bodyWidth / density
-        if (!o.inline) {
-            val w = (width / density).roundToInt()
-            val k = if (o.page > 0 && w in 1 until o.page) w.toFloat() / o.page else 1f
-            val size = o.measure(column, k)
-            val top = if (o.para == InkItem.HEADER) 0f else (bodyTop + state.paraTop(o.para)) / density
-            return ObjectBox(o, o.x * k, top + o.y * k, size.w, size.h)
-        }
-        val size = o.measure(column, unit)
-        // Ruangnya ada di dasar paragraf; beberapa gambar di paragraf yang sama disusun ke bawah.
-        val space = (state.view?.reservedFor(o.para) ?: 0) / density
-        var top = bodyTop / density + if (o.para == InkItem.HEADER) 0f else state.paraBottom(o.para) / density - space
-        for (other in state.ink.items) {
-            if (other is InkObject && other.id == o.id) break
-            if (other is InkObject && other.inline && other.para == o.para) top += other.measure(column, unit).reserve(unit)
-        }
-        val left = bodyLeft / density
-        val cx = when (o.align) {
-            TextAlign.START -> left + size.boundW / 2
-            TextAlign.CENTER -> left + column / 2
-            TextAlign.END -> left + column - size.boundW / 2
-        }
-        return ObjectBox(o, cx, top + InkObject.GAP * unit + size.boundH / 2, size.w, size.h)
-    }
+    fun box(o: InkObject, density: Float): ObjectBox = BodyMetrics(
+        width / density, bodyTop / density, bodyLeft / density, bodyWidth / density, unit,
+        { state.paraTop(it) / density }, { state.paraBottom(it) / density }, { (state.view?.reservedFor(it) ?: 0) / density }
+    ).box(o, state.ink.items)
 
     /** Baris catatan terdekat dengan ketinggian [y] px (atau [InkItem.HEADER] di atas isi). */
     fun paraAt(y: Float): Int = if (y < bodyTop) InkItem.HEADER else state.paraAt(y - bodyTop)

@@ -646,6 +646,9 @@ class RichEditText(context: Context) : EditText(context) {
         post { ime()?.showSoftInput(this, 0) }
     }
 
+    /** Papan ketik ditutup tetapi kursor dan pilihannya tetap (panel huruf memakai tempatnya). */
+    fun hideKeyboard() { ime()?.hideSoftInputFromWindow(windowToken, 0) }
+
     fun closeKeyboard() {
         ime()?.hideSoftInputFromWindow(windowToken, 0)
         clearFocus()

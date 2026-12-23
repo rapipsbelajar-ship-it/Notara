@@ -186,6 +186,8 @@ class NotaraRepository private constructor(private val app: Context) {
         }
     }
 
+    suspend fun noteById(id: Long): Note? = withContext(Dispatchers.IO) { AppDatabase.get(app).noteDao().getById(id) }
+
     suspend fun inkOf(noteId: Long): InkDoc = withContext(Dispatchers.IO) {
         if (noteId == 0L) InkDoc.EMPTY else db().inkDao().get(noteId)?.doc() ?: InkDoc.EMPTY
     }

@@ -1,5 +1,8 @@
 package com.notara.app.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -349,6 +352,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 const val FILTER_PINNED = "__terpin__"
 
 @OptIn(ExperimentalCoroutinesApi::class)
+/** Pelengkap satu catatan yang dibaca bersama isinya. */
+class NoteFiles(val ink: com.notara.app.data.InkDoc = com.notara.app.data.InkDoc.EMPTY, val format: String = "", val locked: Boolean = false)
+
 class NotesViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = NotaraRepository.get(app)
 
@@ -419,7 +425,15 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     val stickers: StateFlow<List<com.notara.app.data.Sticker>> = repo.stickers
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
 
-    suspend fun loadInk(noteId: Long): com.notara.app.data.InkDoc = repo.inkOf(noteId)
+    /** Pelengkap isi catatan: coretan, format, dan kuncinya. Catatan baru memakai format bawaan pilihan pengguna. */
+    suspend fun loadFiles(noteId: Long): NoteFiles {
+        if (noteId == 0L) return NoteFiles(format = book.value(com.notara.app.data.PersonalKeys.NOTE_DEFAULT).orEmpty())
+        val meta = book.meta(noteId)
+        return NoteFiles(repo.inkOf(noteId), meta?.format.orEmpty(), meta?.locked == true)
+    }
+
+    /** Catatan terkunci yang sudah dibuka dengan PIN; dikosongkan lagi setelah Notara ditinggal. */
+    var unlocked by mutableStateOf<Set<Long>>(emptySet())
 
     // ------------------------------------------------------------ v3.0
 
@@ -438,6 +452,67 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     /** Jalankan perubahan kecil; gagal = pesan singkat. */
     fun act(fail: String, block: suspend () -> Unit) = launchSafe(repo, fail, block)
     fun say(message: String) { repo.messages.tryEmit(message) }
+
+    fun setPersonal(key: String, value: String) { act("Pilihan gagal disimpan") { book.put(key, value) } }
+    fun setFavorite(noteId: Long, on: Boolean) = act("Favorit gagal disimpan") { book.changeMeta(noteId) { it.copy(favorite = on) } }
+    fun setLocked(noteId: Long, on: Boolean) = act("Kunci catatan gagal disimpan") {
+        book.changeMeta(noteId) { it.copy(locked = on) }
+        say(if (on) "Catatan dikunci. Isinya baru tampil setelah kuncimu dimasukkan" else "Kunci catatan dilepas")
+    }
+    fun setPhotoText(photo: Long, text: String) = act("Teks foto gagal disimpan") { book.putPhotoText(photo, text) }
+    fun importFont(uri: android.net.Uri) {
+        viewModelScope.launch {
+            runCatching { book.addFont(uri) }
+                .onSuccess { NoteFonts.forget(); say("Huruf ${it.name} ditambahkan") }
+                .onFailure { say(it.message?.takeIf { m -> it is IllegalArgumentException && m.length < 120 } ?: "File ini bukan huruf TTF atau OTF yang bisa dipakai") }
+        }
+    }
+    fun deleteFont(font: com.notara.app.data.UserFont) = act("Huruf gagal dihapus") { book.deleteFont(font); NoteFonts.forget() }
+    fun deleteTemplate(t: com.notara.app.data.UserTemplate) { act("Template gagal dihapus") { book.deleteTemplate(t.id) } }
+    fun saveTemplate(name: String, session: NoteSession) {
+        val job = session.request()
+        val editor = session.editor
+        val format = editor.formatOf(editor.rich, editor.sheet)
+        val ink = editor.ink
+        act("Template gagal disimpan") { book.addTemplate(name, job.build(0).content, format, ink); say("Template $name disimpan") }
+    }
+    fun versions(noteId: Long) = book.versions(noteId)
+    fun restoreVersion(v: com.notara.app.data.NoteVersionInfo, onDone: (Note, NoteFiles) -> Unit) = act("Versi lama gagal dikembalikan") {
+        editorLock.withLock {
+            if (!book.restoreVersion(v.id)) return@withLock
+            val note = repo.noteById(v.noteId) ?: return@withLock
+            onDone(note, loadFiles(v.noteId))
+            say("Versi lama dikembalikan")
+        }
+    }
+
+    /** Halaman ditutup: foto yang sudah dikeluarkan dari halaman dibuang, dan catatan yang jadi kosong dibersihkan. */
+    fun tidy(session: NoteSession) {
+        val id = session.noteId
+        val drop = session.seen - session.editor.ink.photos
+        if (id == 0L || drop.isEmpty() || session.discarded) return
+        val job = session.request()
+        act("Foto gagal dihapus") {
+            editorLock.withLock {
+                book.dropPhotos(id, drop)
+                if (job.blank && !repo.hasFiles(id)) { if (job.fresh) repo.purgeNote(job.build(id)) else repo.trashNote(id) }
+            }
+        }
+    }
+
+    /** Siapkan file lalu buka lembar bagikan HP. */
+    fun export(context: android.content.Context, session: NoteSession, kind: ExportKind, photos: Map<Long, NoteAttachment>, onDone: () -> Unit) {
+        val note = session.note()
+        val editor = session.editor
+        val job = NoteExport.Job(note, editor.rich, editor.sheet, editor.ink, photos)
+        viewModelScope.launch {
+            runCatching { NoteExport.share(context, job, kind) }.onFailure {
+                CrashReporter.logError(getApplication(), "Ekspor catatan gagal", it)
+                say("Catatan gagal diekspor")
+            }
+            onDone()
+        }
+    }
 
     /** Salin stiker dari [uri] (WhatsApp / papan ketik) ke Notara, lalu [onReady]. */
     fun importSticker(uri: android.net.Uri, starred: Boolean? = null, release: () -> Unit = {}, onReady: (com.notara.app.data.Sticker) -> Unit = {}) =

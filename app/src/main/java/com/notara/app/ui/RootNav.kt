@@ -33,14 +33,25 @@ class RootNav(tab: Int = MainActivity.SCREEN_TODAY, schedule: Int = MainActivity
     fun isOpen(layer: Layer) = layer in layers
     fun open(layer: Layer) { layers = layers + layer }
     fun close(layer: Layer) { layers = layers - layer }
-    fun openNote(id: Long) { lastNote = id; note = id }
-    fun closeNote() { note = null }
+    /** Catatan yang ditinggalkan saat mengikuti tautan, untuk kembali satu per satu. */
+    private var trail = emptyList<Long>()
+
+    fun openNote(id: Long) { trail = emptyList(); enter(id) }
+    /** Ikuti tautan dari catatan [from] ke [to]; tombol kembali membawa ke catatan asalnya. */
+    fun followNote(from: Long, to: Long) { if (from != 0L) trail = (trail + from).takeLast(20); enter(to) }
+    fun closeNote() {
+        val back = trail.lastOrNull()
+        trail = trail.dropLast(1)
+        if (back != null) enter(back) else note = null
+    }
+    private fun enter(id: Long) { lastNote = id; note = id }
     val covered get() = note != null || layers.isNotEmpty()
 
     /** Ke tab [screen], menutup semua yang ada di atasnya. */
     fun go(screen: Int) {
         layers = emptySet()
         note = null
+        trail = emptyList()
         show(screen)
     }
 

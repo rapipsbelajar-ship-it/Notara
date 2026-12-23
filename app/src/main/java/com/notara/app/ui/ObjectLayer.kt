@@ -196,7 +196,7 @@ private fun ObjectArt(state: NoteEditorState, o: InkObject, box: ObjectBox, phot
                     rounded.addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, this.size.width, this.size.height, r))
                     clipPath(rounded) {
                         drawPhoto(bitmap, o)
-                        drawHosted(state, o, paths, c)
+                        drawHosted(state.ink.items, o, paths, c)
                     }
                 }
             })
@@ -238,11 +238,11 @@ internal fun DrawScope.drawPhoto(bitmap: ImageBitmap, o: InkObject) {
 }
 
 /** Coretan yang menempel di gambar [o], ikut potongan dan ukurannya. */
-internal fun DrawScope.drawHosted(state: NoteEditorState, o: InkObject, paths: InkPaths, c: NotaraColors) {
+internal fun DrawScope.drawHosted(items: List<com.notara.app.data.InkItem>, o: InkObject, paths: InkPaths, c: NotaraColors) {
     val s = o.shown()
     val k = size.width / (s.width * InkObject.UNITS)
     translate(-s.left * InkObject.UNITS * k, -s.top * InkObject.UNITS / o.native * k) {
-        state.ink.items.forEach { if (it is InkStroke && it.host == o.id) inkStroke(it, paths.get(it, k), k, c) }
+        items.forEach { if (it is InkStroke && it.host == o.id) inkStroke(it, paths.get(it, k), k, c) }
     }
 }
 

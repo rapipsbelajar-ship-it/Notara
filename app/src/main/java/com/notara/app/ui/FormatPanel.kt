@@ -70,7 +70,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun FormatPanel(
-    editor: NoteEditorState, choices: EditorChoices, fonts: List<UserFont>, startTab: Int, onAllFonts: () -> Unit, onTools: () -> Unit, onClose: () -> Unit,
+    editor: NoteEditorState, choices: EditorChoices, fonts: List<UserFont>, startTab: Int, onAllFonts: (whole: Boolean) -> Unit, onTools: () -> Unit, onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val c = Nt.colors
@@ -83,10 +83,10 @@ fun FormatPanel(
         }
         Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).height(286.dp).verticalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 14.dp)) {
             when (tab) {
-                0 -> LetterTab(editor, choices, fonts, onAllFonts, onTools)
+                0 -> LetterTab(editor, choices, fonts, { onAllFonts(false) }, onTools)
                 1 -> ColorTab(editor)
                 2 -> ParagraphTab(editor)
-                else -> PageTab(editor, choices, onAllFonts)
+                else -> PageTab(editor, choices, fonts) { onAllFonts(true) }
             }
         }
     }
@@ -259,7 +259,7 @@ private fun ParagraphTab(editor: NoteEditorState) {
 }
 
 @Composable
-private fun PageTab(editor: NoteEditorState, choices: EditorChoices, onAllFonts: () -> Unit) {
+private fun PageTab(editor: NoteEditorState, choices: EditorChoices, fonts: List<UserFont>, onAllFonts: () -> Unit) {
     val c = Nt.colors
     val haptics = rememberHaptics()
     val sheet = editor.sheet
@@ -288,7 +288,7 @@ private fun PageTab(editor: NoteEditorState, choices: EditorChoices, onAllFonts:
     val base = sheet.base
     Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).bounceClick(onClick = onAllFonts).padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text("Jenis huruf", fontSize = Nt.size.callout, color = c.label)
-        Text(fontLabel(base.font, emptyList()).let { if (base.font.startsWith(NoteFontList.USER)) "Huruf sendiri" else it }, fontSize = Nt.size.callout, color = c.accent)
+        Text(fontLabel(base.font, fonts), fontSize = Nt.size.callout, color = c.accent)
     }
     val size = if (base.size > 0) base.size else DEFAULT_SIZE
     Stepper("Ukuran dasar", size.toString(), onLess = { editor.changeSheet(sheet.copy(base = base.copy(size = (size - 1).coerceAtLeast(CharLook.MIN_SIZE))), "dasar") }, onMore = { editor.changeSheet(sheet.copy(base = base.copy(size = (size + 1).coerceAtMost(CharLook.MAX_SIZE))), "dasar") })

@@ -10,9 +10,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.notara.app.data.InkDoc
+import com.notara.app.data.InkItem
+import com.notara.app.data.InkObject
 import com.notara.app.data.Note
+import com.notara.app.data.NoteAttachment
 import com.notara.app.data.NoteBase
 import com.notara.app.data.NoteSheet
+import com.notara.app.data.ObjectKind
 import com.notara.app.data.RichText
 
 /** Satu permintaan simpan dari halaman catatan. [build] merangkai isinya, boleh di luar thread layar. */
@@ -79,6 +83,44 @@ class NoteSession private constructor(
     var status by mutableStateOf(SaveStatus.IDLE)
     /** Isi ini pernah bentrok dengan laptop; versi laptop sudah disimpan sebagai catatan sendiri. */
     var split by mutableStateOf(false)
+
+    private val openedAt = System.currentTimeMillis()
+    /** Foto yang pernah tampil di halaman selama dibuka; yang dikeluarkan dibuang saat ditutup. */
+    var seen: Set<Long> = emptySet()
+        private set
+
+    /**
+     * Beri tempat untuk [photos] yang belum ada di halaman. Foto yang sudah ada sebelum catatan dibuka (dari
+     * Notara 2.9 atau laptop) ditata tanpa dihitung sebagai suntingan. Foto baru masuk di baris [para], atau
+     * menggantikan gambar nomor [replacing]. Hasilnya benda yang baru.
+     */
+    fun welcome(photos: List<NoteAttachment>, para: Int?, replacing: Int): List<InkObject> {
+        val ink = editor.ink
+        val known = ink.photos + ink.gone + seen
+        seen = seen + photos.map { it.id }
+        val missing = photos.filter { it.id !in known }
+        if (missing.isEmpty()) return emptyList()
+        val (old, new) = missing.partition { it.createdAt < openedAt - 2_000 }
+        if (old.isNotEmpty()) {
+            // Sedikit foto: tetap di atas tulisan seperti dulu. Banyak: di akhir, supaya tulisannya tidak terdorong jauh.
+            val few = old.size + ink.photos.size <= 4
+            var doc = ink
+            old.sortedBy { it.id }.forEach { a -> doc = doc + photoObject(a, doc.nextId, if (few) InkItem.HEADER else editor.rich.lines.size - 1, 0.5f) }
+            settle(doc)
+        }
+        val swap = editor.ink.obj(replacing)
+        return new.sortedBy { it.id }.mapIndexed { i, a ->
+            if (i == 0 && swap != null) photoObject(a, swap.id, swap.para, swap.size).let { p ->
+                swap.copy(ref = a.id, native = p.native, crop = com.notara.app.data.Crop.FULL, free = false, aspect = p.native).also { editor.putObject(it) }
+            }
+            else editor.insertObject(photoObject(a, 0, (para ?: editor.insertPara).coerceIn(InkItem.HEADER, editor.rich.lines.size - 1), if (a.height > a.width) 0.7f else 1f))
+        }
+    }
+
+    private fun photoObject(a: NoteAttachment, id: Int, para: Int, size: Float): InkObject {
+        val shape = if (a.width > 0 && a.height > 0) (a.width.toFloat() / a.height).coerceIn(0.05f, 20f) else 1f
+        return InkObject(id, ObjectKind.IMAGE, size = size, aspect = shape, native = shape, ref = a.id, para = para)
+    }
 
     /** Sudah dihapus dari halaman ini: jangan disimpan lagi. */
     var discarded = false
