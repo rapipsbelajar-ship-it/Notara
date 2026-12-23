@@ -136,8 +136,14 @@ class SyncApi(private val context: Context) {
         .put("pinned", n.pinned)
         .put("updatedAt", n.updatedAt)
 
+    /** v3.0: catatan terkunci tidak pernah dikirim ke laptop, bahkan judulnya. */
+    private suspend fun openNotes(): List<Note> {
+        val metas = repo.book.metas.first()
+        return repo.notes.first().filter { metas[it.id]?.locked != true }
+    }
+
     private suspend fun notes(q: String): HttpLite.Response {
-        val all = repo.notes.first()
+        val all = openNotes()
         val needle = q.trim().lowercase()
         val list = if (needle.isEmpty()) all else all.filter {
             it.title.lowercase().contains(needle) || it.content.lowercase().contains(needle) || it.tags.lowercase().contains(needle)
@@ -146,7 +152,7 @@ class SyncApi(private val context: Context) {
     }
 
     private suspend fun note(id: Long): HttpLite.Response {
-        val n = repo.notes.first().firstOrNull { it.id == id } ?: return fail(404, "Catatan tidak ada")
+        val n = openNotes().firstOrNull { it.id == id } ?: return fail(404, "Catatan tidak ada")
         val drawn = repo.inkInfo.first().any { it.noteId == n.id }
         return ok(noteJson(n, true).put("drawn", drawn))
     }
@@ -156,7 +162,7 @@ class SyncApi(private val context: Context) {
         val title = o.optString("title").take(500)
         val content = o.optString("content").take(500_000)
         require(title.isNotBlank() || content.isNotBlank()) { "Catatan kosong" }
-        val existing = if (id != 0L) repo.notes.first().firstOrNull { it.id == id } ?: return fail(404, "Catatan tidak ada") else null
+        val existing = if (id != 0L) openNotes().firstOrNull { it.id == id } ?: return fail(404, "Catatan tidak ada") else null
         val now = System.currentTimeMillis()
         val saved = repo.saveNoteRemapped(
             existing?.copy(title = title.trim(), content = content.trimEnd(), updatedAt = now)
@@ -166,7 +172,7 @@ class SyncApi(private val context: Context) {
     }
 
     private suspend fun deleteNote(id: Long): HttpLite.Response {
-        val n = repo.notes.first().firstOrNull { it.id == id } ?: return fail(404, "Catatan tidak ada")
+        val n = openNotes().firstOrNull { it.id == id } ?: return fail(404, "Catatan tidak ada")
         // v2.8: ke Tempat sampah di HP, bisa dibalikin 30 hari.
         repo.trashNote(n.id)
         return ok()

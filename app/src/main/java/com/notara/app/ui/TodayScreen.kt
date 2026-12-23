@@ -165,7 +165,7 @@ fun TodayScreen(
                     SlimCard(Icons.Rounded.Spa, "Mau Notara lebih pas buat kamu?", "Isi nama, ritme hari, dan kebiasaan. Data dan susunanmu tidak berubah.", "Atur sebentar", onOffer, "Tidak usah", onOfferClose)
                 }
                 week != null -> item(key = "week") {
-                    SlimCard(Icons.Rounded.Insights, Smart.headline(week), "Ringkasan pekanmu sudah siap", "Lihat", { personal.seeWeek(week.from); onProfile(ProfilePage.WEEK) }, "Tutup ringkasan", { personal.seeWeek(week.from) })
+                    SlimCard(Icons.Rounded.Insights, Smart.headline(week, StudyMath.dayOfWeek(now) <= 2), "Ringkasan pekanmu sudah siap", "Lihat", { personal.seeWeek(week.from); onProfile(ProfilePage.WEEK) }, "Tutup ringkasan", { personal.seeWeek(week.from) })
                 }
                 idea != null -> item(key = idea.key) {
                     SlimCard(Icons.Rounded.Lightbulb, idea.text, idea.why, "Ya, atur", { personal.accept(idea, vm::setLayout) }, "Jangan sarankan ini", { personal.refuse(idea) })

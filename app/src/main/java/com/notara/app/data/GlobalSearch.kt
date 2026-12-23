@@ -89,17 +89,25 @@ object GlobalSearch {
         events: List<Event>,
         transactions: List<FinanceTx>,
         now: Long = System.currentTimeMillis(),
-        limit: Int = 50
+        limit: Int = 50,
+        /** v3.0: kunci, teks foto, dan isi tabel per catatan. Isi catatan terkunci tidak dicari maupun dipotong ke hasil. */
+        extras: Map<Long, NoteExtras> = emptyMap()
     ): Results {
         val terms = terms(query)
         if (terms.isEmpty()) return EMPTY
 
         val noteHits = notes.filter { n ->
-            matchesAll(normalize(listOf(n.title, n.content.replace(RichText.GUARD.toString(), ""), n.category, n.folder, n.tags).joinToString("\n")), terms)
+            val x = extras[n.id] ?: NoteExtras.NONE
+            matchesAll(normalize(listOf(n.title, if (x.locked) "" else n.content.replace(RichText.GUARD.toString(), "") + "\n" + x.meta?.searchText.orEmpty() + "\n" + x.photoText, n.category, n.folder, n.tags).joinToString("\n")), terms)
         }.sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedAt })
             .take(limit)
             .map { n ->
-                Hit(Kind.NOTE, n.id, n.title.ifBlank { plain(n.content).take(40).ifBlank { "Catatan tanpa judul" } }, snippet(n.content, terms), n.updatedAt)
+                val x = extras[n.id] ?: NoteExtras.NONE
+                if (x.locked) return@map Hit(Kind.NOTE, n.id, n.title.ifBlank { "Catatan tanpa judul" }, "Terkunci", n.updatedAt)
+                // Kalau katanya hanya ada di foto atau tabel, tunjukkan potongan dari sana.
+                val inside = normalize(plain(n.content))
+                val source = if (terms.any { it in inside }) n.content else listOf(x.photoText, x.meta?.searchText.orEmpty()).firstOrNull { t -> normalize(t).let { l -> terms.any { it in l } } } ?: n.content
+                Hit(Kind.NOTE, n.id, n.title.ifBlank { plain(n.content).take(40).ifBlank { "Catatan tanpa judul" } }, snippet(source, terms), n.updatedAt)
             }
 
         // Pengingat milik acara kalender sudah terwakili oleh acaranya.

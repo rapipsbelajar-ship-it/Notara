@@ -53,9 +53,10 @@
     <uses-feature android:name="android.hardware.sensor.proximity" android:required="false" />
 
     <!-- v1.8: pembaca teks struk (ML Kit, model ikut terpasang) membawa layanan
-         pengiriman statistik pemakaian. Layanan itu (dan izin status jaringannya)
-         tetap dibuang dari manifest akhir, jadi tidak ada statistik yang dikirim. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+         pengiriman statistik pemakaian. Layanan itu tetap dibuang dari manifest akhir
+         (lihat bagian datatransport di bawah), jadi tidak ada statistik yang dikirim.
+         v3.0: izin status jaringan dipakai lagi, hanya untuk pilihan "backup Drive lewat Wi-Fi saja". -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- v1.7: tombol "Buka e-wallet" di tab Keuangan. Sejak Android 11 aplikasi
          lain hanya terlihat bila didaftarkan di sini (hanya untuk mengecek
@@ -281,6 +282,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_finance_info" />
+        </receiver>
+
+        <!-- v3.0: widget catatan: empat catatan teratas dan tombol tulis. -->
+        <receiver
+            android:name=".widget.NotesWidget"
+            android:exported="false"
+            android:label="Notara: catatan">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_notes_info" />
         </receiver>
     </application>
 </manifest>

@@ -21,3 +21,7 @@
 # Activity, receiver, dan widget sudah dijaga otomatis lewat manifest.
 # Layar laporan crash dipanggil dengan nama kelasnya; jaga untuk aman.
 -keep class com.notara.app.CrashActivity { *; }
+
+# v3.0: Credential Manager mencari penyedia Play Services lewat refleksi.
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** { *; }

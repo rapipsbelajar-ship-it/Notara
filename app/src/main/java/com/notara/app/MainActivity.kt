@@ -133,6 +133,10 @@ class MainActivity : FragmentActivity() {
             intent.removeExtra(FinanceNotifications.EXTRA_OPEN_TAB)
         }
         // v1.9: tombol catat cepat di widget (dikerjakan setelah kunci dibuka).
+        intent.getLongExtra(EXTRA_OPEN_NOTE, 0L).takeIf { it != 0L }?.let { id ->
+            appViewModel.openNoteRequest.value = id
+            intent.removeExtra(EXTRA_OPEN_NOTE)
+        }
         intent.getStringExtra(EXTRA_QUICK_ADD)?.let { kind ->
             appViewModel.quickAddRequest.value = kind
             intent.removeExtra(EXTRA_QUICK_ADD)
@@ -798,5 +802,7 @@ class MainActivity : FragmentActivity() {
         const val FILE_AUTHORITY = "com.notara.app.fileprovider"
         /** v1.9: widget catat cepat ("EXPENSE", "INCOME", "SCAN"). */
         const val EXTRA_QUICK_ADD = "quick_add"
+        /** v3.0: buka satu catatan (id), atau -1 untuk catatan baru. */
+        const val EXTRA_OPEN_NOTE = "open_note"
     }
 }

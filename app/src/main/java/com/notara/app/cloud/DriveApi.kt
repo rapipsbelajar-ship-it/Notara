@@ -113,14 +113,22 @@ class DriveApi(
      * Unggah [file] sebagai file baru. File lama tidak pernah ditimpa. Bila putus di tengah, sisanya
      * dilanjutkan dari byte terakhir yang diterima Google. Hasilnya dicocokkan ukuran dan sidik MD5-nya;
      * yang tidak cocok dihapus lagi dan dianggap gagal.
+     *
+     * [resume] = alamat unggahan dari percobaan sebelumnya untuk file yang sama (berlaku sepekan di Google);
+     * [onSession] menerima alamat baru supaya bisa disimpan.
      */
-    fun upload(file: File, name: String, properties: Map<String, String>, progress: (Float) -> Unit = {}): CloudFile {
+    fun upload(file: File, name: String, properties: Map<String, String>, resume: String? = null, onSession: (String) -> Unit = {}, progress: (Float) -> Unit = {}): CloudFile {
         val total = file.length()
         val expected = md5(file)
-        val session = patient { startSession(name, total, properties) }
         var sent = 0L
         var failures = 0
         var done: CloudFile? = null
+        var session = ""
+        if (resume != null) try {
+            val (next, result) = patient { received(resume, total) }
+            session = resume; sent = next; done = result
+        } catch (e: DriveException) { if (e.expired) throw e }
+        if (session.isEmpty()) session = patient { startSession(name, total, properties) }.also(onSession)
         while (done == null) {
             try {
                 val (next, result) = send(session, file, sent, total)
@@ -239,8 +247,8 @@ object CloudFlow {
         api.list().filter { it.id != fresh.id }.drop((keep - 1).coerceAtLeast(1)).forEach { api.delete(it.id) }
     }
 
-    fun run(api: DriveApi, file: File, name: String, properties: Map<String, String>, keep: Int, progress: (Float) -> Unit = {}): CloudFile {
-        val saved = api.upload(file, name, properties, progress)
+    fun run(api: DriveApi, file: File, name: String, properties: Map<String, String>, keep: Int, resume: String? = null, onSession: (String) -> Unit = {}, progress: (Float) -> Unit = {}): CloudFile {
+        val saved = api.upload(file, name, properties, resume, onSession, progress)
         // Gagal merapikan tidak menggagalkan backup yang sudah jadi.
         runCatching { prune(api, keep, saved) }
         return saved

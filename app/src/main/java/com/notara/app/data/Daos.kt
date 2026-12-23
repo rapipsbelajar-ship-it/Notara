@@ -53,6 +53,8 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE deletedAt > 0 AND deletedAt < :before")
     suspend fun trashedBefore(before: Long): List<Note>
 
+    @Query("UPDATE notes SET folder = :folder WHERE id = :id")
+    suspend fun setFolder(id: Long, folder: String)
     @Query("UPDATE notes SET deletedAt = :at WHERE id = :id")
     suspend fun setDeleted(id: Long, at: Long)
 

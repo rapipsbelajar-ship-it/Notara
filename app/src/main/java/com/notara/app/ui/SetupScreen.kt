@@ -84,6 +84,7 @@ import com.notara.app.ui.kit.NtSwitch
 import com.notara.app.ui.kit.SectionDivider
 import com.notara.app.ui.kit.StemProgress
 import com.notara.app.ui.kit.TimeWheels
+import kotlinx.coroutines.launch
 
 private enum class Step { NAME, USE, GROW, DAY, CALM, PARTS, DONE }
 
@@ -93,7 +94,7 @@ private enum class Step { NAME, USE, GROW, DAY, CALM, PARTS, DONE }
  * melihat sambutan, dan susunan Hari ini miliknya tidak diubah kecuali diminta.
  */
 @Composable
-fun SetupScreen(vm: AppViewModel, personal: PersonalViewModel, today: TodayViewModel, fresh: Boolean, onRestore: () -> Unit, onClose: () -> Unit) {
+fun SetupScreen(vm: AppViewModel, personal: PersonalViewModel, today: TodayViewModel, cloud: CloudViewModel, fresh: Boolean, onRestore: () -> Unit, onClose: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val saved by personal.profile.collectAsStateWithLifecycle()
     val avatar by personal.avatar.collectAsStateWithLifecycle()
@@ -126,11 +127,32 @@ fun SetupScreen(vm: AppViewModel, personal: PersonalViewModel, today: TodayViewM
         personal.finishSetup(p, plan, reorder, today::setLayout, onClose)
     }
 
+    val cloudJob by cloud.job.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var found by rememberSaveable { mutableStateOf(false) }
+    (cloudJob as? CloudJob.Failed)?.let { com.notara.app.ui.kit.NtAlert("Belum tersambung", it.message, confirmText = "Mengerti", dismissText = "Tutup", onConfirm = cloud::clearJob, onDismiss = cloud::clearJob) }
+    if (found) com.notara.app.ui.kit.NtAlert(
+        "Ada backup di Drive", cloud.versions.value?.firstOrNull()?.let { "Yang terbaru dari ${Fmt.date(it.createdAt)}" + (if (it.counts.isBlank()) "" else ", berisi ${it.counts}") + ". Mau dipulihkan ke HP ini?" },
+        confirmText = "Lihat backup", dismissText = "Mulai baru", onConfirm = { found = false; onRestore() }, onDismiss = { found = false; step = 0 }
+    )
+
     val c = Nt.colors
     BoxWithConstraints(Modifier.fillMaxSize().background(c.groupedBackground).statusBarsPadding().navigationBarsPadding().imePadding()) {
         val roomy = maxHeight >= 620.dp
         val height = maxHeight
-        if (step < 0) Welcome(if (height < 480.dp) 150.dp else if (roomy) 300.dp else 200.dp, onStart = { step = 0 }, onSkip = onClose, onRestore = onRestore)
+        if (step < 0) Welcome(
+            if (height < 480.dp) 150.dp else if (roomy) 300.dp else 200.dp, google = cloud.configured, busy = cloudJob !is CloudJob.Idle && cloudJob !is CloudJob.Failed,
+            onGoogle = {
+                (context as? android.app.Activity)?.let { a ->
+                    cloud.signIn(a) { who ->
+                        if (p.name.isBlank() && who.name.isNotBlank()) set(p.copy(name = who.name.take(Profile.NAME_MAX)))
+                        // Kalau sudah ada backup di Drive, tawarkan dulu sebelum memperkenalkan dari nol.
+                        cloud.askDrive { scope.launch { cloud.loadVersions(); if (cloud.versions.value.isNullOrEmpty()) step = 0 else found = true } }
+                    }
+                }
+            },
+            onStart = { step = 0 }, onSkip = onClose, onRestore = onRestore
+        )
         else Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 BarIconButton(Icons.AutoMirrored.Rounded.ArrowBack, if (step == 0 && !fresh) "Tutup" else "Kembali") { back() }
@@ -170,7 +192,7 @@ fun SetupScreen(vm: AppViewModel, personal: PersonalViewModel, today: TodayViewM
 }
 
 @Composable
-private fun Welcome(plantHeight: androidx.compose.ui.unit.Dp, onStart: () -> Unit, onSkip: () -> Unit, onRestore: () -> Unit) {
+private fun Welcome(plantHeight: androidx.compose.ui.unit.Dp, google: Boolean, busy: Boolean, onGoogle: () -> Unit, onStart: () -> Unit, onSkip: () -> Unit, onRestore: () -> Unit) {
     val c = Nt.colors
     // Tumbuh dari tunas sampai berbunga saat layar terbuka; setelah itu hanya bergoyang pelan.
     var grown by rememberSaveable { mutableStateOf(false) }
@@ -190,7 +212,12 @@ private fun Welcome(plantHeight: androidx.compose.ui.unit.Dp, onStart: () -> Uni
         Spacer(Modifier.height(28.dp))
         NtFilledButton("Kenalan sebentar", Modifier.widthIn(max = 420.dp).fillMaxWidth(), onClick = onStart)
         Spacer(Modifier.height(8.dp))
-        NtFilledButton("Langsung pakai", Modifier.widthIn(max = 420.dp).fillMaxWidth(), quiet = true, onClick = onSkip)
+        // Tombol Google hanya ada kalau Client ID-nya memang sudah dipasang.
+        if (google) {
+            NtFilledButton(if (busy) "Menghubungi Google…" else "Lanjutkan dengan Google", Modifier.widthIn(max = 420.dp).fillMaxWidth(), quiet = true, enabled = !busy, onClick = onGoogle)
+            Spacer(Modifier.height(8.dp))
+        }
+        NtFilledButton(if (google) "Gunakan tanpa akun" else "Langsung pakai", Modifier.widthIn(max = 420.dp).fillMaxWidth(), quiet = true, onClick = onSkip)
         BarTextButton("Aku punya backup", Modifier.padding(top = 6.dp), color = c.secondaryLabel, onClick = onRestore)
         Spacer(Modifier.height(12.dp))
     }

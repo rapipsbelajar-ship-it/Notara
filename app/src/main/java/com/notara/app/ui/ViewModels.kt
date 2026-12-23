@@ -20,6 +20,9 @@ import com.notara.app.finance.RecurringProcessor
 import android.net.Uri
 import com.notara.app.finance.NotificationAccess
 import com.notara.app.data.Note
+import com.notara.app.data.NoteExtras
+import com.notara.app.data.NoteShelf
+import com.notara.app.data.ShelfView
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.Preferences
 import com.notara.app.data.Reminder
@@ -39,7 +42,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -365,8 +368,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
 // ---------------------------------------------------------------- Catatan
 
-const val FILTER_PINNED = "__terpin__"
-
 @OptIn(ExperimentalCoroutinesApi::class)
 /** Pelengkap satu catatan yang dibaca bersama isinya. */
 class NoteFiles(val ink: com.notara.app.data.InkDoc = com.notara.app.data.InkDoc.EMPTY, val format: String = "", val locked: Boolean = false)
@@ -375,31 +376,54 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = NotaraRepository.get(app)
 
     val query = MutableStateFlow("")
-    val filter = MutableStateFlow<String?>(null)
+    /** Folder yang sedang dibuka ("Sekolah/Matematika"); null = semua. */
+    val folder = MutableStateFlow<String?>(null)
+    val has = MutableStateFlow<Set<com.notara.app.data.NoteHas>>(emptySet())
+    val tag = MutableStateFlow<String?>(null)
 
     /** Null = masih memuat. */
     val allNotes: StateFlow<List<Note>?> = repo.notes
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), null)
 
-    val visibleNotes: StateFlow<List<Note>?> = combine(
-        query.flatMapLatest { repo.searchNotes(it) },
-        filter
-    ) { notes, f -> notes.filter { matchesFilter(it, f) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), null)
+    /** Isi di luar teks catatan: foto, rekaman, coretan, favorit, kunci, dan teks hasil baca foto. */
+    val extras: StateFlow<Map<Long, NoteExtras>> = combine(repo.book.metas, repo.attachments, repo.voiceNotes, repo.inkInfo, repo.book.photoTexts) { metas, photos, voices, ink, texts ->
+        val p = photos.groupBy { it.noteId }
+        val v = voices.groupingBy { it.noteId }.eachCount()
+        val s = ink.associateBy { it.noteId }
+        (metas.keys + p.keys + v.keys + s.keys).associateWith { id ->
+            NoteExtras(metas[id], p[id]?.size ?: 0, v[id] ?: 0, s[id]?.strokes ?: 0, p[id].orEmpty().mapNotNull { texts[it.id] }.joinToString("\n"))
+        }
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyMap())
+
+    val shelf: StateFlow<ShelfView> = repo.book.personal.map { ShelfView.decode(it[com.notara.app.data.PersonalKeys.NOTES_VIEW]) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ShelfView())
+    fun setShelf(v: ShelfView) = act("Pilihan gagal disimpan") { repo.book.put(com.notara.app.data.PersonalKeys.NOTES_VIEW, v.encode()) }
+
+    val folders: StateFlow<List<NoteShelf.Folder>> = repo.notes.map { NoteShelf.folders(it) }.flowOn(kotlinx.coroutines.Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
+
+    private class Wish(val query: String, val folder: String?, val has: Set<com.notara.app.data.NoteHas>, val tag: String?, val sort: com.notara.app.data.NoteSort)
+
+    val visibleNotes: StateFlow<List<Note>?> = combine(repo.notes, extras, combine(query, folder, has, tag, shelf) { q, f, h, t, v -> Wish(q, f, h, t, v.sort) }) { notes, extras, w ->
+        val terms = com.notara.app.data.GlobalSearch.terms(w.query)
+        val none = NoteExtras.NONE
+        val found = notes.filter { n ->
+            val x = extras[n.id] ?: none
+            (w.folder == null || NoteShelf.within(n, w.folder)) && (w.tag == null || n.category == w.tag || n.tagList.any { it.equals(w.tag, ignoreCase = true) }) &&
+                w.has.all { NoteShelf.has(n, x, it) } && NoteShelf.matches(n, x, terms)
+        }
+        NoteShelf.sorted(found, w.sort)
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), null)
+
+    fun moveTo(note: Note, folder: String) = act("Folder gagal diganti") { repo.setFolder(note.id, NoteShelf.clean(folder)) }
+    /** Ganti nama folder beserta subfoldernya; [to] kosong = isinya naik ke tingkat atas. */
+    fun renameFolder(from: String, to: String) = act("Folder gagal diganti") {
+        NoteShelf.rename(repo.notes.first(), from, to).forEach { repo.setFolder(it.id, it.folder) }
+        if (folder.value?.let { it == from || it.startsWith("$from/") } == true) folder.value = NoteShelf.clean(to).ifEmpty { null }
+    }
 
     val reminders: StateFlow<List<Reminder>> = repo.reminders
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
-
-    /** Chip filter: kategori, folder, tag yang ada. */
-    val filterOptions: StateFlow<List<String>> = repo.notes.map { notes ->
-        buildList {
-            notes.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
-                .forEach { add("Kategori: $it") }
-            notes.map { it.folder }.filter { it.isNotBlank() }.distinct().sorted()
-                .forEach { add("Folder: $it") }
-            notes.flatMap { it.tagList }.distinct().sorted().forEach { add("Tag: $it") }
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyList())
 
     fun save(note: Note, onSaved: (Long) -> Unit = {}) = launchSafe(repo, "Catatan gagal disimpan") {
         val id = repo.saveNote(note.copy(updatedAt = System.currentTimeMillis()))
@@ -628,17 +652,6 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun togglePin(note: Note) = launchSafe(repo, "Gagal menyematkan") {
         repo.saveNote(note.copy(pinned = !note.pinned))
-    }
-
-    companion object {
-        fun matchesFilter(note: Note, f: String?): Boolean = when {
-            f == null -> true
-            f == FILTER_PINNED -> note.pinned
-            f.startsWith("Kategori: ") -> note.category == f.removePrefix("Kategori: ")
-            f.startsWith("Folder: ") -> note.folder == f.removePrefix("Folder: ")
-            f.startsWith("Tag: ") -> f.removePrefix("Tag: ") in note.tagList
-            else -> true
-        }
     }
 }
 

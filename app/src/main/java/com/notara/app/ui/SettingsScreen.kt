@@ -110,6 +110,7 @@ private val Index = listOf(
     Findable("Catatan rahasia", SettingsPage.SECURITY, "brankas tersembunyi"),
     Findable("Buat file backup", SettingsPage.BACKUP, "export ekspor cadangan simpan json"),
     Findable("Pulihkan dari file", SettingsPage.BACKUP, "import impor restore"),
+    Findable("Backup ke Google Drive", SettingsPage.BACKUP, "akun google awan cloud hp baru"),
     Findable("Backup otomatis", SettingsPage.BACKUP, "jadwal folder cadangan"),
     Findable("Kata sandi backup", SettingsPage.BACKUP, "password"),
     Findable("Versi aplikasi", SettingsPage.ABOUT, "update"),
@@ -154,6 +155,7 @@ fun rememberAlertAccess(): AlertAccess {
 fun SettingsScreen(
     vm: AppViewModel,
     backupVm: BackupViewModel,
+    cloudVm: CloudViewModel,
     bottomPadding: Dp,
     onExport: (String) -> Unit,
     onImport: () -> Unit,
@@ -192,7 +194,7 @@ fun SettingsScreen(
                     SettingsPage.MONEY -> MoneyPage()
                     SettingsPage.EXTRAS -> ExtrasPage(onOpenSync)
                     SettingsPage.SECURITY -> SecurityPage(vm, onOpenVault)
-                    SettingsPage.BACKUP -> BackupPage(backupVm, onPickBackupFolder, onExport, onImport)
+                    SettingsPage.BACKUP -> BackupPage(backupVm, cloudVm, onPickBackupFolder, onExport, onImport)
                     SettingsPage.ABOUT -> AboutPage(vm)
                 }
             }

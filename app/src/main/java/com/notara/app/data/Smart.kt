@@ -235,12 +235,14 @@ object Smart {
         fun done(a: Long, b: Long) = tasks.count { it.done && it.doneAt in a until b }
         fun spent(a: Long, b: Long) = finance?.filter { !it.pending && it.txType == TxType.EXPENSE && it.occurredAt in a until b }?.sumOf { it.amount }
         val active = habits.filter { !it.archived }
+        val today = CalendarMath.dayKey(now)
         fun rate(a: Long, b: Long): Float? {
             val days = (0..6).map { CalendarMath.addDays(a, it) }.filter { it < b }.map { CalendarMath.dayKey(it) }
             val marks = checks.mapTo(HashSet()) { it.habitId to it.dayKey }
             var all = 0
             var ok = 0
-            for (h in active) for (d in days) if (d >= CalendarMath.dayKey(h.createdAt) || (h.id to d) in marks) { all++; if ((h.id to d) in marks) ok++ }
+            // Hari ini belum selesai, jadi yang belum dicentang tidak dihitung bolong.
+            for (h in active) for (d in days) { val on = (h.id to d) in marks; if (on || d >= CalendarMath.dayKey(h.createdAt) && d != today) { all++; if (on) ok++ } }
             return if (all < 3) null else ok / all.toFloat()
         }
         val trends = active.map { habitTrend(it, checks, end - 1) }.filter { it.days >= 7 }
@@ -254,23 +256,23 @@ object Smart {
     }
 
     /** Kalimat pembuka ringkasan pekan: apa adanya, tanpa menghakimi. */
-    fun headline(w: Week): String = when {
-        w.isEmpty -> "Belum cukup catatan untuk dirangkum pekan ini."
-        w.best != null && w.best.week >= 0.99f -> "${w.best.habit.name} jalan tiap hari pekan ini."
-        w.focusBefore >= 30 && w.focus > w.focusBefore * 1.15f -> "Kamu belajar ${duration(w.focus - w.focusBefore)} lebih lama dari pekan lalu."
-        w.habits != null && w.habitsBefore != null && w.habits > w.habitsBefore + 0.1f -> "Kebiasaanmu lebih rutin dari pekan lalu."
-        w.tasks > 0 -> "Kamu menuntaskan ${w.tasks} tugas pekan ini."
-        w.focus > 0 -> "Kamu belajar ${duration(w.focus)} pekan ini."
-        w.best != null -> "${w.best.habit.name} paling sering kamu lakukan pekan ini."
-        else -> "Pekan ini berjalan pelan, dan itu tidak apa-apa."
-    }
+    fun headline(w: Week, past: Boolean = false): String { val at = if (past) "pekan lalu" else "pekan ini"; val before = if (past) "pekan sebelumnya" else "pekan lalu"; return when {
+        w.isEmpty -> "Belum cukup catatan untuk dirangkum $at."
+        w.best != null && w.best.week >= 0.99f -> "${w.best.habit.name} jalan tiap hari $at."
+        w.focusBefore >= 30 && w.focus > w.focusBefore * 1.15f -> "Kamu belajar ${duration(w.focus - w.focusBefore)} lebih lama dari $before."
+        w.habits != null && w.habitsBefore != null && w.habits > w.habitsBefore + 0.1f -> "Kebiasaanmu lebih rutin dari $before."
+        w.tasks > 0 -> "Kamu menuntaskan ${w.tasks} tugas $at."
+        w.focus > 0 -> "Kamu belajar ${duration(w.focus)} $at."
+        w.best != null -> "${w.best.habit.name} paling sering kamu lakukan $at."
+        else -> "${at.replaceFirstChar(Char::uppercase)} berjalan pelan, dan itu tidak apa-apa."
+    } }
 
     fun duration(minutes: Int): String = when { minutes < 60 -> "$minutes menit"; minutes % 60 == 0 -> "${minutes / 60} jam"; else -> "${minutes / 60} jam ${minutes % 60} menit" }
 
     /** "naik 20%", "turun 1 jam", "sama"; null bila pekan lalu kosong. */
-    fun change(now: Int, before: Int, say: (Int) -> String): String? = when {
+    fun change(now: Int, before: Int, past: Boolean = false, say: (Int) -> String): String? = when {
         before == 0 -> null
-        now == before -> "sama dengan pekan lalu"
+        now == before -> if (past) "sama dengan pekan sebelumnya" else "sama dengan pekan lalu"
         now > before -> "${say(now - before)} lebih banyak"
         else -> "${say(before - now)} lebih sedikit"
     }

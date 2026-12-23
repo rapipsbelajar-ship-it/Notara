@@ -88,7 +88,7 @@ private val RowInset = 56.dp
 
 /** Isi halaman "Backup & pemulihan". [onCreateFile] membuka pemilih tempat simpan dengan nama itu. */
 @Composable
-fun BackupPage(vm: BackupViewModel, onPickFolder: () -> Unit, onCreateFile: (String) -> Unit, onPickRestore: () -> Unit) {
+fun BackupPage(vm: BackupViewModel, cloud: CloudViewModel, onPickFolder: () -> Unit, onCreateFile: (String) -> Unit, onPickRestore: () -> Unit) {
     val c = Nt.colors
     val state by vm.state.collectAsStateWithLifecycle()
     val job by vm.job.collectAsStateWithLifecycle()
@@ -111,8 +111,10 @@ fun BackupPage(vm: BackupViewModel, onPickFolder: () -> Unit, onCreateFile: (Str
             NtRow("Pulihkan dari file", icon = Icons.Rounded.Restore, chevron = true, onClick = onPickRestore)
         }
 
+        CloudSection(cloud, vm) { passwordSheet = true }
+
         NtSection(
-            header = "Backup otomatis",
+            header = "Backup otomatis ke folder",
             info = "Semua data termasuk foto, suara, dan stiker dikunci dengan kata sandi backup, lalu disimpan di folder pilihanmu. " +
                 "${AutoBackup.KEEP_FILES} file terbaru disimpan, yang lebih lama dihapus.",
             footer = "Kata sandi yang lupa tidak bisa dipulihkan. Simpan juga di tempat lain."

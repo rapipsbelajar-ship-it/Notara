@@ -20,6 +20,10 @@ android {
         versionName = "3.0"
         // v1.8: hanya arsitektur HP Android (ARM). Library native SQLCipher dan
         // pembaca teks struk untuk emulator x86 tidak ikut, agar APK tidak membengkak.
+        // v3.0: Client ID Google (bukan rahasia). Diisi di gradle.properties, atau lewat variabel
+        // GOOGLE_WEB_CLIENT_ID di CI. Kosong = pilihan Google tidak ditampilkan. Lihat docs/GOOGLE.md.
+        val googleClient = System.getenv("GOOGLE_WEB_CLIENT_ID")?.ifBlank { null } ?: (project.findProperty("notara.googleWebClientId") as String?).orEmpty()
+        resValue("string", "google_web_client_id", googleClient.trim())
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -143,6 +147,13 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.3.4")
     implementation("androidx.camera:camera-lifecycle:1.3.4")
     implementation("androidx.camera:camera-view:1.3.4")
+
+    // v3.0: masuk dengan Google (Credential Manager) dan izin folder aplikasi di Drive. Tidak dipakai
+    // sama sekali sebelum pengguna menyambungkan akunnya. Versi ini yang terakhir untuk compileSdk 34.
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
 
     // Unit test logika murni (PBKDF2, pengulangan kalender, backup JSON).
     testImplementation("junit:junit:4.13.2")

@@ -135,7 +135,9 @@ object WidgetUpdater {
         listOf(
             ReminderWidgetSmall::class.java, ReminderWidgetLarge::class.java,
             // v1.9
-            QuickAddWidget::class.java, FinanceSummaryWidget::class.java
+            QuickAddWidget::class.java, FinanceSummaryWidget::class.java,
+            // v3.0
+            NotesWidget::class.java
         )
             .forEach { widgetClass ->
                 val ids = manager.getAppWidgetIds(ComponentName(context, widgetClass))

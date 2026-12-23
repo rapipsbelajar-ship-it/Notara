@@ -115,6 +115,9 @@ class NotaraRepository private constructor(private val app: Context) {
         }
     }
 
+    /** v3.0: pindah folder saja; isinya dan waktu ubahnya tetap. */
+    suspend fun setFolder(id: Long, folder: String) = withContext(Dispatchers.IO) { db().noteDao().setFolder(id, folder) }
+
     /**
      * v2.8: pindah ke Tempat sampah. Isi, foto, rekaman, coretan, dan kaitan pengingatnya
      * tetap utuh sampai dipulihkan atau dihapus permanen ([purgeNote]).
@@ -187,7 +190,7 @@ class NotaraRepository private constructor(private val app: Context) {
             book.writeFormat(database, id, format.takeIf { !merged.storedContent }, if (doc != null && !full) doc.searchText() else null)
             val copy = merged.copy?.let { dao.insert(it) } ?: 0L
             EditorSaved(merged.note.copy(id = id), full, copy)
-        }
+        }.also { com.notara.app.widget.NotesWidget.refresh(app) }
     }
 
     suspend fun noteById(id: Long): Note? = withContext(Dispatchers.IO) { AppDatabase.get(app).noteDao().getById(id) }

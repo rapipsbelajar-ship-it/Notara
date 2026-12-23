@@ -85,6 +85,7 @@ fun GlobalSearchScreen(
     val haptics = rememberHaptics()
     val focusManager = LocalFocusManager.current
     val notes by notesVm.allNotes.collectAsStateWithLifecycle()
+    val extras by notesVm.extras.collectAsStateWithLifecycle()
     val reminders by remindersVm.reminders.collectAsStateWithLifecycle()
     val events by calendarVm.events.collectAsStateWithLifecycle()
     val txs by financeVm.transactions.collectAsStateWithLifecycle()
@@ -96,10 +97,10 @@ fun GlobalSearchScreen(
         runCatching { focusRequester.requestFocus() }
     }
 
-    val results by produceState(GlobalSearch.EMPTY, query, notes, reminders, events, txs) {
+    val results by produceState(GlobalSearch.EMPTY, query, notes, extras, reminders, events, txs) {
         if (query.isNotBlank()) delay(120)
         value = withContext(Dispatchers.Default) {
-            GlobalSearch.search(query, notes.orEmpty(), reminders.orEmpty(), events, txs.orEmpty())
+            GlobalSearch.search(query, notes.orEmpty(), reminders.orEmpty(), events, txs.orEmpty(), extras = extras)
         }
     }
 

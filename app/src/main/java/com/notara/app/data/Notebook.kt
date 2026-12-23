@@ -72,6 +72,8 @@ class Notebook internal constructor(private val app: Context, private val mutex:
             val old = d.metaDao().get(noteId) ?: NoteMeta(noteId)
             d.metaDao().put(change(old).copy(updatedAt = System.currentTimeMillis()))
         }
+        // Yang baru dikunci langsung hilang dari widget.
+        com.notara.app.widget.NotesWidget.refresh(app)
     }
 
     /** Ditulis bersama isi catatannya, di dalam transaksi yang sama. */

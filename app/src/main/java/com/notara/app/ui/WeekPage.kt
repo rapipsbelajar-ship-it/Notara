@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,20 +57,20 @@ internal fun WeekPage(vm: PersonalViewModel, bottomPadding: Dp, onBack: () -> Un
                 modifier = Modifier.padding(horizontal = Nt.space.page).padding(top = 14.dp)
             )
             if (w.isEmpty) EmptyState("Belum cukup catatan", "Pakai timer fokus, tuntaskan tugas, atau centang kebiasaan. Ringkasannya terisi sendiri.")
-            else Text(Smart.headline(w), style = MaterialTheme.typography.displaySmall, color = c.label, modifier = Modifier.padding(horizontal = Nt.space.page).padding(top = 4.dp, bottom = 10.dp))
+            else Text(Smart.headline(w, which == 1), style = MaterialTheme.typography.displaySmall, color = c.label, modifier = Modifier.padding(horizontal = Nt.space.page).padding(top = 4.dp, bottom = 10.dp))
         }
         if (w.isEmpty) return@LargeTitleScreen
         if (w.focus > 0) item(key = "focus$which") { FocusWeek(w) }
         item(key = "rows$which") {
             Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                if (w.focus > 0 || w.focusBefore > 0) Line("Belajar", Smart.duration(w.focus), Smart.change(w.focus, w.focusBefore) { Smart.duration(it) })
-                if (w.tasks > 0 || w.tasksBefore > 0) Line("Tugas selesai", "${w.tasks}", Smart.change(w.tasks, w.tasksBefore) { "$it" })
-                w.habits?.let { h -> Line("Kebiasaan terlaksana", "${(h * 100).roundToInt()}%", w.habitsBefore?.let { b -> Smart.change((h * 100).roundToInt(), (b * 100).roundToInt()) { "$it poin" } }) }
-                w.spent?.let { s -> Line("Pengeluaran", Money.format(s), w.spentBefore?.takeIf { it > 0 }?.let { b -> if (s == b) "sama dengan pekan lalu" else "${Money.format(kotlin.math.abs(s - b))} ${if (s > b) "lebih banyak" else "lebih sedikit"}" }) }
+                if (w.focus > 0 || w.focusBefore > 0) Line("Belajar", Smart.duration(w.focus), Smart.change(w.focus, w.focusBefore, which == 1) { Smart.duration(it) })
+                if (w.tasks > 0 || w.tasksBefore > 0) Line("Tugas selesai", "${w.tasks}", Smart.change(w.tasks, w.tasksBefore, which == 1) { "$it" })
+                w.habits?.let { h -> Line("Kebiasaan terlaksana", "${(h * 100).roundToInt()}%", w.habitsBefore?.let { b -> Smart.change((h * 100).roundToInt(), (b * 100).roundToInt(), which == 1) { "$it poin" } }) }
+                w.spent?.let { s -> Line("Pengeluaran", Money.format(s), w.spentBefore?.takeIf { it > 0 }?.let { b -> if (s == b) "sama dengan pekan sebelumnya" else "${Money.format(kotlin.math.abs(s - b))} ${if (s > b) "lebih banyak" else "lebih sedikit"}" }) }
                 w.best?.let { Line("Paling rutin", it.habit.name, if (it.streak > 1) "${it.streak} hari beruntun" else null) }
                 w.slipping?.let { Line("Sempat terlewat", it.habit.name, "wajar, bisa dimulai lagi dari yang ringan") }
             }
-            Text("Dihitung di HP ini. Pekan lalu dihitung sampai hari yang sama.", fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Nt.space.page, vertical = 16.dp))
+            Text(if (which == 0) "Dihitung di HP ini. Pembandingnya pekan lalu sampai hari dan jam yang sama." else "Dihitung di HP ini.", fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Nt.space.page, vertical = 16.dp))
         }
     }
 }
@@ -80,7 +81,7 @@ private fun Line(label: String, value: String, note: String?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page)) {
         Row(Modifier.fillMaxWidth().padding(top = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, fontSize = Nt.size.body, color = c.label, modifier = Modifier.weight(1f))
-            Text(value, style = Nt.text.number, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label, textAlign = TextAlign.End, modifier = Modifier.padding(start = 12.dp).weight(1f, fill = false))
+            Text(value, style = Nt.text.number, fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label, textAlign = TextAlign.End, maxLines = 2, modifier = Modifier.padding(start = 12.dp).widthIn(max = 190.dp))
         }
         if (note != null) Text(note, fontSize = Nt.size.footnote, color = c.secondaryLabel)
         Spacer(Modifier.height(13.dp))

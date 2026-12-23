@@ -158,7 +158,7 @@ fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
         if (everUnlocked && !locked) holder.SaveableStateProvider("root") {
             androidx.compose.animation.Crossfade(greeting, animationSpec = tween(320), label = "setup") { new ->
                 if (new) SetupScreen(
-                    vm, viewModel(), viewModel(), fresh = true, onClose = { vm.setSetup(Setup.DONE) },
+                    vm, viewModel(), viewModel(), viewModel(), fresh = true, onClose = { vm.setSetup(Setup.DONE) },
                     onRestore = { vm.setSetup(Setup.DONE); asks.settings = SettingsPage.BACKUP; nav.open(Layer.SETTINGS) }
                 ) else Shell(vm, activity, nav, asks)
             }
@@ -168,7 +168,7 @@ fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) { LockScreen(vm) }
         }
     }
-    if (!locked) GlobalSheets(vm, activity)
+    if (!locked) { GlobalSheets(vm, activity); ConsentHost(viewModel()) }
 }
 
 @Composable
@@ -185,6 +185,8 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     val vaultVm: VaultViewModel = viewModel()
     val backupVm: BackupViewModel = viewModel()
     val personalVm: PersonalViewModel = viewModel()
+    val cloudVm: CloudViewModel = viewModel()
+    val cloud by cloudVm.state.collectAsStateWithLifecycle()
     val setup by vm.setup.collectAsStateWithLifecycle()
     var setupOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -288,7 +290,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
                         onOpenStudy = { section -> studyVm.section.value = section; nav.open(Layer.STUDY) },
                         personal = personalVm, onProfile = { asks.profile = it; nav.open(Layer.PROFILE) },
                         offer = setup == Setup.OFFER, onOffer = { setupOpen = true }, onOfferClose = { vm.setSetup(Setup.DONE) },
-                        backupCard = backupPromptCard(backupVm, activity, nav.tab)
+                        backupCard = if (cloud.protects(System.currentTimeMillis())) null else backupPromptCard(backupVm, activity, nav.tab)
                     )
                 }
             }
@@ -324,7 +326,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
         // ------------------------------------------------ halaman di atas tab
         LayerPage(nav, Layer.PROFILE, holder) {
             ProfileScreen(
-                vm = personalVm, backupVm = backupVm, account = null, bottomPadding = navBottom, start = asks.profile,
+                vm = personalVm, backupVm = backupVm, account = cloud.email, bottomPadding = navBottom, start = asks.profile,
                 onSettings = { asks.settings = null; nav.open(Layer.SETTINGS) }, onBackup = { asks.settings = SettingsPage.BACKUP; nav.open(Layer.SETTINGS) },
                 onSetup = { setupOpen = true }, onOpenHabits = { selfVm.section.value = 1; nav.go(MainActivity.SCREEN_SELF) }, onBack = { nav.close(Layer.PROFILE) }
             )
@@ -336,7 +338,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
                 startPage = asks.settings, profile = profile, avatar = avatar,
                 // Profil ada di bawah Pengaturan, jadi cukup dibuka lalu Pengaturan digeser pergi.
                 onOpenProfile = { asks.profile = ProfilePage.MAIN; nav.open(Layer.PROFILE); nav.close(Layer.SETTINGS) },
-                vm = vm, backupVm = backupVm, bottomPadding = navBottom,
+                vm = vm, backupVm = backupVm, cloudVm = cloudVm, bottomPadding = navBottom,
                 onExport = activity::launchExportDocument, onImport = activity::launchImportDocument, onPickBackupFolder = activity::launchPickBackupFolder,
                 onBack = { nav.close(Layer.SETTINGS); asks.settings = null }, onOpenVault = { nav.open(Layer.VAULT) },
                 onOpenSync = { if (syncOn) nav.open(Layer.SYNC) }, onOpenTrash = { nav.open(Layer.TRASH) }
@@ -376,7 +378,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
             }
         }
     }
-    Page(setupOpen) { SetupScreen(vm, personalVm, todayVm, fresh = false, onRestore = {}) { setupOpen = false; vm.setSetup(Setup.DONE) } }
+    Page(setupOpen) { SetupScreen(vm, personalVm, todayVm, cloudVm, fresh = false, onRestore = {}) { setupOpen = false; vm.setSetup(Setup.DONE) } }
     BackupHost(backupVm)
     lockFirst?.let { then ->
         PinFlowSheet(PinFlow.SET, vm) { message ->
@@ -462,6 +464,7 @@ private fun OutsideRequests(vm: AppViewModel, activity: MainActivity, nav: RootN
     val openNote by vm.openNoteRequest.collectAsStateWithLifecycle()
     LaunchedEffect(openNote) {
         if (openNote == 0L) return@LaunchedEffect
+        if (openNote < 0L) { nav.go(MainActivity.SCREEN_NOTES); nav.openNote(0L); vm.openNoteRequest.value = 0L; return@LaunchedEffect }
         // Tunggu catatannya muncul di daftar agar editor tidak terbuka kosong.
         withTimeoutOrNull(3_000L) { notesVm.allNotes.first { list -> list?.any { it.id == openNote } == true } }
         nav.go(MainActivity.SCREEN_NOTES)
