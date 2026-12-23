@@ -86,6 +86,7 @@ internal fun ScheduleSection(vm: StudyViewModel, onBoard: () -> Unit) {
             "Belum ada jadwal", "Tambah mata pelajaranmu dulu, lalu isi jam pelajarannya per hari.",
             action = "Tambah mata pelajaran", onAction = { managing = true }
         )
+        BoardRow("Foto miring diluruskan, bayangannya dibuang, lalu masuk ke catatan baru.", onBoard)
     } else {
         PageHeader(StudyMath.DayNames[day - 1], detail = if (day == today) "hari ini" else null)
         if (daySlots.isEmpty()) Text(
@@ -97,9 +98,7 @@ internal fun ScheduleSection(vm: StudyViewModel, onBoard: () -> Unit) {
                 SlotLine(s, subjects.firstOrNull { it.id == s.subjectId }, states[s]) { editing = s }
             }
         }
-        NtSection(Modifier.padding(top = 18.dp), footer = "Foto miring diluruskan, bayangannya dibuang, lalu masuk ke catatan pelajaran yang sedang berlangsung.") {
-            NtRow("Foto papan tulis", icon = Icons.Rounded.CoPresent, chevron = true, onClick = onBoard)
-        }
+        BoardRow("Foto miring diluruskan, bayangannya dibuang, lalu masuk ke catatan pelajaran yang sedang berlangsung.", onBoard)
         NtSection {
             NtActionRow("Tambah jam pelajaran") { creating = true }
             SectionDivider()
@@ -333,4 +332,9 @@ private fun SubjectEditorSheet(initial: Subject?, onDismiss: () -> Unit, onSave:
             onDismiss = { confirmDelete = false }
         )
     }
+}
+
+@Composable
+private fun BoardRow(footer: String, onBoard: () -> Unit) = NtSection(Modifier.padding(top = 18.dp), footer = footer) {
+    NtRow("Foto papan tulis", icon = Icons.Rounded.CoPresent, chevron = true, onClick = onBoard)
 }

@@ -164,6 +164,20 @@ def write(text: str) -> None:
     time.sleep(1)
 
 
+def fill(index: int, *lines: str) -> None:
+    """Ketuk kolom isian ke-[index] dari atas, lalu ketik. Contoh isiannya tidak terbaca uiautomator, jadi dicari dari letaknya."""
+    boxes = sorted((spot(n) for n in nodes() if n.get("class") == "android.widget.EditText"), key=lambda p: p[1])
+    if index >= len(boxes):
+        print(f"TIDAK ADA kolom ke-{index}; yang ada {boxes}")
+        return
+    sh(f"input tap {boxes[index][0]} {boxes[index][1]}")
+    time.sleep(1)
+    for i, line in enumerate(lines):
+        if i:
+            sh("input keyevent 66")
+        write(line)
+
+
 def allow() -> None:
     sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
     sh(f"appops set {PKG} SCHEDULE_EXACT_ALARM allow")
@@ -588,12 +602,8 @@ def backup() -> None:
     shot("72-halaman-backup")
     tap("Buat file backup")
     time.sleep(1.5)
-    boxes = [spot(n) for n in nodes() if n.get("class") == "android.widget.EditText"]
-    print("kolom sandi:", boxes)
-    for x, y in boxes[:2]:
-        sh(f"input tap {x} {y}")
-        time.sleep(1)
-        write(secret)
+    fill(0, secret)
+    fill(1, secret)
     sh("input keyevent 4")
     time.sleep(1)
     for _ in range(3):
@@ -636,11 +646,7 @@ def backup() -> None:
         time.sleep(1.5)
         tap("otara", exact=False, last=True)
     time.sleep(3)
-    for n in [n for n in nodes() if n.get("class") == "android.widget.EditText"][:1]:
-        x, y = spot(n)
-        sh(f"input tap {x} {y}")
-        time.sleep(1)
-        write(secret)
+    fill(0, secret)
     tap("Buka", last=True)
     time.sleep(6)
     shot("77-bandingkan")
@@ -859,10 +865,8 @@ def tools(old: str, new: str) -> None:
     tap("Nilai")
     tap("Catat nilai")
     time.sleep(1)
-    tap("Nilai", last=True)
-    write("85")
-    tap("Nama mapel", exact=False)
-    write("Biologi")
+    fill(0, "85")
+    fill(2, "Biologi")
     sh("input keyevent 4")
     time.sleep(1)
     shot("97-nilai")
@@ -873,13 +877,8 @@ def tools(old: str, new: str) -> None:
     tap("Ujian")
     tap("Tambah ujian")
     time.sleep(1)
-    tap("Nama ujian", exact=False)
-    write("UAS")
-    tap("Trigonometri", exact=False)
-    for i, t in enumerate(("Sel", "Jaringan", "Organ")):
-        if i:
-            sh("input keyevent 66")
-        write(t)
+    fill(0, "UAS")
+    fill(1, "Sel", "Jaringan", "Organ")
     sh("input keyevent 4")
     time.sleep(1)
     shot("99-ujian")

@@ -57,12 +57,13 @@ jobs:
       matrix: { bagian: [catatan, jurnal, kunci, kebiasaan, cepat, alat, waktu] }
     name: emulator ${{ matrix.bagian }}
     steps:
-      # v3.2: [bagian:cepat] = cukup bagian yang namanya diawali itu. Bagian "waktu" hanya jalan bila diminta.
+      # v3.2: [bagian:cepat,alat] = cukup bagian itu. Bagian "waktu" hanya jalan bila diminta.
       - id: pilih
         env: { PESAN: "${{ github.event.head_commit.message }}", NAMA: "${{ matrix.bagian }}" }
         run: |
-          B=$(printf %s "$PESAN" | sed -n 's/.*\[bagian:\([a-z]*\)\].*/\1/p' | head -1)
-          case "$NAMA" in waktu) [ "$B" = waktu ] && echo "jalan=ya" >> "$GITHUB_OUTPUT" ;; "$B"*) echo "jalan=ya" >> "$GITHUB_OUTPUT" ;; esac; true
+          B=$(printf %s "$PESAN" | sed -n 's/.*\[bagian:\([a-z,]*\)\].*/\1/p' | head -1)
+          if [ -z "$B" ]; then [ "$NAMA" = waktu ] || echo "jalan=ya" >> "$GITHUB_OUTPUT"
+          else case ",$B," in *",$NAMA,"*) echo "jalan=ya" >> "$GITHUB_OUTPUT" ;; esac; fi
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         if: steps.pilih.outputs.jalan == 'ya'
