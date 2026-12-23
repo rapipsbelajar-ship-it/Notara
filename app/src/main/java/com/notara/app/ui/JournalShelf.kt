@@ -279,7 +279,7 @@ private fun JourneyPage(i: JournalStats.Insight, days: Map<Int, MoodDay>, todayK
         }
         if (i.pages > 0) {
             PageHeader("Menulis")
-            Text(if (i.pages == 1) "1 curhatan ${i.span.words}." else "${i.pages} curhatan di ${i.writingDays} hari, ${i.span.words}.", fontSize = Nt.size.body, color = c.label, modifier = side)
+            Text(if (i.pages == 1) "1 curhatan ${i.span.words}." else "${i.pages} curhatan di ${i.writingDays} hari " + (if (i.span == MoodSpan.WEEK) "" else "dalam ") + i.span.words + ".", fontSize = Nt.size.body, color = c.label, modifier = side)
         }
         if (i.good.isNotEmpty()) {
             PageHeader("Hari yang ingin diingat")

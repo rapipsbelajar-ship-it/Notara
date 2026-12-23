@@ -34,7 +34,7 @@ class JournalStatsTest {
         assertEquals(listOf(null, null, 4f, null, 4f, null, 4f), i.points.map { it.value })
         assertEquals(listOf(0, 0, 0, 3, 0), i.moods)
         assertEquals("Kamu mencatat perasaanmu 3 dari 7 hari minggu ini. Yang paling sering kamu pilih: Baik.", i.headline)
-        assertEquals("Belum ada perasaan yang dicatat 30 hari ini. Tidak apa-apa, mulai kapan saja.", JournalStats.insight(emptyList(), emptyList(), today, MoodSpan.MONTH).headline)
+        assertEquals("Belum ada perasaan yang dicatat 30 hari terakhir. Tidak apa-apa, mulai kapan saja.", JournalStats.insight(emptyList(), emptyList(), today, MoodSpan.MONTH).headline)
     }
 
     @Test

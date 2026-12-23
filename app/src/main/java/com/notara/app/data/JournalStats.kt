@@ -24,7 +24,7 @@ class MoodDay(val dayKey: Int, val moments: List<MoodMoment>, val pages: Int) {
 }
 
 enum class MoodSpan(val label: String, val days: Int, /** Satu titik grafik mewakili sekian hari. */ val bucket: Int, /** Hari terisi paling sedikit sebelum pola ditampilkan. */ val least: Int, val words: String) {
-    WEEK("7 hari", 7, 1, 3, "minggu ini"), MONTH("30 hari", 30, 1, 7, "30 hari ini"), QUARTER("3 bulan", 91, 7, 15, "3 bulan ini"), YEAR("1 tahun", 364, 28, 30, "setahun ini")
+    WEEK("7 hari", 7, 1, 3, "minggu ini"), MONTH("30 hari", 30, 1, 7, "30 hari terakhir"), QUARTER("3 bulan", 91, 7, 15, "3 bulan terakhir"), YEAR("1 tahun", 364, 28, 30, "setahun terakhir")
 }
 
 /** Satu titik grafik. [value] null = tidak ada catatan, dan itu bukan nilai rendah. */
