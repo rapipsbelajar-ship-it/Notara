@@ -351,15 +351,18 @@ def journal_log() -> str:
     return sh(f"cat {DATA}/files/notara_diagnostic.log 2>/dev/null")
 
 
-def content_time() -> float:
-    """Detik dari ikon ditekan sampai isi layarnya tidak berubah lagi, dari foto layar beruntun."""
+def content_time(window: float = 14, keep: str = "") -> float:
+    """
+    Detik dari ikon ditekan sampai isi layarnya tidak berubah lagi, dari foto layar beruntun. Jendelanya harus panjang: di 3.1 isi
+    terakhirnya kadang baru datang sesudah 8 detik, dan jendela 8 detik mengira halaman yang belum lengkap sudah selesai.
+    """
     sh(f"am force-stop {PKG}")
     sh("input keyevent 3")
     time.sleep(2)
     frames = []
     subprocess.Popen(["adb", "shell", f"am start {ICON}"], stdout=subprocess.DEVNULL)
     t0 = time.monotonic()
-    while time.monotonic() - t0 < 8:
+    while time.monotonic() - t0 < window:
         t = time.monotonic() - t0
         raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=30).stdout
         frames.append((t, raw[720 * 4 * 70:720 * 4 * 1500:389]))
@@ -369,6 +372,8 @@ def content_time() -> float:
         if len(f) != len(end) or sum(x != y for x, y in zip(f, end)) > len(end) * 0.004:
             break
         done = t
+    if keep:
+        shot(keep)
     return done
 
 
@@ -402,23 +407,19 @@ def timeline(label: str) -> None:
 
 
 def anatomy(old: str, new: str) -> None:
-    """Hanya untuk mencari penyebab isi yang telat muncul."""
+    """Berapa lama sampai isinya lengkap, versi lama dan baru di mesin yang sama, lima kali buka masing-masing."""
     install_old(old)
+    launch()
+    time.sleep(8)
+    before = [round(content_time(keep=f"76-lama-{i}"), 2) for i in range(5)]
+    print(f"UKUR isi lengkap {OLD}: {sorted(before)[2]} detik (tengah dari {before})", flush=True)
     timeline("lama")
     install_new(new)
     launch()
     learned()
+    after = [round(content_time(keep=f"76-baru-{i}"), 2) for i in range(5)]
+    print(f"UKUR isi lengkap {VERSION}: {sorted(after)[2]} detik (tengah dari {after})", flush=True)
     timeline("baru")
-    timeline("baru2")
-    # Fungsi apa yang paling lama berjalan selama pembukaan.
-    sh(f"am force-stop {PKG}")
-    time.sleep(1)
-    print(sh(f"am start {ICON} --start-profiler /data/local/tmp/notara.trace --sampling 1000").strip())
-    time.sleep(7)
-    print(sh(f"am profile stop {PKG}").strip())
-    time.sleep(3)
-    adb("pull", "/data/local/tmp/notara.trace", str(OUT / "notara.trace"))
-    profile(OUT / "notara.trace")
 
 
 def profile(path: Path) -> None:
