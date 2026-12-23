@@ -113,7 +113,7 @@ object JournalStats {
 
     /** Kalimat pembuka: apa yang tercatat, bukan apa artinya. */
     fun headline(filled: Int, span: MoodSpan, moods: List<Int>): String {
-        val counted = "$filled dari ${span.days} hari ${span.words}"
+        val counted = "$filled dari ${span.days} hari " + if (span == MoodSpan.WEEK) span.words else "terakhir"
         if (filled == 0) return "Belum ada perasaan yang dicatat ${span.words}. Tidak apa-apa, mulai kapan saja."
         if (filled < span.least) return "Kamu sudah mencatat perasaanmu $counted."
         val top = moods.max()

@@ -55,8 +55,9 @@ jadi APK-nya dipasang menimpa 3.0 tanpa menghapus apa pun.
 @@TES@@
 
 ## Yang perlu diketahui
-- Di Android 12 ke bawah, menyembunyikan jurnal di daftar aplikasi terakhir juga berarti layar jurnalnya tidak bisa difoto.
-- File backup 3.1 yang memuat jurnal bisa dibuka Notara 3.0, tetapi 3.0 tidak mengenal bentuk jurnalnya yang baru.
+- Di Android 12 ke bawah, menyembunyikan jurnal di daftar aplikasi terakhir juga berarti layar jurnalnya tidak bisa difoto. Pilihannya
+  bisa dimatikan di Pengaturan, Jurnal.
+- File backup dari 3.1 hanya bisa dipulihkan di Notara 3.1 atau yang lebih baru. Backup dari versi lama tetap bisa dipulihkan di 3.1.
 - Kategori dan emosi dibandingkan sebagai jumlah saja. Notara tidak menyimpulkan apa yang menyebabkan apa.
 
 ---

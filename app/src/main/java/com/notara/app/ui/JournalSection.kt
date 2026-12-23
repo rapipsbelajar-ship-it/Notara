@@ -190,7 +190,7 @@ private fun Hero(mood: Int, hour: Int, dayKey: Int, today: Boolean, onDay: (Int)
             val (title, line) = words()
             Column(Modifier.padding(horizontal = Nt.space.page).padding(top = 12.dp)) {
                 Text(title, style = Nt.text.page, fontSize = Nt.size.display, color = ink, modifier = Modifier.semantics { heading() })
-                Text(line, style = Nt.text.own.copy(fontWeight = FontWeight.Normal), fontSize = Nt.size.heading, color = ink.copy(alpha = 0.86f), modifier = Modifier.padding(top = 4.dp))
+                Text(line, style = Nt.text.own.copy(fontWeight = FontWeight.Normal), fontSize = Nt.size.heading, color = ink.copy(alpha = 0.86f), modifier = Modifier.fillMaxWidth(0.76f).padding(top = 4.dp)) // Berhenti sebelum matahari.
             }
             Spacer(Modifier.height(188.dp))
         }
