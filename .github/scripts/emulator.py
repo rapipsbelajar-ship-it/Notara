@@ -121,6 +121,11 @@ def start(extra: str) -> str:
     return sh(f"am start -f 0x24000000 -n {PKG}/.MainActivity {extra}")
 
 
+def share(uri: str, mime: str) -> None:
+    """Bagikan berkas ke Notara. Dijalankan sebagai pengguna shell: Android melarang root memberi izin baca berkas."""
+    print(sh(f"su 2000 am start -f 0x24000001 -a android.intent.action.SEND -d {uri} -t {mime} --eu android.intent.extra.STREAM {uri} -n {PKG}/.MainActivity").strip())
+
+
 def write(text: str) -> None:
     sh("input text '" + text.replace(" ", "%s") + "'")
     time.sleep(1)
@@ -219,11 +224,10 @@ def real_pdf() -> None:
     m = re.search(r"_id=(\d+)", row)
     if not check("PDF contoh terdaftar di HP", m is not None, row[:200]):
         return
-    # Alamatnya juga ditulis di data, karena perintah am hanya memberi izin baca untuk itu.
     uri = f"content://media/external/file/{m.group(1)}"
     start("--ei open_tab 5")
     time.sleep(2)
-    print(sh(f"am start -f 0x24000001 -a android.intent.action.SEND -d {uri} -t application/pdf --eu android.intent.extra.STREAM {uri} -n {PKG}/.MainActivity"))
+    share(uri, "application/pdf")
     time.sleep(2)
     shot("20a-pdf-disimpan")
     time.sleep(4)
@@ -268,7 +272,7 @@ def editor() -> None:
     if not check("foto contoh terdaftar di HP", m is not None):
         return
     uri = f"content://media/external/images/media/{m.group(1)}"
-    sh(f"am start -f 0x24000001 -a android.intent.action.SEND -d {uri} -t image/png --eu android.intent.extra.STREAM {uri} -n {PKG}/.MainActivity")
+    share(uri, "image/png")
     time.sleep(5)
     shot("26-foto-dibagikan")
     print("setelah foto dibagikan:", seen()[:40])
