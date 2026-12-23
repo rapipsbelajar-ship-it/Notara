@@ -369,6 +369,9 @@ def journal() -> None:
     check("tulisan selamat setelah mati mendadak", look("Bagian ketiga") is not None)
     check("tetap satu curhatan baru, bukan dobel", len([n for n in nodes() if "Kalimat pertama yang harus selamat" in (n.get("text") or "")]) == 1)
 
+    adb("push", str(OUT / "50-jurnal.png"), "/sdcard/Pictures/kenangan.png")
+    sh("content call --method scan_volume --uri content://media --arg external_primary")
+    time.sleep(2)
     # Foto dari galeri dan rekaman suara di curhatan yang sama.
     if tap("Kalimat pertama yang harus selamat", exact=False):
         time.sleep(1.5)
@@ -380,14 +383,20 @@ def journal() -> None:
         tap("Tambah", exact=False, last=True)
         time.sleep(4)
         shot("57-berfoto")
+        check("foto masuk ke curhatan", "Tidak ada foto" not in seen() and find("Isi curhatan") is not None and any("oto" in v for v in seen() if v != "Tambah foto"))
         tap("Rekam suara")
-        time.sleep(3)
+        time.sleep(4)
         shot("58-merekam")
-        if not tap("Simpan"):
-            tap("Batal")
+        print("saat merekam:", seen()[:14])
+        for label in ("Simpan", "Selesai"):
+            if tap(label, tries=1, last=True):
+                break
+        time.sleep(3)
+        shot("58b-setelah-merekam")
+        print("setelah merekam:", seen()[:24])
+        start("--ei open_tab 6")
         time.sleep(2)
-        tap("Selesai")
-        time.sleep(2)
+        check("rekaman tercatat di daftar", look("Ada rekaman suara") is not None)
         shot("59-curhatan-lengkap")
     n = sh(f"ls /data/data/{PKG}/files/ | head -40")
     print("berkas:", n.replace("\n", " "))
