@@ -42,6 +42,8 @@ class NotaraApp : Application() {
                 }.onFailure { CrashReporter.logError(this, "Jadwal ulang pengingat saat start gagal", it) }
                 runCatching { AutoBackup.reschedule(this) }
                 runCatching { AttachmentStore.cleanupTemp(this) }
+                // v3.2: pengaturan push up dari versi lama.
+                runCatching { com.notara.app.guard.GuardPrefs.leavePushup(this); com.notara.app.features.Extras.leavePushup(this) }
                 // v3.0: kebiasaan yang dicentang mulai hari ini ikut menyiram tanaman; yang lama tidak dihitung ulang.
                 runCatching {
                     kotlinx.coroutines.runBlocking {

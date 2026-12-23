@@ -1,16 +1,10 @@
 package com.notara.app.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,10 +17,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -35,7 +25,6 @@ import com.notara.app.guard.GuardPrefs
 import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.PinDots
 import com.notara.app.ui.kit.PinKeypad
-import com.notara.app.ui.kit.leaf
 import com.notara.app.ui.kit.rememberHaptics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -44,63 +33,6 @@ import kotlinx.coroutines.withContext
 
 /** Panjang PIN kontrol (pemblokir & fokus). */
 const val CONTROL_PIN_LENGTH = 4
-
-/** v2.1: latihan napas 1 menit (tarik 4 dtk, tahan 4, buang 6). */
-@Composable
-fun BreathPanel(onFinished: () -> Unit, modifier: Modifier = Modifier) {
-    val c = Nt.colors
-    val scale = remember { Animatable(0.55f) }
-    var phase by remember { mutableStateOf("Siap…") }
-    var left by remember { mutableIntStateOf(60) }
-    LaunchedEffect(Unit) {
-        val end = System.currentTimeMillis() + 60_000L
-        launch {
-            while (System.currentTimeMillis() < end) {
-                left = ((end - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0)
-                delay(250)
-            }
-            left = 0
-        }
-        while (System.currentTimeMillis() < end) {
-            phase = "Tarik napas"
-            scale.animateTo(1f, tween(4_000, easing = LinearEasing))
-            phase = "Tahan"
-            delay(4_000)
-            phase = "Buang pelan-pelan"
-            scale.animateTo(0.55f, tween(6_000, easing = LinearEasing))
-        }
-        phase = "Selesai. Lebih tenang?"
-        onFinished()
-    }
-    // Enam helai daun yang membuka saat tarik napas dan menguncup saat buang, berputar sangat pelan;
-    // garis di luarnya menunjukkan sisa waktu.
-    val spin by rememberLoop(60_000)
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.size(270.dp)) {
-            val r = size.minDimension / 2
-            val ring = r - 3.dp.toPx()
-            drawCircle(c.fill, ring, style = Stroke(3.dp.toPx()))
-            drawArc(
-                c.accent, -90f, 360f * (left / 60f), false, Offset(center.x - ring, center.y - ring), Size(ring * 2, ring * 2),
-                style = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
-            )
-            val k = scale.value
-            for (i in 0 until 6) leaf(center, r * 0.86f * k, spin * 360f + i * 60f, (if (i % 2 == 0) c.leaf else c.leafYoung).copy(alpha = 0.72f), vein = c.stem)
-        }
-        Spacer(Modifier.height(16.dp))
-        androidx.compose.animation.AnimatedContent(
-            targetState = phase,
-            transitionSpec = {
-                (androidx.compose.animation.fadeIn(tween(400)) + androidx.compose.animation.slideInVertically(tween(400)) { it / 3 }) togetherWith
-                    androidx.compose.animation.fadeOut(tween(250))
-            },
-            label = "breathPhase"
-        ) { text ->
-            Text(text, style = Nt.text.own, fontSize = Nt.size.display, color = c.label)
-        }
-        Text(if (left > 0) "$left detik lagi" else "", fontSize = Nt.size.callout, color = c.secondaryLabel)
-    }
-}
 
 /**
  * v2.1: masukkan PIN kontrol. [onResult] menerima true bila benar.

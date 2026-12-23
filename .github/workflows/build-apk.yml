@@ -194,7 +194,7 @@ jobs:
 
       # v1.8: cek APK akhir: paket, versi, izin, tidak debuggable, tanda tangan.
       # v2.0: INTERNET boleh (sinkron laptop lokal), tapi layanan statistik ML Kit tetap harus tidak ada.
-      # v2.1: CAMERA boleh (hitung push up di HP).
+      # v3.2: CAMERA tidak boleh ada lagi (lihat AndroidManifest.xml).
       - name: Cek APK
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
@@ -207,7 +207,7 @@ jobs:
             echo "GAGAL: layanan statistik ML Kit (datatransport) ada di APK"; exit 1
           fi
           # v3.0: ACCESS_NETWORK_STATE dipakai pilihan "backup Drive lewat Wi-Fi saja". Izin lain yang tidak dikenal menggagalkan build.
-          LAIN=$("$BT/aapt2" dump permissions out/Notara.apk | grep -oE "uses-permission: name='[^']+'" | sed "s/.*'\(.*\)'/\1/" | grep -vE "^android.permission.(POST_NOTIFICATIONS|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|USE_FULL_SCREEN_INTENT|RECEIVE_BOOT_COMPLETED|VIBRATE|READ_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|READ_MEDIA_VISUAL_USER_SELECTED|USE_BIOMETRIC|USE_FINGERPRINT|RECORD_AUDIO|INTERNET|CAMERA|ACCESS_NETWORK_STATE|WAKE_LOCK|FOREGROUND_SERVICE)$|^com.notara.app" || true)
+          LAIN=$("$BT/aapt2" dump permissions out/Notara.apk | grep -oE "uses-permission: name='[^']+'" | sed "s/.*'\(.*\)'/\1/" | grep -vE "^android.permission.(POST_NOTIFICATIONS|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|USE_FULL_SCREEN_INTENT|RECEIVE_BOOT_COMPLETED|VIBRATE|READ_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|READ_MEDIA_VISUAL_USER_SELECTED|USE_BIOMETRIC|USE_FINGERPRINT|RECORD_AUDIO|INTERNET|ACCESS_NETWORK_STATE|WAKE_LOCK|FOREGROUND_SERVICE)$|^com.notara.app" || true)
           if [ -n "$LAIN" ]; then echo "GAGAL: izin tidak dikenal: $LAIN"; exit 1; fi
           if "$BT/aapt2" dump badging out/Notara.apk | grep -q "application-debuggable"; then
             echo "GAGAL: APK debuggable"; exit 1

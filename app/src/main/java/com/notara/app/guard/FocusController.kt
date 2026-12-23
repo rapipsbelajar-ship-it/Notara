@@ -62,7 +62,7 @@ object FocusController {
     }
 
     /**
-     * Akhiri fokus. [endedBy]: "TIME", "PUSHUP", "PIN", atau "STOP".
+     * Akhiri fokus. [endedBy]: "TIME", "CALM" (meditasi), "PIN", atau "STOP". Riwayat sampai 3.1 bisa berisi "PUSHUP".
      * Aman dipanggil berulang (sesi yang sudah ditutup diabaikan).
      */
     suspend fun finish(context: Context, endedBy: String, completed: Boolean) {

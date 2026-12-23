@@ -249,8 +249,6 @@ internal fun ExtrasPage(onOpenSync: () -> Unit) {
             NtSwitch(on.study, { if (!Extras.setStudy(context, it)) Toast.makeText(context, "Fokus sedang berjalan. Akhiri dulu, baru bisa dimatikan.", Toast.LENGTH_LONG).show() })
         })
         SectionDivider(Inset)
-        NtRow("Push up pakai kamera", icon = Icons.Rounded.PhotoCamera, subtitle = if (on.pushupCamera) "Kamera depan yang menghitung" else "Sekarang dihitung sensor jarak", trailing = { NtSwitch(on.pushupCamera, { Extras.setPushupCamera(context, it) }) })
-        SectionDivider(Inset)
         NtRow("Sinkron ke laptop", icon = Icons.Rounded.Laptop, subtitle = "Lewat Wi-Fi yang sama, tanpa server", trailing = { NtSwitch(on.laptopSync, { Extras.setLaptopSync(context, it) }) })
         if (on.laptopSync) { SectionDivider(Inset); NtRow("Buka sinkron laptop", modifier = Modifier.padding(start = 40.dp), titleColor = Nt.colors.accent, chevron = true, onClick = onOpenSync) }
     }
@@ -263,9 +261,9 @@ internal fun ExtrasPage(onOpenSync: () -> Unit) {
 }
 
 /** Nilai saklar fitur tambahan saat ini. */
-internal data class ExtrasState(val pushupCamera: Boolean, val laptopSync: Boolean, val study: Boolean, val onlineRates: Boolean) {
+internal data class ExtrasState(val laptopSync: Boolean, val study: Boolean, val onlineRates: Boolean) {
     companion object {
-        fun read(context: Context) = ExtrasState(Extras.pushupCamera(context), Extras.laptopSync(context), Extras.study(context), Extras.onlineRates(context))
+        fun read(context: Context) = ExtrasState(Extras.laptopSync(context), Extras.study(context), Extras.onlineRates(context))
     }
 }
 

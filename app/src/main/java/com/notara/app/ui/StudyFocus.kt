@@ -101,7 +101,7 @@ private fun RunningFocus(vm: StudyViewModel, version: Int, end: Long, now: Long,
     if (apps > 0 && !serviceOn) {
         NtSection(footer = "Tanpa izin ini, aplikasi yang kamu pilih tidak bisa dikunci.") { GuardServiceRow("Untuk mengunci aplikasi selama fokus") }
     }
-    NtSection(footer = if (strict) "Mode ketat: berhenti lebih cepat butuh push up atau PIN kontrol." else null) {
+    NtSection(footer = if (strict) "Mode ketat: berhenti lebih cepat butuh meditasi atau PIN kontrol." else null) {
         NtActionRow(if (strict) "Buka lebih cepat" else "Akhiri fokus", color = c.red, centered = true) {
             if (strict) context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_UNLOCK, GuardActivity.ACTION_STOP_FOCUS))
             else vm.stopFocus()
@@ -151,7 +151,7 @@ private fun FocusSetup(vm: StudyViewModel, subjects: List<Subject>) {
             SectionDivider()
             NtRow("Aplikasi yang dikunci", value = if (chosenApps.isEmpty()) "Pilih" else "${chosenApps.size} aplikasi", chevron = true) { picking = true }
             SectionDivider()
-            NtRow("Mode ketat", subtitle = "Berhenti lebih cepat butuh push up atau PIN", trailing = { NtSwitch(strict, { strict = it }) })
+            NtRow("Mode ketat", subtitle = "Berhenti lebih cepat butuh meditasi atau PIN", trailing = { NtSwitch(strict, { strict = it }) })
         }
     }
     if (lockApps && !serviceOn) {

@@ -96,7 +96,7 @@ data class SchoolTask(
 
 /**
  * Satu sesi timer fokus.
- * - [endedBy] "TIME" (selesai sendiri), "PUSHUP"/"PIN" (dibuka lebih cepat), "STOP" (dihentikan), "" (berjalan).
+ * - [endedBy] "TIME" (selesai sendiri), "CALM"/"PIN" (dibuka lebih cepat; "PUSHUP" sampai 3.1), "STOP" (dihentikan), "" (berjalan).
  */
 @Entity(tableName = "focus_sessions", indices = [Index("startedAt")])
 data class FocusSession(
@@ -113,7 +113,7 @@ data class FocusSession(
 /**
  * Catatan "hari bersih".
  * - [kind] "START" (mulai/hitung dari 0), "RESET" (mulai lagi dari 0), "URGE" (lagi kepengen, ditahan).
- * - [note] cara yang dipilih saat kepengen (mis. "pushup", "napas", "jalan").
+ * - [note] cara yang dipilih saat kepengen (mis. "meditasi", "napas", "jalan"; "pushup" sampai 3.1).
  */
 @Entity(tableName = "clean_events", indices = [Index("at")])
 data class CleanEvent(

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -30,12 +31,12 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.TextFields
@@ -74,7 +75,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.notara.app.data.BlockMatcher
 import com.notara.app.data.CalendarMath
+import com.notara.app.data.CalmMath
 import com.notara.app.data.CleanMath
+import com.notara.app.data.UnlockWay
 import com.notara.app.guard.BlockList
 import com.notara.app.guard.FocusController
 import com.notara.app.guard.GuardActivity
@@ -182,7 +185,7 @@ fun SelfGuardSection(onOpenStudy: () -> Unit, createRequest: Int = 0, onCreateHa
                     Toast.makeText(context, "Tanamanmu disiram. Kamu hebat bertahan.", Toast.LENGTH_SHORT).show()
                 }
                 when (note) {
-                    "pushup" -> context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_PUSHUP, target = 20))
+                    "meditasi" -> context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_CALM))
                     "napas" -> context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_BREATH))
                     "jalan" -> {
                         FocusController.startWalk(context, 10)
@@ -259,7 +262,7 @@ private fun UrgeSheet(reasons: String, onDismiss: () -> Unit, onChoose: (String)
                 fontSize = Nt.size.body, color = c.label, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
             )
             NtSection {
-                NtRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(LocalContext.current)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Rounded.FitnessCenter, chevron = true) { onChoose("pushup") }
+                NtRow("Meditasi ${GuardPrefs.calmMinutes(LocalContext.current)} menit", subtitle = "Ikuti napasnya sampai rasanya lewat", icon = Icons.Rounded.SelfImprovement, chevron = true) { onChoose("meditasi") }
                 SectionDivider(56.dp)
                 NtRow("Tarik napas 1 menit", icon = Icons.Rounded.Spa, chevron = true) { onChoose("napas") }
                 SectionDivider(56.dp)
@@ -354,8 +357,8 @@ private fun BlockerSection(vm: GuardViewModel, version: Int, ask: Int = 0, onAsk
     val locked = on || focusActive
     var detail by rememberSaveable { mutableStateOf(false) }
 
-    val method = remember(version) { GuardPrefs.unlockMethod(context) }
-    val target = remember(version) { GuardPrefs.pushupTarget(context) }
+    val method = remember(version) { GuardPrefs.unlockWay(context) }
+    val calm = remember(version) { GuardPrefs.calmMinutes(context) }
     val hasPin = remember(version) { GuardPrefs.hasControlPin(context) }
     // v2.7: kartu utama cukup saklar, izin, dan riwayat. Rinciannya dilipat di "Atur pemblokir".
     NtSection(
@@ -363,7 +366,7 @@ private fun BlockerSection(vm: GuardViewModel, version: Int, ask: Int = 0, onAsk
         footer = if (serviceOn) null
         else "Tombol izin abu-abu? Buka Info aplikasi Notara › titik tiga di pojok › Izinkan setelan terbatas, lalu coba lagi.",
         info = "Menutup situs dewasa, pencarian (termasuk pelesetan seperti b0kep), aplikasi dewasa, serta halaman di browser dalam aplikasi lain (X, Telegram, Instagram, TikTok, dll.). Semua dicek di HP, tanpa server.\n\n" +
-            "Mematikan pemblokir butuh push up atau PIN kontrol. Izin Aksesibilitas tetap bisa kamu matikan dari Pengaturan HP, jadi ini alat bantu disiplin, bukan kunci mutlak."
+            "Mematikan pemblokir butuh meditasi atau PIN kontrol. Izin Aksesibilitas tetap bisa kamu matikan dari Pengaturan HP, jadi ini alat bantu disiplin, bukan kunci mutlak."
     ) {
         NtRow(
             "Pemblokir", subtitle = if (on) "Menyala · $blockedCount kali memblokir" else "Mati",
@@ -434,36 +437,36 @@ private fun BlockerSection(vm: GuardViewModel, version: Int, ask: Int = 0, onAsk
             NtSection(
                 header = "Cara membuka kunci",
                 footer = if (locked) "Terkunci selama pemblokir menyala atau fokus berjalan. Matikan dulu untuk mengubah." else null,
-                info = "Dipakai untuk mematikan pemblokir dan mengakhiri fokus ketat lebih cepat. PIN bisa dipegang orang tua atau teman."
+                info = "Dipakai untuk mematikan pemblokir dan mengakhiri fokus ketat lebih cepat. Selama meditasi, keluar dari layarnya berarti mulai lagi dari awal. PIN bisa dipegang orang tua atau teman."
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     NtSegmented(
-                        options = listOf("Push up", "PIN", "Salah satu"),
-                        selected = when (method) { GuardPrefs.UNLOCK_PIN -> 1; GuardPrefs.UNLOCK_EITHER -> 2; else -> 0 },
+                        options = listOf("Meditasi", "PIN", "Salah satu"),
+                        selected = method.ordinal,
                         onSelect = { i ->
                             if (locked) return@NtSegmented
-                            val m = listOf(GuardPrefs.UNLOCK_PUSHUP, GuardPrefs.UNLOCK_PIN, GuardPrefs.UNLOCK_EITHER)[i]
-                            if (m != GuardPrefs.UNLOCK_PUSHUP && !hasPin) pinFlow = true
-                            GuardPrefs.setUnlockMethod(context, m)
+                            val m = UnlockWay.entries[i]
+                            if (m != UnlockWay.CALM && !hasPin) pinFlow = true
+                            GuardPrefs.setUnlockWay(context, m)
                         }
                     )
                 }
                 SectionDivider()
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.FitnessCenter, null, tint = c.orange, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Rounded.SelfImprovement, null, tint = c.accent, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(12.dp))
-                    Text("Jumlah push up", fontSize = Nt.size.body, color = c.label, modifier = Modifier.weight(1f))
-                    StepButton(Icons.Rounded.Remove, enabled = !locked && target > 5) { GuardPrefs.setPushupTarget(context, target - 5) }
-                    Text("$target", fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label, modifier = Modifier.width(44.dp), textAlign = TextAlign.Center)
-                    StepButton(Icons.Rounded.Add, enabled = !locked) { GuardPrefs.setPushupTarget(context, target + 5) }
+                    Text("Lama meditasi", fontSize = Nt.size.body, color = c.label, modifier = Modifier.weight(1f))
+                    StepButton(Icons.Rounded.Remove, "Kurangi lama meditasi", enabled = !locked && calm > CalmMath.MINUTES.first()) { GuardPrefs.setCalmMinutes(context, CalmMath.step(calm, -1)) }
+                    Text("$calm mnt", fontSize = Nt.size.body, fontWeight = FontWeight.SemiBold, color = c.label, maxLines = 1, modifier = Modifier.widthIn(min = 64.dp), textAlign = TextAlign.Center)
+                    StepButton(Icons.Rounded.Add, "Tambah lama meditasi", enabled = !locked && calm < CalmMath.MINUTES.last()) { GuardPrefs.setCalmMinutes(context, CalmMath.step(calm, 1)) }
                 }
                 SectionDivider(56.dp)
                 NtRow(if (hasPin) "Ganti PIN kontrol" else "Atur PIN kontrol", icon = Icons.Rounded.Key, chevron = true, enabled = !locked) {
                     pinFlow = true
                 }
                 SectionDivider(56.dp)
-                NtRow("Coba hitung push up", subtitle = "Latihan 5 kali, tidak membuka apa pun", icon = Icons.Rounded.FitnessCenter, chevron = true) {
-                    context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_PUSHUP, target = 5))
+                NtRow("Coba meditasinya", subtitle = "Tidak membuka apa pun, boleh berhenti kapan saja", icon = Icons.Rounded.Spa, chevron = true) {
+                    context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_CALM))
                 }
             }
 
@@ -523,12 +526,12 @@ private fun BlockerSection(vm: GuardViewModel, version: Int, ask: Int = 0, onAsk
 }
 
 @Composable
-private fun StepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, onClick: () -> Unit) {
+private fun StepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     val c = Nt.colors
     Box(
-        Modifier.size(34.dp).clip(CircleShape).background(c.fill).bounceClick(enabled = enabled, pressedScale = 0.85f, onClick = onClick),
+        Modifier.size(44.dp).padding(4.dp).clip(CircleShape).background(c.fill).bounceClick(enabled = enabled, pressedScale = 0.85f, onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { Icon(icon, null, tint = if (enabled) c.accent else c.tertiaryLabel, modifier = Modifier.size(20.dp)) }
+    ) { Icon(icon, label, tint = if (enabled) c.accent else c.tertiaryLabel, modifier = Modifier.size(20.dp)) }
 }
 
 /** Buat/ganti PIN kontrol (ganti butuh PIN lama). */

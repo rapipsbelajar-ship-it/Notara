@@ -1,16 +1,13 @@
 package com.notara.app.guard
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +34,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,16 +43,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.notara.app.MainActivity
+import com.notara.app.data.CalmMath
 import com.notara.app.data.CleanEvent
 import com.notara.app.data.CleanMath
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.Preferences
+import com.notara.app.data.UnlockWay
 import com.notara.app.finance.FinanceNotifications
-import com.notara.app.ui.BreathPanel
+import com.notara.app.ui.CalmPanel
+import com.notara.app.ui.CalmViewModel
 import com.notara.app.ui.ControlPinEntry
 import com.notara.app.ui.NotaraTheme
-import com.notara.app.ui.PushupPanel
 import com.notara.app.ui.kit.BarTextButton
 import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtFilledButton
@@ -70,7 +71,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * v2.1: layar penjaga Notara. Muncul saat halaman/aplikasi diblokir atau aplikasi
- * dibuka selama fokus, dan dipakai untuk "buka kunci" (push up / PIN kontrol)
+ * dibuka selama fokus, dan dipakai untuk "buka kunci" (meditasi / PIN kontrol)
  * sebelum pemblokir dimatikan atau fokus diakhiri lebih cepat.
  * Layar ini tidak menampilkan isi catatan, jadi tidak butuh kunci PIN aplikasi.
  */
@@ -83,32 +84,21 @@ class GuardActivity : ComponentActivity() {
         val action = intent.getStringExtra(EXTRA_ACTION)
         val label = intent.getStringExtra(EXTRA_LABEL)
         val reason = intent.getStringExtra(EXTRA_REASON)
-        val target = intent.getIntExtra(EXTRA_TARGET, 0)
         val prefs = Preferences(this)
         setContent {
             NotaraTheme(themeMode = prefs.themeMode, accentIndex = prefs.accentIndex) {
                 Box(Modifier.fillMaxSize().background(Nt.colors.groupedBackground)) {
-                    GuardContent(mode, action, label, target, reason)
+                    GuardContent(mode, action, label, reason)
                 }
             }
         }
     }
 
     @Composable
-    private fun GuardContent(startMode: String, action: String?, label: String?, target: Int, reason: String? = null) {
-        var mode by remember { mutableStateOf(startMode) }
-        var pushupTarget by remember { mutableStateOf(if (target > 0) target else 20) }
+    private fun GuardContent(startMode: String, action: String?, label: String?, reason: String?) {
+        var mode by rememberSaveable { mutableStateOf(startMode) }
+        val minutes = remember { GuardPrefs.calmMinutes(this) }
         BackHandler { finish() }
-        val cameraCallback = remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
-        val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            cameraCallback.value?.invoke(granted)
-            cameraCallback.value = null
-            if (!granted) Toast.makeText(this, "Izin kamera ditolak. Pakai sensor jarak, atau izinkan di Pengaturan HP.", Toast.LENGTH_LONG).show()
-        }
-        val requestCamera: ((Boolean) -> Unit) -> Unit = { cb ->
-            cameraCallback.value = cb
-            runCatching { cameraLauncher.launch(Manifest.permission.CAMERA) }.onFailure { cb(false) }
-        }
 
         Column(
             Modifier
@@ -122,27 +112,32 @@ class GuardActivity : ComponentActivity() {
             when (mode) {
                 MODE_FOCUS -> FocusBlocked(label, onUnlock = { mode = MODE_UNLOCK_FOCUS })
                 MODE_UNLOCK, MODE_UNLOCK_FOCUS -> Unlock(
-                    action = if (mode == MODE_UNLOCK_FOCUS) ACTION_STOP_FOCUS else action ?: ACTION_BLOCKER_OFF,
-                    requestCamera = requestCamera
+                    action = if (mode == MODE_UNLOCK_FOCUS) ACTION_STOP_FOCUS else action ?: ACTION_BLOCKER_OFF
                 )
-                MODE_PUSHUP -> {
-                    Title("Push up dulu", "Alihkan energinya. Selesaikan $pushupTarget push up.")
-                    PushupPanel(pushupTarget, requestCamera, onDone = { finishWith("Mantap, $pushupTarget push up beres!") })
-                    Spacer(Modifier.height(16.dp))
-                    TextLink("Sudahan dulu") { finish() }
+                MODE_CALM -> {
+                    val calm: CalmViewModel = viewModel()
+                    if (calm.done) Title("Udah lebih tenang?", "$minutes menit selesai. Rasa kepengennya biasanya sudah turun jauh.")
+                    else Title("Meditasi dulu", "Ikuti daunnya $minutes menit. Kamu cuma perlu bernapas.")
+                    Spacer(Modifier.height(12.dp))
+                    CalmPanel(minutes, CalmMath.URGE, strict = false, vm = calm)
+                    Spacer(Modifier.height(18.dp))
+                    if (calm.done) NtFilledButton("Selesai", modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()) { finish() }
+                    else TextLink("Sudahan dulu") { finish() }
                 }
                 MODE_BREATH -> {
-                    Title("Tarik napas", "Ikuti lingkarannya selama satu menit.")
+                    val calm: CalmViewModel = viewModel()
+                    Title(if (calm.done) "Lebih tenang?" else "Tarik napas", if (calm.done) "Satu menit selesai." else "Ikuti daunnya selama satu menit.")
                     Spacer(Modifier.height(12.dp))
-                    BreathPanel(onFinished = { })
-                    Spacer(Modifier.height(24.dp))
+                    CalmPanel(1, emptyList(), strict = false, vm = calm)
+                    Spacer(Modifier.height(18.dp))
                     TextLink("Selesai") { finish() }
                 }
                 else -> Blocked(
                     app = if (mode == MODE_BLOCKED_APP) label else null,
                     source = label,
                     reason = reason,
-                    onPushup = { pushupTarget = 20; logUrge("pushup"); mode = MODE_PUSHUP },
+                    minutes = minutes,
+                    onCalm = { logUrge("meditasi"); mode = MODE_CALM },
                     onBreath = { logUrge("napas"); mode = MODE_BREATH },
                     onWalk = {
                         logUrge("jalan")
@@ -157,7 +152,7 @@ class GuardActivity : ComponentActivity() {
     // ------------------------------------------------------------ Diblokir
 
     @Composable
-    private fun Blocked(app: String?, source: String?, reason: String?, onPushup: () -> Unit, onBreath: () -> Unit, onWalk: () -> Unit) {
+    private fun Blocked(app: String?, source: String?, reason: String?, minutes: Int, onCalm: () -> Unit, onBreath: () -> Unit, onWalk: () -> Unit) {
         val c = Nt.colors
         val events by NotaraRepository.get(this).cleanEvents.collectAsStateWithLifecycle(initialValue = emptyList<CleanEvent>())
         val status = remember(events) { CleanMath.status(events, System.currentTimeMillis()) }
@@ -186,7 +181,7 @@ class GuardActivity : ComponentActivity() {
             )
         }
         NtSection(header = "Lagi kepengen? Alihkan dulu") {
-            NtRow("Push up 20 kali", subtitle = if (com.notara.app.features.Extras.pushupCamera(this@GuardActivity)) "Dihitung kamera atau sensor" else "Dihitung sensor jarak", icon = Icons.Rounded.FitnessCenter, chevron = true, onClick = onPushup)
+            NtRow("Meditasi $minutes menit", subtitle = "Ikuti napasnya sampai rasanya lewat", icon = Icons.Rounded.SelfImprovement, chevron = true, onClick = onCalm)
             SectionDivider(56.dp)
             NtRow("Tarik napas 1 menit", icon = Icons.Rounded.Spa, chevron = true, onClick = onBreath)
             SectionDivider(56.dp)
@@ -248,48 +243,47 @@ class GuardActivity : ComponentActivity() {
     // ------------------------------------------------------------ Buka kunci
 
     @Composable
-    private fun Unlock(action: String, requestCamera: ((Boolean) -> Unit) -> Unit) {
+    private fun Unlock(action: String) {
         val scope = rememberCoroutineScope()
-        val method = GuardPrefs.unlockMethod(this)
-        val hasPin = GuardPrefs.hasControlPin(this)
-        val options = buildList {
-            if (method != GuardPrefs.UNLOCK_PIN || !hasPin) add(GuardPrefs.UNLOCK_PUSHUP)
-            if (method != GuardPrefs.UNLOCK_PUSHUP && hasPin) add(GuardPrefs.UNLOCK_PIN)
-        }
-        var chosen by remember { mutableStateOf(options.first()) }
-        val target = GuardPrefs.pushupTarget(this)
-        val (title, sub) = when (action) {
-            ACTION_STOP_FOCUS -> "Buka lebih cepat" to "Fokus diakhiri setelah ini."
-            else -> "Matikan pemblokir" to "Pemblokir mati setelah ini. Yakin?"
-        }
+        val stopFocus = action == ACTION_STOP_FOCUS
+        val options = remember { GuardPrefs.unlockWay(this).offers(GuardPrefs.hasControlPin(this)) }
+        var chosen by rememberSaveable { mutableStateOf(options.first()) }
+        val minutes = remember { GuardPrefs.calmMinutes(this) }
+        val calm: CalmViewModel = viewModel()
         fun done(by: String) {
             scope.launch {
                 withContext(Dispatchers.IO) {
-                    when (action) {
-                        ACTION_STOP_FOCUS -> FocusController.finish(this@GuardActivity, by, completed = false)
-                        else -> GuardPrefs.setBlockerOn(this@GuardActivity, false)
-                    }
+                    if (stopFocus) FocusController.finish(this@GuardActivity, by, completed = false) else GuardPrefs.setBlockerOn(this@GuardActivity, false)
                 }
-                finishWith(if (action == ACTION_STOP_FOCUS) "Fokus diakhiri" else "Pemblokir dimatikan")
+                finishWith(if (stopFocus) "Fokus diakhiri" else "Pemblokir dimatikan")
             }
         }
         if (options.size > 1) {
             NtSegmented(
-                options = listOf("Push up", "PIN kontrol"),
+                options = options.map { if (it == UnlockWay.PIN) "PIN kontrol" else "Meditasi" },
                 selected = options.indexOf(chosen),
                 onSelect = { chosen = options[it] },
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
             )
         }
-        if (chosen == GuardPrefs.UNLOCK_PIN) {
+        if (chosen == UnlockWay.PIN) {
             Spacer(Modifier.height(12.dp))
-            ControlPinEntry(title, onResult = { ok -> if (ok) done("PIN") })
-        } else {
-            Title(title, "$sub Selesaikan $target push up dulu.")
-            PushupPanel(target, requestCamera, onDone = { done("PUSHUP") })
+            ControlPinEntry(if (stopFocus) "Buka lebih cepat" else "Matikan pemblokir", onResult = { ok -> if (ok) done("PIN") })
+            Spacer(Modifier.height(18.dp))
+            TextLink("Batal") { finish() }
+            return
         }
+        // Setelah tenang, keputusannya tetap di tangan pengguna: tidak ada yang mati sendiri.
+        if (calm.done) Title("Udah lebih tenang?", if (stopFocus) "Sekarang kamu yang memutuskan, lanjut belajar atau berhenti." else "Sekarang kamu yang memutuskan. Pemblokirnya masih menyala.")
+        else Title(if (stopFocus) "Buka lebih cepat" else "Matikan pemblokir", "Meditasi $minutes menit dulu. Kalau keluar dari layar ini, mulai lagi dari awal.")
+        Spacer(Modifier.height(8.dp))
+        CalmPanel(minutes, if (stopFocus) CalmMath.FOCUS else CalmMath.URGE, strict = true, vm = calm)
         Spacer(Modifier.height(18.dp))
-        TextLink("Batal") { finish() }
+        if (calm.done) {
+            NtFilledButton(if (stopFocus) "Lanjut belajar" else "Biarkan menyala", modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()) { finish() }
+            Spacer(Modifier.height(8.dp))
+            TextLink(if (stopFocus) "Akhiri fokus" else "Matikan pemblokir") { done("CALM") }
+        } else TextLink("Batal") { finish() }
     }
 
     // ------------------------------------------------------------ Bagian kecil
@@ -331,7 +325,6 @@ class GuardActivity : ComponentActivity() {
         const val EXTRA_MODE = "guard_mode"
         const val EXTRA_ACTION = "guard_action"
         const val EXTRA_LABEL = "guard_label"
-        const val EXTRA_TARGET = "guard_target"
         const val EXTRA_REASON = "guard_reason"
 
         const val MODE_BLOCKED_PAGE = "BLOCKED_PAGE"
@@ -339,7 +332,7 @@ class GuardActivity : ComponentActivity() {
         const val MODE_FOCUS = "FOCUS"
         const val MODE_UNLOCK = "UNLOCK"
         private const val MODE_UNLOCK_FOCUS = "UNLOCK_FOCUS"
-        const val MODE_PUSHUP = "PUSHUP"
+        const val MODE_CALM = "CALM"
         const val MODE_BREATH = "BREATH"
 
         const val ACTION_BLOCKER_OFF = "BLOCKER_OFF"
@@ -359,10 +352,9 @@ class GuardActivity : ComponentActivity() {
         }
 
         /** Dari dalam Notara: buka kunci / latihan, kembali ke Notara setelahnya. */
-        fun intent(context: Context, mode: String, action: String? = null, target: Int = 0): Intent =
+        fun intent(context: Context, mode: String, action: String? = null): Intent =
             Intent(context, GuardActivity::class.java)
                 .putExtra(EXTRA_MODE, mode)
                 .putExtra(EXTRA_ACTION, action)
-                .putExtra(EXTRA_TARGET, target)
     }
 }

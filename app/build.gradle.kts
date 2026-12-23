@@ -16,8 +16,8 @@ android {
         applicationId = "com.notara.app"   // JANGAN diganti (update menimpa butuh nama sama)
         minSdk = 24          // minimal SDK 24 (Android 7.0)
         targetSdk = 34       // target SDK 34 (Android 14)
-        versionCode = 25
-        versionName = "3.1"
+        versionCode = 26
+        versionName = "3.2"
         // v1.8: hanya arsitektur HP Android (ARM). Library native SQLCipher dan
         // pembaca teks struk untuk emulator x86 tidak ikut, agar APK tidak membengkak.
         // v3.0: Client ID Google (bukan rahasia). Diisi di gradle.properties, atau lewat variabel
@@ -73,7 +73,7 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-        // v2.1: library native (SQLCipher, pembaca teks struk, pembaca pose push up)
+        // v2.1: library native (SQLCipher, pembaca teks struk)
         // disimpan terkompresi di APK, supaya file APK yang diunduh jauh lebih kecil.
         // Saat dipasang, Android mengekstraknya seperti biasa.
         jniLibs {
@@ -139,14 +139,6 @@ dependencies {
     // v1.8: baca teks foto struk di HP. Versi "bundled": model ikut di APK, jalan
     // tanpa internet dan tanpa Google Play Services.
     implementation("com.google.mlkit:text-recognition:16.0.1")
-
-    // v2.1: hitung push up lewat kamera depan. Model pembaca pose ikut di APK
-    // (jalan tanpa internet). CameraX untuk gambar kamera ke pembaca pose.
-    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
-    implementation("androidx.camera:camera-core:1.3.4")
-    implementation("androidx.camera:camera-camera2:1.3.4")
-    implementation("androidx.camera:camera-lifecycle:1.3.4")
-    implementation("androidx.camera:camera-view:1.3.4")
 
     // v3.0: masuk dengan Google (Credential Manager) dan izin folder aplikasi di Drive. Tidak dipakai
     // sama sekali sebelum pengguna menyambungkan akunnya. Versi ini yang terakhir untuk compileSdk 34.

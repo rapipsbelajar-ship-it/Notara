@@ -3,26 +3,20 @@ package com.notara.app.guard
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
+import com.notara.app.data.CalmMath
 import com.notara.app.data.PinHasher
+import com.notara.app.data.UnlockWay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.security.SecureRandom
 
 /**
- * v2.1: pengaturan pemblokir, mode fokus, push up, dan suara. Disimpan di HP saja
+ * v2.1: pengaturan pemblokir, mode fokus, meditasi, dan suara. Disimpan di HP saja
  * (tidak ikut backup), supaya backup lama tidak bisa mematikan pemblokir.
  */
 object GuardPrefs {
 
     private const val FILE = "notara_guard"
-
-    /** Cara membuka kunci (matikan pemblokir / selesai fokus lebih cepat). */
-    const val UNLOCK_PUSHUP = "PUSHUP"
-    const val UNLOCK_PIN = "PIN"
-    const val UNLOCK_EITHER = "EITHER"
-
-    const val MODE_CAMERA = "CAMERA"
-    const val MODE_PROXIMITY = "PROXIMITY"
 
     private fun p(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -92,16 +86,21 @@ object GuardPrefs {
 
     // ---------------------------------------------------------------- Buka kunci
 
-    fun unlockMethod(c: Context): String = p(c).getString("unlock_method", UNLOCK_PUSHUP) ?: UNLOCK_PUSHUP
-    fun setUnlockMethod(c: Context, v: String) = p(c).edit().putString("unlock_method", v).apply()
-    fun pushupTarget(c: Context) = p(c).getInt("pushup_target", 15).coerceIn(5, 100)
-    fun setPushupTarget(c: Context, v: Int) = p(c).edit().putInt("pushup_target", v.coerceIn(5, 100)).apply()
-    fun pushupMode(c: Context): String = p(c).getString("pushup_mode", MODE_CAMERA) ?: MODE_CAMERA
-    fun setPushupMode(c: Context, v: String) = p(c).edit().putString("pushup_mode", v).apply()
+    /** v3.2: "PUSHUP" dari versi lama dibaca sebagai meditasi ([UnlockWay.of]). */
+    fun unlockWay(c: Context): UnlockWay = UnlockWay.of(p(c).getString("unlock_method", null))
+    fun setUnlockWay(c: Context, v: UnlockWay) = p(c).edit().putString("unlock_method", v.name).apply()
+    /** Lama meditasi untuk membuka kunci dan untuk "Lagi kepengen", dalam menit. */
+    fun calmMinutes(c: Context) = p(c).getInt("calm_minutes", CalmMath.DEFAULT_MINUTES).coerceIn(CalmMath.MINUTES.first(), CalmMath.MINUTES.last())
+    fun setCalmMinutes(c: Context, v: Int) = p(c).edit().putInt("calm_minutes", v).apply()
 
-    /** v2.2.1: ketelitian hitung push up kamera: 0 longgar, 1 normal, 2 ketat. */
-    fun pushupSensitivity(c: Context): Int = p(c).getInt("pushup_sensitivity", 1).coerceIn(0, 2)
-    fun setPushupSensitivity(c: Context, v: Int) = p(c).edit().putInt("pushup_sensitivity", v.coerceIn(0, 2)).apply()
+    /** v3.2: pengaturan push up dibuang; pilihan cara membukanya pindah ke meditasi. */
+    fun leavePushup(c: Context) {
+        val prefs = p(c)
+        val edit = prefs.edit()
+        listOf("pushup_target", "pushup_mode", "pushup_sensitivity").filter(prefs::contains).forEach { edit.remove(it) }
+        if (prefs.contains("unlock_method")) edit.putString("unlock_method", unlockWay(c).name)
+        edit.apply()
+    }
 
     fun hasControlPin(c: Context) = p(c).contains("pin_hash")
     fun controlPinLength(c: Context) = p(c).getInt("pin_length", 4)

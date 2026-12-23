@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
  */
 object Extras {
     private const val FILE = "notara_features"
-    private const val KEY_PUSHUP_CAMERA = "pushup_camera"
     private const val KEY_LAPTOP_SYNC = "laptop_sync"
     private const val KEY_STUDY = "study"
 
@@ -41,17 +40,8 @@ object Extras {
         return _version
     }
 
-    // ------------------------------------------------------------ Push up kamera
-
-    /**
-     * Hitung push up lewat kamera. Saat mati, push up (pemblokir, "lagi kepengen")
-     * dihitung sensor jarak saja dan kamera tidak pernah diminta.
-     */
-    fun pushupCamera(c: Context) = p(c).getBoolean(KEY_PUSHUP_CAMERA, false)
-    fun setPushupCamera(c: Context, on: Boolean) {
-        p(c).edit().putBoolean(KEY_PUSHUP_CAMERA, on).apply()
-        if (!on) GuardPrefs.setPushupMode(c, GuardPrefs.MODE_PROXIMITY)
-    }
+    /** v3.2: saklar hitung push up lewat kamera tidak dipakai lagi. */
+    fun leavePushup(c: Context) { if (p(c).contains("pushup_camera")) p(c).edit().remove("pushup_camera").apply() }
 
     // ------------------------------------------------------------ Sinkron laptop
 
