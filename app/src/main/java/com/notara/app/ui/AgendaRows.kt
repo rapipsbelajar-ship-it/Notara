@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.rowPaper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,7 +106,7 @@ private fun AgendaRow(
     val color = agendaColor(item)
     val content: @Composable () -> Unit = {
         Row(
-            Modifier.fillMaxWidth().background(c.groupedBackground).rowClick(onLongClick = if (onDelete != null) ({ menu = true }) else null, onClick = onOpen)
+            Modifier.fillMaxWidth().background(rowPaper()).rowClick(onLongClick = if (onDelete != null) ({ menu = true }) else null, onClick = onOpen)
                 .heightIn(min = 60.dp).padding(horizontal = Nt.space.page, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

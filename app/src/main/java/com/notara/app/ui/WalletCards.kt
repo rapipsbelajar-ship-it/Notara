@@ -354,14 +354,14 @@ private fun RoundAction(label: String, icon: ImageVector, primary: Boolean, sele
                 .clip(CircleShape)
                 .background(
                     when {
-                        primary -> c.accent
+                        primary -> c.accentFill
                         selected -> c.accent.copy(alpha = 0.22f)
                         else -> cellColor()
                     }
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = if (primary) c.onTint else if (selected) c.accent else c.label, modifier = Modifier.size(24.dp))
+            Icon(icon, null, tint = if (primary) c.onAccent else if (selected) c.accent else c.label, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(5.dp))
         Text(label, fontSize = Nt.size.caption, color = if (selected) c.accent else c.label)

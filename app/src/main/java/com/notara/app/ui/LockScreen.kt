@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.aurora.PageBox
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.biometric.BiometricManager
@@ -239,10 +240,9 @@ fun LockScreen(vm: AppViewModel) {
         }
     }
 
-    Box(
+    PageBox { Box(
         Modifier
             .fillMaxSize()
-            .background(c.groupedBackground)
             .statusBarsPadding()
             .navigationBarsPadding(),
         contentAlignment = Alignment.Center
@@ -282,5 +282,5 @@ fun LockScreen(vm: AppViewModel) {
                 onExtra = if (canBiometric) ({ biometric() }) else null
             )
         }
-    }
+    } }
 }

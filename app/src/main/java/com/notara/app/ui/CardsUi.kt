@@ -271,7 +271,7 @@ internal fun ReviewPage(vm: LearnViewModel) {
         if (!shown) NtFilledButton("Lihat jawaban", Modifier.fillMaxWidth().padding(horizontal = Nt.space.page, vertical = 18.dp).heightIn(min = 58.dp)) { haptics.tick(); shown = true }
         else Row(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page, vertical = 18.dp), Arrangement.spacedBy(12.dp)) {
             AnswerButton("Lupa", "ditanya lagi nanti", c.fill, c.label, Modifier.weight(1f)) { haptics.tap(); vm.answer(false) }
-            AnswerButton("Ingat", if (review.practice) "latihan bebas" else CardMath.nextLabel(card), c.accent, c.onTint, Modifier.weight(1f)) { haptics.success(); vm.answer(true) }
+            AnswerButton("Ingat", if (review.practice) "latihan bebas" else CardMath.nextLabel(card), c.accentFill, c.onAccent, Modifier.weight(1f)) { haptics.success(); vm.answer(true) }
         }
     }
 }

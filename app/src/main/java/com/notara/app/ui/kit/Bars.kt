@@ -1,5 +1,6 @@
 package com.notara.app.ui.kit
 
+import com.notara.app.ui.aurora.PageLight
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -142,6 +143,7 @@ fun LargeTitleScreen(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     Box(modifier.fillMaxSize().background(background)) {
+        if (background == c.groupedBackground) PageLight()
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -189,7 +191,18 @@ fun TopBar(
     leading: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
-    Column(Modifier.fillMaxWidth().drawBehind { drawRect(background.copy(alpha = alpha())) }.statusBarsPadding()) {
+    val c = Nt.colors
+    // Gaya Cahaya: bilahnya menggambar cahaya yang sama di tempat yang sama, jadi isi yang lewat hilang di baliknya tanpa pita warna.
+    val lit = c.aurora && background == c.groupedBackground
+    Box(Modifier.fillMaxWidth()) {
+        if (lit) Box(Modifier.matchParentSize().graphicsLayer { this.alpha = alpha(); clip = true }.background(background)) { PageLight() }
+        TopBarBody(title, if (lit) Color.Transparent else background, alpha, leading, trailing)
+    }
+}
+
+@Composable
+private fun TopBarBody(title: String, background: Color, alpha: () -> Float, leading: @Composable RowScope.() -> Unit, trailing: @Composable RowScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().drawBehind { if (background != Color.Transparent) drawRect(background.copy(alpha = alpha())) }.statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(BarHeight).padding(horizontal = 8.dp)) {
             Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, content = leading)
             Text(

@@ -118,7 +118,7 @@ private fun WalletBadge(text: String, color: Color?, size: Dp) {
     val c = Nt.colors
     Box(Modifier.size(size).clip(Nt.shape.medium).background(color ?: c.fill), contentAlignment = Alignment.Center) {
         Text(
-            text, color = if (color != null) c.onTint else c.secondaryLabel, fontSize = if (text.length > 3) Nt.size.tiny else Nt.size.footnote,
+            text, color = if (color != null) (if (c.aurora) c.label else c.onTint) else c.secondaryLabel, fontSize = if (text.length > 3) Nt.size.tiny else Nt.size.footnote,
             fontWeight = FontWeight.SemiBold, maxLines = 1
         )
     }

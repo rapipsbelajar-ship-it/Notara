@@ -101,8 +101,8 @@ fun QuickCapture(vm: TodayViewModel, modifier: Modifier = Modifier) {
             )
         }
         AnimatedVisibility(text.isNotBlank(), enter = fadeIn() + scaleIn(initialScale = 0.7f), exit = fadeOut() + scaleOut(targetScale = 0.7f)) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(c.accent).bounceClick { submit() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.ArrowUpward, "Proses", tint = c.onTint, modifier = Modifier.size(20.dp))
+            Box(Modifier.size(40.dp).clip(CircleShape).background(c.accentFill).bounceClick { submit() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.ArrowUpward, "Proses", tint = c.onAccent, modifier = Modifier.size(20.dp))
             }
         }
     }

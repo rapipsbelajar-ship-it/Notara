@@ -92,7 +92,7 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
                     Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(c.accent)
+                        .background(c.accentFill)
                         .bounceClick(pressedScale = 0.85f) {
                             runCatching { VoicePlayer.toggle(context, v) }.onFailure {
                                 Toast.makeText(context, "Rekaman tidak bisa diputar", Toast.LENGTH_SHORT).show()
@@ -100,7 +100,7 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Jeda" else "Putar", tint = Nt.colors.onTint)
+                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Jeda" else "Putar", tint = Nt.colors.onAccent)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {

@@ -192,12 +192,12 @@ private fun GalleryCell(photo: DeviceGallery.Photo, selectedNumber: Int, onClick
                 .padding(6.dp)
                 .size(24.dp)
                 .clip(CircleShape)
-                .background(if (selectedNumber > 0) c.accent else Color.Black.copy(alpha = 0.2f))
+                .background(if (selectedNumber > 0) c.accentFill else Color.Black.copy(alpha = 0.2f))
                 .border(1.5.dp, Color.White, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             if (selectedNumber > 0) {
-                Text("$selectedNumber", color = Nt.colors.onTint, fontSize = Nt.size.footnote, fontWeight = FontWeight.SemiBold)
+                Text("$selectedNumber", color = Nt.colors.onAccent, fontSize = Nt.size.footnote, fontWeight = FontWeight.SemiBold)
             }
         }
     }

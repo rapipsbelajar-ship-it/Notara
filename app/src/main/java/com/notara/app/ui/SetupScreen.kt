@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.aurora.PageBox
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -137,7 +138,7 @@ fun SetupScreen(vm: AppViewModel, personal: PersonalViewModel, today: TodayViewM
     )
 
     val c = Nt.colors
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.groupedBackground).statusBarsPadding().navigationBarsPadding().imePadding()) {
+    PageBox { BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         val roomy = maxHeight >= 620.dp
         val height = maxHeight
         if (step < 0) Welcome(
@@ -188,7 +189,7 @@ fun SetupScreen(vm: AppViewModel, personal: PersonalViewModel, today: TodayViewM
                 NtFilledButton(if (last) (if (fresh) "Mulai pakai Notara" else "Simpan") else "Lanjut", Modifier.widthIn(max = 560.dp).fillMaxWidth(), enabled = !saving) { if (last) finish() else step++ }
             }
         }
-    }
+    } }
 }
 
 @Composable

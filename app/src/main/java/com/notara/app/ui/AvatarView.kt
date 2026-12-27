@@ -70,10 +70,10 @@ fun AvatarChoices(selected: Avatar, onPick: (Avatar) -> Unit, onGallery: () -> U
     val haptics = rememberHaptics()
     Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Nt.space.page, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
-            Modifier.size(60.dp).clip(CircleShape).background(if (selected is Avatar.Photo) c.accent else c.fill).bounceClick { haptics.tick(); onGallery() }
+            Modifier.size(60.dp).clip(CircleShape).background(if (selected is Avatar.Photo) c.accentFill else c.fill).bounceClick { haptics.tick(); onGallery() }
                 .clearAndSetSemantics { contentDescription = "Pakai foto dari galeri"; role = androidx.compose.ui.semantics.Role.Button; onClick { onGallery(); true } },
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Rounded.AddPhotoAlternate, null, tint = if (selected is Avatar.Photo) c.onTint else c.secondaryLabel) }
+        ) { Icon(Icons.Rounded.AddPhotoAlternate, null, tint = if (selected is Avatar.Photo) c.onAccent else c.secondaryLabel) }
         AvatarNames.forEachIndexed { i, name ->
             val on = selected == Avatar.Plant(i)
             Box(

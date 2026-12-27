@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.rowPaper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -220,7 +221,7 @@ private fun ReminderRow(
             startActions = listOf(SwipeAction(if (done) "Aktifkan" else "Selesai", Icons.Rounded.CheckCircle, c.green, onToggleDone))
         ) {
             Row(
-                Modifier.fillMaxWidth().background(c.groupedBackground).rowClick(onLongClick = { menu = true }, onClick = onOpen)
+                Modifier.fillMaxWidth().background(rowPaper()).rowClick(onLongClick = { menu = true }, onClick = onOpen)
                     .heightIn(min = 60.dp).padding(start = 12.dp, end = Nt.space.page, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

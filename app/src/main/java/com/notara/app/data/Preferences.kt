@@ -26,6 +26,21 @@ class Preferences(context: Context) {
             .getOrDefault(ThemeMode.DARK)
         set(value) = prefs.edit().putString(KEY_THEME, value.name).apply()
 
+    /** v3.3: gaya tampilan. Yang belum pernah memilih, juga yang datang dari 3.2, mendapat gaya baru. */
+    var look: Look
+        get() = Look.entries.firstOrNull { it.name == prefs.getString(KEY_LOOK, null) } ?: Look.AURORA
+        set(value) = prefs.edit().putString(KEY_LOOK, value.name).apply()
+
+    /** v3.3: warna cahaya di gaya Cahaya (lihat Glows di UI). Terpisah dari [accentIndex] milik gaya Daun. */
+    var glowIndex: Int
+        get() = prefs.getInt(KEY_GLOW, 0)
+        set(value) = prefs.edit().putInt(KEY_GLOW, value).apply()
+
+    /** v3.3: latar gaya Cahaya bergerak pelan. */
+    var movingLight: Boolean
+        get() = prefs.getBoolean(KEY_MOVING_LIGHT, true)
+        set(value) = prefs.edit().putBoolean(KEY_MOVING_LIGHT, value).apply()
+
     /** v1.4: indeks warna aksen (lihat AccentChoices di UI). */
     var accentIndex: Int
         // Yang belum pernah memilih mendapat warna khas Notara (Hutan).
@@ -172,6 +187,9 @@ class Preferences(context: Context) {
         const val KEY_THEME = "theme_mode"
         const val KEY_ACCENT = "accent_index"
         const val KEY_GLASS_BLUR = "glass_blur"
+        private const val KEY_LOOK = "look"
+        private const val KEY_GLOW = "glow_index"
+        private const val KEY_MOVING_LIGHT = "moving_light"
         private const val KEY_TODAY = "today_layout"
         private const val KEY_TODAY_AT = "today_layout_at"
         private const val KEY_SETUP = "setup_state"

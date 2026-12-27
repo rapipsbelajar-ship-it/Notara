@@ -1,5 +1,6 @@
 package com.notara.app.guard
 
+import com.notara.app.ui.aurora.PageBox
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -86,8 +87,8 @@ class GuardActivity : ComponentActivity() {
         val reason = intent.getStringExtra(EXTRA_REASON)
         val prefs = Preferences(this)
         setContent {
-            NotaraTheme(themeMode = prefs.themeMode, accentIndex = prefs.accentIndex) {
-                Box(Modifier.fillMaxSize().background(Nt.colors.groupedBackground)) {
+            NotaraTheme(themeMode = prefs.themeMode, accentIndex = prefs.accentIndex, look = prefs.look, glowIndex = prefs.glowIndex, movingLight = prefs.movingLight) {
+                PageBox {
                     GuardContent(mode, action, label, reason)
                 }
             }

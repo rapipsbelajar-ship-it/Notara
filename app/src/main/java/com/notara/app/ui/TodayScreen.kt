@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.aurora.PageBox
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -155,7 +156,7 @@ fun TodayScreen(
     val collapsed by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 90 } }
     val barAlpha by androidx.compose.animation.core.animateFloatAsState(if (collapsed) 1f else 0f, Nt.motion.quick(), label = "bar")
 
-    Box(Modifier.fillMaxSize().background(Nt.colors.groupedBackground).imePadding()) {
+    PageBox(Modifier.imePadding()) {
         LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = statusTop + 8.dp, bottom = bottomPadding + 24.dp)) {
             item(key = "head") { DayHead(vm, personal, studyOn, dayStart, now, items, loaded = reminders != null, showPlant = TodayPart.PLANT !in layout.hidden, onOpenPlant = { onOpenSelf(2) }) }
             // Paling banyak satu kartu, yang paling penting dulu, supaya rencana hari ini tetap terlihat.

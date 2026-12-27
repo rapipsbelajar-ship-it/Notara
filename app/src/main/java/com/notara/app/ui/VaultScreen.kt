@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.aurora.PageBox
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -87,7 +88,7 @@ fun VaultScreen(vm: VaultViewModel, onClose: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(c.groupedBackground)) {
+    PageBox {
         when {
             !setUp -> VaultSetup(vm, onClose)
             !open -> VaultUnlock(vm, onClose)

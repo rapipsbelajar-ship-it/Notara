@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.rowPaper
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -354,7 +355,7 @@ private fun NoteRow(note: Note, extra: NoteExtras, ink: NoteInkInfo?, showFolder
             )
         ) {
             Column(
-                Modifier.fillMaxWidth().background(c.groupedBackground).rowClick(onLongClick = { menu = true }, onClick = { actions.open(note.id) })
+                Modifier.fillMaxWidth().background(rowPaper()).rowClick(onLongClick = { menu = true }, onClick = { actions.open(note.id) })
                     .padding(horizontal = Nt.space.page, vertical = 13.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

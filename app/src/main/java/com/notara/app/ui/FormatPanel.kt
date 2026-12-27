@@ -129,7 +129,7 @@ private fun TrialBar(editor: NoteEditorState, trial: NoteEditorState.FontTrial, 
             Text(label, fontFamily = remember(trial.key) { NoteFonts.family(trial.key) }, fontSize = Nt.size.callout, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(
-            Modifier.clip(CircleShape).background(c.accent).bounceClick {
+            Modifier.clip(CircleShape).background(c.accentFill).bounceClick {
                 haptics.success()
                 choices.used(trial.key)
                 val done = editor.applyFont()
@@ -137,7 +137,7 @@ private fun TrialBar(editor: NoteEditorState, trial: NoteEditorState.FontTrial, 
                 if (done?.scope == FontScope.NEXT) { onSay(appliedText(label, done.scope, choices.what)); onClose() }
             }.heightIn(min = 40.dp).padding(horizontal = 18.dp, vertical = 9.dp),
             contentAlignment = Alignment.Center
-        ) { Text("Terapkan", fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.onTint, maxLines = 1) }
+        ) { Text("Terapkan", fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = c.onAccent, maxLines = 1) }
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 2.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
         Text("Untuk", fontSize = Nt.size.footnote, color = c.secondaryLabel, modifier = Modifier.padding(end = 3.dp))

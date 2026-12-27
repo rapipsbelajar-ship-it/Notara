@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.rowPaper
 import com.notara.app.ui.kit.Nt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -150,7 +151,7 @@ internal fun TxRow(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(c.groupedBackground)
+                    .background(rowPaper())
                     .rowClick(onLongClick = { menu = true }, onClick = onOpen)
                     .heightIn(min = 60.dp)
                     .padding(horizontal = Nt.space.page, vertical = 9.dp),

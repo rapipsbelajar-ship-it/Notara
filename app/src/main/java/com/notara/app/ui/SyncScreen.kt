@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.aurora.PageBox
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -81,7 +82,7 @@ fun SyncScreen(onClose: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(c.groupedBackground).statusBarsPadding()) {
+    PageBox { Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) { BackButton(onClick = onClose) }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
             Text(
@@ -164,5 +165,5 @@ fun SyncScreen(onClose: () -> Unit) {
                     "Catatan rahasia, foto, dan rekaman suara tidak ikut. Tetap lebih aman di Wi-Fi rumah."
             )
         }
-    }
+    } }
 }

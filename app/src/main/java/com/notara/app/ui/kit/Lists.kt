@@ -53,7 +53,11 @@ import androidx.compose.ui.unit.dp
 val LocalInSheet = compositionLocalOf { false }
 
 @Composable
-fun cellColor(): Color = if (LocalInSheet.current && Nt.colors.dark) Nt.colors.elevated else Nt.colors.cell
+fun cellColor(): Color = if (LocalInSheet.current && Nt.colors.dark) Nt.colors.elevated else Nt.colors.glassCell
+
+/** Latar baris di halaman terbuka: warna kertas, atau tembus supaya cahaya di belakangnya tetap terlihat. */
+@Composable
+fun rowPaper(): Color = if (Nt.colors.aurora) Color.Transparent else Nt.colors.groupedBackground
 
 /** Judul bagian. Huruf biasa, tidak kapital semua; sejajar dengan tepi halaman. */
 @Composable
