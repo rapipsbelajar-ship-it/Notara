@@ -472,8 +472,15 @@ def money() -> None:
     first = seen()
     check("saldo terhitung", any("2.390.000" in v for v in first), str(first[:40]))
     check("dompet terbesar di depan", any(v == "Balik kartu Bank" for v in first), str(first[:40]))
+    rest = frames()
+    print(f"UKUR Keuangan dibiarkan 5 detik: {rest} gambar ;", " ; ".join(l.strip() for l in sh(f"dumpsys gfxinfo {PKG}").splitlines() if re.search(r"^50th perc|^90th perc", l.strip())), flush=True)
     sh("dumpsys gfxinfo com.notara.app reset")
-    tap("Bawa Tunai ke depan", wait=2)
+    # Tengah kartu belakang tertutup kartu depan, jadi yang diketuk bagian atasnya yang mengintip.
+    behind = find("Bawa Tunai ke depan")
+    if behind is not None:
+        a, b, c, _ = map(int, re.findall(r"-?\d+", behind.get("bounds")))
+        sh(f"input tap {(a + c) // 2} {b + 30}")
+        time.sleep(2.5)
     check("kartu yang diketuk maju ke depan", find("Balik kartu Tunai") is not None)
     tap("Balik kartu Tunai", wait=2)
     shot("82b-kartu-dibalik")

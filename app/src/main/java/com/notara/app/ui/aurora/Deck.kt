@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -198,11 +199,16 @@ private fun DeckCard(
             .semantics { stateDescription = said; contentDescription = if (!isFront) "Bawa ${card.name} ke depan" else if (turned) "Balik lagi kartu ${card.name}" else "Balik kartu ${card.name}" }
             .clip(CardShape)
             .drawWithContent {
-                cardFace(finish, if (isFront) tilt() * (if (back) -1f else 1f) else 0f, if (back) 1f else sweep.value)
                 drawContent()
                 cardEdge(finish, 20.dp.toPx())
             }
     ) {
+        // Bahan kartunya disimpan sebagai gambar dan dipakai ulang selama tidak berubah. Jadi waktu cahaya di latar bergerak,
+        // semua gradasinya tidak ikut dihitung lagi.
+        Spacer(
+            Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawBehind { cardFace(finish, if (isFront) tilt() * (if (back) -1f else 1f) else 0f, if (back) 1f else sweep.value) }
+        )
         // Es datang dari kiri bawah dan perginya terakhir dari sana. Waktu mencair tintanya berganti lebih awal, supaya tidak
         // sempat gelap di atas kartu yang sudah gelap.
         val hidden = com.notara.app.ui.LocalHideAmounts.current
