@@ -85,8 +85,7 @@ class FinanceData(
     val goals: List<SavingsGoal>,
     val deposits: List<SavingsDeposit>,
     val debts: List<Debt>,
-    val debtPayments: List<DebtPayment>,
-    val hideAmounts: Boolean
+    val debtPayments: List<DebtPayment>
 ) {
     val monthEnd = FinanceMath.addMonths(month, 1)
     val confirmed = txs.filter { !it.pending }
@@ -109,7 +108,7 @@ class FinanceData(
 }
 
 @Composable
-private fun rememberFinanceData(vm: FinanceViewModel, hideAmounts: Boolean): FinanceData {
+private fun rememberFinanceData(vm: FinanceViewModel): FinanceData {
     val txs by vm.transactions.collectAsStateWithLifecycle()
     val month by vm.month.collectAsStateWithLifecycle()
     val budgets by vm.budgets.collectAsStateWithLifecycle()
@@ -119,8 +118,8 @@ private fun rememberFinanceData(vm: FinanceViewModel, hideAmounts: Boolean): Fin
     val debts by vm.debts.collectAsStateWithLifecycle()
     val payments by vm.debtPayments.collectAsStateWithLifecycle()
     // Dihitung ulang hanya bila datanya berubah, bukan setiap kali layar disusun ulang.
-    return remember(txs, month, budgets, recurring, goals, deposits, debts, payments, hideAmounts) {
-        FinanceData(txs != null, txs.orEmpty(), month, budgets, recurring, goals, deposits, debts, payments, hideAmounts)
+    return remember(txs, month, budgets, recurring, goals, deposits, debts, payments) {
+        FinanceData(txs != null, txs.orEmpty(), month, budgets, recurring, goals, deposits, debts, payments)
     }
 }
 
@@ -153,10 +152,15 @@ fun FinanceScreen(
     val sources by vm.autoLogSources.collectAsStateWithLifecycle()
     val access by vm.accessGranted.collectAsStateWithLifecycle()
     val uiVersion by FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
-    val hideAmounts = remember(uiVersion) { FinanceUiPrefs.hideAmounts(context) }
+    var hideAmounts by remember(uiVersion) { mutableStateOf(FinanceUiPrefs.hideAmounts(context)) }
+    // Perbarui state presentasi langsung; jangan menunggu listener preferensi atau menghitung ulang keuangan.
+    fun toggleAmounts() {
+        hideAmounts = !hideAmounts
+        FinanceUiPrefs.setHideAmounts(context, hideAmounts)
+    }
     // v2.7: satu tombol tambah saja. + di menu bawah, atau + di kanan atas bila yang bawah dimatikan.
     val plusHidden = remember(uiVersion) { FinanceUiPrefs.plusMode(context) == PlusMode.HIDDEN }
-    val d = rememberFinanceData(vm, hideAmounts)
+    val d = rememberFinanceData(vm)
     val sheets = rememberFinanceSheets()
     val returned = rememberWalletReturn(vm)
 
@@ -212,7 +216,7 @@ fun FinanceScreen(
                         item(key = "hero") {
                             BalanceHero(d.balance, d.walletCardList.size, d.summary.income - d.summary.expense, d.month, hideAmounts) {
                                 haptics.tick()
-                                FinanceUiPrefs.setHideAmounts(context, !hideAmounts)
+                                toggleAmounts()
                             }
                         }
                         item(key = "stage") {
@@ -225,7 +229,7 @@ fun FinanceScreen(
                     } else item(key = "summary") {
                         MonthSummary(d.balance, d.walletCardList.size, d.summary, d.daily, d.month, hideAmounts) {
                             haptics.tick()
-                            FinanceUiPrefs.setHideAmounts(context, !hideAmounts)
+                            toggleAmounts()
                         }
                     }
                     if (!aurora) item(key = "actions") {
@@ -308,7 +312,7 @@ fun FinanceScreen(
             }
         }
     }
-    FinanceSheetHost(sheets, d, vm, autoLog, sources, access, onScanReceipt, onExportReport, onOpenNotificationAccess, onOpenAppInfo)
+    FinanceSheetHost(sheets, d, vm, hideAmounts, autoLog, sources, access, onScanReceipt, onExportReport, onOpenNotificationAccess, onOpenAppInfo)
 }
 
 /** Transaksi dari notifikasi yang menunggu dicek. */

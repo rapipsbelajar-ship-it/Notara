@@ -450,26 +450,64 @@ def anatomy(old: str, new: str) -> None:
     check("dengan pembuka, isinya lengkap tanpa menunggu lama", after[1] <= before[1] + 1.2, f"{before[1]} menjadi {after[1]} detik")
 
 
-def hero_bright_pixels(path: Path) -> int:
-    """Pixel regression untuk fixture emulator 720x1600 gaya Cahaya.
-
-    Area saldo utama, bukan kartu atau teks bulan. Digit uang berwarna putih terang;
-    tirai privasi yang benar hanya menggambar bayangan buram yang tidak bergantung
-    pada nominal. Gunakan rasio terhadap gambar sebelum toggle agar warna latar
-    yang bergerak tidak dianggap sebagai digit saldo.
-    """
+def hero_bright_pixels(path: Path, eye: tuple[int, int]) -> int:
+    """Area saldo utama relatif terhadap ikon mata, bukan koordinat status bar."""
     from PIL import Image
     with Image.open(path) as source:
         image = source.convert("RGB")
         w, h = image.size
-        crop = image.crop((int(w * .03), int(h * .225), int(w * .97), int(h * .295)))
+        y = eye[1]
+        crop = image.crop((int(w * .03), max(0, y + 45), int(w * .97), min(h, y + 145)))
         return sum(min(pixel) > 200 for pixel in crop.getdata())
 
 
-def hero_masked_early(before: Path, after: Path) -> tuple[bool, str]:
-    visible, hidden = hero_bright_pixels(before), hero_bright_pixels(after)
-    # Fixture yang salah/halaman kosong tidak boleh memberi hasil lulus palsu.
-    return visible > 1000 and hidden < visible * .40, f"piksel terang {visible} -> {hidden}"
+def eye_pixels(path: Path, eye: tuple[int, int]) -> list[bool]:
+    """Biner ikon mata saja. Bandingkan dengan ikon buka/tutup dalam sesi yang sama."""
+    from PIL import Image
+    with Image.open(path) as source:
+        x, y = eye
+        return [min(pixel) > 140 for pixel in source.convert("RGB").crop((x - 25, y - 22, x + 25, y + 22)).getdata()]
+
+
+def hero_masked_first(before: Path, samples: list[Path], settled: Path, eye: tuple[int, int]) -> tuple[bool, str]:
+    """Periksa bingkai pertama yang menunjukkan ikon mata sudah tertutup.
+
+    Screencap sebelumnya bisa masih menampilkan seluruh layar lama jika emulator sedang
+    lambat. Jangan menganggap bingkai lama sebagai perubahan status privasi atau melewatkan
+    bingkai yang menunjukkan ikon tertutup tetapi angka asli masih terbaca.
+    """
+    def distance(a, b): return sum(x != y for x, y in zip(a, b))
+    opened, closed = eye_pixels(before, eye), eye_pixels(settled, eye)
+    visible = hero_bright_pixels(before, eye)
+    if distance(opened, closed) < 40 or visible <= 1000:
+        return False, "fixture ikon/nominal tidak cukup berbeda"
+    for frame in samples:
+        icon = eye_pixels(frame, eye)
+        if distance(icon, closed) + 20 < distance(icon, opened):
+            hidden = hero_bright_pixels(frame, eye)
+            return hidden < visible * .40, f"{frame.name}: piksel terang {visible} -> {hidden}"
+    return False, "belum ada bingkai sampel dengan ikon mata tertutup"
+
+
+def enter_money_checked(amount: str) -> None:
+    """Jangan simpan fixture yang angka awalnya hilang saat emulator belum siap."""
+    for _ in range(3):
+        fields = sorted((n for n in nodes() if n.get("class") == "android.widget.EditText"), key=lambda n: spot(n)[1])
+        if not fields:
+            time.sleep(1)
+            continue
+        x, y = spot(fields[0])
+        sh(f"input tap {x} {y}")
+        time.sleep(1)
+        sh("input keyevent 123 " + " ".join(["67"] * 18))
+        time.sleep(.5)
+        write(amount)
+        fields = sorted((n for n in nodes() if n.get("class") == "android.widget.EditText"), key=lambda n: spot(n)[1])
+        actual = re.sub(r"\D", "", fields[0].get("text", "")) if fields else ""
+        if actual == amount:
+            return
+        print(f"Ulang input nominal fixture: ingin {amount}, terbaca {actual}", flush=True)
+    raise AssertionError(f"Nominal fixture {amount} tidak terverifikasi sebelum simpan")
 
 
 def money() -> None:
@@ -477,7 +515,7 @@ def money() -> None:
     for kind, wallet, amount in (("INCOME", "Bank", "2300000"), ("INCOME", "GoPay", "175000"), ("EXPENSE", "Tunai", "85000")):
         start(f"--es quick_add {kind}")
         time.sleep(2.5)
-        write(amount)
+        enter_money_checked(amount)
         if "mInputShown=true" in sh("dumpsys input_method"):
             sh("input keyevent 4")  # tutup papan ketik
             time.sleep(0.8)
@@ -507,12 +545,22 @@ def money() -> None:
     tap("Balik kartu Tunai", wait=2)
     shot("82b-kartu-dibalik")
     check("baliknya memuat rincian", find("Riwayat") is not None and find("Balik lagi kartu Tunai") is not None)
-    tap("Sembunyikan saldo", wait=0.4)
-    shot("82c-membeku")
-    masked, detail = hero_masked_early(OUT / "82b-kartu-dibalik.png", OUT / "82c-membeku.png")
-    check("saldo utama langsung tertutup secara visual", masked, detail)
-    time.sleep(2)
+    toggle = find("Sembunyikan saldo")
+    if not toggle:
+        raise AssertionError("ikon mata tidak ditemukan")
+    eye = spot(toggle)
+    sh(f"input tap {eye[0]} {eye[1]}")
+    time.sleep(.15)
+    samples = []
+    for i in range(6):
+        name = f"82c-membeku-{i:02d}"
+        shot(name)
+        samples.append(OUT / f"{name}.png")
+        time.sleep(.12)
+    time.sleep(1)
     shot("82d-beku")
+    masked, detail = hero_masked_first(OUT / "82b-kartu-dibalik.png", samples, OUT / "82d-beku.png", eye)
+    check("saldo utama tertutup sejak bingkai sampel ikon mata berubah", masked, detail)
     now = " | ".join(seen())
     check("nominal hilang dari layar", not any(v in now for v in ("2.390.000", "2.300.000", "175.000", "85.000")), now[:300])
     tap("Tampilkan saldo", wait=2)

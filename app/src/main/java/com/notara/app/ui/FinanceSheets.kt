@@ -112,7 +112,7 @@ fun rememberFinanceSheets(): FinanceSheets {
 /** Semua lembar dan dialog tab Keuangan, terpisah dari halamannya. */
 @Composable
 internal fun FinanceSheetHost(
-    s: FinanceSheets, d: FinanceData, vm: FinanceViewModel, autoLog: Boolean, sources: Set<String>, access: Boolean,
+    s: FinanceSheets, d: FinanceData, vm: FinanceViewModel, hideAmounts: Boolean, autoLog: Boolean, sources: Set<String>, access: Boolean,
     onScanReceipt: (ReceiptSource) -> Unit, onExportReport: (Long, ReportFormat) -> Unit, onOpenNotificationAccess: () -> Unit, onOpenAppInfo: () -> Unit
 ) {
     val haptics = rememberHaptics()
@@ -122,7 +122,7 @@ internal fun FinanceSheetHost(
             confirmed = d.confirmed,
             recurring = d.recurring,
             monthStart = d.month,
-            hidden = d.hideAmounts,
+            hidden = hideAmounts,
             onRecord = { s.walletDetail = null; s.createWallet = card.name; s.creating = TxType.EXPENSE },
             onTransfer = { s.walletDetail = null; s.createWallet = card.name; s.creating = TxType.TRANSFER },
             onNewRecurring = {
