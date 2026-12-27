@@ -26,6 +26,8 @@ class DeckTest : ScreenshotTest() {
     @Before
     override fun setUp() { super.setUp(); motionOn(app) }
 
+    private fun scrollDown(activity: MainActivity) = repeat(2) { drag(activity, (380f to 500f) to (380f to 1500f)) }
+
     private fun step(ms: Long) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)) }
     /** Beberapa gambar di tengah gerak. */
     private fun film(name: String, times: Int, every: Long) = repeat(times) { step(every); photo("$name-${(it + 1).toString().padStart(2, '0')}") }
@@ -63,6 +65,18 @@ class DeckTest : ScreenshotTest() {
         tapQuick(activity, "Sembunyikan saldo"); settle(20)
         scrollUp(activity, 1); shot("cahaya-08-tersembunyi-bawah"); assertEquals(emptyList<String>(), open())
         Motion.infinite = false
+
+        // Digeser ke samping: kartu paling belakang yang maju, dan yang tadi di depan mundur satu.
+        openTab(MainActivity.SCREEN_TODAY); openTab(MainActivity.SCREEN_FINANCE)
+        scrollDown(activity)
+        val was = labels(activity).first { it.startsWith("Balik kartu ") }
+        val last = labels(activity).filter { it.startsWith("Bawa ") }
+        val box = bounds(activity, was)
+        drag(activity, (box.center.x to box.center.y) to (box.center.x - box.width * 0.5f to box.center.y))
+        settle(20)
+        val nowFront = labels(activity).first { it.startsWith("Balik kartu ") }
+        assertTrue("$was digeser, sekarang $nowFront dari $last", nowFront != was && last.any { nowFront.removePrefix("Balik kartu ") in it })
+        shot("cahaya-09b-digeser")
 
         // Halaman gaya, dan ganti ke Daun lalu kembali tanpa keluar dari Notara.
         openTab(MainActivity.SCREEN_SETTINGS); tap(activity, "Tampilan"); shot("cahaya-10-tampilan")

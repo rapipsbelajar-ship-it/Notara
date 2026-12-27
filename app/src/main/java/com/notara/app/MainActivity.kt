@@ -145,8 +145,9 @@ class MainActivity : FragmentActivity() {
                 val ago = (System.currentTimeMillis() - began.toEpochMilli()).coerceIn(0L, 5_000L)
                 Opening.ringStart = SystemClock.uptimeMillis() - ago
             }
-            // Baru dilepas setelah Opening sempat menggambar dengan waktu itu.
-            view.postOnAnimation { view.postOnAnimation { runCatching { view.remove() } } }
+            // Baru dilepas setelah Opening sempat menggambar dengan waktu itu. Tanpa pembuka, cincinnya cukup memudar.
+            if (Opening.wanted) view.postOnAnimation { view.postOnAnimation { runCatching { view.remove() } } }
+            else view.animate().alpha(0f).setDuration(160L).withEndAction { runCatching { view.remove() } }.start()
         }
     }
 

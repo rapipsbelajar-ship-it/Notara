@@ -53,6 +53,7 @@ class PlantScreenshotTest {
         val app = RuntimeEnvironment.getApplication()
         AppDatabase.useForTests(Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java).allowMainThreadQueries().build())
         Preferences(app).glassBlur = false
+        if (System.getenv("NOTARA_GAYA") == "daun") Preferences(app).look = com.notara.app.data.Look.BOTANI
         com.notara.app.ui.Motion.infinite = false
         val main = Robolectric.buildActivity(MainActivity::class.java, Intent(app, MainActivity::class.java)).setup()
         settle(40)

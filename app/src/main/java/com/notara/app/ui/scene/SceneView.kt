@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -89,7 +90,10 @@ fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier, /** Warna lan
                 val whole = Rect(Offset.Zero, this.size)
                 drawContext.canvas.saveLayer(whole, Paint())
                 drawScene(p, time(), null)
-                drawRect(Brush.verticalGradient(0f to glow.high.copy(alpha = 0.40f), 0.30f to glow.low.copy(alpha = 0.22f), 0.72f to glow.high.copy(alpha = 0.16f), 1f to glow.high.copy(alpha = 0.10f)), blendMode = BlendMode.SrcAtop)
+                // Warnanya digelapkan dulu supaya langit malamnya tetap malam.
+                val high = lerp(glow.high, Color(paper), 0.42f)
+                val low = lerp(glow.low, Color(paper), 0.55f)
+                drawRect(Brush.verticalGradient(0f to high.copy(alpha = 0.62f), 0.32f to low.copy(alpha = 0.40f), 0.72f to high.copy(alpha = 0.30f), 1f to high.copy(alpha = 0.34f)), blendMode = BlendMode.SrcAtop)
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.17f to Color.Black, 0.84f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
                 drawContext.canvas.restore()
             }

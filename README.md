@@ -344,6 +344,7 @@ Notara/
         │   │   ├── reminder/         # AlarmManager, notifikasi+snooze, receiver, worker
         │   │   ├── widget/           # widget 1x1, 4x2, keuangan, dan catatan
         │   │   └── ui/               # layar per fitur (Today*, Note*, Finance*, Study*, Settings*, ...)
+        │   │       ├── aurora/       # gaya Cahaya (3.3): latar, kartu dompet, efek beku, angka bergulir, pembuka
         │   │       └── kit/          # sistem desain: token, daftar, bilah, lembar, kendali, batang
         │   └── res/                  # ikon, layout widget, tema, aturan backup
         └── test/                     # unit test JVM
