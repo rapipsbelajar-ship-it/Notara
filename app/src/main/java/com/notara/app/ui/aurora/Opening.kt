@@ -1,6 +1,7 @@
 package com.notara.app.ui.aurora
 
 import android.os.Build
+import android.os.Process
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -62,11 +63,17 @@ object Opening {
         val now = SystemClock.uptimeMillis()
         wanted = lastPlayed == 0L || now - lastPlayed > AGAIN_MS
         ready = false
-        ringStart = 0L
+        // Di Android 12+ cincinnya sudah digambar sistem sejak ikonnya ditekan. Waktu pastinya baru dikabarkan sesudah gambar
+        // pertama Notara, jadi sampai saat itu dipakai perkiraan: cincinnya tidak sempat hilang di antara keduanya.
+        ringStart = if (Build.VERSION.SDK_INT < 31) 0L else (Process.getStartUptimeMillis() + SPLASH_MS).let { if (now - it in 0..COLD_MS) it else now }
     }
     internal fun done() { lastPlayed = SystemClock.uptimeMillis(); wanted = false }
 
     private const val AGAIN_MS = 5 * 60_000L
+    /** Kira-kira jarak dari proses dimulai sampai cincin sistem bergerak. */
+    private const val SPLASH_MS = 120L
+    /** Proses yang lebih tua dari ini sudah berjalan sebelum ikonnya ditekan. */
+    private const val COLD_MS = 6_000L
 }
 
 /** Sama dengan @color/notara_night. */
@@ -89,7 +96,7 @@ private val LeafLight = PathParser().parsePathString("M40.00,38.00 C50.65,37.72 
 @Composable
 fun OpeningCurtain() {
     val ready by rememberUpdatedState(Opening.ready)
-    var clock by remember { mutableLongStateOf(0L) }
+    var clock by remember { mutableLongStateOf(if (Opening.ringStart > 0L) (SystemClock.uptimeMillis() - Opening.ringStart).coerceAtLeast(0L) else 0L) }
     var skipped by remember { mutableStateOf(false) }
     val open = remember { Animatable(0f) }
     LaunchedEffect(Unit) {

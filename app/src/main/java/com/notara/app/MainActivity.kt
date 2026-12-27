@@ -8,8 +8,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Toast
+import android.window.SplashScreenView
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -140,13 +143,19 @@ class MainActivity : FragmentActivity() {
     /** v3.3: cincin di layar pembuka sistem diteruskan [Opening] tepat dari tempatnya, jadi terlihat sebagai satu gerak. */
     private fun followSplash() {
         if (Build.VERSION.SDK_INT < 31) return
+        // Android menitipkan cincinnya ke jendela Notara sebelum dilepas. Latarnya dibuat tembus, supaya cincin milik Opening
+        // di bawahnya langsung terlihat dan tidak ada jeda hitam.
+        if (Opening.wanted) (window.decorView as? ViewGroup)?.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+            override fun onChildViewAdded(parent: View?, child: View?) { if (child is SplashScreenView) child.setBackgroundColor(AndroidColor.TRANSPARENT) }
+            override fun onChildViewRemoved(parent: View?, child: View?) = Unit
+        })
         splashScreen.setOnExitAnimationListener { view ->
             view.iconAnimationStart?.let { began ->
                 val ago = (System.currentTimeMillis() - began.toEpochMilli()).coerceIn(0L, 5_000L)
                 Opening.ringStart = SystemClock.uptimeMillis() - ago
             }
-            // Baru dilepas setelah Opening sempat menggambar dengan waktu itu. Tanpa pembuka, cincinnya cukup memudar.
-            if (Opening.wanted) view.postOnAnimation { view.postOnAnimation { runCatching { view.remove() } } }
+            // Tanpa pembuka, cincinnya cukup memudar.
+            if (Opening.wanted) runCatching { view.remove() }
             else view.animate().alpha(0f).setDuration(160L).withEndAction { runCatching { view.remove() } }.start()
         }
     }

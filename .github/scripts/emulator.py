@@ -482,6 +482,22 @@ def money() -> None:
     print("UKUR gerak kartu:", " ; ".join(l.strip() for l in sh(f"dumpsys gfxinfo {PKG}").splitlines() if re.search(r"Total frames|Janky frames:|50th|90th|95th", l)), flush=True)
 
 
+def ring_gap(film: Path) -> float:
+    """Berapa lama tengah layar gelap lagi sesudah cincinnya terlihat dan sebelum halamannya terbuka. -1 bila cincinnya tidak ada."""
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(film), "-vf", "fps=30,crop=240:240:240:680,scale=48:48,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+    top = [max(raw[i:i + 2304]) for i in range(0, len(raw) - 2303, 2304)]
+    print("  terang tengah layar tiap 1/30 detik:", top, flush=True)
+    dark = next((i for i, v in enumerate(top) if v < 40), None)
+    ring = next((i for i, v in enumerate(top) if dark is not None and i > dark and v > 120), None)
+    if ring is None:
+        return -1.0
+    longest = run = 0
+    for v in top[ring:]:
+        run = run + 1 if v < 60 else 0
+        longest = max(longest, run)
+    return longest / 30
+
+
 def looks(old: str, new: str) -> None:
     """v3.3: gaya Cahaya jadi bawaan sesudah naik versi, geraknya berhenti sendiri, dan gaya lama masih bisa dipilih."""
     upgrade(old, new)
@@ -497,6 +513,9 @@ def looks(old: str, new: str) -> None:
     if subprocess.run(["which", "ffmpeg"], capture_output=True).returncode:
         subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg", shell=True, capture_output=True)
     subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(OUT / "buka.mp4"), "-vf", "fps=15,scale=240:-2,tile=8x8", "-frames:v", "1", str(OUT / "80-pembuka.png")])
+    gone = ring_gap(OUT / "buka.mp4")
+    print(f"UKUR cincin hilang di tengah pembuka: {gone:.2f} detik", flush=True)
+    check("cincinnya tidak putus dari layar sistem ke Notara", 0 <= gone <= 0.15, str(gone))
     check("tidak tertutup sendiri setelah pembuka", not crashes(), crashes()[:1500])
     shot("81-hari-ini")
     check("Hari ini terbuka setelah pembuka", find("Rencana") is not None or find("Hari ini") is not None, str(seen()[:20]))
