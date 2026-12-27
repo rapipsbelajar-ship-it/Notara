@@ -30,7 +30,13 @@ data class TodayLayout(val order: List<TodayPart>, val hidden: Set<TodayPart>) {
     fun encode() = order.joinToString(",") { (if (it in hidden) "-" else "") + it.name }
 
     companion object {
-        val Default = TodayLayout(TodayPart.entries, emptySet())
+        // Untuk pengguna tanpa susunan tersimpan, tampilkan rencana dan kebiasaan dulu.
+        // Ketik cepat dan semua bagian lama tetap ada; parse tidak mengubah susunan tersimpan.
+        val Default = TodayLayout(
+            listOf(TodayPart.AGENDA, TodayPart.HABITS, TodayPart.CAPTURE) +
+                TodayPart.entries.filter { it !in setOf(TodayPart.AGENDA, TodayPart.HABITS, TodayPart.CAPTURE) },
+            emptySet()
+        )
 
         /** Nama yang tidak dikenal dilewati; bagian baru dari versi berikutnya masuk di urutan bawaannya. */
         fun parse(text: String?): TodayLayout {

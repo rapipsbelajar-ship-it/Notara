@@ -2,6 +2,10 @@ package com.notara.app.screens
 
 import android.content.Intent
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.notara.app.finance.FinanceUiPrefs
+import com.notara.app.finance.PlusMode
 import com.notara.app.MainActivity
 import com.notara.app.data.Look
 import com.notara.app.data.Preferences
@@ -83,10 +87,30 @@ class DeckTest : ScreenshotTest() {
         assertTrue("$was digeser, sekarang $nowFront dari $last", nowFront != was && last.any { nowFront.removePrefix("Balik kartu ") in it })
         shot("cahaya-09b-digeser")
 
+        // Aksi tambah tunggal tetap memakai dompet yang berada di depan.
+        val wallet = nowFront.removePrefix("Balik kartu ")
+        fun assertRecord(label: String) {
+            assertEquals("satu aksi tambah", 1, count(activity, label))
+            assertEquals("tidak ada Catat kedua", 0, count(activity, "Catat transaksi "))
+            assertEquals(1, tap(activity, label))
+            assertTrue("dompet aktif harus dipilih: $wallet", nodes(activity, wallet).any {
+                it.config.getOrNull(SemanticsProperties.Selected) == true
+            })
+            closeSheet(activity)
+        }
+        assertRecord("Transaksi baru")
+        FinanceUiPrefs.setPlusMode(app, PlusMode.HIDDEN); settle(20)
+        assertRecord("Transaksi baru")
+        FinanceUiPrefs.setPlusMode(app, PlusMode.TRANSACTION); settle(20)
+        assertRecord("Catat transaksi")
+        FinanceUiPrefs.setPlusMode(app, PlusMode.CONTEXT); settle(20)
+
         // Halaman gaya, dan ganti ke Daun lalu kembali tanpa keluar dari Notara.
         openTab(MainActivity.SCREEN_SETTINGS); tap(activity, "Tampilan"); shot("cahaya-10-tampilan")
         vm.setLook(Look.BOTANI); shot("cahaya-11-daun")
         openTab(MainActivity.SCREEN_FINANCE); shot("cahaya-12-daun-keuangan")
+        assertEquals("Daun tetap satu tambah", 1, count(activity, "Transaksi baru"))
+        assertEquals("Daun tanpa duplikat Catat", 0, count(activity, "Catat transaksi "))
         vm.setLook(Look.AURORA); for (g in 1..4) { vm.setGlow(g); shot("cahaya-13-warna-$g") }
     }
 }

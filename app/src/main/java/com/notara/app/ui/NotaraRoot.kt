@@ -119,6 +119,7 @@ private class Requests {
     var self by mutableIntStateOf(0)
     var tx by mutableIntStateOf(0)
     var txType by mutableStateOf(TxType.EXPENSE)
+    var txFromFinance by mutableStateOf(false)
     var openReminder by mutableStateOf<Reminder?>(null)
     var openEvent by mutableStateOf<Event?>(null)
     var openTx by mutableStateOf<FinanceTx?>(null)
@@ -248,7 +249,10 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     val backdrop = rememberGraphicsLayer()
     var backdropOrigin by remember { mutableStateOf(Offset.Zero) }
 
-    fun newTx(type: TxType) { nav.go(MainActivity.SCREEN_FINANCE); asks.txType = type; asks.tx++ }
+    fun newTx(type: TxType, fromFinance: Boolean = false) {
+        asks.txFromFinance = fromFinance
+        nav.go(MainActivity.SCREEN_FINANCE); asks.txType = type; asks.tx++
+    }
     /** + di Jurnal langsung membuka halaman menulis: tanpa menu, tanpa editor catatan. */
     fun write(mood: Int = 0, emotions: String = "", dayKey: Int = CalendarMath.dayKey(System.currentTimeMillis()), template: String = "") { focusManager.clearFocus(); nav.writeDiary(dayKey, mood, emotions, template) }
     val needLock: (() -> Unit) -> Unit = { then -> if (vm.hasPin.value) then() else lockFirst = then }
@@ -263,7 +267,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
             MainActivity.SCREEN_NOTES -> nav.openNote(0L)
             MainActivity.SCREEN_REMINDERS -> { nav.show(screen); asks.reminder++ }
             MainActivity.SCREEN_CALENDAR -> { nav.show(screen); asks.event++ }
-            MainActivity.SCREEN_FINANCE -> newTx(TxType.EXPENSE)
+            MainActivity.SCREEN_FINANCE -> newTx(TxType.EXPENSE, fromFinance = nav.tab == MainActivity.SCREEN_FINANCE)
             MainActivity.SCREEN_SELF -> { nav.show(screen); if (selfVm.section.value == 0) write() else asks.self++ }
             else -> quickOpen = true
         }
@@ -301,7 +305,8 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
                         val receipt by vm.receiptResult.collectAsStateWithLifecycle()
                         FinanceScreen(
                             vm = financeVm, bottomPadding = contentBottom,
-                            createRequest = asks.tx, createType = asks.txType, onCreateHandled = { asks.tx = 0 },
+                            createRequest = asks.tx, createType = asks.txType, createFromFinance = asks.txFromFinance,
+                            onCreateHandled = { asks.tx = 0; asks.txFromFinance = false },
                             onOpenNotificationAccess = activity::openNotificationAccessSettings, onOpenAppInfo = activity::openAppInfo,
                             onSearch = { nav.open(Layer.SEARCH) }, onScanReceipt = activity::startReceiptScan,
                             receiptResult = receipt, onReceiptHandled = { vm.receiptResult.value = null },
@@ -341,7 +346,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
         val finUi by FinanceUiPrefs.changes(context).collectAsStateWithLifecycle()
         val plusMode = remember(finUi) { FinanceUiPrefs.plusMode(context) }
         val pending by financeVm.pendingCount.collectAsStateWithLifecycle()
-        QuickActionMenu(quickOpen, quickActions(activity, nav, asks, selfVm, studyVm, studyOn, { write() }, ::newTx), onDismiss = { quickOpen = false })
+        QuickActionMenu(quickOpen, quickActions(activity, nav, asks, selfVm, studyVm, studyOn, { write() }, { newTx(it) }), onDismiss = { quickOpen = false })
         NotaraNavBar(
             tabs = Tabs, selected = nav.tabIndex, badges = mapOf(RootNav.indexOf(MainActivity.SCREEN_FINANCE) to pending),
             modifier = Modifier.align(Alignment.BottomCenter).behindPage(nav.covered),
@@ -585,7 +590,7 @@ private fun OutsideRequests(vm: AppViewModel, activity: MainActivity, nav: RootN
         }
         nav.go(MainActivity.SCREEN_FINANCE)
         if (kind == "SCAN") activity.startReceiptScan(ReceiptSource.CAMERA)
-        else { asks.txType = if (kind == "INCOME") TxType.INCOME else TxType.EXPENSE; asks.tx++ }
+        else { asks.txFromFinance = false; asks.txType = if (kind == "INCOME") TxType.INCOME else TxType.EXPENSE; asks.tx++ }
     }
 }
 

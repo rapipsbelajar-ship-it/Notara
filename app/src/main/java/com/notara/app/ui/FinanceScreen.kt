@@ -144,7 +144,8 @@ fun FinanceScreen(
     onReceiptHandled: () -> Unit = {},
     onExportReport: (Long, ReportFormat) -> Unit = { _, _ -> },
     openTxRequest: FinanceTx? = null,
-    onOpenTxHandled: () -> Unit = {}
+    onOpenTxHandled: () -> Unit = {},
+    createFromFinance: Boolean = false
 ) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
@@ -164,12 +165,6 @@ fun FinanceScreen(
     val sheets = rememberFinanceSheets()
     val returned = rememberWalletReturn(vm)
 
-    LaunchedEffect(createRequest) {
-        if (createRequest > 0) {
-            sheets.creating = createType
-            onCreateHandled()
-        }
-    }
     LaunchedEffect(receiptResult) {
         if (receiptResult != null) {
             sheets.creating = null; sheets.edit(null); sheets.createWallet = null
@@ -192,6 +187,25 @@ fun FinanceScreen(
     val isCurrentMonth = d.month == FinanceMath.monthStart(System.currentTimeMillis())
     val rates = rememberRates(uiVersion)
     val look = Nt.colors
+    // Simpan urutan di tingkat layar, bukan item LazyColumn: + tetap memilih dompet
+    // depan meskipun kartu sudah digulir keluar atau pengguna kembali ke halaman ini.
+    var savedWalletOrder by rememberSaveable { mutableStateOf("") }
+    val walletOrder = remember(d.walletCardList, savedWalletOrder) {
+        val names = d.walletCardList.sortedByDescending { it.balance }.map { it.name }
+        val kept = savedWalletOrder.split('\n').filter { it in names }
+        names.asReversed().filter { it !in kept } + kept
+    }
+    val activeWallet = walletOrder.lastOrNull().takeIf { look.aurora && view == 0 }
+    fun record(type: TxType, contextual: Boolean) {
+        sheets.createWallet = if (contextual) activeWallet else null
+        sheets.creating = type
+    }
+    LaunchedEffect(createRequest) {
+        if (createRequest > 0) {
+            record(createType, createFromFinance)
+            onCreateHandled()
+        }
+    }
 
     CompositionLocalProvider(LocalHideAmounts provides hideAmounts) {
         LargeTitleScreen(
@@ -199,7 +213,7 @@ fun FinanceScreen(
             bottomPadding = bottomPadding + 24.dp,
             trailing = {
                 BarIconButton(Icons.Rounded.Search, "Cari di semua data", onClick = onSearch)
-                if (plusHidden) BarIconButton(Icons.Rounded.Add, "Transaksi baru") { sheets.creating = TxType.EXPENSE }
+                if (plusHidden) BarIconButton(Icons.Rounded.Add, "Transaksi baru") { record(TxType.EXPENSE, contextual = true) }
             }
         ) {
             item(key = "views") {
@@ -221,8 +235,9 @@ fun FinanceScreen(
                         }
                         item(key = "stage") {
                             WalletStage(
-                                d.walletCardList, d.confirmed, hideAmounts,
-                                onRecord = { sheets.createWallet = it; sheets.creating = TxType.EXPENSE }, onTransfer = { sheets.createWallet = it; sheets.creating = TxType.TRANSFER },
+                                d.walletCardList, d.confirmed, hideAmounts, walletOrder,
+                                onFront = { name -> savedWalletOrder = (walletOrder - name + name).joinToString("\n") },
+                                onTransfer = { sheets.createWallet = it; sheets.creating = TxType.TRANSFER },
                                 onScan = { sheets.showReceiptSource = true }, onHistory = { sheets.walletDetail = it }
                             )
                         }
@@ -342,7 +357,7 @@ private fun LazyListScope.transactionItems(
         item(key = "empty") {
             EmptyState(
                 if (d.txs.isEmpty()) "Belum ada transaksi" else "Tidak ada transaksi bulan ini",
-                "Cukup nominalnya, sisanya bisa diisi nanti.", action = "Catat transaksi", onAction = { sheets.creating = TxType.EXPENSE }
+                "Ketuk + untuk mencatat transaksi. Cukup nominalnya, sisanya bisa diisi nanti."
             )
         }
         return

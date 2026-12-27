@@ -6,6 +6,15 @@ import org.junit.Test
 
 class TodayLayoutTest {
     @Test
+    fun `rencana dan kebiasaan jadi prioritas bawaan tanpa menghapus bagian`() {
+        val layout = TodayLayout.parse(null)
+        assertEquals(listOf(TodayPart.AGENDA, TodayPart.HABITS), layout.visible.take(2))
+        assertEquals(TodayPart.entries.toSet(), layout.visible.toSet())
+        val custom = "CAPTURE,-MONEY,AGENDA,HABITS,STUDY,-MOOD,PLANT"
+        assertEquals(custom, TodayLayout.parse(custom).encode())
+    }
+
+    @Test
     fun `urutan dan yang disembunyikan bertahan setelah disimpan`() {
         val l = TodayLayout.Default.move(TodayPart.MONEY.ordinal, 0).show(TodayPart.MOOD, false)
         val back = TodayLayout.parse(l.encode())
