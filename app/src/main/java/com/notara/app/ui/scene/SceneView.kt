@@ -1,5 +1,7 @@
 package com.notara.app.ui.scene
 
+import com.notara.app.ui.kit.softRadial
+import com.notara.app.ui.kit.softLinear
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -93,8 +95,8 @@ fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier, /** Warna lan
                 // Warnanya digelapkan dulu supaya langit malamnya tetap malam.
                 val high = lerp(glow.high, Color(paper), 0.42f)
                 val low = lerp(glow.low, Color(paper), 0.55f)
-                drawRect(Brush.verticalGradient(0f to high.copy(alpha = 0.62f), 0.32f to low.copy(alpha = 0.40f), 0.72f to high.copy(alpha = 0.30f), 1f to high.copy(alpha = 0.34f)), blendMode = BlendMode.SrcAtop)
-                drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.17f to Color.Black, 0.84f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                drawRect(softLinear(0f to high.copy(alpha = 0.62f), 0.32f to low.copy(alpha = 0.40f), 0.72f to high.copy(alpha = 0.30f), 1f to high.copy(alpha = 0.34f), start = whole.topLeft, end = whole.bottomLeft), blendMode = BlendMode.SrcAtop)
+                drawRect(softLinear(0f to Color.Transparent, 0.17f to Color.Black, 0.84f to Color.Black, 1f to Color.Transparent, start = whole.topLeft, end = whole.bottomLeft), blendMode = BlendMode.DstIn)
                 drawContext.canvas.restore()
             }
         }
@@ -150,7 +152,7 @@ internal fun Outline.path(): Path = (native as? Path) ?: Path().also { p ->
 private fun Ink.brush(): Brush = when (this) {
     is Ink.Flat -> androidx.compose.ui.graphics.SolidColor(Color(color))
     is Ink.Down -> Brush.verticalGradient(listOf(Color(top), Color(bottom)), from, to)
-    is Ink.Glow -> Brush.radialGradient(0f to Color(color), 0.25f to Color(fade(color, 0.64f)), 0.5f to Color(fade(color, 0.30f)), 0.75f to Color(fade(color, 0.08f)), 1f to Color(fade(color, 0f)), center = Offset(x, y), radius = r)
+    is Ink.Glow -> softRadial(0f to Color(color), 0.25f to Color(fade(color, 0.64f)), 0.5f to Color(fade(color, 0.30f)), 0.75f to Color(fade(color, 0.08f)), 1f to Color(fade(color, 0f)), center = Offset(x, y), radius = r)
 }
 
 private fun DrawScope.piece(p: Piece) {

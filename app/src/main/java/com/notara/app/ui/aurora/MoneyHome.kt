@@ -1,5 +1,6 @@
 package com.notara.app.ui.aurora
 
+import com.notara.app.ui.kit.softRadial
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -131,7 +132,7 @@ internal fun Round(label: String, icon: ImageVector, description: String, modifi
     ) {
         Box(
             Modifier.size(58.dp)
-                .drawBehind { if (main) drawCircle(Brush.radialGradient(0.5f to c.accentFill.copy(alpha = 0.62f), 1f to c.accentFill.copy(alpha = 0f), radius = size.width * 0.86f), size.width * 0.86f) }
+                .drawBehind { if (main) drawCircle(softRadial(0f to c.accentFill.copy(alpha = 0.62f), 0.5f to c.accentFill.copy(alpha = 0.62f), 1f to c.accentFill.copy(alpha = 0f), radius = size.width * 0.86f), size.width * 0.86f) }
                 .clip(CircleShape).background(if (main) Brush.verticalGradient(listOf(lerp(c.accentFill, Color.White, 0.24f), c.accentFill)) else GlassCircle).border(1.dp, com.notara.app.ui.GlassEdge, CircleShape),
             contentAlignment = Alignment.Center
         ) { Icon(icon, null, tint = if (main) c.onAccent else c.label, modifier = Modifier.size(23.dp)) }

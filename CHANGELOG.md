@@ -33,6 +33,7 @@ tanpa menghapus apa pun.
   hemat baterai, atau animasi HP dimatikan. Bisa juga dimatikan sendiri lewat **Cahaya bergerak**.
 - Cahaya di latar digambar seperempat ukuran lalu dibesarkan, dan bahan kartu dompet disimpan sebagai gambar selama tidak berubah.
   Jadi waktu latarnya bergerak, yang dihitung ulang hanya sedikit.
+- Pemandangan di halaman Jurnal tetap bergerak hanya saat terlihat, sama seperti di 3.1 dan 3.2.
 
 ## Cara mengujinya
 - 382 tes hitungan dan aturan, dan empat belas kelompok tes layar di `app/src/testDebug`. Yang baru: kontras tulisan di kelima warna

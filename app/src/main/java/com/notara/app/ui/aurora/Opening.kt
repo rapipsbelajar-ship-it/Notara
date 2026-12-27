@@ -1,5 +1,6 @@
 package com.notara.app.ui.aurora
 
+import com.notara.app.ui.kit.softRadial
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
@@ -189,7 +190,7 @@ private fun DrawScope.ring(clock: Long, r: Float, e: Float) {
         val a = Math.toRadians(sweep - 90.0)
         val head = Offset(center.x + r * kotlin.math.cos(a).toFloat(), center.y + r * kotlin.math.sin(a).toFloat() * (0.4f + 0.6f * drawn))
         val g = 30.dp.toPx()
-        drawCircle(Brush.radialGradient(0f to Core.copy(alpha = 0.95f), 0.25f to Glow.copy(alpha = 0.55f), 1f to Glow.copy(alpha = 0f), center = head, radius = g), g, head, alpha = 1f - drawn * 0.5f)
+        drawCircle(softRadial(0f to Core.copy(alpha = 0.95f), 0.25f to Glow.copy(alpha = 0.55f), 1f to Glow.copy(alpha = 0f), center = head, radius = g), g, head, alpha = 1f - drawn * 0.5f)
     }
 }
 

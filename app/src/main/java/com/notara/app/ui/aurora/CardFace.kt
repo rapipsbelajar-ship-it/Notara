@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import com.notara.app.ui.kit.leaf
+import com.notara.app.ui.kit.softLinear
 
 /** Bahan satu kartu dompet: warna dasarnya, pita cahaya yang memantul, dan tinta yang terbaca di atasnya. */
 class CardFinish(
@@ -70,20 +71,21 @@ internal fun DrawScope.cardFace(f: CardFinish, tilt: Float, sweep: Float) {
     val half = w * 0.27f
     val lean = h * 0.30f
     val stops = f.shine.mapIndexed { i, c -> i / (f.shine.size - 1f) to c }.toTypedArray()
-    drawRect(Brush.linearGradient(*stops, start = Offset(mid - half, h * 0.5f - lean), end = Offset(mid + half, h * 0.5f + lean)))
+    band(stops, Offset(mid, h * 0.5f), Offset(half, lean))
     drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.10f), 0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = if (f.light) 0.05f else 0.18f)))
     if (sweep > 0f && sweep < 1f) {
         val x = w * (-0.35f + 1.7f * sweep)
         val b = w * 0.17f
         val a = kotlin.math.sin(sweep * Math.PI).toFloat()
-        drawRect(
-            Brush.linearGradient(
-                0f to Color.White.copy(alpha = 0f), 0.38f to Color.White.copy(alpha = 0.28f * a), 0.5f to Color.White.copy(alpha = 0.92f * a), 0.62f to Color.White.copy(alpha = 0.28f * a), 1f to Color.White.copy(alpha = 0f),
-                start = Offset(x - b, h * 0.5f - b * 0.36f), end = Offset(x + b, h * 0.5f + b * 0.36f)
-            )
+        val glint = arrayOf(
+            0f to Color.White.copy(alpha = 0f), 0.38f to Color.White.copy(alpha = 0.28f * a), 0.5f to Color.White.copy(alpha = 0.92f * a), 0.62f to Color.White.copy(alpha = 0.28f * a), 1f to Color.White.copy(alpha = 0f)
         )
+        band(glint, Offset(x, h * 0.5f), Offset(b, b * 0.36f))
     }
 }
+
+/** Pita gradasi di sekitar [mid], sejauh [reach] ke tiap sisi. */
+private fun DrawScope.band(stops: Array<Pair<Float, Color>>, mid: Offset, reach: Offset) = drawRect(softLinear(*stops, start = mid - reach, end = mid + reach))
 
 /** Tepi kartu yang menangkap cahaya, supaya kartu yang bertumpuk tetap terpisah. */
 internal fun DrawScope.cardEdge(f: CardFinish, radius: Float) {
