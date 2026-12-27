@@ -54,15 +54,15 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix: { bagian: [catatan, jurnal, kunci, kebiasaan, cepat, backup, alat, gaya, waktu] }
+      matrix: { bagian: [catatan, jurnal, kunci, kebiasaan, cepat, backup, alat, gaya, waktu, kartu, kartudiam, kartulain] }
     name: emulator ${{ matrix.bagian }}
     steps:
-      # v3.2: [bagian:cepat,alat] = cukup bagian itu. Bagian "waktu" hanya jalan bila diminta.
+      # v3.2: [bagian:cepat,alat] = cukup bagian itu. Bagian "waktu" dan "kartu..." hanya jalan bila diminta.
       - id: pilih
         env: { PESAN: "${{ github.event.head_commit.message }}", NAMA: "${{ matrix.bagian }}" }
         run: |
           B=$(printf %s "$PESAN" | sed -n 's/.*\[bagian:\([a-z,]*\)\].*/\1/p' | head -1)
-          if [ -z "$B" ]; then [ "$NAMA" = waktu ] || echo "jalan=ya" >> "$GITHUB_OUTPUT"
+          if [ -z "$B" ]; then case "$NAMA" in waktu|kartu*) ;; *) echo "jalan=ya" >> "$GITHUB_OUTPUT" ;; esac
           else case ",$B," in *",$NAMA,"*) echo "jalan=ya" >> "$GITHUB_OUTPUT" ;; esac; fi
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -71,6 +71,8 @@ jobs:
 
       - name: Nyalakan emulator
         if: steps.pilih.outputs.jalan == 'ya'
+        # kartulain = kartu dompet yang sama dengan cara menggambar lain, untuk membedakan salah emulator dan salah Notara.
+        env: { GPU: "${{ matrix.bagian == 'kartulain' && 'swangle_indirect' || 'swiftshader_indirect' }}" }
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -80,7 +82,7 @@ jobs:
           "$T/sdkmanager" --install "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" < /dev/null | tail -3
           echo no | "$T/avdmanager" create avd -n hp -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
           echo "disk.dataPartition.size=4G" >> "$ANDROID_AVD_HOME/hp.avd/config.ini"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd hp -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4 > /tmp/emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd hp -no-window -no-audio -no-boot-anim -no-snapshot -gpu "$GPU" -memory 3072 -cores 4 > /tmp/emulator.log 2>&1 &
           ADB="$ANDROID_HOME/platform-tools/adb"
           timeout 90 "$ADB" wait-for-device || { echo "emulator tidak menyala"; tail -40 /tmp/emulator.log; exit 1; }
           for i in $(seq 80); do

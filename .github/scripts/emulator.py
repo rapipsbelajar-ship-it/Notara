@@ -122,6 +122,8 @@ def check(name: str, ok: bool, detail: str = "") -> bool:
         log = Path("/tmp/emulator.log")
         if log.exists():
             print("\n".join("  emulator: " + l[:300] for l in log.read_text(errors="replace").splitlines()[-25:]), flush=True)
+        for cmd in ("free -m", "sudo dmesg | tail -15", "ps aux --sort=-rss | head -5 | cut -c1-160", "tail -40 /tmp/emu/logcat.txt | cut -c1-220"):
+            print(f"  $ {cmd}\n" + subprocess.run(cmd, shell=True, capture_output=True, text=True, errors="replace").stdout, flush=True)
         sys.exit(2)
     if not ok:
         failed.append(name)
@@ -486,6 +488,19 @@ def money() -> None:
     shot("82e-cair")
     check("nominal kembali", "2.390.000" in " | ".join(seen()))
     print("UKUR gerak kartu:", " ; ".join(l.strip() for l in sh(f"dumpsys gfxinfo {PKG}").splitlines() if re.search(r"Total frames|Janky frames:|50th|90th|95th", l)), flush=True)
+
+
+def cards(new: str, scale: int) -> None:
+    """Kartu dompet di pasangan baru, tanpa tes lain. Catatan sistemnya disimpan terus, untuk dibaca kalau emulatornya mati."""
+    subprocess.Popen("adb logcat -v time > /tmp/emu/logcat.txt", shell=True)
+    check("terpasang", "Success" in adb("install", "-r", "-g", new, timeout=180))
+    allow()
+    sh(f"settings put global animator_duration_scale {scale}")
+    launch()
+    tap("Gunakan tanpa akun")
+    time.sleep(2)
+    money()
+    check("tidak tertutup sendiri", not crashes(), crashes()[:1500])
 
 
 def ring_gap(film: Path) -> float:
@@ -1567,6 +1582,9 @@ def main() -> int:
         "alat": ((tools, (old, new)),),
         "waktu": ((anatomy, (old, new)),),
         "gaya": ((looks, (old, new)),),
+        "kartu": ((cards, (new, 1)),),
+        "kartudiam": ((cards, (new, 0)),),
+        "kartulain": ((cards, (new, 1)),),
     }
     chosen = parts[sys.argv[3]] if len(sys.argv) > 3 else ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (motion, ()), (lock, ()), (habit, (new,)))
     sh("wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
