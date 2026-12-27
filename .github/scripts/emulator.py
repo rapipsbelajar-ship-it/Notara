@@ -119,6 +119,9 @@ def check(name: str, ok: bool, detail: str = "") -> bool:
     print(("LULUS " if ok else "GAGAL ") + name + (f" ({detail})" if detail else ""), flush=True)
     if not ok and "device" not in adb("get-state").split():
         print("EMULATORNYA MATI. Hasil sesudah ini bukan tentang Notara, jadi tesnya dihentikan.", flush=True)
+        log = Path("/tmp/emulator.log")
+        if log.exists():
+            print("\n".join("  emulator: " + l[:300] for l in log.read_text(errors="replace").splitlines()[-25:]), flush=True)
         sys.exit(2)
     if not ok:
         failed.append(name)
@@ -460,6 +463,7 @@ def money() -> None:
         tap(wallet)
         tap("Simpan")
         time.sleep(1.5)
+        shot(f"82-{wallet}")
     start("--ei open_tab 3")
     time.sleep(3)
     shot("82-keuangan")
