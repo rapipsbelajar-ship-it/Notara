@@ -488,6 +488,8 @@ def looks(old: str, new: str) -> None:
     sh(f"am start {ICON}")
     time.sleep(6)
     adb("pull", "/data/local/tmp/buka.mp4", str(OUT / "buka.mp4"))
+    if subprocess.run(["which", "ffmpeg"], capture_output=True).returncode:
+        subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg", shell=True, capture_output=True)
     subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(OUT / "buka.mp4"), "-vf", "fps=15,scale=240:-2,tile=8x8", "-frames:v", "1", str(OUT / "80-pembuka.png")])
     check("tidak tertutup sendiri setelah pembuka", not crashes(), crashes()[:1500])
     shot("81-hari-ini")
