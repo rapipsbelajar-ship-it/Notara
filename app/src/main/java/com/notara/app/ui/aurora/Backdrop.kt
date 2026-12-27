@@ -20,11 +20,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.notara.app.ui.LocalCovered
 import com.notara.app.ui.kit.Glow
@@ -66,13 +70,27 @@ fun PageLight(modifier: Modifier = Modifier, alpha: () -> Float = { 1f }) {
     val screen = LocalConfiguration.current
     // Di HP miring atau tablet cahayanya mengikuti sisi pendek, supaya tidak memenuhi seluruh layar.
     val unit = min(screen.screenWidthDp, 480).dp
-    Spacer(
-        modifier.fillMaxWidth().height(unit * REACH).graphicsLayer { this.alpha = alpha() }.drawBehind {
-            if (alpha() <= 0f) return@drawBehind
-            painter.paint(this, unit.toPx(), held ?: light.floatValue, glow, base)
-        }
-    )
+    Box(modifier.fillMaxWidth().height(unit * REACH).graphicsLayer { this.alpha = alpha() }) {
+        // Cahayanya halus, jadi digambar seperempat ukuran lalu dibesarkan: enam belas kali lebih ringan, dan selama
+        // diam lapisannya dipakai ulang tanpa digambar lagi.
+        Spacer(
+            Modifier.layout { box, room ->
+                val w = (room.maxWidth + SMALL - 1) / SMALL
+                val h = (room.maxHeight + SMALL - 1) / SMALL
+                val p = box.measure(Constraints.fixed(w, h))
+                layout(room.maxWidth, room.maxHeight) { p.place(0, 0) }
+            }.graphicsLayer {
+                scaleX = SMALL.toFloat(); scaleY = SMALL.toFloat()
+                transformOrigin = TransformOrigin(0f, 0f)
+                compositingStrategy = CompositingStrategy.Offscreen
+            }.drawBehind { if (alpha() > 0f) painter.paint(this, unit.toPx() / SMALL, held ?: light.floatValue, glow, base) }
+        )
+        Spacer(Modifier.matchParentSize().graphicsLayer().drawBehind { if (alpha() > 0f) specks(unit.toPx(), held ?: light.floatValue) })
+    }
 }
+
+/** Cahaya digambar sekecil 1/4 lebar dan tingginya. */
+private const val SMALL = 4
 
 /** Sejauh mana cahayanya turun, dalam lebar layar. */
 private const val REACH = 1.42f
@@ -109,7 +127,6 @@ private class ShaderAurora : Aurora {
         shader.setFloatUniform("low", glow.low.red, glow.low.green, glow.low.blue)
         shader.setFloatUniform("base", base.red, base.green, base.blue)
         drawRect(brush)
-        specks(unit, t)
     }
 
     private companion object {
@@ -132,7 +149,7 @@ half4 main(float2 at) {
   float fall = 1.0 - smoothstep(0.24, 1.30, w.y + 0.07 * sin(p.x * 4.0 + t * 0.27));
   float k = fall * (0.44 + 0.80 * n) * 0.86;
   float m = clamp(0.10 + 0.55 * smoothstep(0.35, 1.0, p.y + 0.25 * (n - 0.5)) + 0.17 * sin(p.x * 2.6 + t * 0.17 + 1.0), 0.0, 1.0);
-  float3 c = base + mix(high, low, m) * k + (hash(at) - 0.5) * 0.007;
+  float3 c = base + mix(high, low, m) * k + (hash(at) - 0.5) * 0.010;
   return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
 }
 """
@@ -153,6 +170,5 @@ private class PlainAurora : Aurora {
         // Bagian bawahnya selalu habis tepat di tepi cahayanya, juga saat yang digambar hanya potongan atasnya (bilah judul).
         val from = unit * 0.55f
         drawRect(Brush.verticalGradient(0f to base.copy(alpha = 0f), 1f to base, startY = from, endY = unit * REACH), topLeft = Offset(0f, from), size = Size(size.width, unit * REACH - from))
-        specks(unit, t)
     }
 }

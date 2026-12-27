@@ -417,7 +417,7 @@ def anatomy(old: str, new: str) -> None:
     """
     def five(label: str, scale: int) -> float:
         sh(f"settings put global animator_duration_scale {scale}")
-        got = [round(content_time(9, keep=f"76-{label}-{scale}-{i}"), 2) for i in range(5)]
+        got = [round(content_time(9, keep=f"76-{label.replace(' ', '-')}-{scale}-{i}"), 2) for i in range(5)]
         print(f"UKUR isi lengkap {label}, animasi HP {'menyala' if scale else 'mati'}: {sorted(got)[2]} detik (tengah dari {got})", flush=True)
         return sorted(got)[2]
     install_old(old)
@@ -431,6 +431,12 @@ def anatomy(old: str, new: str) -> None:
     sh(f"am force-stop {PKG}")
     put_prefs("notara_prefs", {"moving_light": False})
     after = {s: five(VERSION, s) for s in (0, 1)}
+    sh(f"am force-stop {PKG}")
+    put_prefs("notara_prefs", {"look": "BOTANI"})
+    plain = five(f"{VERSION} gaya Daun", 0)
+    sh(f"am force-stop {PKG}")
+    put_prefs("notara_prefs", {"look": "AURORA"})
+    print(f"UKUR selisih gambar gaya Cahaya: {after[0] - plain:.2f} detik di emulator tanpa GPU", flush=True)
     sh("settings put global animator_duration_scale 1")
     timeline("baru")
     sh("settings put global animator_duration_scale 0")
