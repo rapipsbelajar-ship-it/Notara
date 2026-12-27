@@ -86,7 +86,7 @@ fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier, /** Warna lan
             if (p != null && glow == null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawScene(p, time(), paper) }
             // v3.3: di gaya Cahaya tidak ada kertas yang rata di belakangnya, jadi tepinya dibuat tembus dan langitnya ikut berwarna.
             if (p != null && glow != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-                val whole = Rect(Offset.Zero, size)
+                val whole = Rect(Offset.Zero, this.size)
                 drawContext.canvas.saveLayer(whole, Paint())
                 drawScene(p, time(), null)
                 drawRect(Brush.verticalGradient(0f to glow.high.copy(alpha = 0.40f), 0.30f to glow.low.copy(alpha = 0.22f), 0.72f to glow.high.copy(alpha = 0.16f), 1f to glow.high.copy(alpha = 0.10f)), blendMode = BlendMode.SrcAtop)

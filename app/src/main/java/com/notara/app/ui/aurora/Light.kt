@@ -33,6 +33,9 @@ object Touches {
     internal suspend fun next() { val seen = last.value; last.first { it != seen } }
 }
 
+/** Berapa cahaya yang sedang terlihat. */
+internal object LightUse { val readers = MutableStateFlow(0) }
+
 /** Setelah selama ini tidak disentuh, cahayanya melambat lalu diam. Bergerak lagi begitu disentuh. */
 private const val AWAKE_MS = 20_000L
 private const val GAP_MS = 25L
@@ -57,6 +60,11 @@ fun rememberLight(on: Boolean): FloatState {
             var last = withFrameMillis { it }
             while (true) {
                 val goal = if (Touches.idle() < AWAKE_MS) 1f else 0f
+                // Semua cahaya sedang tertutup (misalnya selama menulis catatan): jamnya ikut berhenti.
+                if (LightUse.readers.value <= 0) {
+                    LightUse.readers.first { it > 0 }
+                    last = withFrameMillis { it }
+                }
                 if (goal == 0f && speed < 0.02f) {
                     Touches.next()
                     last = withFrameMillis { it }

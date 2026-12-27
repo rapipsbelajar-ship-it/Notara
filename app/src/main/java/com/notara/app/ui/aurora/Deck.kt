@@ -56,6 +56,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -170,6 +171,7 @@ private fun DeckCard(
     val level = if (seen != slot) seen else if (landed) slot else from
     val finish = remember(card.name) { finishOf(card.name) }
     val back by remember { derivedStateOf { flip.value > 0.5f } }
+    val said = if (com.notara.app.ui.LocalHideAmounts.current) "Saldo disembunyikan" else "Saldo ${fmtMoney(card.balance)}"
     Box(
         Modifier.fillMaxWidth().height(tall).zIndex(level.toFloat())
             .graphicsLayer {
@@ -193,7 +195,7 @@ private fun DeckCard(
                 } else Modifier
             )
             .bounceClick(pressedScale = if (isFront) 0.985f else 0.995f) { if (isFront) { haptics.tap(); turned = !turned } else onFront() }
-            .semantics { contentDescription = if (!isFront) "Bawa ${card.name} ke depan" else if (turned) "Balik lagi kartu ${card.name}" else "Balik kartu ${card.name}" }
+            .semantics { stateDescription = said; contentDescription = if (!isFront) "Bawa ${card.name} ke depan" else if (turned) "Balik lagi kartu ${card.name}" else "Balik kartu ${card.name}" }
             .clip(CardShape)
             .drawWithContent {
                 cardFace(finish, if (isFront) tilt() * (if (back) -1f else 1f) else 0f, if (back) 1f else sweep.value)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.notara.app.ui.LocalCovered
 import com.notara.app.ui.kit.Glow
 import com.notara.app.ui.kit.Nt
+import kotlinx.coroutines.flow.update
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -59,6 +61,7 @@ fun PageLight(modifier: Modifier = Modifier, alpha: () -> Float = { 1f }) {
     val covered = LocalCovered.current
     // Halaman yang tertutup halaman lain berhenti di keadaan terakhirnya.
     val held = remember(covered) { if (covered) Snapshot.withoutReadObservation { light.floatValue } else null }
+    if (!covered) DisposableEffect(Unit) { LightUse.readers.update { it + 1 }; onDispose { LightUse.readers.update { it - 1 } } }
     val painter = remember { if (Build.VERSION.SDK_INT >= 33) ShaderAurora() else PlainAurora() }
     val screen = LocalConfiguration.current
     // Di HP miring atau tablet cahayanya mengikuti sisi pendek, supaya tidak memenuhi seluruh layar.

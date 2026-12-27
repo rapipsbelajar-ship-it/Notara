@@ -1,3 +1,39 @@
+# Notara 3.3
+
+versionCode 27, versionName 3.3. Yang berubah hanya tampilan dan gerak. Database tetap skema 13, format backup sama dengan 3.2, dan
+tidak ada izin atau pustaka baru. applicationId, kunci tanda tangan, dan Client ID Google sama, jadi APK-nya dipasang menimpa 3.2
+tanpa menghapus apa pun.
+
+## Yang baru
+
+### Gaya Cahaya, sekarang bawaan
+- Semua halaman hampir hitam dengan cahaya biru ke ungu yang bergerak pelan di bagian atas, judul dan nominal memakai huruf lebar, dan
+  menu bawahnya kaca dengan lingkaran yang menyala di tab yang aktif.
+- Lima warna cahaya: ungu, biru, toska, magenta, dan jingga. Dipilih di Pengaturan, Tampilan.
+- Tampilan sampai 3.2 tetap ada dengan nama **Daun**, di halaman yang sama. Tema terang, gelap, dan warna aksennya tidak berubah.
+- Halaman tulis catatan dan curhatan sengaja tenang: tanpa cahaya, dan hurufnya sama seperti dulu supaya coretan lama tidak bergeser.
+- Widget di layar utama ikut gaya yang dipilih.
+
+### Keuangan
+- Saldonya besar, dan tiap angkanya bergulir ke tempatnya.
+- Dompet jadi kartu bertumpuk. Ketuk kartu di belakang untuk membawanya ke depan, ketuk kartu depan untuk membaliknya dan melihat
+  masuk, keluar, dan transaksi terakhirnya bulan ini. Digeser ke samping juga bisa. Pantulan cahayanya ikut miringnya HP.
+- Menekan ikon mata membekukan semua kartu. Nominalnya hilang dari layar, dari balik kartu, dan dari pembaca layar. Untung atau
+  ruginya juga tidak kelihatan dari warna atau tandanya.
+- Catat, Pindah, Scan struk, dan Riwayat jadi empat tombol bulat di bawah kartu, dan berlaku untuk kartu yang sedang di depan.
+
+### Pembuka
+- Saat dibuka dari ikonnya, cincin cahaya tergambar, daun Notara mekar di dalamnya, lalu cincinnya melebar dan membuka halaman.
+- Jalannya bersamaan dengan membaca data, dan sentuhan di mana pun langsung melewatinya. Tidak diputar kalau animasi HP dimatikan, kalau
+  Notara baru saja ditutup, atau kalau dibuka dari notifikasi, widget, atau menu Bagikan.
+- Dengan kunci aplikasi, yang dibuka cincin itu layar kunci. Isi Notara belum disusun sama sekali sebelum PIN-nya benar.
+
+### Hemat baterai
+- Cahayanya digambar paling banyak 30 kali per detik, dan diam kalau layar 20 detik tidak disentuh, tertutup halaman lain, HP sedang
+  hemat baterai, atau animasi HP dimatikan. Bisa juga dimatikan sendiri lewat **Cahaya bergerak**.
+
+---
+
 # Notara 3.2
 
 versionCode 26, versionName 3.2. Database naik dari skema 12 ke 13 dengan migrasi yang hanya menambah empat tabel baru untuk nilai
