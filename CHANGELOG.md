@@ -31,6 +31,23 @@ tanpa menghapus apa pun.
 ### Hemat baterai
 - Cahayanya digambar paling banyak 30 kali per detik, dan diam kalau layar 20 detik tidak disentuh, tertutup halaman lain, HP sedang
   hemat baterai, atau animasi HP dimatikan. Bisa juga dimatikan sendiri lewat **Cahaya bergerak**.
+- Cahaya di latar digambar seperempat ukuran lalu dibesarkan, jadi jauh lebih ringan untuk HP.
+
+## Cara mengujinya
+- 382 tes hitungan dan aturan, dan empat belas kelompok tes layar di `app/src/testDebug`. Yang baru: kontras tulisan di kelima warna
+  cahaya, urutan dan sisi belakang kartu, angka yang bergulir, es yang menutup kartu, dan pembuka dengan dan tanpa kunci aplikasi.
+- Tes kartu memastikan nominal yang disembunyikan tidak tersisa di layar, di balik kartu, atau di pembaca layar.
+- Gaya Daun dibandingkan titik demi titik dengan gambar layar 3.2 di semua kelompok. Bedanya hanya jam, kalimat yang memang diacak,
+  dan halaman Tampilan yang bertambah pilihan gaya.
+- APK rilisnya dicoba di emulator Android 14: dipasang menimpa 3.2 yang berisi catatan, curhatan, dan pengaturan lama.
+- Lama membuka diukur di emulator yang sama untuk 3.2 dan 3.3, dengan animasi HP mati dan menyala.
+- Gambar layarnya diperiksa satu per satu: HP kecil, huruf besar, HP miring, tablet, dan halaman kosong.
+
+## Yang perlu diketahui
+- Setelah memasang 3.3, tampilannya langsung gaya Cahaya. Pilihan lama kembali lewat Pengaturan, Tampilan, **Daun**.
+- Gaya Cahaya selalu gelap. Yang butuh tampilan terang memakai gaya Daun.
+- Cahaya yang paling halus butuh Android 13 ke atas. Di bawahnya memakai gradasi biasa dengan gerak yang sama.
+- Kalau HP disetel tanpa animasi, tidak ada pembuka, tidak ada yang bergulir, dan kartunya langsung berganti.
 
 ---
 
