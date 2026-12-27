@@ -72,8 +72,12 @@ class DeckTest : ScreenshotTest() {
     }
 }
 
-/** Robolectric mematikan animasi; di tes ini geraknya yang diperiksa. */
-private fun motionOn(app: android.content.Context) { android.provider.Settings.Global.putFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
+/** Robolectric biasanya menghabiskan semua bingkai sekaligus; di tes ini bingkainya mengikuti jam, jadi geraknya bisa difoto di tengah jalan. */
+private fun motionOn(app: android.content.Context) {
+    org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+    org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+    android.provider.Settings.Global.putFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+}
 
 /** v3.3: pembuka dari ikon. */
 open class OpeningTest : ScreenshotTest() {

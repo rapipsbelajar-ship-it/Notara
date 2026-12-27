@@ -6,7 +6,7 @@ database terenkripsi (Room + SQLCipher). Internet hanya dipakai untuk hal yang k
 nyalakan sendiri: **Sinkron ke laptop** di Wi-Fi rumah, kurs, dan backup ke **Google Drive**
 (terenkripsi di HP sebelum diunggah). Tidak ada iklan, analitik, atau pelacakan.
 
-Yang baru di 3.2 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Drive ada di
+Yang baru di 3.3 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Drive ada di
 [docs/GOOGLE.md](docs/GOOGLE.md).
 
 ## Fitur
@@ -208,8 +208,13 @@ Yang baru di 3.2 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Dri
   internet, Notara menjelaskannya dan minta izin dulu.
 - **Tahan ikon Notara** di layar utama untuk langsung ke curhatan, catatan, atau pengeluaran.
 
-### Tampilan (dirancang ulang di 2.9)
-- Bahasa desain sendiri, "herbarium": kertas gading dan tinta arang, pigmen tanaman yang diredam,
+### Tampilan (dua gaya sejak 3.3)
+- **Cahaya**, bawaan sejak 3.3: hampir hitam, dengan cahaya yang bergerak pelan di atas halaman (`ui/aurora/`), huruf judul
+  Archivo Expanded, saldo yang angkanya bergulir, dan dompet sebagai kartu bertumpuk yang bisa dibalik. Kalau nominal
+  disembunyikan, kartunya membeku. Lima warna cahaya bisa dipilih, dan geraknya bisa dimatikan.
+- Pembuka dari ikon: cincin cahaya dan daun Notara yang melebar membuka halaman. Berjalan selagi data dibaca, bisa dilewati
+  dengan sentuhan, dan tidak diputar kalau animasi HP dimatikan atau Notara dibuka dari notifikasi, widget, atau menu Bagikan.
+- **Daun**, tampilan 2.9 sampai 3.2, tetap ada di Pengaturan, Tampilan: kertas gading dan tinta arang, pigmen tanaman yang diredam,
   huruf Caladea (serif) untuk hal yang milikmu (sapaan, judul catatan, jurnal, nama tanaman) dan Inter
   untuk alatnya. Isi halaman ditulis langsung di atas kertas; kartu hanya untuk benda dan isian.
 - Lima tab: **Hari ini**, **Catatan**, **Jadwal**, **Keuangan**, **Diri**, dan daun **+** di sisi jempol
@@ -217,8 +222,9 @@ Yang baru di 3.2 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Dri
   dipilih: ikut halaman, selalu transaksi, atau disembunyikan.
 - Hari ini bisa disusun: urutkan dan sembunyikan bagian.
 - Pengaturan dibagi per halaman dengan pencarian; peringatan penting selalu di atas.
-- Tema terang/gelap/ikuti sistem dan pilihan warna aksen.
-- Widget layar utama 1x1, 4x2, ringkasan keuangan, dan catat cepat, ikut tema HP.
+- Halaman tulis (catatan dan curhatan) memakai huruf yang sama di kedua gaya, jadi coretan lama tidak bergeser.
+- Di gaya Daun ada tema terang/gelap/ikuti sistem dan pilihan warna aksen.
+- Widget layar utama 1x1, 4x2, ringkasan keuangan, dan catat cepat, ikut gaya yang dipilih.
 
 ### Data & keamanan
 - Database dienkripsi SQLCipher; kuncinya dibungkus kunci Android Keystore

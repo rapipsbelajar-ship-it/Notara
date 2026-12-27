@@ -64,14 +64,13 @@ private fun DrawScope.sketch(c: NotaraColors) {
     bar(9f, 12f, 40f, 6f, c.label)
     bar(9f, 22f, 26f, 3f, c.secondaryLabel)
     if (glow != null) {
-        drawRoundRect(Brush.linearGradient(listOf(c.accentFill, c.accent)), Offset(9f * u, 33f * u), Size(82f * u, 30f * u), CornerRadius(6f * u))
-        bar(15f, 52f, 34f, 5f, c.label)
+        drawRoundRect(Brush.linearGradient(listOf(c.accentFill, c.accent)), Offset(9f * u, 31f * u), Size(82f * u, 25f * u), CornerRadius(6f * u))
+        bar(15f, 45f, 34f, 5f, c.label)
     } else {
-        bar(9f, 33f, 82f, 30f, c.cell, 6f)
-        bar(15f, 40f, 44f, 3.4f, c.label)
-        bar(15f, 48f, 30f, 3f, c.secondaryLabel)
+        bar(9f, 31f, 82f, 25f, c.cell, 6f)
+        bar(15f, 37f, 44f, 3.4f, c.label)
+        bar(15f, 45f, 30f, 3f, c.secondaryLabel)
     }
-    bar(9f, 71f, 60f, 3f, c.secondaryLabel)
     val bottom = size.height - 9f * u
     drawRoundRect(if (glow != null) c.elevated else if (c.dark) c.elevated else c.cell, Offset(9f * u, bottom - 13f * u), Size(64f * u, 13f * u), CornerRadius(6.5f * u))
     drawCircle(c.accentFill, 5f * u, Offset(17f * u, bottom - 6.5f * u))
