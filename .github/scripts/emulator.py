@@ -1313,11 +1313,12 @@ def motion() -> None:
     sh(f"am force-stop {PKG}")
     launch()
     start("--ei open_tab 6")
-    time.sleep(4)
+    # Cahaya di latar gaya baru ikut bergerak sampai 20 detik sesudah sentuhan terakhir, jadi pemandangannya baru dihitung setelah itu.
+    time.sleep(24)
     alive = frames()
     for _ in range(3):
         sh("input swipe 360 1300 360 300 300")
-    time.sleep(3)
+    time.sleep(24)
     away = frames()
     for _ in range(4):
         sh("input swipe 360 600 360 1400 200")
