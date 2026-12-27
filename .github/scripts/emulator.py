@@ -450,6 +450,28 @@ def anatomy(old: str, new: str) -> None:
     check("dengan pembuka, isinya lengkap tanpa menunggu lama", after[1] <= before[1] + 1.2, f"{before[1]} menjadi {after[1]} detik")
 
 
+def hero_bright_pixels(path: Path) -> int:
+    """Pixel regression untuk fixture emulator 720x1600 gaya Cahaya.
+
+    Area saldo utama, bukan kartu atau teks bulan. Digit uang berwarna putih terang;
+    tirai privasi yang benar hanya menggambar bayangan buram yang tidak bergantung
+    pada nominal. Gunakan rasio terhadap gambar sebelum toggle agar warna latar
+    yang bergerak tidak dianggap sebagai digit saldo.
+    """
+    from PIL import Image
+    with Image.open(path) as source:
+        image = source.convert("RGB")
+        w, h = image.size
+        crop = image.crop((int(w * .03), int(h * .225), int(w * .97), int(h * .295)))
+        return sum(min(pixel) > 200 for pixel in crop.getdata())
+
+
+def hero_masked_early(before: Path, after: Path) -> tuple[bool, str]:
+    visible, hidden = hero_bright_pixels(before), hero_bright_pixels(after)
+    # Fixture yang salah/halaman kosong tidak boleh memberi hasil lulus palsu.
+    return visible > 1000 and hidden < visible * .40, f"piksel terang {visible} -> {hidden}"
+
+
 def money() -> None:
     """Isi tiga dompet, lalu kartunya dibawa ke depan, dibalik, dan nominalnya disembunyikan. Animasi HP menyala."""
     for kind, wallet, amount in (("INCOME", "Bank", "2300000"), ("INCOME", "GoPay", "175000"), ("EXPENSE", "Tunai", "85000")):
@@ -487,6 +509,8 @@ def money() -> None:
     check("baliknya memuat rincian", find("Riwayat") is not None and find("Balik lagi kartu Tunai") is not None)
     tap("Sembunyikan saldo", wait=0.4)
     shot("82c-membeku")
+    masked, detail = hero_masked_early(OUT / "82b-kartu-dibalik.png", OUT / "82c-membeku.png")
+    check("saldo utama langsung tertutup secara visual", masked, detail)
     time.sleep(2)
     shot("82d-beku")
     now = " | ".join(seen())

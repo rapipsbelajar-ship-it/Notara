@@ -1,6 +1,5 @@
 package com.notara.app.ui.aurora
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -65,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.notara.app.ui.LocalCovered
-import com.notara.app.ui.Motion
 import com.notara.app.ui.WalletCard
 import com.notara.app.ui.compactAmount
 import com.notara.app.ui.fmtMoney
@@ -74,6 +72,7 @@ import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.bounceClick
 import com.notara.app.ui.kit.rememberHaptics
 import com.notara.app.ui.loopsOn
+import com.notara.app.ui.LocalHideAmounts
 import com.notara.app.ui.maskOr
 import com.notara.app.ui.walletIcon
 import kotlin.math.abs
@@ -95,7 +94,7 @@ internal fun WalletDeck(
     val n = cards.size
     val haptics = rememberHaptics()
     val moving = loopsOn()
-    val tilt = rememberTilt(moving && !LocalCovered.current)
+    val tilt = rememberTilt(moving && !LocalCovered.current && !LocalHideAmounts.current)
     val bring by rememberUpdatedState(onFront)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.45f)
@@ -128,7 +127,7 @@ private fun DeckCard(
     card: WalletCard, slot: Int, n: Int, tall: Dp, peek: Dp, frost: Frost, tilt: () -> Float, last: String?, onFront: () -> Unit, onNext: () -> Unit, onOpen: () -> Unit
 ) {
     val haptics = rememberHaptics()
-    val still = !Motion.infinite
+    val still = !loopsOn() || LocalCovered.current
     val isFront = slot == n - 1
     // Saat layar dibuka semua kartu keluar dari balik kartu depan.
     val place = remember { Animatable(if (still) slot.toFloat() else (n - 1).toFloat()) }
@@ -139,7 +138,7 @@ private fun DeckCard(
     var seen by remember { mutableIntStateOf(slot) }
     var from by remember { mutableIntStateOf(slot) }
     var landed by remember { mutableStateOf(true) }
-    LaunchedEffect(slot, n) {
+    LaunchedEffect(slot, n, still) {
         val before = seen
         seen = slot
         if (still) { place.snapTo(slot.toFloat()); lift.snapTo(0f); landed = true; return@LaunchedEffect }
@@ -160,7 +159,7 @@ private fun DeckCard(
     }
     // Kilau pertama: sekali, setelah tumpukannya selesai membuka.
     LaunchedEffect(Unit) { if (!still && isFront) { sweep.snapTo(0f); sweep.animateTo(1f, tween(1050, delayMillis = 700, easing = FastOutSlowInEasing)) } }
-    LaunchedEffect(turned, isFront) {
+    LaunchedEffect(turned, isFront, still) {
         if (!isFront) turned = false
         val goal = if (turned && isFront) 1f else 0f
         if (still) flip.snapTo(goal) else if (flip.value != goal) flip.animateTo(goal, spring(0.82f, 130f))
@@ -168,7 +167,7 @@ private fun DeckCard(
 
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
-    val shift by animateFloatAsState(dragX, if (dragging) snap() else spring(0.6f, Spring.StiffnessMediumLow), label = "geser")
+    val shift by animateFloatAsState(dragX, if (dragging || still) snap() else spring(0.6f, Spring.StiffnessMediumLow), label = "geser")
     val level = if (seen != slot) seen else if (landed) slot else from
     val finish = remember(card.name) { finishOf(card.name) }
     val back by remember { derivedStateOf { flip.value > 0.5f } }
@@ -209,14 +208,12 @@ private fun DeckCard(
             Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawBehind { cardFace(finish, if (isFront) tilt() * (if (back) -1f else 1f) else 0f, if (back) 1f else sweep.value) }
         )
-        // Es datang dari kiri bawah dan perginya terakhir dari sana. Waktu mencair tintanya berganti lebih awal, supaya tidak
-        // sempat gelap di atas kartu yang sudah gelap.
-        val hidden = com.notara.app.ui.LocalHideAmounts.current
-        val iced by remember(frost, hidden) { derivedStateOf { frost.value > if (hidden) 0.45f else 0.58f } }
-        val ink by animateColorAsState(if (iced) Frost.Ink else finish.ink, tween(if (still) 0 else 170), label = "tinta")
-        val soft by animateColorAsState(if (iced) Frost.Ink.copy(alpha = 0.86f) else finish.soft, tween(if (still) 0 else 170), label = "tintaLembut")
-        // Esnya di antara bahan kartu dan tulisannya, jadi nama dompet tetap terbaca saat beku.
-        Spacer(Modifier.fillMaxSize().graphicsLayer { if (back) scaleX = -1f }.drawBehind { frost.draw(this) })
+        // Nominal dan lapisan privasi berubah bersama. Tidak ada bitmap/animasi es,
+        // sehingga warna tulisan langsung kontras pada mode saldo tersembunyi.
+        val iced = frost.value > 0.5f
+        val ink = if (iced) Frost.Ink else finish.ink
+        val soft = if (iced) Frost.Ink.copy(alpha = 0.86f) else finish.soft
+        Spacer(Modifier.fillMaxSize().drawBehind { frost.draw(this) })
         if (!back) Front(card, finish, ink, soft, near = { (place.value - (n - 2)).coerceIn(0f, 1f) }, single = n == 1)
         else Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) { Back(card, finish, ink, soft, last, onOpen) }
     }

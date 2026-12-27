@@ -1,10 +1,8 @@
 package com.notara.app.ui.aurora
 
 import com.notara.app.ui.kit.softRadial
-import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,13 +20,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -136,34 +130,30 @@ private class Face(val digits: List<TextLayoutResult>, val dot: TextLayoutResult
 }
 
 /**
- * Nominal yang bisa disembunyikan. Saat disembunyikan angkanya mengabur lalu hilang; setelah itu yang tergambar hanya
- * bayangan kabur yang selalu sama, berapa pun nominalnya. Angka aslinya tidak disusun sama sekali.
+ * Nominal asli tidak boleh ikut bingkai transisi privasi. Saat hidden berubah,
+ * RollingAmount langsung dikeluarkan dari komposisi, bukan sekadar diturunkan alpha-nya.
+ * Bayangan yang tampil tetap sama untuk setiap nominal (termasuk tanda dan panjangnya).
  */
 @Composable
 fun VeiledAmount(amount: Long, hidden: Boolean, style: TextStyle, size: TextUnit, color: Color, soft: Color, modifier: Modifier = Modifier, veilColor: Color = color) {
-    val veil by animateFloatAsState(if (hidden) 1f else 0f, tween(if (!Motion.infinite) 0 else 420), label = "tirai")
     val density = LocalDensity.current
     val line = with(density) { size.toDp() * 1.2f }
     Box(modifier.heightIn(min = line), contentAlignment = Alignment.CenterStart) {
-        if (veil > 0f) Spacer(
-            Modifier.width(line * 4.6f).height(line).graphicsLayer { alpha = veil }.clearAndSetSemantics { contentDescription = "Saldo disembunyikan" }.drawBehind {
-                // Seperti tujuh angka yang dilihat dari balik kaca buram.
-                val h = this.size.height
-                val step = this.size.width / 7.6f
-                for (i in 0 until 7) {
-                    val at = Offset(step * (0.8f + i), h * (0.5f + 0.03f * ((i * 3) % 4 - 1.5f)))
-                    val r = h * (0.44f + 0.05f * ((i * 5) % 3))
-                    scale(0.74f, 1f, at) { drawCircle(softRadial(0f to veilColor.copy(alpha = 0.40f), 0.35f to veilColor.copy(alpha = 0.31f), 0.7f to veilColor.copy(alpha = 0.11f), 1f to veilColor.copy(alpha = 0f), center = at, radius = r), r, at) }
+        if (hidden) {
+            Spacer(
+                Modifier.width(line * 4.6f).height(line).clearAndSetSemantics { contentDescription = "Saldo disembunyikan" }.drawBehind {
+                    // Bayangan tetap, tidak memakai angka, panjang, atau tanda saldo asli.
+                    val h = this.size.height
+                    val step = this.size.width / 7.6f
+                    for (i in 0 until 7) {
+                        val at = Offset(step * (0.8f + i), h * (0.5f + 0.03f * ((i * 3) % 4 - 1.5f)))
+                        val r = h * (0.44f + 0.05f * ((i * 5) % 3))
+                        scale(0.74f, 1f, at) { drawCircle(softRadial(0f to veilColor.copy(alpha = 0.40f), 0.35f to veilColor.copy(alpha = 0.31f), 0.7f to veilColor.copy(alpha = 0.11f), 1f to veilColor.copy(alpha = 0f), center = at, radius = r), r, at) }
+                    }
                 }
-            }
-        )
-        if (veil < 1f) RollingAmount(
-            amount, style, size, color, soft = soft,
-            modifier = Modifier.graphicsLayer {
-                alpha = (1f - veil) * (1f - veil)
-                val blur = veil * 26.dp.toPx()
-                renderEffect = if (Build.VERSION.SDK_INT >= 31 && blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
-            }.then(if (hidden) Modifier.clearAndSetSemantics { } else Modifier)
-        )
+            )
+        } else {
+            RollingAmount(amount, style, size, color, soft = soft)
+        }
     }
 }

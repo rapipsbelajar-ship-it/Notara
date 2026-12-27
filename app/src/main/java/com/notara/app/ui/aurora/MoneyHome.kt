@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.History
@@ -67,7 +66,7 @@ internal fun BalanceHero(balance: Long, wallets: Int, net: Long, month: Long, hi
             Icon(
                 if (hidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = if (hidden) "Tampilkan saldo" else "Sembunyikan saldo", tint = c.secondaryLabel,
                 modifier = Modifier.clip(CircleShape).bounceClick(pressedScale = 0.86f) {
-                    Pill.say(context, if (hidden) "Nominal terlihat lagi" else "Nominal dibekukan", if (hidden) Icons.Rounded.Visibility else Icons.Rounded.AcUnit)
+                    Pill.say(context, if (hidden) "Nominal terlihat lagi" else "Nominal disembunyikan", if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff)
                     onToggleHidden()
                 }.padding(12.dp).size(19.dp)
             )
