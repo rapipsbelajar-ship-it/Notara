@@ -21,6 +21,7 @@ import java.time.Duration
 /** v3.3: kartu dompet bertumpuk: diangkat, dibalik, dibekukan. Angka yang disembunyikan tidak boleh ada di mana pun. */
 class DeckTest : ScreenshotTest() {
     override val look = Look.AURORA
+    override val still = true
     override val shots = emptyList<Pair<String, Int>>()
 
     @Before
@@ -96,6 +97,7 @@ private fun motionOn(app: android.content.Context) {
 /** v3.3: pembuka dari ikon. */
 open class OpeningTest : ScreenshotTest() {
     override val look = Look.AURORA
+    override val still = true
     protected open val name = "buka"
 
     @Before

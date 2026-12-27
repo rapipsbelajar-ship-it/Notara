@@ -199,13 +199,16 @@ open class ScreenshotTest {
         return listOf(main) + all.filter { it !== main && it.isAttachedToWindow && it.isShown && it.width > 0 }
     }
 
+    /** v3.3: jam bingkainya dipegang tes, jadi layarnya digambar langsung. Cara biasa menunggu bingkai yang tidak akan datang. */
+    protected open val still = false
+
     /** v2.9: gambar layar beserta lembar atau dialog di atasnya. */
     protected fun photo(name: String) {
         val path = "build/screens/$name.png"
         runCatching {
             val all = windows()
             // Selama menu tarik-turun terbuka, Espresso hanya mau melihat jendela menunya. Layarnya lalu digambar langsung.
-            runCatching { all.first().captureRoboImage(path) }.onFailure {
+            runCatching { check(!still) { "digambar langsung" }; all.first().captureRoboImage(path) }.onFailure {
                 val v = all.first()
                 val plain = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
                 v.draw(android.graphics.Canvas(plain))
