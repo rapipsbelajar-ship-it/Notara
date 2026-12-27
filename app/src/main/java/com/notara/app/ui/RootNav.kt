@@ -67,6 +67,8 @@ class RootNav(tab: Int = MainActivity.SCREEN_TODAY, schedule: Int = MainActivity
     }
     private fun enter(id: Long) { lastNote = id; note = id }
     val covered get() = note != null || diary != null || layers.isNotEmpty()
+    /** Halaman [layer] sedang tertutup halaman lain di atasnya. */
+    fun isBehind(layer: Layer) = note != null || diary != null || layers.any { it > layer }
 
     /** Ke tab [screen], menutup semua yang ada di atasnya. */
     fun go(screen: Int) {

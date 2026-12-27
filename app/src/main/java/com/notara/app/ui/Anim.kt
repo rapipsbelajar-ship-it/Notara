@@ -38,12 +38,12 @@ object Motion {
 @Composable
 fun reduceMotion(): Boolean {
     val context = LocalContext.current
-    return remember(context) {
-        runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        }.getOrDefault(false)
-    }
+    return remember(context) { animationsOff(context) }
 }
+
+fun animationsOff(context: android.content.Context): Boolean = runCatching {
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+}.getOrDefault(false)
 
 /** Boleh memutar animasi berulang (goyang, kilau, denyut). */
 @Composable

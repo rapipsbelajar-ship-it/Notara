@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -109,8 +110,10 @@ fun OpeningCurtain() {
     val measurer = rememberTextMeasurer()
     val name = remember(measurer) { measurer.measure("Notara", Nt.light.page.copy(fontSize = 27.sp)) }
     // Namanya di lapisan sendiri karena munculnya dari kabur.
+    val opening by remember { derivedStateOf { open.value > 0f } }
     Spacer(
-        Modifier.fillMaxSize().clearAndSetSemantics { }.pointerInput(Unit) { detectTapGestures(onPress = { skipped = true }) }.drawBehind {
+        // Begitu mulai membuka, sentuhan sudah sampai ke halamannya.
+        Modifier.fillMaxSize().clearAndSetSemantics { }.then(if (opening) Modifier else Modifier.pointerInput(Unit) { detectTapGestures(onPress = { skipped = true }) }).drawBehind {
             val e = open.value
             val reach = hypot(size.width, size.height) / 2
             val r0 = 44.dp.toPx()

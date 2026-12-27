@@ -55,6 +55,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -75,6 +76,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -94,6 +96,10 @@ import com.notara.app.features.Extras
 import com.notara.app.finance.FinanceUiPrefs
 import com.notara.app.finance.PlusMode
 import com.notara.app.media.DeviceGallery
+import com.notara.app.ui.aurora.Opening
+import com.notara.app.ui.aurora.OpeningCurtain
+import com.notara.app.ui.aurora.Pill
+import com.notara.app.ui.aurora.PillHost
 import com.notara.app.ui.kit.BarTextButton
 import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtAlert
@@ -151,7 +157,14 @@ fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             }
         }
     }
-    LaunchedEffect(Unit) { vm.repo.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
+    // v3.3: di gaya Cahaya pesannya turun dari atas. Lembar dan dialog punya jendela sendiri di atas halaman, jadi di
+    // sana (dan di layar kunci) pesannya tetap lewat Android.
+    val aurora = Nt.colors.aurora
+    val window = LocalWindowInfo.current
+    val pill by rememberUpdatedState(aurora && !locked)
+    LaunchedEffect(Unit) { vm.repo.messages.collect { if (pill && window.isWindowFocused) Pill.show(it) else Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
+    // Yang tidak menunggu data: layar kunci dan perkenalan.
+    LaunchedEffect(locked, greeting) { if (locked || greeting) Opening.ready = true }
     BackHandler(enabled = locked) { activity.moveTaskToBack(true) }
 
     // Saat terkunci, isi aplikasi tidak disusun sama sekali: lembar dan dialog punya jendela sendiri,
@@ -170,6 +183,8 @@ fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             // Menelan semua sentuhan agar isi di bawahnya tak tersentuh.
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) { LockScreen(vm) }
         }
+        if (aurora && !locked) PillHost(Modifier.align(Alignment.TopCenter))
+        if (Opening.wanted) OpeningCurtain()
     }
     if (!locked) { GlobalSheets(vm, activity); ConsentHost(viewModel()) }
 }
@@ -233,6 +248,10 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     LaunchedEffect(pdfOpen) { if (!pdfOpen) { delay(400); learnVm.close() } }
     OutsideRequests(vm, activity, nav, asks, notesVm, selfVm, studyOn)
     BackHandler(enabled = !nav.covered && nav.tab != MainActivity.SCREEN_TODAY) { nav.show(MainActivity.SCREEN_TODAY) }
+
+    // Pembuka membuka Hari ini begitu rencananya terbaca, jadi yang terlihat bukan halaman kosong.
+    val planned by todayVm.reminders.collectAsStateWithLifecycle()
+    LaunchedEffect(planned != null) { if (planned != null) Opening.ready = true }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val contentBottom = NavBarSpec.Occupied + navBottom
@@ -494,7 +513,11 @@ private fun TabHost(nav: RootNav, holder: SaveableStateHolder, content: @Composa
 
 @Composable
 private fun LayerPage(nav: RootNav, layer: Layer, holder: SaveableStateHolder?, content: @Composable () -> Unit) =
-    Page(nav.isOpen(layer)) { Box(Modifier.fillMaxSize().behindPage(nav.diary != null)) { if (holder != null) holder.SaveableStateProvider(layer.name) { content() } else content() } }
+    Page(nav.isOpen(layer)) {
+        Box(Modifier.fillMaxSize().behindPage(nav.diary != null)) {
+            CompositionLocalProvider(LocalCovered provides nav.isBehind(layer)) { if (holder != null) holder.SaveableStateProvider(layer.name) { content() } else content() }
+        }
+    }
 
 /** v3.1: halaman yang tertutup halaman lain tidak dibacakan TalkBack dan tidak bisa ditekan lewat layanan aksesibilitas. */
 private fun Modifier.behindPage(covered: Boolean): Modifier = if (covered) clearAndSetSemantics { } else this

@@ -7,6 +7,7 @@ import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
@@ -44,6 +45,9 @@ import com.notara.app.sync.LanSyncServer
 import com.notara.app.ui.ReceiptSource
 import com.notara.app.ui.ReportFormat
 import com.notara.app.data.FinanceReport
+import com.notara.app.data.Look
+import com.notara.app.ui.aurora.Opening
+import com.notara.app.ui.animationsOff
 import com.notara.app.ui.resolveDark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,10 +67,17 @@ class MainActivity : FragmentActivity() {
     private val backupViewModel: BackupViewModel by lazy { ViewModelProvider(this)[BackupViewModel::class.java] }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // v3.3: latar jendela mengikuti gaya yang dipilih, dari gambar yang pertama.
+        val look = runCatching { Preferences(this).look }.getOrDefault(Look.AURORA)
+        if (look == Look.BOTANI) setTheme(R.style.Theme_Notara_Daun)
         super.onCreate(savedInstanceState)
         // Notara yang dibuka dari notifikasi atau widget, lalu ditekan ikonnya: Android menumpuk layar baru di atasnya.
         // Layar baru itu ditutup, jadi yang tampil halaman yang tadi sedang dibuka.
         if (savedInstanceState == null && !isTaskRoot && intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) { finish(); return }
+        // Pembuka hanya saat Notara dibuka dari ikonnya: dari notifikasi, widget, atau berbagi langsung ke tujuannya.
+        val fromIcon = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
+            intent.getIntExtra(FinanceNotifications.EXTRA_OPEN_TAB, -1) < 0 && !intent.hasExtra(EXTRA_QUICK_ADD) && !intent.hasExtra(EXTRA_OPEN_NOTE)
+        if (fromIcon && look == Look.AURORA && !animationsOff(this)) { Opening.ask(); followSplash() }
         // Pasang FLAG_SECURE sebelum frame pertama agar layar kunci pun tidak
         // sempat terekam di daftar aplikasi terbaru.
         applySecureFlag(runCatching { Preferences(this).hasPin }.getOrDefault(false))
@@ -97,6 +108,8 @@ class MainActivity : FragmentActivity() {
             val glow by vm.glowIndex.collectAsStateWithLifecycle()
             val moving by vm.movingLight.collectAsStateWithLifecycle()
             val dark = resolveDark(themeMode, look)
+            // Layar pembuka sistem berikutnya sudah memakai gaya yang dipilih.
+            LaunchedEffect(look) { splashFor(look) }
 
             // Ikon status bar/navigasi mengikuti tema aplikasi (bukan tema sistem).
             DisposableEffect(dark) {
@@ -115,6 +128,24 @@ class MainActivity : FragmentActivity() {
                     NotaraRoot(vm = vm, activity = this@MainActivity)
                 }
             }
+        }
+    }
+
+    private fun splashFor(look: Look) {
+        if (Build.VERSION.SDK_INT < 31) return
+        runCatching { splashScreen.setSplashScreenTheme(if (look == Look.BOTANI) R.style.Theme_Notara_Daun else R.style.Theme_Notara) }
+    }
+
+    /** v3.3: cincin di layar pembuka sistem diteruskan [Opening] tepat dari tempatnya, jadi terlihat sebagai satu gerak. */
+    private fun followSplash() {
+        if (Build.VERSION.SDK_INT < 31) return
+        splashScreen.setOnExitAnimationListener { view ->
+            view.iconAnimationStart?.let { began ->
+                val ago = (System.currentTimeMillis() - began.toEpochMilli()).coerceIn(0L, 5_000L)
+                Opening.ringStart = SystemClock.uptimeMillis() - ago
+            }
+            // Baru dilepas setelah Opening sempat menggambar dengan waktu itu.
+            view.postOnAnimation { view.postOnAnimation { runCatching { view.remove() } } }
         }
     }
 

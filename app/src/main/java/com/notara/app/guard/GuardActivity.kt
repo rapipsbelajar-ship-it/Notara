@@ -79,6 +79,7 @@ import kotlinx.coroutines.withContext
 class GuardActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (runCatching { Preferences(this).look }.getOrNull() == com.notara.app.data.Look.BOTANI) setTheme(com.notara.app.R.style.Theme_Notara_Daun)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val mode = intent.getStringExtra(EXTRA_MODE) ?: MODE_BLOCKED_PAGE
