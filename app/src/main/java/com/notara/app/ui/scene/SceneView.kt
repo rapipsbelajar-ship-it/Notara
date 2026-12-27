@@ -84,9 +84,9 @@ fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier, /** Warna lan
     Box(modifier.onSizeChanged { size = it }.then(watch)) {
         Crossfade(picture, animationSpec = tween(1100, easing = Nt.motion.ease), label = "suasana") { p ->
             val time = { if (loops) clock.longValue / 1000f else STILL_AT }
-            if (p != null && glow == null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawScene(p, time(), paper) }
+            if (p != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawScene(p, time(), paper) }
             // v3.3: di gaya Cahaya tidak ada kertas yang rata di belakangnya, jadi tepinya dibuat tembus dan langitnya ikut berwarna.
-            if (p != null && glow != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            if (p != null && glow != null && time() < -1f) Canvas(Modifier.fillMaxSize().graphicsLayer()) {
                 val whole = Rect(Offset.Zero, this.size)
                 drawContext.canvas.saveLayer(whole, Paint())
                 drawScene(p, time(), null)
