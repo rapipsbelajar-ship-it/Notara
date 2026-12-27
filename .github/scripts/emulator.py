@@ -419,6 +419,7 @@ def anatomy(old: str, new: str) -> None:
         sh(f"settings put global animator_duration_scale {scale}")
         got = [round(content_time(9, keep=f"76-{label.replace(' ', '-')}-{scale}-{i}"), 2) for i in range(5)]
         print(f"UKUR isi lengkap {label}, animasi HP {'menyala' if scale else 'mati'}: {sorted(got)[2]} detik (tengah dari {got})", flush=True)
+        print("  gambar di pembukaan terakhir:", " ; ".join(l.strip() for l in sh(f"dumpsys gfxinfo {PKG}").splitlines() if re.search(r"Total frames|50th|90th|99th|Slow", l)), flush=True)
         return sorted(got)[2]
     install_old(old)
     launch()
@@ -450,8 +451,9 @@ def money() -> None:
         start(f"--es quick_add {kind}")
         time.sleep(2.5)
         write(amount)
-        sh("input keyevent 111")  # tutup papan ketik
-        time.sleep(0.8)
+        if "mInputShown=true" in sh("dumpsys input_method"):
+            sh("input keyevent 4")  # tutup papan ketik
+            time.sleep(0.8)
         if find(wallet) is None:
             sh("input swipe 360 1100 360 700 400")
             time.sleep(0.8)
@@ -520,6 +522,8 @@ def looks(old: str, new: str) -> None:
     shot("81-hari-ini")
     check("Hari ini terbuka setelah pembuka", find("Rencana") is not None or find("Hari ini") is not None, str(seen()[:20]))
     # Geraknya: hidup saat terlihat, diam sesudah layar lama tidak disentuh, dan diam selama tertutup halaman lain.
+    sh("input tap 360 300")
+    time.sleep(1)
     alive = frames()
     time.sleep(22)
     idle = frames()
