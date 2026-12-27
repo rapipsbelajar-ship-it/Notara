@@ -1,5 +1,6 @@
 package com.notara.app.ui.aurora
 
+import com.notara.app.ui.kit.softRadial
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -152,7 +153,7 @@ fun VeiledAmount(amount: Long, hidden: Boolean, style: TextStyle, size: TextUnit
                 for (i in 0 until 7) {
                     val at = Offset(step * (0.8f + i), h * (0.5f + 0.03f * ((i * 3) % 4 - 1.5f)))
                     val r = h * (0.44f + 0.05f * ((i * 5) % 3))
-                    scale(0.74f, 1f, at) { drawCircle(Brush.radialGradient(0f to veilColor.copy(alpha = 0.40f), 0.35f to veilColor.copy(alpha = 0.31f), 0.7f to veilColor.copy(alpha = 0.11f), 1f to veilColor.copy(alpha = 0f), center = at, radius = r), r, at) }
+                    scale(0.74f, 1f, at) { drawCircle(softRadial(0f to veilColor.copy(alpha = 0.40f), 0.35f to veilColor.copy(alpha = 0.31f), 0.7f to veilColor.copy(alpha = 0.11f), 1f to veilColor.copy(alpha = 0f), center = at, radius = r), r, at) }
                 }
             }
         )

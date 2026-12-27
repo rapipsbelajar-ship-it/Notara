@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import com.notara.app.ui.kit.leaf
+import com.notara.app.ui.kit.softLinear
 
 /** Bahan satu kartu dompet: warna dasarnya, pita cahaya yang memantul, dan tinta yang terbaca di atasnya. */
 class CardFinish(
@@ -83,16 +84,8 @@ internal fun DrawScope.cardFace(f: CardFinish, tilt: Float, sweep: Float) {
     }
 }
 
-/**
- * Pita gradasi di sekitar [mid], sejauh [reach] ke tiap sisi. Ujung gradasinya dilempar jauh ke luar kartu, karena di sebagian
- * penggambar garis tempat gradasi mulai terlihat sebagai titik-titik terang.
- */
-private fun DrawScope.band(stops: Array<Pair<Float, Color>>, mid: Offset, reach: Offset) {
-    val inner = stops.map { (t, c) -> 0.5f + (t - 0.5f) / FAR to c }
-    drawRect(Brush.linearGradient(0f to stops.first().second, *inner.toTypedArray(), 1f to stops.last().second, start = mid - reach * FAR, end = mid + reach * FAR))
-}
-
-private const val FAR = 8f
+/** Pita gradasi di sekitar [mid], sejauh [reach] ke tiap sisi. */
+private fun DrawScope.band(stops: Array<Pair<Float, Color>>, mid: Offset, reach: Offset) = drawRect(softLinear(*stops, start = mid - reach, end = mid + reach))
 
 /** Tepi kartu yang menangkap cahaya, supaya kartu yang bertumpuk tetap terpisah. */
 internal fun DrawScope.cardEdge(f: CardFinish, radius: Float) {
