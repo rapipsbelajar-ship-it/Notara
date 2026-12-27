@@ -93,8 +93,6 @@ import com.notara.app.features.Extras
 import com.notara.app.finance.FinanceUiPrefs
 import com.notara.app.finance.PlusMode
 import com.notara.app.media.DeviceGallery
-import com.notara.app.ui.aurora.Opening
-import com.notara.app.ui.aurora.OpeningCurtain
 import com.notara.app.ui.aurora.Pill
 import com.notara.app.ui.aurora.PillHost
 import com.notara.app.ui.kit.BarTextButton
@@ -156,8 +154,6 @@ fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
     }
     val aurora = Nt.colors.aurora
     LaunchedEffect(Unit) { vm.repo.messages.collect { Pill.say(context, it) } }
-    // Yang tidak menunggu data: layar kunci dan perkenalan.
-    LaunchedEffect(locked, greeting) { if (locked || greeting) Opening.ready = true }
     BackHandler(enabled = locked) { activity.moveTaskToBack(true) }
 
     // Saat terkunci, isi aplikasi tidak disusun sama sekali: lembar dan dialog punya jendela sendiri,
@@ -177,7 +173,6 @@ fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) { LockScreen(vm) }
         }
         if (aurora && !locked) PillHost(Modifier.align(Alignment.TopCenter))
-        if (Opening.wanted) OpeningCurtain()
     }
     if (!locked) { GlobalSheets(vm, activity); ConsentHost(viewModel()) }
 }
@@ -242,9 +237,6 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     OutsideRequests(vm, activity, nav, asks, notesVm, selfVm, studyOn)
     BackHandler(enabled = !nav.covered && nav.tab != MainActivity.SCREEN_TODAY) { nav.show(MainActivity.SCREEN_TODAY) }
 
-    // Pembuka membuka Hari ini begitu rencananya terbaca, jadi yang terlihat bukan halaman kosong.
-    val planned by todayVm.reminders.collectAsStateWithLifecycle()
-    LaunchedEffect(planned != null) { if (planned != null) Opening.ready = true }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val contentBottom = NavBarSpec.Occupied + navBottom

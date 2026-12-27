@@ -38,7 +38,7 @@ jobs:
           for f in $(git ls-files --others app/schemas); do echo "SCHEMA $f"; base64 -w 2000 "$f"; echo "SCHEMA_END"; done
 
   # v2.3: gambar layar UI tanpa HP (Robolectric) dan tes tampilan; hanya di branch dev-*.
-  # Hasil PNG dicetak ke log (base64 tar.gz) di antara penanda SCREENS_BEGIN/SCREENS_END.
+  # Hasil PNG dan laporan XML disimpan sebagai artifact, bukan log base64 besar.
   layar:
     if: github.ref != 'refs/heads/main' && !contains(github.event.head_commit.message, '[cek]')
     runs-on: ubuntu-latest
@@ -113,13 +113,16 @@ jobs:
           for f in app/build/test-results/testDebugUnitTest/*.xml; do grep -A20 "<failure" "$f" | head -60; done || true
           # Ukuran waktu yang dicetak tes.
           grep -h "^UKUR\|^GAGAL\|^Ditolak\|^Gagal di tengah" app/build/test-results/testDebugUnitTest/*.xml || true
-          if [ -d app/build/screens ]; then
-            tar czf /tmp/screens.tgz -C app/build screens
-            echo "SCREENS_BEGIN"
-            base64 -w 2000 /tmp/screens.tgz
-            echo "SCREENS_END"
-          fi
           exit $RESULT
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layar-${{ matrix.nama }}
+          path: |
+            app/build/screens/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
 
   build:
     if: "!contains(github.event.head_commit.message, '[shots]') && !contains(github.event.head_commit.message, '[cek]')"

@@ -3,6 +3,7 @@
 Dijalankan oleh .github/workflows/emulator.yml. Semua langkah dilakukan lewat adb seperti orang memakai HP, dan tiap
 langkah difoto. Yang gagal ditulis GAGAL, lalu tesnya tetap lanjut supaya semua masalah kelihatan sekaligus.
 """
+import os
 import re
 import subprocess
 import sys
@@ -420,23 +421,32 @@ def anatomy(old: str, new: str) -> None:
     (murni waktu membuka) dan menyala (dengan pembuka gaya Cahaya). Cahaya di latar dibuat diam, karena yang dicari
     adalah saat layarnya berhenti berubah.
     """
+    baseline33 = os.environ.get("NOTARA_BASELINE33", "false").lower() == "true"
+    baseline_label = "3.3-baseline" if baseline33 else OLD
+    candidate_label = "3.4-preview" if baseline33 else VERSION
+
     def five(label: str, scale: int) -> float:
         sh(f"settings put global animator_duration_scale {scale}")
-        got = [round(content_time(9, keep=f"76-{label.replace(' ', '-')}-{scale}-{i}"), 2) for i in range(5)]
+        got = [round(content_time(12, keep=f"76-{label.replace(' ', '-')}-{scale}-{i}"), 2) for i in range(5)]
         print(f"UKUR isi lengkap {label}, animasi HP {'menyala' if scale else 'mati'}: {sorted(got)[2]} detik (tengah dari {got})", flush=True)
         print("  gambar di pembukaan terakhir:", " ; ".join(l.strip() for l in sh(f"dumpsys gfxinfo {PKG}").splitlines() if re.search(r"Total frames|50th|90th|99th|Slow", l)), flush=True)
         return sorted(got)[2]
     install_old(old)
     launch()
     learned()
-    before = {s: five(OLD, s) for s in (0, 1)}
+    if baseline33:
+        sh(f"am force-stop {PKG}")
+        put_prefs("notara_prefs", {"moving_light": False, "look": "AURORA"})
+        cold(baseline_label)
+    before = {s: five(baseline_label, s) for s in (0, 1)}
     sh("settings put global animator_duration_scale 1")
-    timeline("lama")
+    if not baseline33: timeline("lama")
     install_new(new)
     launch()
     sh(f"am force-stop {PKG}")
     put_prefs("notara_prefs", {"moving_light": False})
-    after = {s: five(VERSION, s) for s in (0, 1)}
+    if baseline33: cold(candidate_label)
+    after = {s: five(candidate_label, s) for s in (0, 1)}
     sh(f"am force-stop {PKG}")
     put_prefs("notara_prefs", {"look": "BOTANI"})
     plain = five(f"{VERSION} gaya Daun", 0)
@@ -444,10 +454,13 @@ def anatomy(old: str, new: str) -> None:
     put_prefs("notara_prefs", {"look": "AURORA"})
     print(f"UKUR selisih gambar gaya Cahaya: {after[0] - plain:.2f} detik di emulator tanpa GPU", flush=True)
     sh("settings put global animator_duration_scale 1")
-    timeline("baru")
+    if not baseline33: timeline("baru")
     sh("settings put global animator_duration_scale 0")
-    check("tanpa pembuka, isinya muncul secepat versi lama", after[0] <= before[0] + 0.35, f"{before[0]} menjadi {after[0]} detik")
-    check("dengan pembuka, isinya lengkap tanpa menunggu lama", after[1] <= before[1] + 1.2, f"{before[1]} menjadi {after[1]} detik")
+    for scale in (0, 1):
+        improvement = (before[scale] - after[scale]) / max(before[scale], .01) * 100
+        print(f"UKUR perubahan startup skala animasi {scale}: {improvement:.1f}% (bukan klaim perangkat nyata)", flush=True)
+    check("tanpa animasi, isi tidak lebih lambat dari baseline", after[0] <= before[0] + .35, f"{before[0]} menjadi {after[0]} detik")
+    check("dengan animasi, isi tidak lebih lambat dari baseline", after[1] <= before[1] + (.35 if baseline33 else 1.2), f"{before[1]} menjadi {after[1]} detik")
 
 
 def hero_bright_pixels(path: Path, eye: tuple[int, int]) -> int:

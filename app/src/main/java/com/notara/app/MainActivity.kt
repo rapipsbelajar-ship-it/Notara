@@ -7,12 +7,8 @@ import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
-import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Toast
-import android.window.SplashScreenView
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -50,8 +46,6 @@ import com.notara.app.ui.ReceiptSource
 import com.notara.app.ui.ReportFormat
 import com.notara.app.data.FinanceReport
 import com.notara.app.data.Look
-import com.notara.app.ui.aurora.Opening
-import com.notara.app.ui.animationsOff
 import com.notara.app.ui.resolveDark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -78,10 +72,8 @@ class MainActivity : FragmentActivity() {
         // Notara yang dibuka dari notifikasi atau widget, lalu ditekan ikonnya: Android menumpuk layar baru di atasnya.
         // Layar baru itu ditutup, jadi yang tampil halaman yang tadi sedang dibuka.
         if (savedInstanceState == null && !isTaskRoot && intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) { finish(); return }
-        // Pembuka hanya saat Notara dibuka dari ikonnya: dari notifikasi, widget, atau berbagi langsung ke tujuannya.
-        val fromIcon = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
-            intent.getIntExtra(FinanceNotifications.EXTRA_OPEN_TAB, -1) < 0 && !intent.hasExtra(EXTRA_QUICK_ADD) && !intent.hasExtra(EXTRA_OPEN_NOTE)
-        if (fromIcon && look == Look.AURORA && !animationsOff(this)) { Opening.ask(); followSplash() }
+        // Biarkan Android mengakhiri splash sistem saat frame pertama siap. Tidak ada tirai
+        // Compose yang memperpanjang pembuka atau mencegat sentuhan; kunci tetap dipasang sebelum frame pertama.
         // Pasang FLAG_SECURE sebelum frame pertama agar layar kunci pun tidak
         // sempat terekam di daftar aplikasi terbaru.
         applySecureFlag(runCatching { Preferences(this).hasPin }.getOrDefault(false))
@@ -138,26 +130,6 @@ class MainActivity : FragmentActivity() {
     private fun splashFor(look: Look) {
         if (Build.VERSION.SDK_INT < 31) return
         runCatching { splashScreen.setSplashScreenTheme(if (look == Look.BOTANI) R.style.Theme_Notara_Daun else R.style.Theme_Notara) }
-    }
-
-    /** v3.3: cincin di layar pembuka sistem diteruskan [Opening] tepat dari tempatnya, jadi terlihat sebagai satu gerak. */
-    private fun followSplash() {
-        if (Build.VERSION.SDK_INT < 31) return
-        // Android menitipkan cincinnya ke jendela Notara sebelum dilepas. Latarnya dibuat tembus, supaya cincin milik Opening
-        // di bawahnya langsung terlihat dan tidak ada jeda hitam.
-        if (Opening.wanted) (window.decorView as? ViewGroup)?.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
-            override fun onChildViewAdded(parent: View?, child: View?) { if (child is SplashScreenView) child.setBackgroundColor(AndroidColor.TRANSPARENT) }
-            override fun onChildViewRemoved(parent: View?, child: View?) = Unit
-        })
-        splashScreen.setOnExitAnimationListener { view ->
-            view.iconAnimationStart?.let { began ->
-                val ago = (System.currentTimeMillis() - began.toEpochMilli()).coerceIn(0L, 5_000L)
-                Opening.ringStart = SystemClock.uptimeMillis() - ago
-            }
-            // Tanpa pembuka, cincinnya cukup memudar.
-            if (Opening.wanted) runCatching { view.remove() }
-            else view.animate().alpha(0f).setDuration(160L).withEndAction { runCatching { view.remove() } }.start()
-        }
     }
 
     /** v3.3: cahaya di latar diam kalau layar lama tidak disentuh, dan bergerak lagi di sini. */
