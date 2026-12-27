@@ -88,8 +88,8 @@ private const val LEAST_MS = 660
 /** Paling lama ditahan, walau datanya belum terbaca. */
 private const val MOST_MS = 2_200
 private const val OPEN_MS = 560
-/** Perkiraan jarak dari menggambar sampai terlihat, untuk gambar pertama saja. */
-private const val AHEAD_MS = 220L
+/** Perkiraan jarak dari menggambar sampai terlihat, untuk gambar pertama. */
+private const val AHEAD_MS = 160L
 private val Widen = CubicBezierEasing(0.55f, 0f, 0.25f, 1f)
 
 private val LeafDeep = PathParser().parsePathString("M40.00,38.00 C42.73,55.95 57.39,69.11 68.00,70.00 C59.96,58.39 50.44,47.51 40.00,38.00 Z").toPath()
@@ -100,11 +100,16 @@ fun OpeningCurtain() {
     val ready by rememberUpdatedState(Opening.ready)
     var clock by remember { mutableLongStateOf(0L) }
     // Saat yang digambar. Cincinnya tidak pernah mundur: gambar pertama baru sampai di layar beberapa saat sesudah disusun, dan
-    // selama itu cincin sistem jalan terus, jadi gambar pertama itu dibuat sedikit lebih maju.
-    val seen = remember { LongArray(1) }
+    // selama itu cincin sistem jalan terus. Jadi mulainya sedikit lebih maju, lalu melambat sampai pas lagi.
+    val seen = remember { LongArray(2) }
     val shown = {
-        val c = clock
-        if (c == 0L && Opening.ringStart > 0L) seen[0] = maxOf(seen[0], SystemClock.uptimeMillis() - Opening.ringStart + AHEAD_MS)
+        var c = clock
+        if (Opening.ringStart > 0L) {
+            val now = SystemClock.uptimeMillis()
+            if (seen[1] == 0L) seen[1] = now
+            if (c == 0L) c = now - Opening.ringStart
+            c += (AHEAD_MS - (now - seen[1]) / 2).coerceAtLeast(0L)
+        }
         seen[0] = maxOf(seen[0], c)
         seen[0]
     }
