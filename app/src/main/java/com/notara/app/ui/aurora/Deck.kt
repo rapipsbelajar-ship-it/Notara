@@ -211,6 +211,18 @@ private fun DeckCard(
     }
 }
 
+/** Satu kartu yang diam, misalnya di atas riwayat dompetnya. */
+@Composable
+internal fun StillCard(card: WalletCard, modifier: Modifier = Modifier) {
+    val finish = remember(card.name) { finishOf(card.name) }
+    val frost = rememberFrost(com.notara.app.ui.LocalHideAmounts.current)
+    val iced = frost.value > 0.45f
+    val tall = 196.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.45f)
+    Box(modifier.fillMaxWidth().height(tall).clip(CardShape).drawWithContent { cardFace(finish, 0f, 1f); frost.draw(this); drawContent(); cardEdge(finish, 20.dp.toPx()) }) {
+        Front(card, finish, if (iced) Frost.Ink else finish.ink, if (iced) Frost.Ink.copy(alpha = 0.86f) else finish.soft, near = { 0f }, single = true)
+    }
+}
+
 private fun kindOf(name: String) = when (name.trim().lowercase()) {
     "tunai" -> "Uang tunai"
     "bank" -> "Rekening"

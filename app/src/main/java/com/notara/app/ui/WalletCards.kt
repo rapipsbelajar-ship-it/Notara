@@ -179,6 +179,7 @@ internal fun WalletStack(cards: List<WalletCard>, onOpen: (String) -> Unit, modi
 
 @Composable
 internal fun WalletCardView(card: WalletCard, modifier: Modifier = Modifier) {
+    if (Nt.colors.aurora) return com.notara.app.ui.aurora.StillCard(card, modifier)
     val (icon, _) = walletIcon(card.name)
     val soft = OnWallet.copy(alpha = 0.76f)
     Column(
