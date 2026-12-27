@@ -3,6 +3,8 @@
     <!-- Sama dengan ui/Theme.kt: kertas gading di terang, arang hangat di gelap. w_* untuk widget. -->
     <color name="ic_launcher_background">#23482F</color>
     <color name="notara_window_background">#F3F2EA</color>
+    <!-- v3.3: sama dengan Night di ui/aurora/Opening.kt. -->
+    <color name="notara_night">#050409</color>
     <color name="mark_stem">#23482F</color>
     <color name="mark_leaf">#7FB389</color>
     <color name="mark_leaf_deep">#4E8A5F</color>

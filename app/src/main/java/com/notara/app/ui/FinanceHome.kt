@@ -83,6 +83,15 @@ internal fun MonthSummary(
             color = if (balance < 0 && !hidden) c.red else c.label, maxLines = 1, overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(14.dp))
+        MonthFlows(summary, daily, month)
+    }
+}
+
+/** Uang masuk dan keluar bulan [month], lalu pengeluaran per hari. */
+@Composable
+internal fun MonthFlows(summary: FinanceMath.Summary, daily: LongArray, month: Long, modifier: Modifier = Modifier) {
+    val c = Nt.colors
+    Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Flow("Masuk", summary.income, Icons.Rounded.SouthWest, c.green, Modifier.weight(1f))
             Flow("Keluar", summary.expense, Icons.Rounded.NorthEast, c.red, Modifier.weight(1f))
@@ -103,7 +112,8 @@ private fun Flow(label: String, amount: Long, icon: ImageVector, color: Color, m
             Spacer(Modifier.width(5.dp))
             Text(label, fontSize = Nt.size.footnote, color = c.secondaryLabel)
         }
-        Text(fmtMoney(animatedLong(amount)), style = Nt.text.amount, fontSize = Nt.size.heading, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (c.aurora) com.notara.app.ui.kit.FitText(fmtMoney(animatedLong(amount)), style = Nt.text.amount.copy(fontSize = Nt.size.heading), color = c.label, minScale = 0.6f)
+        else Text(fmtMoney(animatedLong(amount)), style = Nt.text.amount, fontSize = Nt.size.heading, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Layar pembuka gaya Cahaya di Android 12+: cincin cahaya tergambar, lalu daun Notara mekar di dalamnya. Diputar
+     sistem selama Notara disiapkan, jadi tidak menambah waktu. Lanjutannya di ui/aurora/Opening.kt: ukuran, warna,
+     dan waktunya harus sama. Kanvas 288 = 288 dp di tengah layar. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="288dp" android:height="288dp" android:viewportWidth="288" android:viewportHeight="288">
+            <group android:name="tilt" android:pivotX="144" android:pivotY="144" android:rotation="-20" android:scaleY="0.4">
+                <path android:name="glow3" android:pathData="M144,100 a44,44 0 1,1 0,88 a44,44 0 1,1 0,-88" android:strokeColor="#187A3BFF" android:strokeWidth="24" android:strokeLineCap="round" android:trimPathEnd="0" />
+                <path android:name="glow2" android:pathData="M144,100 a44,44 0 1,1 0,88 a44,44 0 1,1 0,-88" android:strokeColor="#2E7A3BFF" android:strokeWidth="14" android:strokeLineCap="round" android:trimPathEnd="0" />
+                <path android:name="glow1" android:pathData="M144,100 a44,44 0 1,1 0,88 a44,44 0 1,1 0,-88" android:strokeColor="#709A66FF" android:strokeWidth="7" android:strokeLineCap="round" android:trimPathEnd="0" />
+                <path android:name="core" android:pathData="M144,100 a44,44 0 1,1 0,88 a44,44 0 1,1 0,-88" android:strokeColor="#F3ECFF" android:strokeWidth="3.2" android:strokeLineCap="round" android:trimPathEnd="0" />
+            </group>
+            <group android:translateX="87.3" android:translateY="87.3" android:scaleX="1.05" android:scaleY="1.05">
+                <path android:name="stems" android:pathData="M40,71 L40,37 M68,71 L68,37" android:strokeColor="#F3ECFF" android:strokeLineCap="round" android:strokeWidth="6" android:strokeAlpha="0" />
+                <group android:name="leaf" android:pivotX="40" android:pivotY="38" android:scaleX="0" android:scaleY="0">
+                    <path android:fillColor="#8A5CFF" android:pathData="M40.00,38.00 C42.73,55.95 57.39,69.11 68.00,70.00 C59.96,58.39 50.44,47.51 40.00,38.00 Z" />
+                    <path android:fillColor="#CDB8FF" android:pathData="M40.00,38.00 C50.65,37.72 64.95,50.07 68.00,70.00 C59.96,58.39 50.44,47.51 40.00,38.00 Z" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="tilt">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="rotation" android:duration="480" android:valueFrom="-20" android:valueTo="0" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="scaleY" android:duration="480" android:valueFrom="0.4" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="glow3"><aapt:attr name="android:animation"><objectAnimator android:propertyName="trimPathEnd" android:duration="480" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" /></aapt:attr></target>
+    <target android:name="glow2"><aapt:attr name="android:animation"><objectAnimator android:propertyName="trimPathEnd" android:duration="480" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" /></aapt:attr></target>
+    <target android:name="glow1"><aapt:attr name="android:animation"><objectAnimator android:propertyName="trimPathEnd" android:duration="480" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" /></aapt:attr></target>
+    <target android:name="core"><aapt:attr name="android:animation"><objectAnimator android:propertyName="trimPathEnd" android:duration="480" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" /></aapt:attr></target>
+    <target android:name="stems"><aapt:attr name="android:animation"><objectAnimator android:propertyName="strokeAlpha" android:startOffset="180" android:duration="200" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" /></aapt:attr></target>
+    <target android:name="leaf">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:startOffset="260" android:duration="300" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="scaleY" android:startOffset="260" android:duration="300" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

@@ -2,6 +2,7 @@ package com.notara.app.ui
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -54,6 +55,8 @@ import com.notara.app.data.TxType
 import com.notara.app.finance.FinanceUiPrefs
 import com.notara.app.finance.OnlineRates
 import com.notara.app.finance.PlusMode
+import com.notara.app.ui.aurora.BalanceHero
+import com.notara.app.ui.aurora.WalletStage
 import com.notara.app.ui.kit.BarIconButton
 import com.notara.app.ui.kit.EmptyState
 import com.notara.app.ui.kit.LargeTitleScreen
@@ -184,6 +187,7 @@ fun FinanceScreen(
     var period by rememberSaveable { mutableStateOf(FinanceMath.Period.MONTH) }
     val isCurrentMonth = d.month == FinanceMath.monthStart(System.currentTimeMillis())
     val rates = rememberRates(uiVersion)
+    val look = Nt.colors
 
     CompositionLocalProvider(LocalHideAmounts provides hideAmounts) {
         LargeTitleScreen(
@@ -197,18 +201,34 @@ fun FinanceScreen(
             item(key = "views") {
                 NtSegmented(listOf("Transaksi", "Rencana", "Analisis"), view, { view = it }, Modifier.padding(horizontal = Nt.space.sheet).padding(top = 6.dp))
             }
-            if (view != 1) item(key = "month") {
+            val aurora = look.aurora
+            // Gaya Cahaya: saldo dan kartunya di atas, lalu bulannya bersama angka-angka yang memang milik bulan itu.
+            if (view == 2 || view == 0 && !aurora) item(key = "month") {
                 MonthSwitcher(d.month, onShift = { haptics.tick(); vm.shiftMonth(it) }, onToday = { vm.showMonthOf(System.currentTimeMillis()) })
             }
             when (view) {
                 0 -> {
-                    item(key = "summary") {
+                    if (aurora) {
+                        item(key = "hero") {
+                            BalanceHero(d.balance, d.walletCardList.size, d.summary.income - d.summary.expense, d.month, hideAmounts) {
+                                haptics.tick()
+                                FinanceUiPrefs.setHideAmounts(context, !hideAmounts)
+                            }
+                        }
+                        item(key = "stage") {
+                            WalletStage(
+                                d.walletCardList, d.confirmed, hideAmounts,
+                                onRecord = { sheets.createWallet = it; sheets.creating = TxType.EXPENSE }, onTransfer = { sheets.createWallet = it; sheets.creating = TxType.TRANSFER },
+                                onScan = { sheets.showReceiptSource = true }, onHistory = { sheets.walletDetail = it }
+                            )
+                        }
+                    } else item(key = "summary") {
                         MonthSummary(d.balance, d.walletCardList.size, d.summary, d.daily, d.month, hideAmounts) {
                             haptics.tick()
                             FinanceUiPrefs.setHideAmounts(context, !hideAmounts)
                         }
                     }
-                    item(key = "actions") {
+                    if (!aurora) item(key = "actions") {
                         // Di layar sempit atau huruf besar ikonnya mengalah supaya kedua tulisan tetap utuh dan sama besar.
                         val roomy = LocalConfiguration.current.let { it.screenWidthDp / it.fontScale >= 340f }
                         Row(
@@ -228,9 +248,17 @@ fun FinanceScreen(
                             onDismiss = returned::clear
                         )
                     }
+                    if (aurora) {
+                        item(key = "month") {
+                            Column(Modifier.padding(top = 20.dp)) {
+                                MonthSwitcher(d.month, onShift = { haptics.tick(); vm.shiftMonth(it) }, onToday = { vm.showMonthOf(System.currentTimeMillis()) })
+                                MonthFlows(d.summary, d.daily, d.month, Modifier.padding(horizontal = Nt.space.page).padding(top = 4.dp))
+                            }
+                        }
+                    }
                     if (d.walletCardList.isNotEmpty()) {
-                        item(key = "wallets-h") { PageHeader("Dompet") }
-                        item(key = "wallets") { WalletStack(d.walletCardList, onOpen = { haptics.tap(); sheets.walletDetail = it }) }
+                        if (!aurora) item(key = "wallets-h") { PageHeader("Dompet") }
+                        if (!aurora) item(key = "wallets") { WalletStack(d.walletCardList, onOpen = { haptics.tap(); sheets.walletDetail = it }) }
                         if (d.confirmed.none { it.category == "Saldo awal" }) item(key = "wallets-f") {
                             SectionFooter("Saldonya beda dari yang asli? Catat selisihnya sebagai pemasukan \"Saldo awal\".")
                         }

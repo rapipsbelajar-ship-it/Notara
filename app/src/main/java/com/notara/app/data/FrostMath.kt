@@ -29,9 +29,11 @@ class FrostMath(val width: Int, val height: Int, seed: Int = 7) {
             arrival[y * width + x] = a
             if (a < low) low = a
             if (a > high) high = a
-            val crack = crack(u * 2.9f + seed * 0.37f, v * 2.9f)
+            // Garisnya sedikit dibengkokkan, karena es tidak retak lurus.
+            val bend = fbm(u * 2.6f + 11f, v * 2.6f) - 0.5f
+            val crack = crack(u * 3.2f + seed * 0.37f + bend * 0.34f, v * 3.2f - bend * 0.28f)
             val cloud = fbm(u * 2.1f - seed, v * 2.6f + 4f)
-            body[y * width + x] = (0.40f + 0.36f * cloud + 0.62f * crack).coerceIn(0f, 1f)
+            body[y * width + x] = (0.50f + 0.30f * cloud + 0.62f * crack).coerceIn(0f, 1f)
         }
         val span = (high - low).coerceAtLeast(1e-6f)
         for (i in arrival.indices) arrival[i] = (arrival[i] - low) / span
