@@ -1,0 +1,91 @@
+# Isolated migration experiment, no change to the production signing key or package ID.
+# ONLY synthetic data on two disposable emulator instances. The re-signed APK is never uploaded.
+name: Uji portabilitas backup 3.3
+on:
+  push:
+    branches: [dev-notara-34-portability]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  portability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CANDIDATE_SHA: 851d2cf73cd33f5349a469c5b7aa49150787a664
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+
+      - name: Ambil APK terverifikasi dari run yang tepat
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download 52045886897 -n Notara-apk -D /tmp/portable-old
+          gh run download 52124625161 -n Notara-apk -D /tmp/portable-candidate
+          echo '3cd0f00eba2c294fe84eb54c8f7e57acf506360a9804338634eb814ffa003467  /tmp/portable-old/Notara.apk' | sha256sum -c -
+          python3 .github/scripts/verify_candidate.py /tmp/portable-candidate "$CANDIDATE_SHA"
+          echo 'acd13ac8eaefb6de054895a037ad04a2d213568d5f9cbaeec8acd2e4c0772b51  /tmp/portable-candidate/Notara.apk' | sha256sum -c -
+
+      - name: Export lama lalu restore di emulator terpisah
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME" /tmp/portability
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          T="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$T/sdkmanager" --install "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" < /dev/null | tail -3
+          boot() {
+            local name="$1" port="$2"
+            echo no | "$T/avdmanager" create avd -n "$name" -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+            echo "disk.dataPartition.size=4G" >> "$ANDROID_AVD_HOME/$name.avd/config.ini"
+            export ANDROID_SERIAL="emulator-$port"
+            nohup "$ANDROID_HOME/emulator/emulator" -avd "$name" -port "$port" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4 > "/tmp/$name.log" 2>&1 &
+            timeout 90 adb wait-for-device
+            for i in $(seq 80); do
+              [ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+              sleep 3
+            done
+            test "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          }
+          # First emulator uses shipped 3.3, and retains its original installed app/data.
+          boot notara-source-33 5554
+          python3 .github/scripts/portability_backup.py export /tmp/portable-old/Notara.apk /tmp/portability/legacy.ntbak
+          adb emu kill
+          sleep 12
+          test -d "$ANDROID_AVD_HOME/notara-source-33.avd"
+
+          # Second emulator: fresh identity signed with a random disposable key.
+          # Never upload the modified APK, the key, or the encrypted fixture.
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          TEMP_KEY=$(mktemp -d)
+          trap 'rm -rf "$TEMP_KEY"' EXIT
+          export FIXTURE_PASSWORD
+          FIXTURE_PASSWORD=$(openssl rand -hex 24)
+          keytool -genkeypair -keyalg RSA -keysize 2048 -validity 2 -alias ci-fixture -dname 'CN=Disposable Notara migration test' -keystore "$TEMP_KEY/fixture.jks" -storepass "$FIXTURE_PASSWORD" -keypass "$FIXTURE_PASSWORD"
+          "$BT/apksigner" sign --ks "$TEMP_KEY/fixture.jks" --ks-key-alias ci-fixture --ks-pass env:FIXTURE_PASSWORD --key-pass env:FIXTURE_PASSWORD --out "$TEMP_KEY/fixture.apk" /tmp/portable-candidate/Notara.apk
+          "$BT/apksigner" verify --print-certs "$TEMP_KEY/fixture.apk" > "$TEMP_KEY/cert.txt"
+          grep -q 'certificate SHA-256 digest:' "$TEMP_KEY/cert.txt"
+          if grep -qi '197bee6d251b529ef15c86574842c7af2d63bfffed29f3bfba31274d38eaeb75' "$TEMP_KEY/cert.txt"; then
+            echo 'GAGAL: signer fixture sama dengan signer lama'; exit 1
+          fi
+          boot notara-target-fresh 5556
+          python3 .github/scripts/portability_backup.py restore "$TEMP_KEY/fixture.apk" /tmp/portability/legacy.ntbak
+          adb emu kill
+          test -d "$ANDROID_AVD_HOME/notara-source-33.avd"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portability-synthetic-screens
+          path: /tmp/emu/*.png
+          if-no-files-found: warn
+          retention-days: 7
