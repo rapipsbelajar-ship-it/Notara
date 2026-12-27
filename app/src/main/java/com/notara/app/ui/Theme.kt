@@ -111,7 +111,7 @@ data class GlowChoice(val name: String, val accent: Color, val fill: Color, val 
 val Glows = listOf(
     GlowChoice("Ungu", Color(0xFFC2AEFF), Color(0xFF6E2BF2), Color(0xFF2412E6), Color(0xFF7A18FF)),
     GlowChoice("Biru", Color(0xFFA6C1FF), Color(0xFF2B57E8), Color(0xFF0A2BE0), Color(0xFF1467F0)),
-    GlowChoice("Toska", Color(0xFF86E5DD), Color(0xFF0B7480), Color(0xFF0436B8), Color(0xFF009E9A)),
+    GlowChoice("Toska", Color(0xFF86E5DD), Color(0xFF0B7480), Color(0xFF0436B8), Color(0xFF007E7E)),
     GlowChoice("Magenta", Color(0xFFFFA9DC), Color(0xFFB91D8D), Color(0xFF5A10D8), Color(0xFFD01A8C)),
     GlowChoice("Jingga", Color(0xFFFFBE94), Color(0xFFB4480F), Color(0xFF5410B8), Color(0xFFE04A18))
 )
@@ -133,7 +133,7 @@ fun auroraColors(glowIndex: Int): NotaraColors {
         background = Color(0xFF0C0A19),
         separator = Color(0xFF2E294C),
         label = Color(0xFFF6F4FF),
-        secondaryLabel = Color(0xFFCBC7EC),
+        secondaryLabel = Color(0xFFD6D3F2),
         tertiaryLabel = Color(0xFFA6A1CF),
         fill = Color(0xFF241F41),
         accent = g.accent,

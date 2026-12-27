@@ -21,14 +21,20 @@ class LookTest {
 
     private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
 
-    /** Titik paling terang yang bisa digambar cahaya: rumusnya sama dengan shader di ui/aurora/Backdrop.kt. */
+    private fun step(a: Float, b: Float, x: Float): Float { val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3 - 2 * t) }
+
+    /** Latar paling terang di tiap ketinggian: batas atas rumus shader di ui/aurora/Backdrop.kt. */
     private fun brightest(glow: Int): List<Color> {
         val c = auroraColors(glow)
         val g = c.glow!!
-        val k = (0.44f + 0.80f * 0.92f) * 0.86f
-        return listOf(0f, 0.25f, 0.5f, 0.75f, 1f).map { m ->
-            val over = mix(g.high, g.low, m)
-            Color((c.groupedBackground.red + over.red * k).coerceIn(0f, 1f), (c.groupedBackground.green + over.green * k).coerceIn(0f, 1f), (c.groupedBackground.blue + over.blue * k).coerceIn(0f, 1f))
+        return (0..142 step 4).flatMap { y100 ->
+            val y = y100 / 100f
+            val fall = 1f - step(0.24f, 1.30f, y - 0.14f)
+            listOf(-1f, 0f, 1f).map { s ->
+                val k = fall * (0.44f + 0.80f * 0.9f) * 0.86f
+                val over = mix(g.high, g.low, (0.10f + 0.55f * step(0.35f, 1f, y + 0.10f) + 0.17f * s).coerceIn(0f, 1f))
+                Color((c.groupedBackground.red + over.red * k).coerceIn(0f, 1f), (c.groupedBackground.green + over.green * k).coerceIn(0f, 1f), (c.groupedBackground.blue + over.blue * k).coerceIn(0f, 1f))
+            }
         }
     }
 
@@ -38,8 +44,8 @@ class LookTest {
             val c = auroraColors(i)
             brightest(i).forEachIndexed { m, bg ->
                 val name = "${Glows[i].name} titik $m"
-                assertTrue("$name judul ${contrast(c.label, bg)}", contrast(c.label, bg) >= 4.5f)
-                assertTrue("$name keterangan ${contrast(c.secondaryLabel, bg)}", contrast(c.secondaryLabel, bg) >= 3f)
+                assertTrue("$name judul ${contrast(c.label, bg)}", contrast(c.label, bg) >= 5.5f)
+                assertTrue("$name keterangan ${contrast(c.secondaryLabel, bg)}", contrast(c.secondaryLabel, bg) >= 4.3f)
             }
             // Di kartu, lembar, dan halaman tulis: semua warna tulisan.
             val glassOver = brightest(i).map { c.glassCell.compositeOver(it) }
