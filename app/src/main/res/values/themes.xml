@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Tema dasar; tampilan utama diatur Compose (lihat ui/Theme.kt). -->
 <resources>
+    <!-- Gaya Cahaya, bawaan sejak 3.3. -->
     <style name="Theme.Notara" parent="android:Theme.Material.Light.NoActionBar">
-        <!-- Hindari kilatan putih sebelum frame Compose pertama. -->
+        <item name="android:windowBackground">@color/notara_night</item>
+    </style>
+    <!-- Gaya Daun: hindari kilatan putih sebelum frame Compose pertama. -->
+    <style name="Theme.Notara.Daun" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/notara_window_background</item>
     </style>
 </resources>

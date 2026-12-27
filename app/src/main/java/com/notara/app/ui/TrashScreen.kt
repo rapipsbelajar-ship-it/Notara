@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.kit.rowPaper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -113,7 +114,7 @@ fun TrashRow(title: String, preview: String, deletedAt: Long, modifier: Modifier
             endActions = listOf(SwipeAction("Hapus", Icons.Rounded.DeleteForever, c.red, onPurge))
         ) {
             Row(
-                Modifier.fillMaxWidth().background(c.groupedBackground).rowClick(onLongClick = { menu = true }) { menu = true }
+                Modifier.fillMaxWidth().background(rowPaper()).rowClick(onLongClick = { menu = true }) { menu = true }
                     .padding(horizontal = Nt.space.page, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

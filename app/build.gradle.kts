@@ -16,8 +16,8 @@ android {
         applicationId = "com.notara.app"   // JANGAN diganti (update menimpa butuh nama sama)
         minSdk = 24          // minimal SDK 24 (Android 7.0)
         targetSdk = 34       // target SDK 34 (Android 14)
-        versionCode = 26
-        versionName = "3.2"
+        versionCode = 27
+        versionName = "3.3"
         // v1.8: hanya arsitektur HP Android (ARM). Library native SQLCipher dan
         // pembaca teks struk untuk emulator x86 tidak ikut, agar APK tidak membengkak.
         // v3.0: Client ID Google (bukan rahasia). Diisi di gradle.properties, atau lewat variabel
@@ -88,6 +88,8 @@ android {
         unitTests.all { test ->
             test.systemProperty("roborazzi.test.record", "true")
             test.maxHeapSize = "2g"
+            // v3.3: gaya yang digambar ikut menentukan hasil tes.
+            test.inputs.property("gaya", System.getenv("NOTARA_GAYA") ?: "")
             // Compose di Robolectric hanya hidup penuh untuk satu kelas tes per JVM.
             if (test.name.contains("Debug")) test.forkEvery = 1
         }

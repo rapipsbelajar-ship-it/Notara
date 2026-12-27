@@ -20,7 +20,7 @@ import com.notara.app.R
 
 /*
  * Sistem desain Notara 2.9, "herbarium": kertas gading, tinta arang, dan pigmen tanaman yang
- * diredam. Dua suara huruf: Caladea (serif) untuk hal yang milik pengguna (sapaan, judul catatan,
+ * diredam (gaya Daun). v3.3 menambah gaya Cahaya, lihat ui/aurora. Dua suara huruf: Caladea (serif) untuk hal yang milik pengguna (sapaan, judul catatan,
  * jurnal, nama tanaman), Inter untuk alatnya (tombol, daftar, angka). Semua layar mengambil
  * warna, ukuran, jarak, sudut, dan gerak dari sini.
  */
@@ -61,8 +61,25 @@ data class NotaraColors(
     // Tanaman: batang, daun tua, daun muda.
     val stem: Color,
     val leaf: Color,
-    val leafYoung: Color
-)
+    val leafYoung: Color,
+    /** v3.3: isi tombol utama dan pilihan aktif. Terpisah dari [accent], yang juga dipakai sebagai tulisan. */
+    val accentFill: Color = accent,
+    /** Tulisan & ikon di atas [accentFill]. */
+    val onAccent: Color = onTint,
+    /** Kelompok baris di halaman terbuka; di gaya Cahaya sedikit tembus. */
+    val glassCell: Color = cell,
+    /** Bagian terpilih di pilihan sejajar. */
+    val raised: Color = elevated,
+    /** v3.3: null = gaya Daun. */
+    val glow: Glow? = null
+) {
+    /** Gaya Cahaya. */
+    val aurora: Boolean get() = glow != null
+}
+
+/** Dua cahaya di latar gaya Cahaya: [high] di atas, [low] di pinggir bawahnya. */
+@Immutable
+data class Glow(val high: Color, val low: Color)
 
 val LocalNotaraColors = staticCompositionLocalOf<NotaraColors> { error("NotaraTheme belum dipasang") }
 
@@ -96,15 +113,37 @@ object Nt {
             Font(R.font.caladea_regular, FontWeight.Normal),
             Font(R.font.caladea_bold, FontWeight.Bold)
         )
+        /** v3.3: Archivo yang dilebarkan, untuk judul halaman dan angka besar di gaya Cahaya. */
+        val wide = FontFamily(
+            Font(R.font.archivo_wide_medium, FontWeight.Medium),
+            Font(R.font.archivo_wide_bold, FontWeight.Bold)
+        )
+    }
+
+    /**
+     * Gaya sampai 3.2. Halaman yang bisa dicoret (catatan dan curhatan) selalu memakai ini, apa pun gayanya:
+     * coretan menempel di tempatnya, jadi tinggi tulisan di sana tidak boleh berubah.
+     */
+    object classic {
+        val page = TextStyle(fontFamily = font.serif, fontSize = size.hero, lineHeight = 1.16.em, letterSpacing = (-0.005).em)
+        val own = TextStyle(fontFamily = font.serif, fontWeight = FontWeight.Bold, fontSize = size.heading, lineHeight = 1.25.em)
+        val amount = TextStyle(fontFamily = font.sans, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", letterSpacing = (-0.02).em)
+    }
+
+    /** Gaya Cahaya. */
+    object light {
+        val page = TextStyle(fontFamily = font.wide, fontWeight = FontWeight.Bold, fontSize = 27.sp, lineHeight = 1.2.em, letterSpacing = (-0.015).em)
+        val own = TextStyle(fontFamily = font.sans, fontWeight = FontWeight.SemiBold, fontSize = size.heading, lineHeight = 1.3.em, letterSpacing = (-0.01).em)
+        val amount = TextStyle(fontFamily = font.wide, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum", letterSpacing = (-0.03).em)
     }
 
     object text {
         /** Judul halaman dan sapaan. */
-        val page = TextStyle(fontFamily = font.serif, fontSize = size.hero, lineHeight = 1.16.em, letterSpacing = (-0.005).em)
+        val page: TextStyle @Composable get() = if (colors.aurora) light.page else classic.page
         /** Judul milik pengguna di dalam daftar (catatan, jurnal, tanaman). */
-        val own = TextStyle(fontFamily = font.serif, fontWeight = FontWeight.Bold, fontSize = size.heading, lineHeight = 1.25.em)
+        val own: TextStyle @Composable get() = if (colors.aurora) light.own else classic.own
         /** Nominal dan angka besar: lebar tiap angka sama, jadi tidak bergeser saat berubah. */
-        val amount = TextStyle(fontFamily = font.sans, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", letterSpacing = (-0.02).em)
+        val amount: TextStyle @Composable get() = if (colors.aurora) light.amount else classic.amount
         val number = TextStyle(fontFamily = font.sans, fontFeatureSettings = "tnum")
     }
 

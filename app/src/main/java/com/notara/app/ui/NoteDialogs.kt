@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.data.Note
 import com.notara.app.data.NoteAttachment
 import com.notara.app.media.PhotoReader
@@ -93,7 +93,7 @@ object NoteLinks {
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(context, "Tidak ada aplikasi untuk membuka tautan ini", Toast.LENGTH_SHORT).show()
+            Pill.say(context, "Tidak ada aplikasi untuk membuka tautan ini")
         }
     }
 }
@@ -223,7 +223,7 @@ fun PhotoTextSheet(photo: NoteAttachment, known: String?, onRead: (String) -> Un
                     Text(text, fontSize = Nt.size.body, color = c.label)
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = Nt.space.sheet, vertical = 12.dp), Arrangement.spacedBy(10.dp)) {
-                    NtFilledButton("Salin", Modifier.weight(1f), quiet = true) { clipboard.setText(AnnotatedString(text)); Toast.makeText(context, "Teks disalin", Toast.LENGTH_SHORT).show() }
+                    NtFilledButton("Salin", Modifier.weight(1f), quiet = true) { clipboard.setText(AnnotatedString(text)); Pill.say(context, "Teks disalin") }
                     NtFilledButton("Tulis di catatan", Modifier.weight(1f)) { onInsert(text) }
                 }
             }

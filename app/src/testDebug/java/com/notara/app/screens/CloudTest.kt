@@ -77,7 +77,7 @@ class CloudTest : ScreenshotTest() {
         tap(activity, "Versi di Drive")
         waitFor("daftar", activity) { cloud.versions.value != null }
         settle(10); shot("cl-06-versi")
-        val name = labels(activity).first { it.contains("catatan") && it.contains(",") || it.startsWith("Hari ini,") }
+        val name = labels(activity).first { Regex("(Hari ini|Kemarin|\\w+, \\d+ \\w+), \\d\\d\\.\\d\\d").matches(it) }
         tapTop(activity, name); shot("cl-07-pilih"); tapTop(activity, "Pulihkan")
         waitFor("unduh", activity) { cloud.job.value is com.notara.app.ui.CloudJob.Idle && count(activity, "Versi di Drive") <= 1 }
         repeat(20) { settle(10); Thread.sleep(50) }

@@ -403,7 +403,7 @@ private fun DiaryHead(session: DiarySession, name: String, onWhen: () -> Unit) {
             Icon(Icons.Rounded.Edit, null, tint = c.tertiaryLabel, modifier = Modifier.padding(start = 6.dp).size(13.dp))
         }
         if (session.fresh) Text(
-            JournalVoice.heading(name), style = Nt.text.page, fontSize = Nt.size.display, color = c.label,
+            JournalVoice.heading(name), style = Nt.classic.page, fontSize = Nt.size.display, color = c.label,
             modifier = Modifier.padding(horizontal = Nt.space.page).padding(top = 6.dp, bottom = 10.dp).semantics { heading() }
         )
         MoodPicker(session.mood, Modifier.padding(horizontal = 12.dp), size = 40.dp) { session.mood = it }
@@ -417,7 +417,7 @@ private fun DiaryHead(session: DiarySession, name: String, onWhen: () -> Unit) {
 @Composable
 private fun DiaryTitle(session: DiarySession, calm: Boolean, modifier: Modifier, onFocus: (Boolean) -> Unit) {
     val c = Nt.colors
-    val style = Nt.text.own.copy(fontSize = Nt.size.title, color = c.label)
+    val style = Nt.classic.own.copy(fontSize = Nt.size.title, color = c.label)
     Box(modifier.padding(top = if (calm) 22.dp else 0.dp, bottom = 4.dp)) {
         if (session.title.text.isEmpty()) Text("Judul, kalau mau", style = style.copy(fontWeight = FontWeight.Normal), color = c.tertiaryLabel)
         BasicTextField(
@@ -436,7 +436,7 @@ private fun SelfNote(text: String, onClick: () -> Unit) {
     val c = Nt.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page, vertical = 10.dp).clip(Nt.shape.medium).background(c.accentWash).bounceClick(pressedScale = 0.99f, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp)) {
         Text("Pesan untuk diri sendiri", fontSize = Nt.size.caption, color = c.secondaryLabel)
-        Text(text, style = Nt.text.own.copy(fontWeight = FontWeight.Normal), fontSize = Nt.size.body, color = c.label, modifier = Modifier.padding(top = 3.dp))
+        Text(text, style = Nt.classic.own.copy(fontWeight = FontWeight.Normal), fontSize = Nt.size.body, color = c.label, modifier = Modifier.padding(top = 3.dp))
     }
 }
 

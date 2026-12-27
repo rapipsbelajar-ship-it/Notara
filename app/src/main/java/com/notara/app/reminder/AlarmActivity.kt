@@ -1,5 +1,6 @@
 package com.notara.app.reminder
 
+import com.notara.app.ui.aurora.PageBox
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
@@ -76,7 +77,8 @@ class AlarmActivity : ComponentActivity() {
         val description = intent.getStringExtra(EXTRA_DESC).orEmpty()
         val canFinish = intent.getBooleanExtra(EXTRA_FINISH, false)
         setContent {
-            NotaraTheme(themeMode = ThemeMode.DARK, accentIndex = com.notara.app.data.Preferences(this).accentIndex) {
+            val prefs = com.notara.app.data.Preferences(this)
+            NotaraTheme(themeMode = ThemeMode.DARK, accentIndex = prefs.accentIndex, look = prefs.look, glowIndex = prefs.glowIndex, movingLight = prefs.movingLight) {
                 AlarmScreen(
                     title = title, description = description, snoozes = alarmSnoozes(ReminderPrefs.snoozes(this)),
                     onDone = if (canFinish) ({ done() }) else null, onDismiss = { dismiss() }, onSnooze = { snooze(it) }
@@ -184,10 +186,10 @@ private fun AlarmScreen(title: String, description: String, snoozes: List<Int>, 
         in 4..7 -> Color(0xFFC77B52)
         in 8..15 -> Color(0xFFC9A45C)
         in 16..18 -> Color(0xFFB56A4A)
-        else -> Color(0xFF8E9A86)
+        else -> if (c.aurora) Color(0xFFB9A8FF) else Color(0xFF8E9A86)
     }
-    Column(
-        Modifier.fillMaxSize().background(c.groupedBackground).statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally
+    PageBox { Column(
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             Modifier.fillMaxWidth().weight(1f).drawBehind {
@@ -233,5 +235,5 @@ private fun AlarmScreen(title: String, description: String, snoozes: List<Int>, 
             NtFilledButton("Matikan", Modifier.fillMaxWidth().heightIn(min = if (onDone != null) 52.dp else 64.dp), quiet = onDone != null, onClick = onDismiss)
             Spacer(Modifier.height(20.dp))
         }
-    }
+    } }
 }

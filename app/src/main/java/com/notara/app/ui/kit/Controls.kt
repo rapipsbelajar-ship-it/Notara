@@ -69,8 +69,8 @@ import androidx.compose.ui.unit.dp
 fun NtSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
     val c = Nt.colors
     val haptics = rememberHaptics()
-    val track by animateColorAsState(if (checked) c.accent else c.fill, Nt.motion.move(), label = "track")
-    val knob by animateColorAsState(if (checked) c.onTint else c.tertiaryLabel, Nt.motion.move(), label = "knob")
+    val track by animateColorAsState(if (checked) c.accentFill else c.fill, Nt.motion.move(), label = "track")
+    val knob by animateColorAsState(if (checked) c.onAccent else c.tertiaryLabel, Nt.motion.move(), label = "knob")
     val x by animateDpAsState(if (checked) 21.dp else 3.dp, Nt.motion.move(), label = "x")
     Box(
         Modifier.size(width = 48.dp, height = 30.dp).graphicsLayer { alpha = if (enabled) 1f else 0.45f }.clip(CircleShape).background(track)
@@ -90,7 +90,7 @@ fun NtSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
         val segment = maxWidth / options.size.coerceAtLeast(1)
         val x by animateDpAsState(segment * selected, Nt.motion.move(), label = "segment")
         Box(Modifier.matchParentSize()) {
-            Box(Modifier.offset(x = x).width(segment).fillMaxHeight().clip(Nt.shape.small).background(if (c.dark) Color(0xFF424A3F) else c.elevated))
+            Box(Modifier.offset(x = x).width(segment).fillMaxHeight().clip(Nt.shape.small).background(c.raised))
         }
         Row(Modifier.fillMaxWidth()) {
             options.forEachIndexed { i, label ->
@@ -148,8 +148,8 @@ fun NtSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modi
 @Composable
 fun NtChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     val c = Nt.colors
-    val bg by animateColorAsState(if (selected) c.accent else Color.Transparent, Nt.motion.quick(), label = "chip")
-    val fg by animateColorAsState(if (selected) c.onTint else c.secondaryLabel, Nt.motion.quick(), label = "chipText")
+    val bg by animateColorAsState(if (selected) c.accentFill else Color.Transparent, Nt.motion.quick(), label = "chip")
+    val fg by animateColorAsState(if (selected) c.onAccent else c.secondaryLabel, Nt.motion.quick(), label = "chipText")
     val haptics = rememberHaptics()
     Row(
         modifier.clip(CircleShape).background(bg).border(1.dp, if (selected) Color.Transparent else c.separator, CircleShape)
@@ -175,8 +175,10 @@ fun NtFilledButton(
     onClick: () -> Unit
 ) {
     val c = Nt.colors
-    val bg = when { !enabled -> c.fill; quiet -> color.copy(alpha = if (c.dark) 0.18f else 0.12f); else -> color }
-    val fg = when { !enabled -> c.tertiaryLabel; quiet -> color; else -> c.onTint }
+    // Tombol utama memakai isi aksen; tombol berpigmen (merah, hijau) tetap memakai pigmennya.
+    val main = color == c.accent
+    val bg = when { !enabled -> c.fill; quiet -> color.copy(alpha = if (c.dark) 0.18f else 0.12f); main -> c.accentFill; else -> color }
+    val fg = when { !enabled -> c.tertiaryLabel; quiet -> color; main -> c.onAccent; else -> c.onTint }
     Row(
         modifier.heightIn(min = if (compact) 42.dp else 52.dp).clip(if (compact) CircleShape else Nt.shape.medium).background(bg)
             .bounceClick(enabled = enabled, pressedScale = 0.98f, onClick = onClick).padding(horizontal = if (compact) 14.dp else 20.dp, vertical = 10.dp),

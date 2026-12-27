@@ -1,7 +1,6 @@
 package com.notara.app.ui
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.data.SnoozeChoices
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -105,18 +105,39 @@ internal fun LookPage(vm: AppViewModel) {
     val accent by vm.accentIndex.collectAsStateWithLifecycle()
     val glass by vm.glassBlur.collectAsStateWithLifecycle()
     val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
+    val look by vm.look.collectAsStateWithLifecycle()
+    val glow by vm.glowIndex.collectAsStateWithLifecycle()
+    val moving by vm.movingLight.collectAsStateWithLifecycle()
     Column {
-        SectionHeader("Tema")
-        NtSegmented(listOf("Ikut sistem", "Terang", "Gelap"), modes.indexOf(theme), { vm.setThemeMode(modes[it]) }, Modifier.padding(horizontal = Nt.space.sheet))
-        NtSection(header = "Warna aksen", footer = "Dipakai untuk tombol, pilihan aktif, dan batang kemajuan.") {
-            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                AccentOrder.forEach { i ->
-                    val choice = AccentChoices[i]
-                    ColorDotChoice(if (c.dark) choice.dark else choice.light, selected = i == accent) { haptics.tick(); vm.setAccent(i) }
+        SectionHeader("Gaya")
+        com.notara.app.ui.aurora.LookPicker(look, glow, dark = com.notara.app.ui.resolveDark(theme), accent = accent) { haptics.tick(); vm.setLook(it) }
+        if (look == com.notara.app.data.Look.AURORA) {
+            NtSection(header = "Warna cahaya", footer = "Dipakai di latar, tombol, dan menu bawah. Gaya ini selalu gelap.") {
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Glows.forEachIndexed { i, g -> ColorDotChoice(g.fill, selected = i == glow) { haptics.tick(); vm.setGlow(i) } }
                 }
+                SectionDivider()
+                NtRow(Glows.getOrElse(glow) { Glows[0] }.name)
             }
-            SectionDivider()
-            NtRow(AccentChoices.getOrNull(accent)?.name ?: "Hutan")
+            NtSection {
+                NtRow(
+                    "Cahaya bergerak", subtitle = "Diam sendiri kalau layar lama tidak disentuh, saat hemat baterai, atau kalau animasi HP dimatikan",
+                    trailing = { NtSwitch(moving, vm::setMovingLight) }
+                )
+            }
+        } else {
+            SectionHeader("Tema")
+            NtSegmented(listOf("Ikut sistem", "Terang", "Gelap"), modes.indexOf(theme), { vm.setThemeMode(modes[it]) }, Modifier.padding(horizontal = Nt.space.sheet))
+            NtSection(header = "Warna aksen", footer = "Dipakai untuk tombol, pilihan aktif, dan batang kemajuan.") {
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AccentOrder.forEach { i ->
+                        val choice = AccentChoices[i]
+                        ColorDotChoice(if (c.dark) choice.dark else choice.light, selected = i == accent) { haptics.tick(); vm.setAccent(i) }
+                    }
+                }
+                SectionDivider()
+                NtRow(AccentChoices.getOrNull(accent)?.name ?: "Hutan")
+            }
         }
         NtSection {
             NtRow(
@@ -246,7 +267,7 @@ internal fun ExtrasPage(onOpenSync: () -> Unit) {
     val on = remember(a, b) { ExtrasState.read(context) }
     NtSection(footer = "Mematikan fitur hanya menyembunyikannya. Datanya tetap tersimpan dan ikut backup.") {
         NtRow("Belajar dan fokus", icon = Icons.Rounded.School, subtitle = "Timer fokus, jadwal, tugas, ujian, nilai, kartu hafalan, dan PDF", trailing = {
-            NtSwitch(on.study, { if (!Extras.setStudy(context, it)) Toast.makeText(context, "Fokus sedang berjalan. Akhiri dulu, baru bisa dimatikan.", Toast.LENGTH_LONG).show() })
+            NtSwitch(on.study, { if (!Extras.setStudy(context, it)) Pill.say(context, "Fokus sedang berjalan. Akhiri dulu, baru bisa dimatikan.") })
         })
         SectionDivider(Inset)
         NtRow("Sinkron ke laptop", icon = Icons.Rounded.Laptop, subtitle = "Lewat Wi-Fi yang sama, tanpa server", trailing = { NtSwitch(on.laptopSync, { Extras.setLaptopSync(context, it) }) })
@@ -301,7 +322,7 @@ internal fun SecurityPage(vm: AppViewModel, onOpenVault: () -> Unit) {
     flow?.let { f ->
         PinFlowSheet(f, vm) { message ->
             flow = null
-            if (message != null) { haptics.success(); Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+            if (message != null) { haptics.success(); Pill.say(context, message) }
         }
     }
 }
@@ -352,7 +373,7 @@ private fun ReadingSheet(r: Reading, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             SheetHeader(r.title, confirmText = "Salin", cancelText = "Tutup", onCancel = onDismiss) {
                 clipboard.setText(AnnotatedString(r.text))
-                Toast.makeText(context, "Disalin", Toast.LENGTH_SHORT).show()
+                Pill.say(context, "Disalin")
             }
             NtSection {
                 SelectionContainer {

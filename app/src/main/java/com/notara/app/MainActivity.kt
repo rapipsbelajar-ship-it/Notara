@@ -7,8 +7,12 @@ import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Toast
+import android.window.SplashScreenView
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -27,6 +31,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.NoteAttachment
 import com.notara.app.finance.FinanceNotifications
@@ -44,6 +49,9 @@ import com.notara.app.sync.LanSyncServer
 import com.notara.app.ui.ReceiptSource
 import com.notara.app.ui.ReportFormat
 import com.notara.app.data.FinanceReport
+import com.notara.app.data.Look
+import com.notara.app.ui.aurora.Opening
+import com.notara.app.ui.animationsOff
 import com.notara.app.ui.resolveDark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,10 +71,17 @@ class MainActivity : FragmentActivity() {
     private val backupViewModel: BackupViewModel by lazy { ViewModelProvider(this)[BackupViewModel::class.java] }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // v3.3: latar jendela mengikuti gaya yang dipilih, dari gambar yang pertama.
+        val look = runCatching { Preferences(this).look }.getOrDefault(Look.AURORA)
+        if (look == Look.BOTANI) setTheme(R.style.Theme_Notara_Daun)
         super.onCreate(savedInstanceState)
         // Notara yang dibuka dari notifikasi atau widget, lalu ditekan ikonnya: Android menumpuk layar baru di atasnya.
         // Layar baru itu ditutup, jadi yang tampil halaman yang tadi sedang dibuka.
         if (savedInstanceState == null && !isTaskRoot && intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) { finish(); return }
+        // Pembuka hanya saat Notara dibuka dari ikonnya: dari notifikasi, widget, atau berbagi langsung ke tujuannya.
+        val fromIcon = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
+            intent.getIntExtra(FinanceNotifications.EXTRA_OPEN_TAB, -1) < 0 && !intent.hasExtra(EXTRA_QUICK_ADD) && !intent.hasExtra(EXTRA_OPEN_NOTE)
+        if (fromIcon && look == Look.AURORA && !animationsOff(this)) { Opening.ask(); followSplash() }
         // Pasang FLAG_SECURE sebelum frame pertama agar layar kunci pun tidak
         // sempat terekam di daftar aplikasi terbaru.
         applySecureFlag(runCatching { Preferences(this).hasPin }.getOrDefault(false))
@@ -93,7 +108,12 @@ class MainActivity : FragmentActivity() {
             val themeMode by vm.themeMode.collectAsStateWithLifecycle()
             val accent by vm.accentIndex.collectAsStateWithLifecycle()
             val hasPin by vm.hasPin.collectAsStateWithLifecycle()
-            val dark = resolveDark(themeMode)
+            val look by vm.look.collectAsStateWithLifecycle()
+            val glow by vm.glowIndex.collectAsStateWithLifecycle()
+            val moving by vm.movingLight.collectAsStateWithLifecycle()
+            val dark = resolveDark(themeMode, look)
+            // Layar pembuka sistem berikutnya sudah memakai gaya yang dipilih.
+            LaunchedEffect(look) { splashFor(look) }
 
             // Ikon status bar/navigasi mengikuti tema aplikasi (bukan tema sistem).
             DisposableEffect(dark) {
@@ -107,12 +127,43 @@ class MainActivity : FragmentActivity() {
             }
             LaunchedEffect(hasPin, privatePage) { applySecureFlag(hasPin, privatePage) }
 
-            NotaraTheme(themeMode = themeMode, accentIndex = accent) {
+            NotaraTheme(themeMode = themeMode, accentIndex = accent, look = look, glowIndex = glow, movingLight = moving) {
                 CompositionLocalProvider(LocalContentColor provides Nt.colors.label) {
                     NotaraRoot(vm = vm, activity = this@MainActivity)
                 }
             }
         }
+    }
+
+    private fun splashFor(look: Look) {
+        if (Build.VERSION.SDK_INT < 31) return
+        runCatching { splashScreen.setSplashScreenTheme(if (look == Look.BOTANI) R.style.Theme_Notara_Daun else R.style.Theme_Notara) }
+    }
+
+    /** v3.3: cincin di layar pembuka sistem diteruskan [Opening] tepat dari tempatnya, jadi terlihat sebagai satu gerak. */
+    private fun followSplash() {
+        if (Build.VERSION.SDK_INT < 31) return
+        // Android menitipkan cincinnya ke jendela Notara sebelum dilepas. Latarnya dibuat tembus, supaya cincin milik Opening
+        // di bawahnya langsung terlihat dan tidak ada jeda hitam.
+        if (Opening.wanted) (window.decorView as? ViewGroup)?.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+            override fun onChildViewAdded(parent: View?, child: View?) { if (child is SplashScreenView) child.setBackgroundColor(AndroidColor.TRANSPARENT) }
+            override fun onChildViewRemoved(parent: View?, child: View?) = Unit
+        })
+        splashScreen.setOnExitAnimationListener { view ->
+            view.iconAnimationStart?.let { began ->
+                val ago = (System.currentTimeMillis() - began.toEpochMilli()).coerceIn(0L, 5_000L)
+                Opening.ringStart = SystemClock.uptimeMillis() - ago
+            }
+            // Tanpa pembuka, cincinnya cukup memudar.
+            if (Opening.wanted) runCatching { view.remove() }
+            else view.animate().alpha(0f).setDuration(160L).withEndAction { runCatching { view.remove() } }.start()
+        }
+    }
+
+    /** v3.3: cahaya di latar diam kalau layar lama tidak disentuh, dan bergerak lagi di sini. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        com.notara.app.ui.aurora.Touches.now()
     }
 
     override fun onStart() {
@@ -177,7 +228,7 @@ class MainActivity : FragmentActivity() {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, REQUEST_BACKUP_FOLDER)
         }.isSuccess
-        if (!ok) Toast.makeText(this, "Pemilih folder tidak tersedia di HP ini", Toast.LENGTH_LONG).show()
+        if (!ok) Pill.say(this, "Pemilih folder tidak tersedia di HP ini")
     }
 
     /** v2.8: pilih folder stiker WhatsApp (sekali saja, hanya izin baca folder itu). */
@@ -192,7 +243,7 @@ class MainActivity : FragmentActivity() {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, REQUEST_STICKER_FOLDER)
         }.isSuccess
-        if (!ok) Toast.makeText(this, "Pemilih folder tidak tersedia di HP ini", Toast.LENGTH_LONG).show()
+        if (!ok) Pill.say(this, "Pemilih folder tidak tersedia di HP ini")
     }
 
     /**
@@ -229,7 +280,7 @@ class MainActivity : FragmentActivity() {
                 startActivityForResult(intent, REQUEST_PICK_IMAGE)
             }.isSuccess
         }
-        if (!ok) Toast.makeText(this, "Pemilih foto tidak tersedia", Toast.LENGTH_SHORT).show()
+        if (!ok) Pill.say(this, "Pemilih foto tidak tersedia")
     }
 
     /**
@@ -268,7 +319,7 @@ class MainActivity : FragmentActivity() {
             if (granted && noteId != 0L) {
                 appViewModel.voiceRecordRequest.value = noteId
             } else if (!granted) {
-                Toast.makeText(this, "Izin mikrofon ditolak. Nyalakan di Pengaturan HP › Aplikasi › Notara › Izin.", Toast.LENGTH_LONG).show()
+                Pill.say(this, "Izin mikrofon ditolak. Nyalakan di Pengaturan HP › Aplikasi › Notara › Izin.")
             }
             return
         }
@@ -276,7 +327,7 @@ class MainActivity : FragmentActivity() {
             val then = micThen
             micThen = null
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) then?.invoke()
-            else Toast.makeText(this, "Izin mikrofon ditolak. Nyalakan di Pengaturan HP › Aplikasi › Notara › Izin.", Toast.LENGTH_LONG).show()
+            else Pill.say(this, "Izin mikrofon ditolak. Nyalakan di Pengaturan HP › Aplikasi › Notara › Izin.")
             return
         }
         if (requestCode != REQUEST_MEDIA_PERMISSION) return
@@ -285,7 +336,7 @@ class MainActivity : FragmentActivity() {
             appViewModel.galleryVersion.value++
             if (noteId != 0L) appViewModel.galleryRequest.value = noteId
         } else if (appViewModel.galleryRequest.value == 0L && noteId != 0L) {
-            Toast.makeText(this, "Izin foto tidak diberikan, membuka pemilih foto sistem", Toast.LENGTH_LONG).show()
+            Pill.say(this, "Izin foto tidak diberikan, membuka pemilih foto sistem")
             launchSystemPhotoPicker(noteId)
         }
     }
@@ -320,7 +371,7 @@ class MainActivity : FragmentActivity() {
                 ok == 0 -> "Foto gagal ditambahkan: " + AttachmentStore.friendlyError(err)
                 else -> "$ok foto ditambahkan, ${uris.size - ok} gagal: " + AttachmentStore.friendlyError(err)
             }
-            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+            Pill.say(this@MainActivity, message)
         }
     }
 
@@ -347,7 +398,7 @@ class MainActivity : FragmentActivity() {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, REQUEST_TAKE_PHOTO)
         }.isSuccess
-        if (!ok) Toast.makeText(this, "Aplikasi kamera tidak tersedia", Toast.LENGTH_SHORT).show()
+        if (!ok) Pill.say(this, "Aplikasi kamera tidak tersedia")
     }
 
     /** Bagikan foto lampiran (salinan sementara, dihapus otomatis setelah 1 jam). */
@@ -363,7 +414,7 @@ class MainActivity : FragmentActivity() {
                 }
                 startActivity(Intent.createChooser(send, "Bagikan foto"))
             }.onFailure { CrashReporter.logError(this@MainActivity, "Bagikan foto gagal", it) }.isSuccess
-            if (!ok) Toast.makeText(this@MainActivity, "Foto gagal dibagikan", Toast.LENGTH_SHORT).show()
+            if (!ok) Pill.say(this@MainActivity, "Foto gagal dibagikan")
         }
     }
 
@@ -414,7 +465,7 @@ class MainActivity : FragmentActivity() {
         val ok = runCatching {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_RECORD_AUDIO)
         }.isSuccess
-        if (!ok) Toast.makeText(this, "Izin mikrofon tidak bisa diminta", Toast.LENGTH_SHORT).show()
+        if (!ok) Pill.say(this, "Izin mikrofon tidak bisa diminta")
     }
 
     private var pendingVoiceNoteId: Long = 0L
@@ -453,7 +504,7 @@ class MainActivity : FragmentActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { then(); return }
         micThen = then
         runCatching { ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_DICTATION) }
-            .onFailure { micThen = null; Toast.makeText(this, "Izin mikrofon tidak bisa diminta", Toast.LENGTH_SHORT).show() }
+            .onFailure { micThen = null; Pill.say(this, "Izin mikrofon tidak bisa diminta") }
     }
 
     private var pendingBoardFile: String? = null
@@ -475,7 +526,7 @@ class MainActivity : FragmentActivity() {
                             .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION), REQUEST_BOARD_CAMERA
                     )
                 }.isSuccess
-                if (!ok) Toast.makeText(this, "Aplikasi kamera tidak tersedia", Toast.LENGTH_SHORT).show()
+                if (!ok) Pill.say(this, "Aplikasi kamera tidak tersedia")
             }
             ReceiptSource.GALLERY -> launchPickImage(BOARD_GALLERY)
             ReceiptSource.SYSTEM_PICKER -> launchSystemPhotoPicker(BOARD_GALLERY)
@@ -495,7 +546,7 @@ class MainActivity : FragmentActivity() {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, REQUEST_RECEIPT_CAMERA)
         }.isSuccess
-        if (!ok) Toast.makeText(this, "Aplikasi kamera tidak tersedia", Toast.LENGTH_SHORT).show()
+        if (!ok) Pill.say(this, "Aplikasi kamera tidak tersedia")
     }
 
     private fun launchReceiptSystemPicker() {
@@ -516,7 +567,7 @@ class MainActivity : FragmentActivity() {
                 startActivityForResult(intent, REQUEST_RECEIPT_PICK)
             }.isSuccess
         }
-        if (!ok) Toast.makeText(this, "Pemilih foto tidak tersedia", Toast.LENGTH_SHORT).show()
+        if (!ok) Pill.say(this, "Pemilih foto tidak tersedia")
     }
 
     /** Laporan bulanan: pengguna memilih folder & nama file di penyimpanan HP. */
@@ -532,7 +583,7 @@ class MainActivity : FragmentActivity() {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, REQUEST_EXPORT_REPORT)
         }.isSuccess
-        if (!ok) Toast.makeText(this, "Pemilih file tidak tersedia", Toast.LENGTH_SHORT).show()
+        if (!ok) Pill.say(this, "Pemilih file tidak tersedia")
     }
 
     /**
@@ -565,7 +616,7 @@ class MainActivity : FragmentActivity() {
         }
         result.onFailure {
             CrashReporter.logError(this, "Isi dari aplikasi lain tidak bisa dibaca", it)
-            Toast.makeText(this, "Isi yang dibagikan tidak bisa dibaca", Toast.LENGTH_SHORT).show()
+            Pill.say(this, "Isi yang dibagikan tidak bisa dibaca")
         }
         // Jangan diproses ulang (mis. saat onNewIntent berikutnya atau dibuka dari riwayat).
         setIntent(Intent(this, MainActivity::class.java))
@@ -637,7 +688,7 @@ class MainActivity : FragmentActivity() {
             startActivityForResult(intent, REQUEST_EXPORT_DOCUMENT)
         }.isSuccess
         if (!ok) {
-            Toast.makeText(this, "Pemilih file tidak tersedia di HP ini", Toast.LENGTH_SHORT).show()
+            Pill.say(this, "Pemilih file tidak tersedia di HP ini")
         }
     }
 
@@ -653,7 +704,7 @@ class MainActivity : FragmentActivity() {
             startActivityForResult(intent, REQUEST_IMPORT_DOCUMENT)
         }.isSuccess
         if (!ok) {
-            Toast.makeText(this, "Pemilih file tidak tersedia di HP ini", Toast.LENGTH_SHORT).show()
+            Pill.say(this, "Pemilih file tidak tersedia di HP ini")
         }
     }
 
@@ -666,14 +717,14 @@ class MainActivity : FragmentActivity() {
         val opened = runCatching { startActivity(NotificationAccess.settingsIntent(this)) }.isSuccess ||
             runCatching { startActivity(NotificationAccess.fallbackIntent()) }.isSuccess
         if (!opened) {
-            Toast.makeText(this, "Buka Pengaturan › Notifikasi › Akses notifikasi secara manual", Toast.LENGTH_LONG).show()
+            Pill.say(this, "Buka Pengaturan › Notifikasi › Akses notifikasi secara manual")
         }
     }
 
     /** v1.5: halaman Info aplikasi (untuk "Izinkan setelan terbatas" di Android 13+). */
     fun openAppInfo() {
         val ok = runCatching { startActivity(NotificationAccess.appInfoIntent(this)) }.isSuccess
-        if (!ok) Toast.makeText(this, "Info aplikasi tidak bisa dibuka", Toast.LENGTH_SHORT).show()
+        if (!ok) Pill.say(this, "Info aplikasi tidak bisa dibuka")
     }
 
     @Deprecated("Mekanisme klasik disengaja, lihat catatan di atas")
@@ -699,7 +750,7 @@ class MainActivity : FragmentActivity() {
                     val copied = withContext(Dispatchers.IO) { com.notara.app.sound.SoundStore.importFile(app, source) }
                     if (copied == null) {
                         pendingSoundTarget = null
-                        Toast.makeText(this@MainActivity, "File itu tidak bisa dipakai (maks 15 MB).", Toast.LENGTH_LONG).show()
+                        Pill.say(this@MainActivity, "File itu tidak bisa dipakai (maks 15 MB).")
                     } else deliverSound(copied)
                 }
             } else pendingSoundTarget = null
@@ -715,7 +766,7 @@ class MainActivity : FragmentActivity() {
                 file?.delete()
                 val returned = data?.data ?: data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
                 if (resultCode == RESULT_OK && returned != null) appViewModel.scanReceipt(returned, null)
-                else if (resultCode == RESULT_OK) Toast.makeText(this, "Aplikasi kamera tidak mengirim foto. Coba lewat Galeri HP.", Toast.LENGTH_LONG).show()
+                else if (resultCode == RESULT_OK) Pill.say(this, "Aplikasi kamera tidak mengirim foto. Coba lewat Galeri HP.")
             }
             return
         }
@@ -727,7 +778,7 @@ class MainActivity : FragmentActivity() {
                 resultCode != RESULT_OK -> file?.delete()
                 file != null && file.length() > 0 -> appViewModel.boardRequest.value = com.notara.app.ui.BoardRequest(pendingBoardNote, file = file)
                 returned != null -> { file?.delete(); appViewModel.boardRequest.value = com.notara.app.ui.BoardRequest(pendingBoardNote, uri = returned) }
-                else -> { file?.delete(); Toast.makeText(this, "Aplikasi kamera tidak mengirim foto. Coba lewat Galeri HP.", Toast.LENGTH_LONG).show() }
+                else -> { file?.delete(); Pill.say(this, "Aplikasi kamera tidak mengirim foto. Coba lewat Galeri HP.") }
             }
             return
         }
@@ -760,7 +811,7 @@ class MainActivity : FragmentActivity() {
                 if (resultCode == RESULT_OK && returned != null && noteId != 0L) {
                     addPhoto(noteId, returned, null)
                 } else if (resultCode == RESULT_OK) {
-                    Toast.makeText(this, "Aplikasi kamera tidak mengirim foto. Coba lewat Galeri HP.", Toast.LENGTH_LONG).show()
+                    Pill.say(this, "Aplikasi kamera tidak mengirim foto. Coba lewat Galeri HP.")
                 }
             }
             return
@@ -768,7 +819,7 @@ class MainActivity : FragmentActivity() {
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri ?: run {
             if (requestCode == REQUEST_PICK_IMAGE) {
-                Toast.makeText(this, "Pemilih tidak mengirim foto. Coba lewat Galeri HP.", Toast.LENGTH_LONG).show()
+                Pill.say(this, "Pemilih tidak mengirim foto. Coba lewat Galeri HP.")
             }
             return
         }
@@ -784,9 +835,9 @@ class MainActivity : FragmentActivity() {
                 }.onFailure { CrashReporter.logError(this, "Izin folder backup ditolak", it) }.isSuccess
                 if (ok) {
                     backupViewModel.setFolder(uri)
-                    Toast.makeText(this, "Folder backup dipilih", Toast.LENGTH_SHORT).show()
+                    Pill.say(this, "Folder backup dipilih")
                 } else {
-                    Toast.makeText(this, "Folder itu tidak bisa dipakai. Coba folder lain.", Toast.LENGTH_LONG).show()
+                    Pill.say(this, "Folder itu tidak bisa dipakai. Coba folder lain.")
                 }
             }
             REQUEST_STICKER_FOLDER -> {
@@ -794,7 +845,7 @@ class MainActivity : FragmentActivity() {
                     contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }.onFailure { CrashReporter.logError(this, "Izin folder stiker ditolak", it) }.isSuccess
                 if (ok) com.notara.app.media.StickerFolder.set(this, uri)
-                else Toast.makeText(this, "Folder itu tidak bisa dibaca. Coba folder lain.", Toast.LENGTH_LONG).show()
+                else Pill.say(this, "Folder itu tidak bisa dibaca. Coba folder lain.")
             }
             REQUEST_PICK_IMAGE -> {
                 val noteId = pendingPhotoNoteId
@@ -825,7 +876,7 @@ class MainActivity : FragmentActivity() {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, REQUEST_RINGTONE)
         }.isSuccess
-        if (!ok) Toast.makeText(this, "Pemilih nada tidak tersedia di HP ini. Coba pilih file lagu.", Toast.LENGTH_LONG).show()
+        if (!ok) Pill.say(this, "Pemilih nada tidak tersedia di HP ini. Coba pilih file lagu.")
     }
 
     fun launchAudioFilePicker(target: String) {
@@ -838,7 +889,7 @@ class MainActivity : FragmentActivity() {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, REQUEST_AUDIO_FILE)
         }.isSuccess
-        if (!ok) Toast.makeText(this, "Pemilih file tidak tersedia", Toast.LENGTH_SHORT).show()
+        if (!ok) Pill.say(this, "Pemilih file tidak tersedia")
     }
 
     private fun deliverSound(uri: String?) {

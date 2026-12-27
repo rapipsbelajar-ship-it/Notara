@@ -1,4 +1,4 @@
-Notara memakai dua keluarga huruf terbuka:
+Notara memakai tiga keluarga huruf terbuka:
 
 Inter (disederhanakan untuk Notara)
 Copyright 2016-2023 The Inter Project Authors (https://github.com/rsms/inter)
@@ -6,7 +6,10 @@ Copyright 2016-2023 The Inter Project Authors (https://github.com/rsms/inter)
 Caladea
 Copyright 2012 The Caladea Project Authors (https://github.com/huertatipografica/Caladea)
 
-Keduanya di bawah lisensi berikut:
+Archivo Expanded (disederhanakan untuk Notara)
+Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+
+Ketiganya di bawah lisensi berikut:
 
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 

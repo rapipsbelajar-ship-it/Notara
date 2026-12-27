@@ -151,8 +151,8 @@ private fun MicButton(on: Boolean, level: Float, onClick: () -> Unit) {
     val ring by animateFloatAsState(if (on) 1f + level * 0.32f else 1f, tween(120), label = "mic")
     Box(Modifier.size(56.dp).semantics { contentDescription = if (on) "Jeda mendengar" else "Lanjut mendengar" }.bounceClick(pressedScale = 0.9f, onClick = onClick), contentAlignment = Alignment.Center) {
         if (on) Box(Modifier.size(42.dp).graphicsLayer { scaleX = ring; scaleY = ring }.clip(CircleShape).background(c.accent.copy(alpha = 0.22f)))
-        Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) c.accent else c.fill), contentAlignment = Alignment.Center) {
-            Icon(if (on) Icons.Rounded.Mic else Icons.Rounded.MicOff, null, tint = if (on) c.onTint else c.secondaryLabel, modifier = Modifier.size(22.dp))
+        Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) c.accentFill else c.fill), contentAlignment = Alignment.Center) {
+            Icon(if (on) Icons.Rounded.Mic else Icons.Rounded.MicOff, null, tint = if (on) c.onAccent else c.secondaryLabel, modifier = Modifier.size(22.dp))
         }
     }
 }

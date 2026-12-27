@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,6 +54,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.data.FinanceCatalog
 import com.notara.app.data.Money
 import com.notara.app.data.QuickParser
@@ -101,8 +101,8 @@ fun QuickCapture(vm: TodayViewModel, modifier: Modifier = Modifier) {
             )
         }
         AnimatedVisibility(text.isNotBlank(), enter = fadeIn() + scaleIn(initialScale = 0.7f), exit = fadeOut() + scaleOut(targetScale = 0.7f)) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(c.accent).bounceClick { submit() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.ArrowUpward, "Proses", tint = c.onTint, modifier = Modifier.size(20.dp))
+            Box(Modifier.size(40.dp).clip(CircleShape).background(c.accentFill).bounceClick { submit() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.ArrowUpward, "Proses", tint = c.onAccent, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -111,7 +111,7 @@ fun QuickCapture(vm: TodayViewModel, modifier: Modifier = Modifier) {
             preview = null
             text = ""
             haptics.success()
-            vm.saveQuick(result) { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+            vm.saveQuick(result) { Pill.say(context, it) }
         }
     }
 }

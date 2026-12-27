@@ -1,3 +1,61 @@
+# Notara 3.3
+
+versionCode 27, versionName 3.3. Yang berubah hanya tampilan dan gerak. Database tetap skema 13, format backup sama dengan 3.2, dan
+tidak ada izin atau pustaka baru. applicationId, kunci tanda tangan, dan Client ID Google sama, jadi APK-nya dipasang menimpa 3.2
+tanpa menghapus apa pun.
+
+## Yang baru
+
+### Gaya Cahaya, sekarang bawaan
+- Semua halaman hampir hitam dengan cahaya biru ke ungu yang bergerak pelan di bagian atas, judul dan nominal memakai huruf lebar, dan
+  menu bawahnya kaca dengan lingkaran yang menyala di tab yang aktif.
+- Lima warna cahaya: ungu, biru, toska, magenta, dan jingga. Dipilih di Pengaturan, Tampilan.
+- Tampilan sampai 3.2 tetap ada dengan nama **Daun**, di halaman yang sama. Tema terang, gelap, dan warna aksennya tidak berubah.
+- Halaman tulis catatan dan curhatan sengaja tenang: tanpa cahaya, dan hurufnya sama seperti dulu supaya coretan lama tidak bergeser.
+- Widget di layar utama ikut gaya yang dipilih.
+
+### Keuangan
+- Saldonya besar, dan tiap angkanya bergulir ke tempatnya.
+- Dompet jadi kartu bertumpuk. Ketuk kartu di belakang untuk membawanya ke depan, ketuk kartu depan untuk membaliknya dan melihat
+  masuk, keluar, dan transaksi terakhirnya bulan ini. Digeser ke samping juga bisa. Pantulan cahayanya ikut miringnya HP.
+- Menekan ikon mata membekukan semua kartu. Nominalnya hilang dari layar, dari balik kartu, dan dari pembaca layar. Untung atau
+  ruginya juga tidak kelihatan dari warna atau tandanya.
+- Catat, Pindah, Scan struk, dan Riwayat jadi empat tombol bulat di bawah kartu, dan berlaku untuk kartu yang sedang di depan.
+
+### Pembuka
+- Saat dibuka dari ikonnya, cincin cahaya tergambar, daun Notara mekar di dalamnya, lalu cincinnya melebar dan membuka halaman.
+- Jalannya bersamaan dengan membaca data, dan sentuhan di mana pun langsung melewatinya. Tidak diputar kalau animasi HP dimatikan, kalau
+  Notara baru saja ditutup, atau kalau dibuka dari notifikasi, widget, atau menu Bagikan.
+- Dengan kunci aplikasi, yang dibuka cincin itu layar kunci. Isi Notara belum disusun sama sekali sebelum PIN-nya benar.
+
+### Hemat baterai
+- Cahayanya digambar paling banyak 30 kali per detik, dan diam kalau layar 20 detik tidak disentuh, tertutup halaman lain, HP sedang
+  hemat baterai, atau animasi HP dimatikan. Bisa juga dimatikan sendiri lewat **Cahaya bergerak**.
+- Cahaya di latar digambar seperempat ukuran lalu dibesarkan, dan bahan kartu dompet disimpan sebagai gambar selama tidak berubah.
+  Jadi waktu latarnya bergerak, yang dihitung ulang hanya sedikit.
+
+## Cara mengujinya
+- 382 tes hitungan dan aturan, dan empat belas kelompok tes layar di `app/src/testDebug`. Yang baru: kontras tulisan di kelima warna
+  cahaya, urutan dan sisi belakang kartu, angka yang bergulir, es yang menutup kartu, dan pembuka dengan dan tanpa kunci aplikasi.
+- Tes kartu memastikan nominal yang disembunyikan tidak tersisa di layar, di balik kartu, atau di pembaca layar.
+- Gaya Daun dibandingkan titik demi titik dengan gambar layar 3.2 di semua kelompok. Bedanya hanya jam, kalimat yang memang diacak,
+  dan tempat yang bertambah pilihan gaya.
+- APK rilisnya dicoba di emulator Android 14: dipasang menimpa 3.2 yang berisi catatan, curhatan, dan pengaturan lama.
+- Kartu dompetnya dicoba di emulator dengan dua cara menggambar: tiga transaksi dicatat, lalu kartunya diangkat, dibalik, dibekukan,
+  dan dicairkan lagi.
+- Lama membuka sampai isinya lengkap, diukur di emulator yang sama (nilai tengah dari lima kali buka): 4,95 detik di 3.2 dan 5,20
+  detik di 3.3, sudah termasuk pembukanya. Dengan animasi HP mati 3,33 dan 3,85 detik. Emulator itu menggambar tanpa GPU, jadi
+  latar bercahayanya kemungkinan paling berat di sana.
+- Gambar layarnya diperiksa satu per satu: HP kecil, huruf besar, HP miring, tablet, dan halaman kosong.
+
+## Yang perlu diketahui
+- Setelah memasang 3.3, tampilannya langsung gaya Cahaya. Pilihan lama kembali lewat Pengaturan, Tampilan, **Daun**.
+- Gaya Cahaya selalu gelap. Yang butuh tampilan terang memakai gaya Daun.
+- Cahaya yang paling halus butuh Android 13 ke atas. Di bawahnya memakai gradasi biasa dengan gerak yang sama.
+- Kalau HP disetel tanpa animasi, tidak ada pembuka, tidak ada yang bergulir, dan kartunya langsung berganti.
+
+---
+
 # Notara 3.2
 
 versionCode 26, versionName 3.2. Database naik dari skema 12 ke 13 dengan migrasi yang hanya menambah empat tabel baru untuk nilai

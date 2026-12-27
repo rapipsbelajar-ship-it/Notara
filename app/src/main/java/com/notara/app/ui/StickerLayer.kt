@@ -270,8 +270,8 @@ private fun PlacedSticker(
                 },
             contentAlignment = Alignment.Center
         ) {
-            Box(Modifier.size(28.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.OpenInFull, null, tint = c.onTint, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = 90f })
+            Box(Modifier.size(28.dp).clip(CircleShape).background(c.accentFill), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.OpenInFull, null, tint = c.onAccent, modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = 90f })
             }
         }
     }

@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.data.VoiceNote
 import com.notara.app.media.VoicePlayer
 import com.notara.app.media.VoiceRecorder
@@ -92,15 +92,15 @@ fun VoiceStrip(voices: List<VoiceNote>, onDelete: (VoiceNote) -> Unit, modifier:
                     Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(c.accent)
+                        .background(c.accentFill)
                         .bounceClick(pressedScale = 0.85f) {
                             runCatching { VoicePlayer.toggle(context, v) }.onFailure {
-                                Toast.makeText(context, "Rekaman tidak bisa diputar", Toast.LENGTH_SHORT).show()
+                                Pill.say(context, "Rekaman tidak bisa diputar")
                             }
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Jeda" else "Putar", tint = Nt.colors.onTint)
+                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Jeda" else "Putar", tint = Nt.colors.onAccent)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -167,7 +167,7 @@ fun VoiceRecorderSheet(
                 onSaved(result.first, result.second)
             } else {
                 result?.first?.delete()
-                Toast.makeText(context, "Rekaman terlalu pendek", Toast.LENGTH_SHORT).show()
+                Pill.say(context, "Rekaman terlalu pendek")
             }
         } else {
             recorder.cancel()

@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.aurora.PageBox
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,7 +113,7 @@ fun GlobalSearchScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(c.groupedBackground)) {
+    PageBox { Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 6.dp, end = Nt.space.sheet, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             BackButton { focusManager.clearFocus(); onClose() }
             Row(
@@ -195,7 +196,7 @@ fun GlobalSearchScreen(
                 }
             }
         }
-    }
+    } }
 }
 
 private fun LazyListScope.hits(

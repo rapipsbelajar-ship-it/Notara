@@ -15,8 +15,8 @@ PKG = "com.notara.app"
 OUT = Path("/tmp/emu")
 OUT.mkdir(exist_ok=True)
 failed: list[str] = []
-VERSION = "3.2"
-OLD = "3.1"
+VERSION = "3.3"
+OLD = "3.2"
 OLD_PAGE = "Jurnal lama sebelum naik versi"
 LETTER = "Rahasia untuk aku minggu depan"
 # Persis seperti ikon Notara ditekan di layar utama.
@@ -119,6 +119,11 @@ def check(name: str, ok: bool, detail: str = "") -> bool:
     print(("LULUS " if ok else "GAGAL ") + name + (f" ({detail})" if detail else ""), flush=True)
     if not ok and "device" not in adb("get-state").split():
         print("EMULATORNYA MATI. Hasil sesudah ini bukan tentang Notara, jadi tesnya dihentikan.", flush=True)
+        log = Path("/tmp/emulator.log")
+        if log.exists():
+            print("\n".join("  emulator: " + l[:300] for l in log.read_text(errors="replace").splitlines()[-25:]), flush=True)
+        for cmd in ("free -m", "sudo dmesg | tail -15", "ps aux --sort=-rss | head -5 | cut -c1-160", "tail -40 /tmp/emu/logcat.txt | cut -c1-220"):
+            print(f"  $ {cmd}\n" + subprocess.run(cmd, shell=True, capture_output=True, text=True, errors="replace").stdout, flush=True)
         sys.exit(2)
     if not ok:
         failed.append(name)
@@ -410,19 +415,179 @@ def timeline(label: str) -> None:
 
 
 def anatomy(old: str, new: str) -> None:
-    """Berapa lama sampai isinya lengkap, versi lama dan baru di mesin yang sama, lima kali buka masing-masing."""
+    """
+    Berapa lama sampai isinya lengkap, versi lama dan baru di mesin yang sama. Diukur dua kali: dengan animasi HP mati
+    (murni waktu membuka) dan menyala (dengan pembuka gaya Cahaya). Cahaya di latar dibuat diam, karena yang dicari
+    adalah saat layarnya berhenti berubah.
+    """
+    def five(label: str, scale: int) -> float:
+        sh(f"settings put global animator_duration_scale {scale}")
+        got = [round(content_time(9, keep=f"76-{label.replace(' ', '-')}-{scale}-{i}"), 2) for i in range(5)]
+        print(f"UKUR isi lengkap {label}, animasi HP {'menyala' if scale else 'mati'}: {sorted(got)[2]} detik (tengah dari {got})", flush=True)
+        print("  gambar di pembukaan terakhir:", " ; ".join(l.strip() for l in sh(f"dumpsys gfxinfo {PKG}").splitlines() if re.search(r"Total frames|50th|90th|99th|Slow", l)), flush=True)
+        return sorted(got)[2]
     install_old(old)
     launch()
-    time.sleep(8)
-    before = [round(content_time(keep=f"76-lama-{i}"), 2) for i in range(5)]
-    print(f"UKUR isi lengkap {OLD}: {sorted(before)[2]} detik (tengah dari {before})", flush=True)
+    learned()
+    before = {s: five(OLD, s) for s in (0, 1)}
+    sh("settings put global animator_duration_scale 1")
     timeline("lama")
     install_new(new)
     launch()
-    learned()
-    after = [round(content_time(keep=f"76-baru-{i}"), 2) for i in range(5)]
-    print(f"UKUR isi lengkap {VERSION}: {sorted(after)[2]} detik (tengah dari {after})", flush=True)
+    sh(f"am force-stop {PKG}")
+    put_prefs("notara_prefs", {"moving_light": False})
+    after = {s: five(VERSION, s) for s in (0, 1)}
+    sh(f"am force-stop {PKG}")
+    put_prefs("notara_prefs", {"look": "BOTANI"})
+    plain = five(f"{VERSION} gaya Daun", 0)
+    sh(f"am force-stop {PKG}")
+    put_prefs("notara_prefs", {"look": "AURORA"})
+    print(f"UKUR selisih gambar gaya Cahaya: {after[0] - plain:.2f} detik di emulator tanpa GPU", flush=True)
+    sh("settings put global animator_duration_scale 1")
     timeline("baru")
+    sh("settings put global animator_duration_scale 0")
+    check("tanpa pembuka, isinya muncul secepat versi lama", after[0] <= before[0] + 0.35, f"{before[0]} menjadi {after[0]} detik")
+    check("dengan pembuka, isinya lengkap tanpa menunggu lama", after[1] <= before[1] + 1.2, f"{before[1]} menjadi {after[1]} detik")
+
+
+def money() -> None:
+    """Isi tiga dompet, lalu kartunya dibawa ke depan, dibalik, dan nominalnya disembunyikan. Animasi HP menyala."""
+    for kind, wallet, amount in (("INCOME", "Bank", "2300000"), ("INCOME", "GoPay", "175000"), ("EXPENSE", "Tunai", "85000")):
+        start(f"--es quick_add {kind}")
+        time.sleep(2.5)
+        write(amount)
+        if "mInputShown=true" in sh("dumpsys input_method"):
+            sh("input keyevent 4")  # tutup papan ketik
+            time.sleep(0.8)
+        if find(wallet) is None:
+            sh("input swipe 360 1100 360 700 400")
+            time.sleep(0.8)
+        tap(wallet)
+        tap("Simpan")
+        time.sleep(1.5)
+        shot(f"82-{wallet}")
+    start("--ei open_tab 3")
+    time.sleep(3)
+    shot("82-keuangan")
+    first = seen()
+    check("saldo terhitung", any("2.390.000" in v for v in first), str(first[:40]))
+    check("dompet terbesar di depan", any(v == "Balik kartu Bank" for v in first), str(first[:40]))
+    rest = frames()
+    print(f"UKUR Keuangan dibiarkan 5 detik: {rest} gambar ;", " ; ".join(l.strip() for l in sh(f"dumpsys gfxinfo {PKG}").splitlines() if re.search(r"^50th perc|^90th perc", l.strip())), flush=True)
+    sh("dumpsys gfxinfo com.notara.app reset")
+    # Tengah kartu belakang tertutup kartu depan, jadi yang diketuk bagian atasnya yang mengintip.
+    behind = find("Bawa Tunai ke depan")
+    if behind is not None:
+        a, b, c, _ = map(int, re.findall(r"-?\d+", behind.get("bounds")))
+        sh(f"input tap {(a + c) // 2} {b + 30}")
+        time.sleep(2.5)
+    check("kartu yang diketuk maju ke depan", find("Balik kartu Tunai") is not None)
+    tap("Balik kartu Tunai", wait=2)
+    shot("82b-kartu-dibalik")
+    check("baliknya memuat rincian", find("Riwayat") is not None and find("Balik lagi kartu Tunai") is not None)
+    tap("Sembunyikan saldo", wait=0.4)
+    shot("82c-membeku")
+    time.sleep(2)
+    shot("82d-beku")
+    now = " | ".join(seen())
+    check("nominal hilang dari layar", not any(v in now for v in ("2.390.000", "2.300.000", "175.000", "85.000")), now[:300])
+    tap("Tampilkan saldo", wait=2)
+    shot("82e-cair")
+    check("nominal kembali", "2.390.000" in " | ".join(seen()))
+    print("UKUR gerak kartu:", " ; ".join(l.strip() for l in sh(f"dumpsys gfxinfo {PKG}").splitlines() if re.search(r"Total frames|Janky frames:|50th|90th|95th", l)), flush=True)
+
+
+def cards(new: str, scale: int) -> None:
+    """Kartu dompet di pasangan baru, tanpa tes lain. Catatan sistemnya disimpan terus, untuk dibaca kalau emulatornya mati."""
+    subprocess.Popen("adb logcat -v time > /tmp/emu/logcat.txt", shell=True)
+    check("terpasang", "Success" in adb("install", "-r", "-g", new, timeout=180))
+    allow()
+    sh(f"settings put global animator_duration_scale {scale}")
+    launch()
+    tap("Gunakan tanpa akun")
+    time.sleep(2)
+    money()
+    check("tidak tertutup sendiri", not crashes(), crashes()[:1500])
+
+
+def ring_gap(film: Path) -> float:
+    """Berapa lama tengah layar gelap lagi sesudah cincinnya terlihat dan sebelum halamannya terbuka. -1 bila cincinnya tidak ada."""
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(film), "-vf", "fps=30,crop=240:240:240:680,scale=48:48,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+    top = [max(raw[i:i + 2304]) for i in range(0, len(raw) - 2303, 2304)]
+    print("  terang tengah layar tiap 1/30 detik:", top, flush=True)
+    dark = next((i for i, v in enumerate(top) if v < 40), None)
+    ring = next((i for i, v in enumerate(top) if dark is not None and i > dark and v > 120), None)
+    if ring is None:
+        return -1.0
+    longest = run = 0
+    for v in top[ring:]:
+        run = run + 1 if v < 60 else 0
+        longest = max(longest, run)
+    return longest / 30
+
+
+def looks(old: str, new: str) -> None:
+    """v3.3: gaya Cahaya jadi bawaan sesudah naik versi, geraknya berhenti sendiri, dan gaya lama masih bisa dipilih."""
+    upgrade(old, new)
+    # Pembuka, difoto beruntun dengan animasi HP menyala.
+    sh("settings put global animator_duration_scale 1")
+    sh(f"am force-stop {PKG}; input keyevent 3")
+    time.sleep(2)
+    subprocess.Popen(["adb", "shell", "screenrecord --time-limit 5 --bit-rate 6000000 /data/local/tmp/buka.mp4"], stdout=subprocess.DEVNULL)
+    time.sleep(1)
+    sh(f"am start {ICON}")
+    time.sleep(6)
+    adb("pull", "/data/local/tmp/buka.mp4", str(OUT / "buka.mp4"))
+    if subprocess.run(["which", "ffmpeg"], capture_output=True).returncode:
+        subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg", shell=True, capture_output=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(OUT / "buka.mp4"), "-vf", "fps=15,scale=240:-2,tile=8x8", "-frames:v", "1", str(OUT / "80-pembuka.png")])
+    gone = ring_gap(OUT / "buka.mp4")
+    print(f"UKUR cincin hilang di tengah pembuka: {gone:.2f} detik", flush=True)
+    check("cincinnya tidak putus dari layar sistem ke Notara", 0 <= gone <= 0.15, str(gone))
+    check("tidak tertutup sendiri setelah pembuka", not crashes(), crashes()[:1500])
+    shot("81-hari-ini")
+    check("Hari ini terbuka setelah pembuka", find("Rencana") is not None or find("Hari ini") is not None, str(seen()[:20]))
+    # Geraknya: hidup saat terlihat, diam sesudah layar lama tidak disentuh, dan diam selama tertutup halaman lain.
+    sh("input tap 360 300")
+    time.sleep(1)
+    alive = frames()
+    time.sleep(22)
+    idle = frames()
+    sh("input tap 360 300")
+    time.sleep(1)
+    again = frames()
+    print(f"UKUR cahaya dalam 5 detik: {alive} gambar saat dipakai, {idle} setelah ditinggal 22 detik, {again} setelah disentuh lagi", flush=True)
+    check("cahaya bergerak saat dipakai", alive > 40, str(alive))
+    check("cahaya diam kalau layar ditinggal", 0 <= idle <= 6, str(idle))
+    check("cahaya bergerak lagi setelah disentuh", again > 40, str(again))
+    tap("Catatan"); tap("Catatan dari versi lama", exact=False)
+    time.sleep(2)
+    behind = frames()
+    print(f"UKUR selama membaca catatan: {behind} gambar dalam 5 detik", flush=True)
+    check("cahaya diam selama catatan terbuka", 0 <= behind <= 12, str(behind))
+    sh("input keyevent 4")
+    money()
+    sh("settings put global animator_duration_scale 0")
+    # Gaya Daun dipilih dan tetap setelah dibuka lagi.
+    start("--ei open_tab 4")
+    time.sleep(2)
+    tap("Tampilan")
+    time.sleep(1)
+    shot("83-tampilan")
+    check("gaya Daun bisa dipilih", tap("Gaya Daun"))
+    time.sleep(1.5)
+    shot("84-daun")
+    check("pilihannya tersimpan", get_prefs("notara_prefs").get("look") == "BOTANI", str(get_prefs("notara_prefs").get("look")))
+    launch()
+    shot("85-daun-dibuka-lagi")
+    start("--ei open_tab 4")
+    time.sleep(2)
+    tap("Tampilan")
+    check("gaya Cahaya bisa dipilih lagi", tap("Gaya Cahaya"))
+    time.sleep(1.5)
+    launch()
+    shot("86-cahaya-lagi")
+    check("tidak tertutup sendiri", not crashes(), crashes()[:1500])
 
 
 def profile(path: Path) -> None:
@@ -1423,6 +1588,10 @@ def main() -> int:
         "backup": ((backup, (old, new)),),
         "alat": ((tools, (old, new)),),
         "waktu": ((anatomy, (old, new)),),
+        "gaya": ((looks, (old, new)),),
+        "kartu": ((cards, (new, 1)),),
+        "kartudiam": ((cards, (new, 0)),),
+        "kartulain": ((cards, (new, 1)),),
     }
     chosen = parts[sys.argv[3]] if len(sys.argv) > 3 else ((upgrade, (old, new)), (real_pdf, ()), (editor, ()), (tour, ()), (journal, ()), (motion, ()), (lock, ()), (habit, (new,)))
     sh("wm size 720x1600; wm density 320; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")

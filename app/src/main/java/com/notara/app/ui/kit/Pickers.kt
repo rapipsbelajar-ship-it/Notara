@@ -259,7 +259,7 @@ fun MonthDatePicker(
                     val key = CalendarMath.dayKey(day)
                     val inMonth = inMonth(day, month)
                     val selected = key == selectedKey
-                    val bg by animateColorAsState(if (selected) c.accent else Color.Transparent, label = "dpBg")
+                    val bg by animateColorAsState(if (selected) c.accentFill else Color.Transparent, label = "dpBg")
                     Box(
                         Modifier
                             .weight(1f)
@@ -279,7 +279,7 @@ fun MonthDatePicker(
                                 fontSize = Nt.size.heading,
                                 fontWeight = if (selected || key == todayKey) FontWeight.SemiBold else FontWeight.Normal,
                                 color = when {
-                                    selected -> Nt.colors.onTint
+                                    selected -> Nt.colors.onAccent
                                     key == todayKey -> c.accent
                                     else -> c.label
                                 }

@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -94,6 +93,10 @@ import com.notara.app.features.Extras
 import com.notara.app.finance.FinanceUiPrefs
 import com.notara.app.finance.PlusMode
 import com.notara.app.media.DeviceGallery
+import com.notara.app.ui.aurora.Opening
+import com.notara.app.ui.aurora.OpeningCurtain
+import com.notara.app.ui.aurora.Pill
+import com.notara.app.ui.aurora.PillHost
 import com.notara.app.ui.kit.BarTextButton
 import com.notara.app.ui.kit.Nt
 import com.notara.app.ui.kit.NtAlert
@@ -151,7 +154,10 @@ fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             }
         }
     }
-    LaunchedEffect(Unit) { vm.repo.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
+    val aurora = Nt.colors.aurora
+    LaunchedEffect(Unit) { vm.repo.messages.collect { Pill.say(context, it) } }
+    // Yang tidak menunggu data: layar kunci dan perkenalan.
+    LaunchedEffect(locked, greeting) { if (locked || greeting) Opening.ready = true }
     BackHandler(enabled = locked) { activity.moveTaskToBack(true) }
 
     // Saat terkunci, isi aplikasi tidak disusun sama sekali: lembar dan dialog punya jendela sendiri,
@@ -170,6 +176,8 @@ fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             // Menelan semua sentuhan agar isi di bawahnya tak tersentuh.
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) { LockScreen(vm) }
         }
+        if (aurora && !locked) PillHost(Modifier.align(Alignment.TopCenter))
+        if (Opening.wanted) OpeningCurtain()
     }
     if (!locked) { GlobalSheets(vm, activity); ConsentHost(viewModel()) }
 }
@@ -233,6 +241,10 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     LaunchedEffect(pdfOpen) { if (!pdfOpen) { delay(400); learnVm.close() } }
     OutsideRequests(vm, activity, nav, asks, notesVm, selfVm, studyOn)
     BackHandler(enabled = !nav.covered && nav.tab != MainActivity.SCREEN_TODAY) { nav.show(MainActivity.SCREEN_TODAY) }
+
+    // Pembuka membuka Hari ini begitu rencananya terbaca, jadi yang terlihat bukan halaman kosong.
+    val planned by todayVm.reminders.collectAsStateWithLifecycle()
+    LaunchedEffect(planned != null) { if (planned != null) Opening.ready = true }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val contentBottom = NavBarSpec.Occupied + navBottom
@@ -435,7 +447,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     lockFirst?.let { then ->
         PinFlowSheet(PinFlow.SET, vm) { message ->
             lockFirst = null
-            if (message != null) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show(); then() }
+            if (message != null) { Pill.say(context, message); then() }
         }
     }
 }
@@ -494,7 +506,11 @@ private fun TabHost(nav: RootNav, holder: SaveableStateHolder, content: @Composa
 
 @Composable
 private fun LayerPage(nav: RootNav, layer: Layer, holder: SaveableStateHolder?, content: @Composable () -> Unit) =
-    Page(nav.isOpen(layer)) { Box(Modifier.fillMaxSize().behindPage(nav.diary != null)) { if (holder != null) holder.SaveableStateProvider(layer.name) { content() } else content() } }
+    Page(nav.isOpen(layer)) {
+        Box(Modifier.fillMaxSize().behindPage(nav.diary != null)) {
+            CompositionLocalProvider(LocalCovered provides nav.isBehind(layer)) { if (holder != null) holder.SaveableStateProvider(layer.name) { content() } else content() }
+        }
+    }
 
 /** v3.1: halaman yang tertutup halaman lain tidak dibacakan TalkBack dan tidak bisa ditekan lewat layanan aksesibilitas. */
 private fun Modifier.behindPage(covered: Boolean): Modifier = if (covered) clearAndSetSemantics { } else this
@@ -647,7 +663,7 @@ private fun CrashDialog(vm: AppViewModel) {
         BarTextButton("Tutup", color = Nt.colors.secondaryLabel, onClick = close)
         BarTextButton("Salin laporan", bold = true) {
             clipboard.setText(AnnotatedString(text))
-            Toast.makeText(context, "Laporan disalin", Toast.LENGTH_SHORT).show()
+            Pill.say(context, "Laporan disalin")
         }
     }) {
         Text("Datamu aman. Kalau mau dicari penyebabnya, salin laporan ini.", fontSize = Nt.size.callout, color = Nt.colors.secondaryLabel)

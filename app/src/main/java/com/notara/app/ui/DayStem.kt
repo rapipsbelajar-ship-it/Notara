@@ -157,14 +157,16 @@ private fun Modifier.stem(state: DayItem.State, first: Boolean, last: Boolean, l
     val c = Nt.colors
     val grown = c.stem
     val ahead = c.separator
-    val paper = c.groupedBackground
+    val paper = if (c.aurora) Color.Transparent else c.groupedBackground
     return drawBehind {
         val x = StemX.toPx()
         val y = size.height / 2
         val w = 2.dp.toPx()
         val passed = state == DayItem.State.DONE || state == DayItem.State.LATE
-        if (!first) drawLine(if (passed || state == DayItem.State.NEXT) grown else ahead, Offset(x, 0f), Offset(x, y), w)
-        if (!last) drawLine(if (passed) grown else ahead, Offset(x, y), Offset(x, size.height), w)
+        // Di atas cahaya tidak ada warna kertas untuk menutup batangnya, jadi batangnya berhenti di tepi tanda.
+        val gap = if (!c.aurora) 0f else when (state) { DayItem.State.NEXT -> 9.dp; DayItem.State.LATE -> 7.dp; DayItem.State.LATER -> 6.dp; DayItem.State.DONE -> 0.dp }.toPx()
+        if (!first) drawLine(if (passed || state == DayItem.State.NEXT) grown else ahead, Offset(x, 0f), Offset(x, y - gap), w)
+        if (!last) drawLine(if (passed) grown else ahead, Offset(x, y + gap), Offset(x, size.height), w)
         when (state) {
             DayItem.State.DONE -> for (i in 0 until leaves) {
                 val at = Offset(x, y + (i - (leaves - 1) / 2f) * 8.dp.toPx())
@@ -173,6 +175,7 @@ private fun Modifier.stem(state: DayItem.State, first: Boolean, last: Boolean, l
             }
             DayItem.State.NEXT -> {
                 drawCircle(paper, 8.dp.toPx(), Offset(x, y))
+                if (c.aurora) drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to c.accentFill.copy(alpha = 0.85f), 1f to c.accentFill.copy(alpha = 0f), center = Offset(x, y), radius = 17.dp.toPx()), 17.dp.toPx(), Offset(x, y))
                 drawCircle(c.accent, 6.dp.toPx(), Offset(x, y), style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round))
                 drawCircle(c.accent, 2.4.dp.toPx(), Offset(x, y))
             }

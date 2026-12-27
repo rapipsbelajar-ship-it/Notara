@@ -1,6 +1,7 @@
 package com.notara.app.ui
 
-import android.widget.Toast
+import com.notara.app.ui.aurora.Pill
+import com.notara.app.ui.aurora.PageBox
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -87,7 +88,7 @@ fun VaultScreen(vm: VaultViewModel, onClose: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(c.groupedBackground)) {
+    PageBox {
         when {
             !setUp -> VaultSetup(vm, onClose)
             !open -> VaultUnlock(vm, onClose)
@@ -240,7 +241,7 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
     if (changePin) {
         ChangeSecretPin(vm, onDone = { ok ->
             changePin = false
-            Toast.makeText(context, if (ok) "PIN rahasia diganti" else "PIN rahasia gagal diganti", Toast.LENGTH_SHORT).show()
+            Pill.say(context, if (ok) "PIN rahasia diganti" else "PIN rahasia gagal diganti")
         })
         return
     }

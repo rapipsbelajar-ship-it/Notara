@@ -128,6 +128,11 @@ class DetailScreenshotTest : ScreenshotTest() {
                     android.widget.LinearLayout.LayoutParams((62 * d).toInt(), (62 * d).toInt()).apply { setMargins((8 * d).toInt(), (8 * d).toInt(), 0, 0) })
             } }
             row().let { r -> add(r, com.notara.app.R.layout.widget_quick_add, 340, 62) }
+            if (night) {
+                row().let { r -> add(r, com.notara.app.R.layout.widget_small_cahaya, 80, 80); add(r, com.notara.app.R.layout.widget_large_cahaya, 250, 80) }
+                row().let { r -> add(r, com.notara.app.R.layout.widget_finance_cahaya, 230, 210) }
+                row().let { r -> add(r, com.notara.app.R.layout.widget_quick_add_cahaya, 340, 62) }
+            }
         }
         activity.setContentView(root)
         shot("48-widget-dan-ikon")

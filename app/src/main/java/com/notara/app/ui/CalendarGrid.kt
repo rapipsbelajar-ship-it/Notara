@@ -101,7 +101,7 @@ private fun DayCell(
     // Sampai tiga titik; lebih dari itu, titik terakhir memanjang jadi garis kecil.
     val more = marks.size > 3
     val colors = marks.take(3).map { if (it < 0) c.secondaryLabel else eventColor(it) }
-    val color = when { selected -> c.onTint; today -> c.accent; !inMonth -> c.tertiaryLabel; else -> c.label }
+    val color = when { selected -> c.onAccent; today -> c.accent; !inMonth -> c.tertiaryLabel; else -> c.label }
     Column(
         modifier.height(50.dp).pointerTaps(onClick, onDoubleClick)
             .semantics {
@@ -112,7 +112,7 @@ private fun DayCell(
                 val center = Offset(size.width / 2, 20.dp.toPx())
                 val r = 17.dp.toPx()
                 if (today && !selected) drawCircle(c.accent, r - 0.75.dp.toPx(), center, style = Stroke(1.5.dp.toPx()))
-                if (fill > 0f) drawCircle(c.accent, r * (0.8f + 0.2f * fill), center, alpha = fill)
+                if (fill > 0f) drawCircle(c.accentFill, r * (0.8f + 0.2f * fill), center, alpha = fill)
                 val gap = 7.dp.toPx()
                 colors.forEachIndexed { i, mark ->
                     val x = center.x + (i - (colors.size - 1) / 2f) * gap - if (more) 2.dp.toPx() else 0f

@@ -395,8 +395,8 @@ fun ObjectFrame(state: NoteEditorState, page: PageGeometry, selection: ObjectSel
                 }
         )
         if (selection.hint.isNotEmpty()) Text(
-            selection.hint, fontSize = Nt.size.small, color = c.onTint,
-            modifier = Modifier.align(Alignment.Center).clip(Nt.shape.small).background(c.accent).padding(horizontal = 10.dp, vertical = 5.dp)
+            selection.hint, fontSize = Nt.size.small, color = c.onAccent,
+            modifier = Modifier.align(Alignment.Center).clip(Nt.shape.small).background(c.accentFill).padding(horizontal = 10.dp, vertical = 5.dp)
         )
     }
 }

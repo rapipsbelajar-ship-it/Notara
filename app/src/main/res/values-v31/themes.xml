@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Gaya Cahaya, bawaan sejak 3.3. -->
     <style name="Theme.Notara" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/notara_night</item>
+        <item name="android:windowSplashScreenBackground">@color/notara_night</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_ring</item>
+        <item name="android:windowSplashScreenAnimationDuration">560</item>
+    </style>
+    <!-- Gaya Daun. Dipasang MainActivity lewat setSplashScreenTheme bila gaya ini yang dipilih. -->
+    <style name="Theme.Notara.Daun" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/notara_window_background</item>
         <!-- Layar pembuka Android 12+: tanda Notara di atas kertas, tanpa kotak ikon. -->
         <item name="android:windowSplashScreenBackground">@color/notara_window_background</item>

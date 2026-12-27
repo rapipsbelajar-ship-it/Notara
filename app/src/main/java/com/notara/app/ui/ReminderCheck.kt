@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +38,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.data.NotaraRepository
 import com.notara.app.data.Reminder
 import com.notara.app.reminder.ReminderPrefs
@@ -153,9 +153,9 @@ fun ReminderCheckSheet(onDismiss: () -> Unit) {
                     )
                 )
             }.onSuccess {
-                Toast.makeText(context, "Dipasang 1 menit lagi. Coba kunci layar dan tunggu.", Toast.LENGTH_LONG).show()
+                Pill.say(context, "Dipasang 1 menit lagi. Coba kunci layar dan tunggu.")
             }.onFailure {
-                Toast.makeText(context, "Gagal memasang tes: ${it.message}", Toast.LENGTH_LONG).show()
+                Pill.say(context, "Gagal memasang tes: ${it.message}")
             }
         }
     }

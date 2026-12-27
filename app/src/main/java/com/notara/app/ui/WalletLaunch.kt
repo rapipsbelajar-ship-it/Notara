@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.data.WalletSource
 import com.notara.app.finance.WalletApps
 import com.notara.app.ui.kit.BarIconButton
@@ -104,7 +104,7 @@ fun WalletLaunchSection(
             confirmText = "Buka Play Store",
             onConfirm = {
                 if (!WalletApps.openStore(context, source)) {
-                    Toast.makeText(context, "Play Store tidak bisa dibuka", Toast.LENGTH_SHORT).show()
+                    Pill.say(context, "Play Store tidak bisa dibuka")
                 }
             },
             onDismiss = { missing = null }
@@ -118,7 +118,7 @@ private fun WalletBadge(text: String, color: Color?, size: Dp) {
     val c = Nt.colors
     Box(Modifier.size(size).clip(Nt.shape.medium).background(color ?: c.fill), contentAlignment = Alignment.Center) {
         Text(
-            text, color = if (color != null) c.onTint else c.secondaryLabel, fontSize = if (text.length > 3) Nt.size.tiny else Nt.size.footnote,
+            text, color = if (color != null) (if (c.aurora) c.label else c.onTint) else c.secondaryLabel, fontSize = if (text.length > 3) Nt.size.tiny else Nt.size.footnote,
             fontWeight = FontWeight.SemiBold, maxLines = 1
         )
     }

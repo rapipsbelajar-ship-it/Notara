@@ -85,6 +85,7 @@ fun PlantCanvas(
     tappable: Boolean = false
 ) {
     val dark = Nt.colors.dark
+    val glow = Nt.colors.glow
     val loops = animated && loopsOn()
     var visible by remember { mutableStateOf(true) }
     val clock = rememberFrameClock(loops && visible)
@@ -132,7 +133,11 @@ fun PlantCanvas(
     val name = PlantMath.SpeciesNames[species % PlantMath.SpeciesNames.size]
     val stageName = PlantMath.Stages[stage.coerceIn(PlantMath.Stages.indices)].name
     Box(modifier.then(watch).then(touch).semantics { contentDescription = "Tanaman $name, $stageName" + if (wilt > 0) ", sedang layu" else "" }) {
-        if (scene) Canvas(Modifier.matchParentSize().graphicsLayer()) { drawPlantLayer(frame(false), PlantLayer.BACK) }
+        if (scene) Canvas(Modifier.matchParentSize().graphicsLayer()) {
+            drawPlantLayer(frame(false), PlantLayer.BACK)
+            // v3.3: di gaya Cahaya langit di belakang tanamannya ikut berwarna; tanamannya sendiri tidak.
+            if (glow != null) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to glow.high.copy(alpha = 0.46f), 0.55f to glow.low.copy(alpha = 0.26f), 1f to glow.high.copy(alpha = 0.20f)))
+        }
         Canvas(Modifier.matchParentSize().graphicsLayer()) { drawPlantLayer(frame(true), PlantLayer.PLANT) }
     }
 }

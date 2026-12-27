@@ -90,6 +90,9 @@ private class Findable(val title: String, val page: SettingsPage, val words: Str
 
 private val Index = listOf(
     Findable("Tombol tunda di notifikasi", SettingsPage.ALERTS, "snooze menit pengingat kebiasaan"),
+    Findable("Gaya tampilan", SettingsPage.LOOK, "cahaya daun aurora desain baru lama kembali"),
+    Findable("Warna cahaya", SettingsPage.LOOK, "ungu biru toska magenta jingga"),
+    Findable("Cahaya bergerak", SettingsPage.LOOK, "animasi latar baterai panas"),
     Findable("Tema terang atau gelap", SettingsPage.LOOK, "dark mode malam sistem"),
     Findable("Warna aksen", SettingsPage.LOOK, "hijau biru hutan"),
     Findable("Efek kaca di menu bawah", SettingsPage.LOOK, "blur transparan"),
@@ -228,6 +231,8 @@ private fun SettingsHub(vm: AppViewModel, backupVm: BackupViewModel, cloudVm: Cl
     val backupLoaded by backupVm.loaded.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) { vm.refreshEncryptionStatus(); backupVm.refresh() }
+    val look by vm.look.collectAsStateWithLifecycle()
+    val glow by vm.glowIndex.collectAsStateWithLifecycle()
     val themeName = when (theme) { ThemeMode.SYSTEM -> "Ikut sistem"; ThemeMode.LIGHT -> "Terang"; ThemeMode.DARK -> "Gelap" }
 
     val backupLine = if (backupLoaded) backupSummary(backup).first else null
@@ -291,7 +296,7 @@ private fun SettingsHub(vm: AppViewModel, backupVm: BackupViewModel, cloudVm: Cl
                 extra?.let { SectionDivider(56.dp); it() }
             }
         }
-        group("use", SettingsPage.LOOK to "$themeName, ${AccentChoices.getOrNull(accent)?.name.orEmpty()}", SettingsPage.HOME to null, SettingsPage.NOTES to draw.label)
+        group("use", SettingsPage.LOOK to if (look == com.notara.app.data.Look.AURORA) "${look.label}, ${Glows.getOrElse(glow) { Glows[0] }.name.lowercase()}" else "$themeName, ${AccentChoices.getOrNull(accent)?.name.orEmpty()}", SettingsPage.HOME to null, SettingsPage.NOTES to draw.label)
         group("features", SettingsPage.JOURNAL to null, SettingsPage.ALERTS to null, SettingsPage.MONEY to null, SettingsPage.EXTRAS to null)
         group("safe", SettingsPage.SECURITY to (if (hasPin) "PIN aktif" else "Tanpa PIN"), SettingsPage.BACKUP to backupLine) {
             NtRow("Tempat sampah", icon = Icons.Rounded.DeleteOutline, value = "30 hari", chevron = true, onClick = onOpenTrash)

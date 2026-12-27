@@ -1,5 +1,12 @@
 package com.notara.app.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -115,25 +122,31 @@ fun NotaraNavBar(
         var origin by remember { mutableStateOf(Offset.Zero) }
         val blur = rememberGraphicsLayer()
         val solid = if (c.dark) c.elevated else c.cell
+        val shape = if (c.aurora) GlassShape else CircleShape
         Box(
             Modifier.weight(1f).height(NavBarSpec.Height).onGloballyPositioned { origin = it.positionInRoot() }
-                .shadow(if (c.dark) 0.dp else 10.dp, CircleShape, ambientColor = c.label.copy(alpha = 0.5f), spotColor = c.label.copy(alpha = 0.5f))
-                .clip(CircleShape)
+                .shadow(if (c.dark) 0.dp else 10.dp, shape, ambientColor = c.label.copy(alpha = 0.5f), spotColor = c.label.copy(alpha = 0.5f))
+                .clip(shape)
                 .drawBehind {
-                    if (backdrop == null) drawRect(solid) else {
+                    if (backdrop == null) drawRect(if (c.aurora) GlassFill else androidx.compose.ui.graphics.SolidColor(solid)) else {
                         val at = backdropOrigin() - origin
                         val r = 22.dp.toPx()
                         blur.renderEffect = BlurEffect(r, r, TileMode.Clamp)
                         blur.record { translate(at.x, at.y) { drawLayer(backdrop) } }
                         drawLayer(blur)
-                        drawRect(solid.copy(alpha = 0.78f))
+                        drawRect(solid.copy(alpha = if (c.aurora) 0.62f else 0.78f))
                     }
                 }
-                .border(1.dp, c.separator, CircleShape)
+                .then(if (c.aurora) Modifier.border(1.dp, GlassEdge, shape) else Modifier.border(1.dp, c.separator, shape))
         ) { Tabs(tabs, selected, badges, onSelect, onLongPress) }
         plus?.invoke()
     }
 }
+
+// Kaca gaya Cahaya: sedikit lebih terang di tepi atasnya, seperti kena cahaya dari latar.
+internal val GlassShape = RoundedCornerShape(27.dp)
+internal val GlassFill = Brush.verticalGradient(listOf(Color(0xF2332D54), Color(0xF51B1733)))
+internal val GlassEdge = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.06f)))
 
 private enum class Gesture { WAIT, TAP, SLIDE, CANCEL }
 
@@ -155,7 +168,19 @@ private fun Tabs(tabs: List<NavTab>, selected: Int, badges: Map<Int, Int>, onSel
         val tabWidth = maxWidth / count
         val tabPx = with(LocalDensity.current) { tabWidth.toPx() }
         val iconsOnly = NavMath.hideLabels(tabWidth.value, LocalDensity.current.fontScale)
-        Box(
+        if (c.aurora) Box(
+            Modifier.offset { IntOffset((pos.value * tabPx).roundToInt(), 0) }.width(tabWidth).fillMaxHeight().drawBehind {
+                // Cahaya di sekeliling tab aktif, lalu bulatannya sendiri.
+                val high = lerp(c.accentFill, Color.White, 0.22f)
+                drawCircle(Brush.radialGradient(0f to c.accentFill.copy(alpha = 0.75f), 1f to c.accentFill.copy(alpha = 0f), center = center, radius = size.height * 0.86f), size.height * 0.86f)
+                val h = size.height - 8.dp.toPx()
+                val w = (size.width + 4.dp.toPx()).coerceIn(h * 0.9f, h * 1.16f)
+                val at = Offset(center.x - w / 2, center.y - h / 2)
+                val r = CornerRadius(h * 0.46f)
+                drawRoundRect(Brush.radialGradient(0f to high, 1f to c.accentFill, center = Offset(center.x, at.y + h * 0.2f), radius = h * 0.95f), at, Size(w, h), r)
+                drawRoundRect(Color.White.copy(alpha = 0.22f), at, Size(w, h), r, style = Stroke(1.dp.toPx()))
+            }
+        ) else Box(
             Modifier.offset { IntOffset((pos.value * tabPx).roundToInt(), 0) }.width(tabWidth).fillMaxHeight()
                 .padding(horizontal = 1.dp, vertical = 5.dp).clip(CircleShape).background(c.accentWash)
         )
@@ -209,7 +234,7 @@ private fun Tabs(tabs: List<NavTab>, selected: Int, badges: Map<Int, Int>, onSel
         ) {
             tabs.forEachIndexed { i, tab ->
                 val on = if (hover >= 0) i == hover else i == selected
-                val tint by animateColorAsState(if (on) c.accent else c.secondaryLabel, Nt.motion.move(), label = "tab")
+                val tint by animateColorAsState(if (on) (if (c.aurora) c.onAccent else c.accent) else c.secondaryLabel, Nt.motion.move(), label = "tab")
                 val badge = badges[i] ?: 0
                 Column(
                     Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) {
@@ -245,6 +270,16 @@ fun PlusLeaf(open: Boolean, description: String, modifier: Modifier = Modifier, 
     val haptics = rememberHaptics()
     val turn by animateFloatAsState(if (open) 1f else 0f, Nt.motion.settle(), label = "plus")
     val bg by animateColorAsState(if (open) c.label else c.accent, Nt.motion.move(), label = "plusColor")
+    if (c.aurora) {
+        Box(
+            modifier.size(NavBarSpec.Height).semantics { contentDescription = description }
+                .bounceClick(pressedScale = 0.92f, onLongClick = onLongClick) { haptics.tap(); onClick() }
+                .drawBehind { drawCircle(Brush.radialGradient(0f to c.accent.copy(alpha = 0.42f), 1f to c.accent.copy(alpha = 0f), radius = size.width * 0.82f), size.width * 0.82f) }
+                .clip(Nt.shape.leaf).background(Brush.linearGradient(listOf(Color.White, lerp(Color.White, c.accent, 0.35f), lerp(Color.White, c.accent, 0.9f)))),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Rounded.Add, null, tint = c.onTint, modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = 45f * turn }) }
+        return
+    }
     Box(
         modifier.size(NavBarSpec.Height)
             .semantics { contentDescription = description }

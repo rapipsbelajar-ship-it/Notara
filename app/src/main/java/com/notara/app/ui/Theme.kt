@@ -13,7 +13,11 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
+import com.notara.app.data.Look
 import com.notara.app.data.ThemeMode
+import com.notara.app.ui.aurora.LocalLight
+import com.notara.app.ui.aurora.rememberLight
+import com.notara.app.ui.kit.Glow
 import com.notara.app.ui.kit.LocalNotaraColors
 import com.notara.app.ui.kit.NotaraColors
 import com.notara.app.ui.kit.Nt
@@ -97,8 +101,67 @@ private fun darkPalette(accent: Color) = NotaraColors(
     bar = Night,
     stem = Color(0xFF6E8E6E),
     leaf = Color(0xFF7FA585),
-    leafYoung = Color(0xFFA9C4A0)
+    leafYoung = Color(0xFFA9C4A0),
+    raised = Color(0xFF424A3F)
 )
+
+/** v3.3: warna cahaya di gaya Cahaya. Nomornya tersimpan di pengaturan, jadi urutannya jangan diubah. */
+data class GlowChoice(val name: String, val accent: Color, val fill: Color, val high: Color, val low: Color)
+
+val Glows = listOf(
+    GlowChoice("Ungu", Color(0xFFC2AEFF), Color(0xFF6E2BF2), Color(0xFF2412E6), Color(0xFF7A18FF)),
+    GlowChoice("Biru", Color(0xFFA6C1FF), Color(0xFF2B57E8), Color(0xFF0A2BE0), Color(0xFF1467F0)),
+    GlowChoice("Toska", Color(0xFF86E5DD), Color(0xFF0B7480), Color(0xFF0436B8), Color(0xFF007E7E)),
+    GlowChoice("Magenta", Color(0xFFFFA9DC), Color(0xFFB91D8D), Color(0xFF5A10D8), Color(0xFFD01A8C)),
+    GlowChoice("Jingga", Color(0xFFFFBE94), Color(0xFFB4480F), Color(0xFF5410B8), Color(0xFFE04A18))
+)
+
+/** Kertas catatan yang terang memakai aksen gaya Daun yang paling dekat dengan warna cahayanya. */
+private val PaperAccent = listOf(1, 0, 6, 3, 4)
+
+/**
+ * Gaya Cahaya. Latarnya hampir hitam, cahayanya digambar terpisah (ui/aurora/Backdrop.kt). Kontras tiap warna
+ * tulisan diuji terhadap latar yang paling terang sekali pun (LookTest).
+ */
+fun auroraColors(glowIndex: Int): NotaraColors {
+    val g = Glows.getOrElse(glowIndex) { Glows[0] }
+    return NotaraColors(
+        dark = true,
+        groupedBackground = AuroraBase,
+        cell = Color(0xFF15122A),
+        elevated = Color(0xFF211D3C),
+        background = Color(0xFF0C0A19),
+        separator = Color(0xFF2E294C),
+        label = Color(0xFFF6F4FF),
+        secondaryLabel = Color(0xFFD6D3F2),
+        tertiaryLabel = Color(0xFFA6A1CF),
+        fill = Color(0xFF241F41),
+        accent = g.accent,
+        accentWash = g.fill.copy(alpha = 0.30f).compositeOver(AuroraBase),
+        onTint = Color(0xFF120E26),
+        red = Color(0xFFFF8FA0),
+        orange = Color(0xFFFFB583),
+        yellow = Color(0xFFFFDC85),
+        green = Color(0xFF6BEBAF),
+        teal = Color(0xFF7CE3DF),
+        blue = Color(0xFF9DBDFF),
+        indigo = Color(0xFFB3AFFF),
+        purple = Color(0xFFDBA8FF),
+        pink = Color(0xFFFFA6D3),
+        gray = Color(0xFFB1ADCF),
+        bar = AuroraBase,
+        stem = Color(0xFF6F68B8),
+        leaf = Color(0xFF5FD6A6),
+        leafYoung = Color(0xFFA9F0CB),
+        accentFill = g.fill,
+        onAccent = Color(0xFFFFFFFF),
+        glassCell = Color(0xD9141129),
+        raised = Color(0xFF443B78),
+        glow = Glow(g.high, g.low)
+    )
+}
+
+val AuroraBase = Color(0xFF07060F)
 
 /** Nomor warna aksen yang dipakai, untuk bagian yang membuat paletnya sendiri (kertas catatan). */
 val LocalAccentIndex = androidx.compose.runtime.staticCompositionLocalOf { 7 }
@@ -144,11 +207,11 @@ private fun between(list: List<Color>, mood: Float): Color {
 private fun sans(size: androidx.compose.ui.unit.TextUnit, weight: FontWeight = FontWeight.Normal, line: Float = 1.4f) =
     TextStyle(fontFamily = Nt.font.sans, fontWeight = weight, fontSize = size, lineHeight = line.em)
 
-val NtTypography = Typography(
-    displaySmall = Nt.text.page,
-    headlineLarge = Nt.text.page.copy(fontSize = Nt.size.display),
-    headlineMedium = Nt.text.own.copy(fontSize = Nt.size.title),
-    headlineSmall = Nt.text.own,
+private fun typography(page: TextStyle, tabs: TextStyle, own: TextStyle) = Typography(
+    displaySmall = page,
+    headlineLarge = tabs,
+    headlineMedium = own.copy(fontSize = Nt.size.title),
+    headlineSmall = own,
     titleLarge = sans(Nt.size.heading, FontWeight.SemiBold, 1.3f),
     titleMedium = sans(Nt.size.body, FontWeight.SemiBold, 1.35f),
     titleSmall = sans(Nt.size.callout, FontWeight.SemiBold, 1.35f),
@@ -160,9 +223,12 @@ val NtTypography = Typography(
     labelSmall = sans(Nt.size.tiny, FontWeight.Medium, 1.2f)
 )
 
-/** True bila tema gelap yang dipakai, sesuai pilihan pengguna. */
+private val BotaniType = typography(Nt.classic.page, Nt.classic.page.copy(fontSize = Nt.size.display), Nt.classic.own)
+private val AuroraType = typography(Nt.light.page, Nt.light.page.copy(fontSize = Nt.size.title), Nt.light.own)
+
+/** True bila tema gelap yang dipakai, sesuai pilihan pengguna. Gaya Cahaya selalu gelap. */
 @Composable
-fun resolveDark(themeMode: ThemeMode): Boolean = when (themeMode) {
+fun resolveDark(themeMode: ThemeMode, look: Look = Look.BOTANI): Boolean = look == Look.AURORA || when (themeMode) {
     ThemeMode.SYSTEM -> isSystemInDarkTheme()
     ThemeMode.LIGHT -> false
     ThemeMode.DARK -> true
@@ -172,10 +238,14 @@ fun resolveDark(themeMode: ThemeMode): Boolean = when (themeMode) {
 fun NotaraTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     accentIndex: Int = AccentOrder.first(),
+    look: Look = Look.BOTANI,
+    glowIndex: Int = 0,
+    movingLight: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val dark = resolveDark(themeMode)
-    val palette = remember(dark, accentIndex) { notaraColors(dark, accentIndex) }
+    val aurora = look == Look.AURORA
+    val dark = resolveDark(themeMode, look)
+    val palette = remember(dark, accentIndex, aurora, glowIndex) { if (aurora) auroraColors(glowIndex) else notaraColors(dark, accentIndex) }
     val scheme = remember(palette) {
         val base = if (dark) darkColorScheme() else lightColorScheme()
         base.copy(
@@ -193,7 +263,8 @@ fun NotaraTheme(
             error = palette.red, onError = palette.onTint
         )
     }
-    CompositionLocalProvider(LocalNotaraColors provides palette, LocalAccentIndex provides accentIndex) {
-        MaterialTheme(colorScheme = scheme, typography = NtTypography, content = content)
+    val light = rememberLight(aurora && movingLight)
+    CompositionLocalProvider(LocalNotaraColors provides palette, LocalAccentIndex provides if (aurora) PaperAccent.getOrElse(glowIndex) { 1 } else accentIndex, LocalLight provides light) {
+        MaterialTheme(colorScheme = scheme, typography = if (aurora) AuroraType else BotaniType, content = content)
     }
 }
