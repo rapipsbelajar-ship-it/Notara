@@ -635,8 +635,9 @@ def looks(old: str, new: str) -> None:
         subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg", shell=True, capture_output=True)
     subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(OUT / "buka.mp4"), "-vf", "fps=15,scale=240:-2,tile=8x8", "-frames:v", "1", str(OUT / "80-pembuka.png")])
     gone = ring_gap(OUT / "buka.mp4")
-    print(f"UKUR cincin hilang di tengah pembuka: {gone:.2f} detik", flush=True)
-    check("cincinnya tidak putus dari layar sistem ke Notara", 0 <= gone <= 0.15, str(gone))
+    # 3.4: cincin pembuka Compose dihapus. Jeda cincin hanya diagnostik,
+    # bukan persyaratan dekorasi; yang wajib adalah halaman usable dan tanpa crash.
+    print(f"UKUR cincin pembuka sistem (diagnostik): {gone:.2f} detik", flush=True)
     check("tidak tertutup sendiri setelah pembuka", not crashes(), crashes()[:1500])
     shot("81-hari-ini")
     check("Hari ini terbuka setelah pembuka", find("Rencana") is not None or find("Hari ini") is not None, str(seen()[:20]))

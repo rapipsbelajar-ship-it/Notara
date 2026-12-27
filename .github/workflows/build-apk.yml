@@ -1,7 +1,7 @@
 # Build APK release Notara otomatis di GitHub.
 # Jalan setiap push ke branch main, atau manual lewat tab Actions > Build APK > Run workflow.
-# Hasil: APK di bagian Releases (tag "latest") dan sebagai artifact di halaman run.
-# Push ke branch dev-* hanya build + tes (tidak menerbitkan Release).
+# Hasil: APK preview sebagai artifact. Tidak ada publish otomatis.
+# PR/main/manual/[candidate] menjalankan seluruh gate; candidate tetap artifact, bukan Release.
 # Di dev-*, pesan commit bisa memilih sebagian saja:
 #   [shots] = hanya gambar layar dan tes tampilan (tanpa APK)
 #   [cek]   = hanya memastikan kodenya bisa dikompilasi dan unit test lolos
@@ -10,15 +10,18 @@ name: Build APK
 on:
   push:
     branches: [main, "dev-*"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  actions: read
 
 jobs:
   # v2.9: kompilasi cepat selama pengembangan.
   cek:
-    if: github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[cek]')
+    if: ${{ !(github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[candidate]')) && contains(github.event.head_commit.message, '[cek]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,10 +40,10 @@ jobs:
         run: |
           for f in $(git ls-files --others app/schemas); do echo "SCHEMA $f"; base64 -w 2000 "$f"; echo "SCHEMA_END"; done
 
-  # v2.3: gambar layar UI tanpa HP (Robolectric) dan tes tampilan; hanya di branch dev-*.
+  # Tes tampilan Robolectric; PR/main/candidate tidak boleh memilih sebagian saja.
   # Hasil PNG dan laporan XML disimpan sebagai artifact, bukan log base64 besar.
   layar:
-    if: github.ref != 'refs/heads/main' && !contains(github.event.head_commit.message, '[cek]')
+    if: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[candidate]')) || !contains(github.event.head_commit.message, '[cek]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # v2.9: dibagi supaya selesai bersamaan. Kelas yang tidak disebut di sini tidak ikut jalan.
@@ -89,14 +92,18 @@ jobs:
         with: { path: ~/.m2/repository/org/robolectric, key: robolectric-4.13-14 }
       - name: Gambar layar dan tes tampilan
         shell: bash
-        env: { PESAN: "${{ github.event.head_commit.message }}", NAMA: "${{ matrix.nama }}" }
+        env:
+          PESAN: "${{ github.event.head_commit.message }}"
+          NAMA: "${{ matrix.nama }}"
+          FULL: "${{ github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[candidate]') }}"
         run: |
           set +e
-          # v3.1: [hanya:jurnal] = cukup kelompok yang namanya diawali itu.
-          HANYA=$(printf %s "$PESAN" | sed -n 's/.*\[hanya:\([a-z0-9-]*\)\].*/\1/p' | head -1)
-          case "$NAMA" in "$HANYA"*) ;; *) echo "dilewati"; exit 0;; esac
-          # v3.3: [gaya:daun] = gambar gaya 3.2.
-          export NOTARA_GAYA=$(printf %s "$PESAN" | sed -n 's/.*\[gaya:\([a-z]*\)\].*/\1/p' | head -1)
+          if [ "$FULL" != true ]; then
+            # Marker pengembangan tidak berlaku untuk PR, main, manual, atau kandidat.
+            HANYA=$(printf %s "$PESAN" | sed -n 's/.*\[hanya:\([a-z0-9-]*\)\].*/\1/p' | head -1)
+            case "$NAMA" in "$HANYA"*) ;; *) echo "dilewati"; exit 0;; esac
+            export NOTARA_GAYA=$(printf %s "$PESAN" | sed -n 's/.*\[gaya:\([a-z]*\)\].*/\1/p' | head -1)
+          fi
           chmod +x ./gradlew
           PILIH=""; for t in ${{ matrix.tes }}; do PILIH="$PILIH --tests com.notara.app.screens.$t"; done
           # v3.0: tes yang macet dihentikan setelah 12 menit, dan letak macetnya dicetak.
@@ -113,7 +120,16 @@ jobs:
           for f in app/build/test-results/testDebugUnitTest/*.xml; do grep -A20 "<failure" "$f" | head -60; done || true
           # Ukuran waktu yang dicetak tes.
           grep -h "^UKUR\|^GAGAL\|^Ditolak\|^Gagal di tengah" app/build/test-results/testDebugUnitTest/*.xml || true
-          exit $RESULT
+          if [ "$RESULT" -ne 0 ]; then exit "$RESULT"; fi
+          # Sukses tanpa satu pun tes nyata bukan gate yang lulus.
+          python3 - <<'PYTEST'
+          import glob, xml.etree.ElementTree as ET
+          suites = [ET.parse(f).getroot() for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml')]
+          count = sum(int(s.get('tests', 0)) - int(s.get('skipped', 0)) for s in suites)
+          errors = sum(int(s.get('failures', 0)) + int(s.get('errors', 0)) for s in suites)
+          print(f"Tes UI benar-benar berjalan: {count}; gagal: {errors}")
+          if count <= 0 or errors: raise SystemExit(1)
+          PYTEST
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -125,7 +141,7 @@ jobs:
           retention-days: 7
 
   build:
-    if: "!contains(github.event.head_commit.message, '[shots]') && !contains(github.event.head_commit.message, '[cek]')"
+    if: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[candidate]')) || (!contains(github.event.head_commit.message, '[shots]') && !contains(github.event.head_commit.message, '[cek]')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -190,6 +206,7 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleRelease testReleaseUnitTest
+          python3 -m unittest discover -s .github/scripts -p test_verify_candidate.py
 
       # Schema Room hasil build (untuk mengecek SQL migrasi database).
       - name: Tampilkan schema Room
@@ -211,37 +228,71 @@ jobs:
       # v1.8: cek APK akhir: paket, versi, izin, tidak debuggable, tanda tangan.
       # v2.0: INTERNET boleh (sinkron laptop lokal), tapi layanan statistik ML Kit tetap harus tidak ada.
       # v3.2: CAMERA tidak boleh ada lagi (lihat AndroidManifest.xml).
-      - name: Cek APK
+      - name: Cek APK dan buat checksum
+        shell: bash
         run: |
+          set -euo pipefail
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/aapt2" dump badging out/Notara.apk | grep -E "^package|^uses-permission|application-debuggable|^native-code|^sdkVersion|^targetSdkVersion" || true
-          "$BT/apksigner" verify --print-certs out/Notara.apk | grep -iE "SHA-256|DN" || true
-          ls -l out/Notara.apk
-          echo "== Isi APK terbesar (terkompresi / asli / nama)"
-          unzip -lv out/Notara.apk | awk 'NR>3 && $1 ~ /^[0-9]+$/ {print $3, $1, $8}' | sort -nr | head -20 || true
-          if "$BT/aapt2" dump xmltree --file AndroidManifest.xml out/Notara.apk | grep -q "datatransport"; then
-            echo "GAGAL: layanan statistik ML Kit (datatransport) ada di APK"; exit 1
-          fi
-          # v3.0: ACCESS_NETWORK_STATE dipakai pilihan "backup Drive lewat Wi-Fi saja". Izin lain yang tidak dikenal menggagalkan build.
-          LAIN=$("$BT/aapt2" dump permissions out/Notara.apk | grep -oE "uses-permission: name='[^']+'" | sed "s/.*'\(.*\)'/\1/" | grep -vE "^android.permission.(POST_NOTIFICATIONS|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|USE_FULL_SCREEN_INTENT|RECEIVE_BOOT_COMPLETED|VIBRATE|READ_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|READ_MEDIA_VISUAL_USER_SELECTED|USE_BIOMETRIC|USE_FINGERPRINT|RECORD_AUDIO|INTERNET|ACCESS_NETWORK_STATE|WAKE_LOCK|FOREGROUND_SERVICE)$|^com.notara.app" || true)
+          "$BT/aapt2" dump badging out/Notara.apk > /tmp/notara-badging.txt
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml out/Notara.apk > /tmp/notara-manifest.txt
+          ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          "$ANALYZER" manifest permissions out/Notara.apk > /tmp/notara-permissions.txt
+          grep -E "^package|^uses-permission|application-debuggable|^native-code|^(minSdkVersion|sdkVersion)|^targetSdkVersion" /tmp/notara-badging.txt
+          "$BT/apksigner" verify --print-certs out/Notara.apk | tee out/SIGNING.txt
+          # Sertifikat lama dipertahankan hanya untuk kompatibilitas preview.
+          # Jangan menganggap kecocokan sidik jari publik sebagai keamanan produksi.
+          grep -Eiq 'certificate SHA-256 digest: 197bee6d251b529ef15c86574842c7af2d63bfffed29f3bfba31274d38eaeb75$' out/SIGNING.txt
+          CODE=$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts)
+          NAME=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          test -n "$CODE" && test -n "$NAME"
+          grep -Fq "package: name='com.notara.app' versionCode='$CODE' versionName='$NAME'" /tmp/notara-badging.txt
+          test "$("$ANALYZER" manifest min-sdk out/Notara.apk)" = 24
+          test "$("$ANALYZER" manifest target-sdk out/Notara.apk)" = 34
+          test "$("$ANALYZER" manifest debuggable out/Notara.apk)" = false
+          if grep -q 'application-debuggable' /tmp/notara-badging.txt; then echo "GAGAL: APK debuggable"; exit 1; fi
+          if grep -q 'datatransport' /tmp/notara-manifest.txt; then echo "GAGAL: layanan statistik ada di APK"; exit 1; fi
+          # Tidak memperluas izin yang sudah disetujui. Izin internal namespace sendiri diperbolehkan.
+          grep -Fxq android.permission.POST_NOTIFICATIONS /tmp/notara-permissions.txt
+          LAIN=$(grep -vE '^android\.permission\.(POST_NOTIFICATIONS|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|USE_FULL_SCREEN_INTENT|RECEIVE_BOOT_COMPLETED|VIBRATE|READ_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|READ_MEDIA_VISUAL_USER_SELECTED|USE_BIOMETRIC|USE_FINGERPRINT|RECORD_AUDIO|INTERNET|ACCESS_NETWORK_STATE|WAKE_LOCK|FOREGROUND_SERVICE)$|^com\.notara\.app(\.|$)' || true)
           if [ -n "$LAIN" ]; then echo "GAGAL: izin tidak dikenal: $LAIN"; exit 1; fi
-          if "$BT/aapt2" dump badging out/Notara.apk | grep -q "application-debuggable"; then
-            echo "GAGAL: APK debuggable"; exit 1
-          fi
-          "$BT/aapt2" dump badging out/Notara.apk | grep -q "package: name='com.notara.app'" || { echo "GAGAL: nama paket berubah"; exit 1; }
+          printf '%s\n' "$GITHUB_SHA" > out/COMMIT
+          (cd out && sha256sum Notara.apk > SHA256SUMS)
+          python3 .github/scripts/verify_candidate.py out "$GITHUB_SHA"
 
       - uses: actions/upload-artifact@v4
         with:
           name: Notara-apk
-          path: out/Notara.apk
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
 
-      - name: Publish to Releases (tag latest)
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
+  emulator-candidate:
+    needs: build
+    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[candidate]') }}
+    uses: ./.github/workflows/emulator.yml
+    with:
+      candidate: true
+
+  candidate:
+    needs: [build, layar, emulator-candidate]
+    if: ${{ always() && (github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[candidate]')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.build.result == 'success' }}
         with:
-          tag_name: latest
-          name: Notara build terbaru
-          body_path: docs/RILIS.md
-          prerelease: false
-          make_latest: true
-          files: out/Notara.apk
+          name: Notara-apk
+          path: verified
+      - name: Gate kandidat (tidak publish)
+        env:
+          BUILD: ${{ needs.build.result }}
+          UI: ${{ needs.layar.result }}
+          EMULATOR: ${{ needs.emulator-candidate.result }}
+        run: python3 .github/scripts/verify_candidate.py verified "$GITHUB_SHA" --jobs "$BUILD" "$UI" "$EMULATOR"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Notara-candidate
+          path: verified/
+          if-no-files-found: error
+          retention-days: 30

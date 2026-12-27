@@ -6,7 +6,10 @@ database terenkripsi (Room + SQLCipher). Internet hanya dipakai untuk hal yang k
 nyalakan sendiri: **Sinkron ke laptop** di Wi-Fi rumah, kurs, dan backup ke **Google Drive**
 (terenkripsi di HP sebelum diunggah). Tidak ada iklan, analitik, atau pelacakan.
 
-Yang baru di 3.3 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Drive ada di
+Yang baru di 3.3 ada di [CHANGELOG.md](CHANGELOG.md).
+Branch pengembangan 3.4 mengutamakan privasi saldo, startup, serta satu aksi tambah transaksi.
+APK CI adalah **preview pengujian**, bukan rilis stabil. Lihat [kebijakan kandidat dan signing](docs/RELEASE-CANDIDATE.md).
+Cara menyalakan Google Drive ada di
 [docs/GOOGLE.md](docs/GOOGLE.md).
 
 ## Fitur
@@ -271,8 +274,8 @@ Yang baru di 3.3 ada di [CHANGELOG.md](CHANGELOG.md). Cara menyalakan Google Dri
 2. Tunggu Gradle sync selesai (butuh internet sekali untuk unduh dependensi).
 3. Pilih build variant **release** (View → Tool Windows → Build Variants),
    lalu **Build → Build App Bundle(s) / APK(s) → Build APK(s)**. Build release
-   sudah otomatis ditandatangani `debug.keystore` proyek, jadi tidak perlu
-   menu "Generate Signed APK".
+   memakai kunci lama untuk kompatibilitas pengujian. Kunci ini bukan kunci
+   produksi yang aman; jangan distribusikan build sebagai rilis stabil.
 
 Dari terminal (bila sudah ada JDK 17 + Android SDK):
 
@@ -283,15 +286,17 @@ Dari terminal (bila sudah ada JDK 17 + Android SDK):
 ./gradlew testDebugUnitTest   # unit test PBKDF2, kalender, backup JSON
 ```
 
-`assembleDebug` tetap bisa dipakai untuk debugging, tapi untuk dipakai
-sehari-hari gunakan build release (lebih kecil, lebih cepat, tidak
-debuggable).
+`assembleDebug` untuk debugging; build release CI lebih kecil dan tidak
+debuggable, tetapi tetap preview sampai gate kandidat dan migrasi signing disetujui.
 
 ## Cara install APK
 
-1. Salin file APK ke HP Android.
-2. Ketuk file-nya, lalu izinkan "install dari sumber ini" bila diminta.
-3. Buka aplikasi, izinkan notifikasi saat diminta agar pengingat berbunyi.
+1. Unduh APK dari sumber resmi yang kamu percaya. Untuk preview CI, cocokkan
+   `SHA256SUMS` dengan APK dan baca status job kandidat.
+2. Backup data dari Pengaturan → Data dan pastikan hasil backup dapat dipulihkan.
+3. Ketuk APK, lalu izinkan "install dari sumber ini" bila diminta.
+4. Jika Android menolak pembaruan, **jangan uninstall aplikasi lama**; pertahankan datamu
+   dan periksa kompatibilitas tanda tangan/versi terlebih dahulu.
 
 ## Catatan izin (permission)
 
@@ -378,30 +383,16 @@ Notara/
 
 ## Update aplikasi (penting, agar data tidak hilang)
 
-Notara bisa di-update dengan menginstall APK versi baru menimpa yang lama,
-**tanpa menghapus data**, asalkan dua hal ini tidak berubah:
+Android memeriksa nama paket, versi, dan kompatibilitas sertifikat tanda tangan
+sebelum menerima update. Preview sekarang mempertahankan `com.notara.app` dan
+sertifikat lama agar jalur update dapat diuji. Jangan menganggap kunci lama
+sebagai kredensial produksi yang tepercaya.
 
-1. **Package name**: `com.notara.app` — jangan diganti.
-2. **Signing key**: APK ditandatangani dengan `debug.keystore` yang ada di
-   root proyek ini (dipakai build debug dan release, password standar
-   `android`, alias `androiddebugkey`).
-
-Cara membuat APK update:
-
-1. Naikkan `versionCode` (dan `versionName`) di `app/build.gradle.kts`.
-2. Bila mengubah tabel database: naikkan versi di `AppDatabase` dan tambahkan
-   migrasi di `data/Migrations.kt` (jangan pakai destructive migration).
-3. Build: `./gradlew assembleRelease`.
-4. Install APK baru di HP menimpa versi lama. Data tetap ada.
-
-Peringatan:
-
-- **Jangan hapus/ganti `debug.keystore`** dan jangan ganti package name.
-  Kalau salah satunya berubah, Android menolak install menimpa; satu-satunya
-  jalan adalah uninstall dulu, dan itu **menghapus semua data** (export
-  backup JSON dulu bila terpaksa).
-- Simpan salinan folder proyek ini (termasuk `debug.keystore`) di tempat aman.
-- Sebelum update besar, export backup JSON dari Pengaturan → Data.
+- Backup terenkripsi dari Pengaturan → Data dan uji restore pada data contoh sebelum update.
+- Jangan uninstall jika update ditolak; uninstall menghapus penyimpanan internal.
+- Perubahan skema Room wajib memiliki migrasi, bukan destructive migration.
+- Perubahan versi untuk rilis stabil dan migrasi signing menunggu persetujuan
+  serta tes kompatibilitas. Lihat [rencana kandidat dan migrasi](docs/RELEASE-CANDIDATE.md).
 
 ## Catatan versi 1.1
 

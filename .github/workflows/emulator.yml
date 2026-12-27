@@ -1,13 +1,18 @@
 # v3.0: APK rilis dicoba di emulator Android sungguhan: naik dari versi lama, jurnal, PDF asli, dan notifikasi kebiasaan.
 # Jalan bila pesan commit di dev-* berisi [emu], atau manual lewat tab Actions.
-# APK-nya diambil dari hasil "Build APK" yang sudah ada, jadi yang dites persis yang dibagikan. Dengan [bangun],
-# APK-nya dibangun dari commit itu.
+# Kandidat mengambil APK Build APK dari run yang sama dan memverifikasi commit/checksum.
+# Mode dev biasa membangun commit sendiri, bukan mengambil artifact run terbaru yang belum tentu cocok.
 name: Tes di emulator
 
 on:
   push:
     branches: ["dev-*"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      candidate:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,38 +21,50 @@ permissions:
 jobs:
   # Tiap bagian memakai emulator sendiri dan jalan bersamaan, jadi hasilnya lebih cepat dan tidak saling mengganggu.
   apk:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[emu]')
+    if: inputs.candidate == true || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[emu]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
       # Baseline waktu 3.3 yang benar; pengujian migrasi biasa tetap memakai baseline 3.2.
-      LAMA: ${{ contains(github.event.head_commit.message, '[baseline33]') && '52045886897' || '51355196826' }}
+      LAMA: ${{ !inputs.candidate && contains(github.event.head_commit.message, '[baseline33]') && '52045886897' || '51355196826' }}
     steps:
       - uses: actions/checkout@v4
 
-      # [bangun]: APK baru dibangun di sini dari commit ini juga, tanpa menunggu "Build APK".
-      - uses: actions/setup-java@v4
-        if: contains(github.event.head_commit.message, '[bangun]')
-        with: { distribution: temurin, java-version: "17", cache: gradle }
-      - name: Bangun APK baru
-        if: contains(github.event.head_commit.message, '[bangun]')
-        run: |
-          chmod +x ./gradlew && ./gradlew --no-daemon assembleRelease 2>&1 | grep -vE "^w: |^$" | tail -20
-          mkdir -p /tmp/apk/baru && cp app/build/outputs/apk/release/app-release.apk /tmp/apk/baru/Notara.apk
+      - uses: actions/download-artifact@v4
+        if: inputs.candidate == true
+        with:
+          name: Notara-apk
+          path: /tmp/apk/baru
 
-      - name: Ambil APK lama dan baru
+      - uses: actions/setup-java@v4
+        if: inputs.candidate != true
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - name: Bangun APK dev dari commit ini
+        if: inputs.candidate != true
         run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p /tmp/apk/baru
+          cp app/build/outputs/apk/release/app-release.apk /tmp/apk/baru/Notara.apk
+          printf '%s\n' "$GITHUB_SHA" > /tmp/apk/baru/COMMIT
+          (cd /tmp/apk/baru && sha256sum Notara.apk > SHA256SUMS)
+
+      - name: Ambil baseline dan verifikasi APK yang akan diuji
+        env:
+          CANDIDATE: ${{ inputs.candidate == true }}
+        run: |
+          set -euo pipefail
           gh run download "$LAMA" -n Notara-apk -D /tmp/apk/lama
-          if [ ! -f /tmp/apk/baru/Notara.apk ]; then
-            for id in $(gh run list -w "Build APK" -L 20 --json databaseId -q '.[].databaseId'); do
-              [ "$id" = "$LAMA" ] && continue
-              if gh run download "$id" -n Notara-apk -D /tmp/apk/baru 2>/dev/null; then echo "APK baru dari run $id"; break; fi
-            done
+          if [ "$CANDIDATE" = true ]; then
+            # Regresi waktu dan upgrade terbaru memakai 3.3; migrasi lama tetap 3.2.
+            gh run download 52045886897 -n Notara-apk -D /tmp/apk/lama33
           fi
-          ls -l /tmp/apk/*; sha256sum /tmp/apk/*/*.apk
+          python3 .github/scripts/verify_candidate.py /tmp/apk/baru "$GITHUB_SHA"
+          ls -l /tmp/apk/*
+          sha256sum /tmp/apk/*/*.apk
       - uses: actions/upload-artifact@v4
-        with: { name: apk-emulator, path: /tmp/apk, retention-days: 3 }
+        with: { name: apk-emulator, path: /tmp/apk, retention-days: 7, if-no-files-found: error }
 
   emulator:
     needs: apk
@@ -55,13 +72,15 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix: { bagian: [catatan, jurnal, kunci, kebiasaan, cepat, backup, alat, gaya, waktu, kartu, kartudiam, kartulain] }
+      matrix:
+        bagian: ${{ fromJSON(inputs.candidate == true && '["catatan","jurnal","kunci","kebiasaan","cepat","backup","backup33","alat","gaya","waktu","kartu","kartudiam"]' || '["catatan","jurnal","kunci","kebiasaan","cepat","backup","alat","gaya","waktu","kartu","kartudiam","kartulain"]') }}
     name: emulator ${{ matrix.bagian }}
     steps:
       # v3.2: [bagian:cepat,alat] = cukup bagian itu. Bagian "waktu" dan "kartu..." hanya jalan bila diminta.
       - id: pilih
-        env: { PESAN: "${{ github.event.head_commit.message }}", NAMA: "${{ matrix.bagian }}" }
+        env: { PESAN: "${{ github.event.head_commit.message }}", NAMA: "${{ matrix.bagian }}", CANDIDATE: "${{ inputs.candidate == true }}" }
         run: |
+          if [ "$CANDIDATE" = true ]; then echo "jalan=ya" >> "$GITHUB_OUTPUT"; exit 0; fi
           B=$(printf %s "$PESAN" | sed -n 's/.*\[bagian:\([a-z,]*\)\].*/\1/p' | head -1)
           if [ -z "$B" ]; then case "$NAMA" in waktu|kartu*) ;; *) echo "jalan=ya" >> "$GITHUB_OUTPUT" ;; esac
           else case ",$B," in *",$NAMA,"*) echo "jalan=ya" >> "$GITHUB_OUTPUT" ;; esac; fi
@@ -94,11 +113,19 @@ jobs:
 
       - name: Coba seperti di HP
         if: steps.pilih.outputs.jalan == 'ya'
-        env: { NOTARA_BASELINE33: "${{ contains(github.event.head_commit.message, '[baseline33]') }}" }
+        env:
+          CANDIDATE: ${{ inputs.candidate == true }}
+          BAGIAN: ${{ matrix.bagian }}
+          NOTARA_BASELINE33: "${{ (inputs.candidate == true && (matrix.bagian == 'waktu' || matrix.bagian == 'backup33')) || (!inputs.candidate && contains(github.event.head_commit.message, '[baseline33]')) }}"
         run: |
+          set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
-          python3 .github/scripts/emulator.py /tmp/lama/Notara.apk /tmp/baru/Notara.apk ${{ matrix.bagian }}
+          python3 .github/scripts/verify_candidate.py /tmp/baru "$GITHUB_SHA"
+          OLD=/tmp/lama/Notara.apk
+          if [ "$CANDIDATE" = true ] && [ "$NOTARA_BASELINE33" = true ]; then OLD=/tmp/lama33/Notara.apk; fi
+          if [ "$BAGIAN" = backup33 ]; then BAGIAN=backup; fi
+          python3 .github/scripts/emulator.py "$OLD" /tmp/baru/Notara.apk "$BAGIAN"
 
       # Hasil gambar disimpan terpisah supaya log pengujian tidak terpotong.
       - uses: actions/upload-artifact@v4
