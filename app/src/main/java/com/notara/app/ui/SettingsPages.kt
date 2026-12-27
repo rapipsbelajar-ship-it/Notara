@@ -1,7 +1,6 @@
 package com.notara.app.ui
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.data.SnoozeChoices
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -267,7 +267,7 @@ internal fun ExtrasPage(onOpenSync: () -> Unit) {
     val on = remember(a, b) { ExtrasState.read(context) }
     NtSection(footer = "Mematikan fitur hanya menyembunyikannya. Datanya tetap tersimpan dan ikut backup.") {
         NtRow("Belajar dan fokus", icon = Icons.Rounded.School, subtitle = "Timer fokus, jadwal, tugas, ujian, nilai, kartu hafalan, dan PDF", trailing = {
-            NtSwitch(on.study, { if (!Extras.setStudy(context, it)) Toast.makeText(context, "Fokus sedang berjalan. Akhiri dulu, baru bisa dimatikan.", Toast.LENGTH_LONG).show() })
+            NtSwitch(on.study, { if (!Extras.setStudy(context, it)) Pill.say(context, "Fokus sedang berjalan. Akhiri dulu, baru bisa dimatikan.") })
         })
         SectionDivider(Inset)
         NtRow("Sinkron ke laptop", icon = Icons.Rounded.Laptop, subtitle = "Lewat Wi-Fi yang sama, tanpa server", trailing = { NtSwitch(on.laptopSync, { Extras.setLaptopSync(context, it) }) })
@@ -322,7 +322,7 @@ internal fun SecurityPage(vm: AppViewModel, onOpenVault: () -> Unit) {
     flow?.let { f ->
         PinFlowSheet(f, vm) { message ->
             flow = null
-            if (message != null) { haptics.success(); Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+            if (message != null) { haptics.success(); Pill.say(context, message) }
         }
     }
 }
@@ -373,7 +373,7 @@ private fun ReadingSheet(r: Reading, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             SheetHeader(r.title, confirmText = "Salin", cancelText = "Tutup", onCancel = onDismiss) {
                 clipboard.setText(AnnotatedString(r.text))
-                Toast.makeText(context, "Disalin", Toast.LENGTH_SHORT).show()
+                Pill.say(context, "Disalin")
             }
             NtSection {
                 SelectionContainer {

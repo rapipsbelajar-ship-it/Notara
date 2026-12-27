@@ -1,7 +1,7 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.ui.aurora.PageBox
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -114,7 +114,7 @@ fun SyncScreen(onClose: () -> Unit) {
                     Row(
                         Modifier.fillMaxWidth().bounceClick(pressedScale = 0.98f) {
                             clipboard.setText(AnnotatedString(url))
-                            Toast.makeText(context, "Alamat disalin", Toast.LENGTH_SHORT).show()
+                            Pill.say(context, "Alamat disalin")
                         }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

@@ -3,7 +3,6 @@ package com.notara.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +25,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.data.BlockMatcher
 import com.notara.app.guard.BlockList
 import com.notara.app.guard.GuardPrefs
@@ -47,7 +47,7 @@ const val SuggestedPrivateDns = "adult-filter-dns.cleanbrowsing.org"
 fun copyText(context: Context, text: String) {
     runCatching {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Notara", text))
-        Toast.makeText(context, "Disalin", Toast.LENGTH_SHORT).show()
+        Pill.say(context, "Disalin")
     }
 }
 
@@ -130,13 +130,13 @@ fun BlockTesterSheet(onDismiss: () -> Unit) {
                     if (host != null) {
                         NtFilledButton("Blokir situs $host", Modifier.weight(1f), color = c.red) {
                             GuardPrefs.setExtraSites(context, GuardPrefs.extraSites(context) + host)
-                            Toast.makeText(context, "$host ditambahkan ke daftar blokir", Toast.LENGTH_SHORT).show()
+                            Pill.say(context, "$host ditambahkan ke daftar blokir")
                             test()
                         }
                     } else {
                         NtFilledButton("Blokir kata ini", Modifier.weight(1f), color = c.red) {
                             GuardPrefs.setExtraWords(context, GuardPrefs.extraWords(context) + text.trim().lowercase())
-                            Toast.makeText(context, "Kata ditambahkan ke daftar blokir", Toast.LENGTH_SHORT).show()
+                            Pill.say(context, "Kata ditambahkan ke daftar blokir")
                             test()
                         }
                     }

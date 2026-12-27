@@ -1,7 +1,7 @@
 package com.notara.app.ui
 
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.ui.aurora.PageBox
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -241,7 +241,7 @@ private fun VaultContent(vm: VaultViewModel, onClose: () -> Unit) {
     if (changePin) {
         ChangeSecretPin(vm, onDone = { ok ->
             changePin = false
-            Toast.makeText(context, if (ok) "PIN rahasia diganti" else "PIN rahasia gagal diganti", Toast.LENGTH_SHORT).show()
+            Pill.say(context, if (ok) "PIN rahasia diganti" else "PIN rahasia gagal diganti")
         })
         return
     }

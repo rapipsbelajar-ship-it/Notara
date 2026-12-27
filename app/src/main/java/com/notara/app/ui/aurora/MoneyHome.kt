@@ -59,13 +59,14 @@ import com.notara.app.ui.txTitle
 @Composable
 internal fun BalanceHero(balance: Long, wallets: Int, net: Long, month: Long, hidden: Boolean, onToggleHidden: () -> Unit) {
     val c = Nt.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxWidth().padding(horizontal = Nt.space.page).padding(top = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (wallets > 1) "Saldo di $wallets dompet" else "Saldo", fontSize = Nt.size.callout, color = c.secondaryLabel)
             Icon(
                 if (hidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = if (hidden) "Tampilkan saldo" else "Sembunyikan saldo", tint = c.secondaryLabel,
                 modifier = Modifier.clip(CircleShape).bounceClick(pressedScale = 0.86f) {
-                    Pill.show(if (hidden) "Nominal terlihat lagi" else "Nominal dibekukan", if (hidden) Icons.Rounded.Visibility else Icons.Rounded.AcUnit)
+                    Pill.say(context, if (hidden) "Nominal terlihat lagi" else "Nominal dibekukan", if (hidden) Icons.Rounded.Visibility else Icons.Rounded.AcUnit)
                     onToggleHidden()
                 }.padding(12.dp).size(19.dp)
             )

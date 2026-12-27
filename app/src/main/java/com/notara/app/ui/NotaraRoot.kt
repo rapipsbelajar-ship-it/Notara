@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -55,7 +54,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -76,7 +74,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -157,12 +154,8 @@ fun NotaraRoot(vm: AppViewModel, activity: MainActivity) {
             }
         }
     }
-    // v3.3: di gaya Cahaya pesannya turun dari atas. Lembar dan dialog punya jendela sendiri di atas halaman, jadi di
-    // sana (dan di layar kunci) pesannya tetap lewat Android.
     val aurora = Nt.colors.aurora
-    val window = LocalWindowInfo.current
-    val pill by rememberUpdatedState(aurora && !locked)
-    LaunchedEffect(Unit) { vm.repo.messages.collect { if (pill && window.isWindowFocused) Pill.show(it) else Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
+    LaunchedEffect(Unit) { vm.repo.messages.collect { Pill.say(context, it) } }
     // Yang tidak menunggu data: layar kunci dan perkenalan.
     LaunchedEffect(locked, greeting) { if (locked || greeting) Opening.ready = true }
     BackHandler(enabled = locked) { activity.moveTaskToBack(true) }
@@ -454,7 +447,7 @@ private fun Shell(vm: AppViewModel, activity: MainActivity, nav: RootNav, asks: 
     lockFirst?.let { then ->
         PinFlowSheet(PinFlow.SET, vm) { message ->
             lockFirst = null
-            if (message != null) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show(); then() }
+            if (message != null) { Pill.say(context, message); then() }
         }
     }
 }
@@ -670,7 +663,7 @@ private fun CrashDialog(vm: AppViewModel) {
         BarTextButton("Tutup", color = Nt.colors.secondaryLabel, onClick = close)
         BarTextButton("Salin laporan", bold = true) {
             clipboard.setText(AnnotatedString(text))
-            Toast.makeText(context, "Laporan disalin", Toast.LENGTH_SHORT).show()
+            Pill.say(context, "Laporan disalin")
         }
     }) {
         Text("Datamu aman. Kalau mau dicari penyebabnya, salin laporan ini.", fontSize = Nt.size.callout, color = Nt.colors.secondaryLabel)

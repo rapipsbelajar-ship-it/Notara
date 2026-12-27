@@ -1,6 +1,5 @@
 package com.notara.app.ui
 
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -73,6 +72,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.data.BlockMatcher
 import com.notara.app.data.CalendarMath
 import com.notara.app.data.CalmMath
@@ -182,14 +182,14 @@ fun SelfGuardSection(onOpenStudy: () -> Unit, createRequest: Int = 0, onCreateHa
             onChoose = { note ->
                 vm.urge(note)
                 if (status.started && garden.plant.wateredToday < 3) {
-                    Toast.makeText(context, "Tanamanmu disiram. Kamu hebat bertahan.", Toast.LENGTH_SHORT).show()
+                    Pill.say(context, "Tanamanmu disiram. Kamu hebat bertahan.")
                 }
                 when (note) {
                     "meditasi" -> context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_CALM))
                     "napas" -> context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_BREATH))
                     "jalan" -> {
                         FocusController.startWalk(context, 10)
-                        Toast.makeText(context, "Taruh HP, jalan dulu 10 menit. Nanti Notara kabari.", Toast.LENGTH_LONG).show()
+                        Pill.say(context, "Taruh HP, jalan dulu 10 menit. Nanti Notara kabari.")
                     }
                     "fokus" -> onOpenStudy()
                 }
@@ -375,7 +375,7 @@ private fun BlockerSection(vm: GuardViewModel, version: Int, ask: Int = 0, onAsk
                 NtSwitch(on, { want ->
                     if (want) {
                         GuardPrefs.setBlockerOn(context, true)
-                        if (!serviceOn) Toast.makeText(context, "Nyalakan juga izin Aksesibilitas Notara di bawah", Toast.LENGTH_LONG).show()
+                        if (!serviceOn) Pill.say(context, "Nyalakan juga izin Aksesibilitas Notara di bawah")
                     } else {
                         context.startActivity(GuardActivity.intent(context, GuardActivity.MODE_UNLOCK, GuardActivity.ACTION_BLOCKER_OFF))
                     }
@@ -422,7 +422,7 @@ private fun BlockerSection(vm: GuardViewModel, version: Int, ask: Int = 0, onAsk
                     trailing = {
                         NtSwitch(screenScan, { want ->
                             if (!want && on) {
-                                Toast.makeText(context, "Matikan pemblokir dulu untuk mematikan ini", Toast.LENGTH_LONG).show()
+                                Pill.say(context, "Matikan pemblokir dulu untuk mematikan ini")
                             } else GuardPrefs.setScreenScan(context, want)
                         })
                     }
@@ -509,7 +509,7 @@ private fun BlockerSection(vm: GuardViewModel, version: Int, ask: Int = 0, onAsk
             onDone = { picked ->
                 // Saat pemblokir menyala, daftar hanya bisa ditambah.
                 GuardPrefs.setBlockedApps(context, if (on) blockedApps + picked else picked)
-                if (on && !picked.containsAll(blockedApps)) Toast.makeText(context, "Matikan pemblokir dulu untuk mengurangi daftar", Toast.LENGTH_LONG).show()
+                if (on && !picked.containsAll(blockedApps)) Pill.say(context, "Matikan pemblokir dulu untuk mengurangi daftar")
                 pickApps = false
             },
             footer = "ditutup selama pemblokir menyala"
@@ -518,7 +518,7 @@ private fun BlockerSection(vm: GuardViewModel, version: Int, ask: Int = 0, onAsk
     if (pinFlow) {
         ControlPinDialog(hasPin = hasPin, onDismiss = { pinFlow = false }, onSet = { pin ->
             vm.setControlPin(pin) {
-                Toast.makeText(context, "PIN kontrol disimpan", Toast.LENGTH_SHORT).show()
+                Pill.say(context, "PIN kontrol disimpan")
             }
             pinFlow = false
         })
@@ -582,7 +582,7 @@ private fun WordListSheet(
                         modifier = Modifier.padding(end = 12.dp).clip(CircleShape).bounceClick {
                             val value = normalize(input)
                             if (value == null) {
-                                Toast.makeText(context, "Isinya belum benar", Toast.LENGTH_SHORT).show()
+                                Pill.say(context, "Isinya belum benar")
                             } else {
                                 list = (list + value).distinct().sorted()
                                 onChange(list.toSet())

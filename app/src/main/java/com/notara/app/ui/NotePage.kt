@@ -55,6 +55,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.notara.app.ui.aurora.Pill
 import com.notara.app.data.InkObject
 import com.notara.app.data.InkSticker
 import com.notara.app.data.NoteAttachment
@@ -160,7 +161,7 @@ fun NotePage(
                         events = TextBoxEvents(
                             onSticker = events.onSticker, onCheckTap = { haptics.tap() }, onLink = events.onLink, onLinkNote = events.onLinkNote,
                             onFull = {
-                                android.widget.Toast.makeText(context, "Catatan ini sudah sangat panjang. Lanjutkan di catatan baru.", android.widget.Toast.LENGTH_LONG).show()
+                                Pill.say(context, "Catatan ini sudah sangat panjang. Lanjutkan di catatan baru.")
                             },
                             onBehindTap = { x, y ->
                                 val d = density.density
