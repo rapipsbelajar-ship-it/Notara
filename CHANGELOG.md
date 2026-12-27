@@ -31,15 +31,18 @@ tanpa menghapus apa pun.
 ### Hemat baterai
 - Cahayanya digambar paling banyak 30 kali per detik, dan diam kalau layar 20 detik tidak disentuh, tertutup halaman lain, HP sedang
   hemat baterai, atau animasi HP dimatikan. Bisa juga dimatikan sendiri lewat **Cahaya bergerak**.
-- Cahaya di latar digambar seperempat ukuran lalu dibesarkan, jadi jauh lebih ringan untuk HP.
+- Cahaya di latar digambar seperempat ukuran lalu dibesarkan, dan bahan kartu dompet disimpan sebagai gambar selama tidak berubah.
+  Jadi waktu latarnya bergerak, yang dihitung ulang hanya sedikit.
 
 ## Cara mengujinya
 - 382 tes hitungan dan aturan, dan empat belas kelompok tes layar di `app/src/testDebug`. Yang baru: kontras tulisan di kelima warna
   cahaya, urutan dan sisi belakang kartu, angka yang bergulir, es yang menutup kartu, dan pembuka dengan dan tanpa kunci aplikasi.
 - Tes kartu memastikan nominal yang disembunyikan tidak tersisa di layar, di balik kartu, atau di pembaca layar.
 - Gaya Daun dibandingkan titik demi titik dengan gambar layar 3.2 di semua kelompok. Bedanya hanya jam, kalimat yang memang diacak,
-  dan halaman Tampilan yang bertambah pilihan gaya.
+  dan tempat yang bertambah pilihan gaya.
 - APK rilisnya dicoba di emulator Android 14: dipasang menimpa 3.2 yang berisi catatan, curhatan, dan pengaturan lama.
+- Kartu dompetnya dicoba di emulator dengan dua cara menggambar: tiga transaksi dicatat, lalu kartunya diangkat, dibalik, dibekukan,
+  dan dicairkan lagi.
 - Lama membuka sampai isinya lengkap, diukur di emulator yang sama (nilai tengah dari lima kali buka): 4,95 detik di 3.2 dan 5,20
   detik di 3.3, sudah termasuk pembukanya. Dengan animasi HP mati 3,33 dan 3,85 detik. Emulator itu menggambar tanpa GPU, jadi
   latar bercahayanya kemungkinan paling berat di sana.
