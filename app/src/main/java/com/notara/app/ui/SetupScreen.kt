@@ -1,5 +1,6 @@
 package com.notara.app.ui
 
+import com.notara.app.data.Look
 import com.notara.app.ui.aurora.PageBox
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -101,6 +102,7 @@ fun SetupScreen(vm: AppViewModel, personal: PersonalViewModel, today: TodayViewM
     val avatar by personal.avatar.collectAsStateWithLifecycle()
     val existing by personal.habitNames.collectAsStateWithLifecycle()
     val theme by vm.themeMode.collectAsStateWithLifecycle()
+    val look by vm.look.collectAsStateWithLifecycle()
     val layout = remember { today.layout.value }
 
     var step by rememberSaveable { mutableIntStateOf(if (fresh) -1 else 0) }
@@ -177,9 +179,9 @@ fun SetupScreen(vm: AppViewModel, personal: PersonalViewModel, today: TodayViewM
                             Step.USE -> UseStep(p, ::set)
                             Step.GROW -> GrowStep(p, habits, existing, ::set) { habitsText = it.sorted().joinToString(",") { h -> h.name } }
                             Step.DAY -> DayStep(p, ::set)
-                            Step.CALM -> CalmStep(p, theme, ::set, vm::setThemeMode)
+                            Step.CALM -> CalmStep(p, theme, look, ::set) { l, t -> vm.setLook(l); if (t != null) vm.setThemeMode(t) }
                             Step.PARTS -> PartsStep(parts, fresh, reorder, { reorder = it }) { partsText = it.joinToString(",") { t -> t.name } }
-                            Step.DONE -> DoneStep(p, avatar, plan, existing, reorder, theme) { step = it.ordinal }
+                            Step.DONE -> DoneStep(p, avatar, plan, existing, reorder, theme, look) { step = it.ordinal }
                         }
                     }
                 }
@@ -304,7 +306,7 @@ private fun ColumnScope.DayStep(p: Profile, onChange: (Profile) -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.CalmStep(p: Profile, theme: ThemeMode, onChange: (Profile) -> Unit, onTheme: (ThemeMode) -> Unit) {
+private fun ColumnScope.CalmStep(p: Profile, theme: ThemeMode, look: Look, onChange: (Profile) -> Unit, onLook: (Look, ThemeMode?) -> Unit) {
     Ask("Pengingat dan tampilan", "Keduanya bisa diganti kapan saja.")
     Spacer(Modifier.height(10.dp))
     NtSection {
@@ -313,9 +315,13 @@ private fun ColumnScope.CalmStep(p: Profile, theme: ThemeMode, onChange: (Profil
             NtRow(n.label, subtitle = n.hint, trailing = { com.notara.app.ui.kit.CheckCircle(p.nudge == n, null) }, onClick = { onChange(p.copy(nudge = n)) })
         }
     }
-    Small("Tema")
-    val modes = listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)
-    NtSegmented(listOf("Terang", "Gelap", "Ikut HP"), modes.indexOf(theme), { onTheme(modes[it]) }, Modifier.padding(horizontal = Nt.space.page))
+    Small("Tampilan")
+    // Cahaya, atau gaya Daun yang bisa terang, gelap, atau ikut HP.
+    val modes = listOf(null, ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)
+    NtSegmented(
+        listOf("Cahaya", "Terang", "Gelap", "Ikut HP"), if (look == Look.AURORA) 0 else modes.indexOf(theme),
+        { onLook(if (it == 0) Look.AURORA else Look.BOTANI, modes[it]) }, Modifier.padding(horizontal = Nt.space.page)
+    )
 }
 
 @Composable
@@ -333,7 +339,7 @@ private fun ColumnScope.PartsStep(parts: Set<TodayPart>, fresh: Boolean, reorder
 }
 
 @Composable
-private fun ColumnScope.DoneStep(p: Profile, avatar: Avatar, plan: SetupPlan, existing: Set<String>, reorder: Boolean, theme: ThemeMode, onEdit: (Step) -> Unit) {
+private fun ColumnScope.DoneStep(p: Profile, avatar: Avatar, plan: SetupPlan, existing: Set<String>, reorder: Boolean, theme: ThemeMode, look: Look, onEdit: (Step) -> Unit) {
     val name = p.firstName
     Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.Center) { AvatarView(avatar, 96.dp) }
     Text(
@@ -354,7 +360,7 @@ private fun ColumnScope.DoneStep(p: Profile, avatar: Avatar, plan: SetupPlan, ex
         val rhythm = listOfNotNull(p.wake?.let { "bangun ${StudyMath.clock(it)}" }, p.sleep?.let { "tidur ${StudyMath.clock(it)}" }, p.peak?.let { "bertenaga di ${it.label.lowercase()} hari" })
         NtRow("Ritme harian", subtitle = rhythm.joinToString(", ").replaceFirstChar(Char::uppercase).ifEmpty { "Belum diisi" }, chevron = true, onClick = { onEdit(Step.DAY) })
         SectionDivider()
-        NtRow("Tema", value = when (theme) { ThemeMode.LIGHT -> "Terang"; ThemeMode.DARK -> "Gelap"; ThemeMode.SYSTEM -> "Ikut HP" }, chevron = true, onClick = { onEdit(Step.CALM) })
+        NtRow("Tampilan", value = if (look == Look.AURORA) look.label else when (theme) { ThemeMode.LIGHT -> "Terang"; ThemeMode.DARK -> "Gelap"; ThemeMode.SYSTEM -> "Ikut HP" }, chevron = true, onClick = { onEdit(Step.CALM) })
         SectionDivider()
         NtRow(
             "Hari ini", chevron = true, onClick = { onEdit(Step.PARTS) },

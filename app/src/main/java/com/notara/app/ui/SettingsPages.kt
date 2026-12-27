@@ -105,18 +105,39 @@ internal fun LookPage(vm: AppViewModel) {
     val accent by vm.accentIndex.collectAsStateWithLifecycle()
     val glass by vm.glassBlur.collectAsStateWithLifecycle()
     val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
+    val look by vm.look.collectAsStateWithLifecycle()
+    val glow by vm.glowIndex.collectAsStateWithLifecycle()
+    val moving by vm.movingLight.collectAsStateWithLifecycle()
     Column {
-        SectionHeader("Tema")
-        NtSegmented(listOf("Ikut sistem", "Terang", "Gelap"), modes.indexOf(theme), { vm.setThemeMode(modes[it]) }, Modifier.padding(horizontal = Nt.space.sheet))
-        NtSection(header = "Warna aksen", footer = "Dipakai untuk tombol, pilihan aktif, dan batang kemajuan.") {
-            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                AccentOrder.forEach { i ->
-                    val choice = AccentChoices[i]
-                    ColorDotChoice(if (c.dark) choice.dark else choice.light, selected = i == accent) { haptics.tick(); vm.setAccent(i) }
+        SectionHeader("Gaya")
+        com.notara.app.ui.aurora.LookPicker(look, glow, dark = com.notara.app.ui.resolveDark(theme), accent = accent) { haptics.tick(); vm.setLook(it) }
+        if (look == com.notara.app.data.Look.AURORA) {
+            NtSection(header = "Warna cahaya", footer = "Dipakai di latar, tombol, dan menu bawah. Gaya ini selalu gelap.") {
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Glows.forEachIndexed { i, g -> ColorDotChoice(g.fill, selected = i == glow) { haptics.tick(); vm.setGlow(i) } }
                 }
+                SectionDivider()
+                NtRow(Glows.getOrElse(glow) { Glows[0] }.name)
             }
-            SectionDivider()
-            NtRow(AccentChoices.getOrNull(accent)?.name ?: "Hutan")
+            NtSection {
+                NtRow(
+                    "Cahaya bergerak", subtitle = "Diam sendiri kalau layar lama tidak disentuh, saat hemat baterai, atau kalau animasi HP dimatikan",
+                    trailing = { NtSwitch(moving, vm::setMovingLight) }
+                )
+            }
+        } else {
+            SectionHeader("Tema")
+            NtSegmented(listOf("Ikut sistem", "Terang", "Gelap"), modes.indexOf(theme), { vm.setThemeMode(modes[it]) }, Modifier.padding(horizontal = Nt.space.sheet))
+            NtSection(header = "Warna aksen", footer = "Dipakai untuk tombol, pilihan aktif, dan batang kemajuan.") {
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AccentOrder.forEach { i ->
+                        val choice = AccentChoices[i]
+                        ColorDotChoice(if (c.dark) choice.dark else choice.light, selected = i == accent) { haptics.tick(); vm.setAccent(i) }
+                    }
+                }
+                SectionDivider()
+                NtRow(AccentChoices.getOrNull(accent)?.name ?: "Hutan")
+            }
         }
         NtSection {
             NtRow(

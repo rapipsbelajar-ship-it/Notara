@@ -85,6 +85,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _themeMode = MutableStateFlow(prefs.themeMode)
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val _look = MutableStateFlow(prefs.look)
+    val look: StateFlow<com.notara.app.data.Look> = _look.asStateFlow()
+    fun setLook(v: com.notara.app.data.Look) { prefs.look = v; _look.value = v }
+
+    private val _glow = MutableStateFlow(prefs.glowIndex)
+    val glowIndex: StateFlow<Int> = _glow.asStateFlow()
+    fun setGlow(index: Int) { prefs.glowIndex = index; _glow.value = index }
+
+    private val _movingLight = MutableStateFlow(prefs.movingLight)
+    val movingLight: StateFlow<Boolean> = _movingLight.asStateFlow()
+    fun setMovingLight(on: Boolean) { prefs.movingLight = on; _movingLight.value = on }
+
     private val _accent = MutableStateFlow(prefs.accentIndex)
     val accentIndex: StateFlow<Int> = _accent.asStateFlow()
 

@@ -93,7 +93,10 @@ class MainActivity : FragmentActivity() {
             val themeMode by vm.themeMode.collectAsStateWithLifecycle()
             val accent by vm.accentIndex.collectAsStateWithLifecycle()
             val hasPin by vm.hasPin.collectAsStateWithLifecycle()
-            val dark = resolveDark(themeMode)
+            val look by vm.look.collectAsStateWithLifecycle()
+            val glow by vm.glowIndex.collectAsStateWithLifecycle()
+            val moving by vm.movingLight.collectAsStateWithLifecycle()
+            val dark = resolveDark(themeMode, look)
 
             // Ikon status bar/navigasi mengikuti tema aplikasi (bukan tema sistem).
             DisposableEffect(dark) {
@@ -107,12 +110,18 @@ class MainActivity : FragmentActivity() {
             }
             LaunchedEffect(hasPin, privatePage) { applySecureFlag(hasPin, privatePage) }
 
-            NotaraTheme(themeMode = themeMode, accentIndex = accent) {
+            NotaraTheme(themeMode = themeMode, accentIndex = accent, look = look, glowIndex = glow, movingLight = moving) {
                 CompositionLocalProvider(LocalContentColor provides Nt.colors.label) {
                     NotaraRoot(vm = vm, activity = this@MainActivity)
                 }
             }
         }
+    }
+
+    /** v3.3: cahaya di latar diam kalau layar lama tidak disentuh, dan bergerak lagi di sini. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        com.notara.app.ui.aurora.Touches.now()
     }
 
     override fun onStart() {

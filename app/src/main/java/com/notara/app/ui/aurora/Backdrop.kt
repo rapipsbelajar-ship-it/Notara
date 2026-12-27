@@ -39,7 +39,7 @@ import kotlin.math.sin
 
 /** Halaman penuh dengan latar sesuai gayanya. Pengganti `Box(Modifier.background(groupedBackground))`. */
 @Composable
-fun PageBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+inline fun PageBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     Box(modifier.fillMaxSize().background(Nt.colors.groupedBackground)) {
         PageLight()
         content()
