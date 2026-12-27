@@ -40,7 +40,9 @@ tanpa menghapus apa pun.
 - Gaya Daun dibandingkan titik demi titik dengan gambar layar 3.2 di semua kelompok. Bedanya hanya jam, kalimat yang memang diacak,
   dan halaman Tampilan yang bertambah pilihan gaya.
 - APK rilisnya dicoba di emulator Android 14: dipasang menimpa 3.2 yang berisi catatan, curhatan, dan pengaturan lama.
-- Lama membuka diukur di emulator yang sama untuk 3.2 dan 3.3, dengan animasi HP mati dan menyala.
+- Lama membuka sampai isinya lengkap, diukur di emulator yang sama (nilai tengah dari lima kali buka): 4,95 detik di 3.2 dan 5,20
+  detik di 3.3, sudah termasuk pembukanya. Dengan animasi HP mati 3,33 dan 3,85 detik. Emulator itu menggambar tanpa GPU, jadi
+  latar bercahayanya kemungkinan paling berat di sana.
 - Gambar layarnya diperiksa satu per satu: HP kecil, huruf besar, HP miring, tablet, dan halaman kosong.
 
 ## Yang perlu diketahui
