@@ -88,6 +88,8 @@ private const val LEAST_MS = 660
 /** Paling lama ditahan, walau datanya belum terbaca. */
 private const val MOST_MS = 2_200
 private const val OPEN_MS = 560
+/** Perkiraan jarak dari menggambar sampai terlihat, untuk gambar pertama saja. */
+private const val AHEAD_MS = 220L
 private val Widen = CubicBezierEasing(0.55f, 0f, 0.25f, 1f)
 
 private val LeafDeep = PathParser().parsePathString("M40.00,38.00 C42.73,55.95 57.39,69.11 68.00,70.00 C59.96,58.39 50.44,47.51 40.00,38.00 Z").toPath()
@@ -96,7 +98,16 @@ private val LeafLight = PathParser().parsePathString("M40.00,38.00 C50.65,37.72 
 @Composable
 fun OpeningCurtain() {
     val ready by rememberUpdatedState(Opening.ready)
-    var clock by remember { mutableLongStateOf(if (Opening.ringStart > 0L) (SystemClock.uptimeMillis() - Opening.ringStart).coerceAtLeast(0L) else 0L) }
+    var clock by remember { mutableLongStateOf(0L) }
+    // Saat yang digambar. Cincinnya tidak pernah mundur: gambar pertama baru sampai di layar beberapa saat sesudah disusun, dan
+    // selama itu cincin sistem jalan terus, jadi gambar pertama itu dibuat sedikit lebih maju.
+    val seen = remember { LongArray(1) }
+    val shown = {
+        val c = clock
+        if (c == 0L && Opening.ringStart > 0L) seen[0] = maxOf(seen[0], SystemClock.uptimeMillis() - Opening.ringStart + AHEAD_MS)
+        seen[0] = maxOf(seen[0], c)
+        seen[0]
+    }
     var skipped by remember { mutableStateOf(false) }
     val open = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -129,15 +140,16 @@ fun OpeningCurtain() {
             else drawPath(Path().apply { fillType = PathFillType.EvenOdd; addRect(Rect(Offset.Zero, size)); addOval(Rect(center, r)) }, Night)
             // Di dalam lubangnya masih gelap sebentar, jadi isinya menyala dari tengah.
             if (e > 0f && e < 0.45f) drawCircle(Night, r, alpha = (1f - e / 0.45f))
-            ring(clock, r, e)
-            mark(clock, e)
+            val now = shown()
+            ring(now, r, e)
+            mark(now, e)
         }
     )
     Spacer(
         Modifier.fillMaxSize().clearAndSetSemantics { }.graphicsLayer {
-            val seen = part(clock, 300, 320) * (1f - (open.value / 0.22f).coerceIn(0f, 1f))
-            alpha = seen
-            val blur = (1f - part(clock, 300, 320)) * 14.dp.toPx()
+            val named = part(shown(), 300, 320)
+            alpha = named * (1f - (open.value / 0.22f).coerceIn(0f, 1f))
+            val blur = (1f - named) * 14.dp.toPx()
             renderEffect = if (Build.VERSION.SDK_INT >= 31 && blur > 0.5f) androidx.compose.ui.graphics.BlurEffect(blur, blur, androidx.compose.ui.graphics.TileMode.Decal) else null
         }.drawBehind {
             drawText(name, Core, Offset(center.x - name.size.width / 2f, center.y + 44.dp.toPx() + 22.dp.toPx()))
