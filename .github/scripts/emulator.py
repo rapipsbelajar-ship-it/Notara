@@ -438,6 +438,44 @@ def anatomy(old: str, new: str) -> None:
     check("dengan pembuka, isinya lengkap tanpa menunggu lama", after[1] <= before[1] + 1.2, f"{before[1]} menjadi {after[1]} detik")
 
 
+def money() -> None:
+    """Isi tiga dompet, lalu kartunya dibawa ke depan, dibalik, dan nominalnya disembunyikan. Animasi HP menyala."""
+    for kind, wallet, amount in (("INCOME", "Bank", "2300000"), ("INCOME", "GoPay", "175000"), ("EXPENSE", "Tunai", "85000")):
+        start(f"--es quick_add {kind}")
+        time.sleep(2.5)
+        write(amount)
+        sh("input keyevent 111")  # tutup papan ketik
+        time.sleep(0.8)
+        if find(wallet) is None:
+            sh("input swipe 360 1100 360 700 400")
+            time.sleep(0.8)
+        tap(wallet)
+        tap("Simpan")
+        time.sleep(1.5)
+    start("--ei open_tab 3")
+    time.sleep(3)
+    shot("82-keuangan")
+    first = seen()
+    check("saldo terhitung", any("2.390.000" in v for v in first), str(first[:40]))
+    check("dompet terbesar di depan", any(v == "Balik kartu Bank" for v in first), str(first[:40]))
+    sh("dumpsys gfxinfo com.notara.app reset")
+    tap("Bawa Tunai ke depan", wait=2)
+    check("kartu yang diketuk maju ke depan", find("Balik kartu Tunai") is not None)
+    tap("Balik kartu Tunai", wait=2)
+    shot("82b-kartu-dibalik")
+    check("baliknya memuat rincian", find("Riwayat") is not None and find("Balik lagi kartu Tunai") is not None)
+    tap("Sembunyikan saldo", wait=0.4)
+    shot("82c-membeku")
+    time.sleep(2)
+    shot("82d-beku")
+    now = " | ".join(seen())
+    check("nominal hilang dari layar", not any(v in now for v in ("2.390.000", "2.300.000", "175.000", "85.000")), now[:300])
+    tap("Tampilkan saldo", wait=2)
+    shot("82e-cair")
+    check("nominal kembali", "2.390.000" in " | ".join(seen()))
+    print("UKUR gerak kartu:", " ; ".join(l.strip() for l in sh(f"dumpsys gfxinfo {PKG}").splitlines() if re.search(r"Total frames|Janky frames:|50th|90th|95th", l)), flush=True)
+
+
 def looks(old: str, new: str) -> None:
     """v3.3: gaya Cahaya jadi bawaan sesudah naik versi, geraknya berhenti sendiri, dan gaya lama masih bisa dipilih."""
     upgrade(old, new)
@@ -471,11 +509,7 @@ def looks(old: str, new: str) -> None:
     print(f"UKUR selama membaca catatan: {behind} gambar dalam 5 detik", flush=True)
     check("cahaya diam selama catatan terbuka", 0 <= behind <= 12, str(behind))
     sh("input keyevent 4")
-    # Keuangan: catat dua dompet, balik kartunya, sembunyikan.
-    start("--ei open_tab 3")
-    time.sleep(3)
-    shot("82-keuangan-kosong")
-    print("keuangan:", seen()[:40])
+    money()
     sh("settings put global animator_duration_scale 0")
     # Gaya Daun dipilih dan tetap setelah dibuka lagi.
     start("--ei open_tab 4")
