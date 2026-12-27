@@ -61,7 +61,7 @@ fun QuickActionMenu(open: Boolean, actions: List<QuickAction>, onDismiss: () -> 
     if (open) androidx.activity.compose.BackHandler(onBack = onDismiss)
     AnimatedVisibility(open, enter = fadeIn(Nt.motion.quick()), exit = fadeOut(Nt.motion.quick())) {
         Box(
-            Modifier.fillMaxSize().background(c.groupedBackground.copy(alpha = 0.93f))
+            Modifier.fillMaxSize().background(c.groupedBackground.copy(alpha = if (c.aurora) 0.965f else 0.93f))
                 .pointerInput(Unit) { detectTapGestures { onDismiss() } }
                 .semantics { onClick("Tutup menu") { onDismiss(); true } }
         ) {

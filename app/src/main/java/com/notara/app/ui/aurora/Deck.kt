@@ -239,7 +239,8 @@ private fun Front(card: WalletCard, f: CardFinish, ink: Color, soft: Color, near
                 Icon(walletIcon(card.name).first, null, tint = ink, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(9.dp))
                 Text(card.name, style = Nt.light.page, color = ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                Text(kindOf(card.name), color = soft, fontSize = Nt.size.caption, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp))
+                // Dengan huruf besar tempatnya untuk nama dompet dulu.
+                if (LocalDensity.current.fontScale <= 1.2f) Text(kindOf(card.name), color = soft, fontSize = Nt.size.caption, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp))
             }
             Box(contentAlignment = Alignment.CenterEnd) {
                 if (!single) Text(
@@ -255,7 +256,7 @@ private fun Front(card: WalletCard, f: CardFinish, ink: Color, soft: Color, near
         FitText(fmtMoney(card.balance), style = Nt.light.amount.copy(fontSize = 25.sp), color = ink, minScale = 0.6f)
         Text(
             if (card.count == 0) "Belum ada transaksi bulan ini" else "Bulan ini masuk ${maskOr(compactAmount(card.monthIn))}, keluar ${maskOr(compactAmount(card.monthOut))}",
-            color = soft, fontSize = Nt.size.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)
+            color = soft, fontSize = Nt.size.footnote, maxLines = if (LocalDensity.current.fontScale <= 1.2f) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)
         )
     }
 }

@@ -16,9 +16,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Matrix
@@ -84,10 +85,13 @@ fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier, /** Warna lan
             val time = { if (loops) clock.longValue / 1000f else STILL_AT }
             if (p != null && glow == null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawScene(p, time(), paper) }
             // v3.3: di gaya Cahaya tidak ada kertas yang rata di belakangnya, jadi tepinya dibuat tembus dan langitnya ikut berwarna.
-            if (p != null && glow != null) Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
+            if (p != null && glow != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+                val whole = Rect(Offset.Zero, size)
+                drawContext.canvas.saveLayer(whole, Paint())
                 drawScene(p, time(), null)
                 drawRect(Brush.verticalGradient(0f to glow.high.copy(alpha = 0.40f), 0.30f to glow.low.copy(alpha = 0.22f), 0.72f to glow.high.copy(alpha = 0.16f), 1f to glow.high.copy(alpha = 0.10f)), blendMode = BlendMode.SrcAtop)
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.17f to Color.Black, 0.84f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                drawContext.canvas.restore()
             }
         }
     }
