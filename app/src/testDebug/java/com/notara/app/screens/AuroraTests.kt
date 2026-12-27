@@ -94,7 +94,7 @@ private fun motionOn(app: android.content.Context) {
     android.provider.Settings.Global.putFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
 }
 
-/** v3.3: pembuka dari ikon. */
+/** 3.4: pembuka sistem saja; tidak ada tirai Compose yang menahan sentuhan. */
 open class OpeningTest : ScreenshotTest() {
     override val look = Look.AURORA
     override val still = true
@@ -109,33 +109,28 @@ open class OpeningTest : ScreenshotTest() {
     override fun screens() {
         Preferences(app).setup = Setup.DONE
         controller = Robolectric.buildActivity(MainActivity::class.java, fromIcon()).setup()
-        assertTrue("pembuka diputar saat dibuka dari ikon", Opening.wanted)
-        val t = android.os.SystemClock.uptimeMillis()
-        var last = 0L
-        for (i in 1..40) {
-            // Data dibaca di thread lain, jadi waktunya harus sungguhan berjalan juga.
+        assertFalse("tirai dekoratif tidak boleh menahan halaman", Opening.wanted)
+        for (i in 1..20) {
             Thread.sleep(25)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60))
-            if (i <= 26) photo("$name-${i.toString().padStart(2, '0')}")
+            assertFalse("tirai tidak boleh muncul setelah frame pertama", Opening.wanted)
             onStep()
-            last = android.os.SystemClock.uptimeMillis() - t
-            if (!Opening.wanted) break
         }
-        println("UKUR pembuka selesai setelah $last ms (jam tes)")
-        assertFalse("pembuka selesai sendiri", Opening.wanted)
-        settle(10); photo("$name-akhir")
+        settle(30); photo("$name-akhir")
         after()
     }
 
     protected open fun onStep() = Unit
     protected open fun after() {
         assertTrue(labels(controller.get()).toString(), labels(controller.get()).any { it == "Rencana" })
-        // Dibuka lagi sebentar kemudian: langsung ke isinya.
-        Opening.ask(); assertFalse("tidak diputar lagi sebelum lima menit", Opening.wanted)
+        val activity = controller.get()
+        assertEquals(1, tapQuick(activity, "Catatan"))
+        settle(15)
+        assertTrue("tab Catatan dapat dibuka: ${labels(activity)}", labels(activity).any { "Ide tugas akhir" in it })
     }
 }
 
-/** v3.3: dengan kunci, yang dibuka cincin adalah layar kunci. Isinya tidak disusun sama sekali sebelum PIN benar. */
+/** Konten privat tidak boleh disusun sebelum PIN benar, termasuk saat aplikasi langsung dibuka. */
 class OpeningLockTest : OpeningTest() {
     override val name = "buka-kunci"
 

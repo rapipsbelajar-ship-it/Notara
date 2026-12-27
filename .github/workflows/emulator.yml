@@ -21,7 +21,8 @@ jobs:
     timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
-      LAMA: "51355196826"
+      # Baseline waktu 3.3 yang benar; pengujian migrasi biasa tetap memakai baseline 3.2.
+      LAMA: ${{ contains(github.event.head_commit.message, '[baseline33]') && '52045886897' || '51355196826' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -93,16 +94,25 @@ jobs:
 
       - name: Coba seperti di HP
         if: steps.pilih.outputs.jalan == 'ya'
+        env: { NOTARA_BASELINE33: "${{ contains(github.event.head_commit.message, '[baseline33]') }}" }
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
           python3 .github/scripts/emulator.py /tmp/lama/Notara.apk /tmp/baru/Notara.apk ${{ matrix.bagian }}
 
       - name: Foto layar
-        if: always() && steps.pilih.outputs.jalan == 'ya'
+        if: always() && steps.pilih.outputs.jalan == 'ya' && matrix.bagian != 'waktu'
         run: |
           mkdir -p /tmp/kemas/screens && cp /tmp/emu/*.png /tmp/kemas/screens/ 2>/dev/null || true
           tar czf /tmp/screens.tgz -C /tmp/kemas screens
           echo "SCREENS_BEGIN"
           base64 -w 2000 /tmp/screens.tgz
           echo "SCREENS_END"
+
+      # Log waktu tetap ringkas agar bisa diperiksa; foto asli disimpan sebagai artifact.
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.pilih.outputs.jalan == 'ya' && matrix.bagian == 'waktu'
+        with:
+          name: startup-screens
+          path: /tmp/emu/*.png
+          if-no-files-found: warn
