@@ -68,7 +68,7 @@ fun RollingAmount(amount: Long, style: TextStyle, size: TextUnit, color: Color, 
         val still = !Motion.infinite || reduceMotion()
         val digits = remember(body) { body.filter { it.isDigit() }.map { it - '0' } }
         // Gerak berikutnya berangkat dari angka yang sedang tampil, bukan dari angka tujuan yang lama.
-        var shown by remember { mutableStateOf(if (still) digits.map { it.toFloat() } else emptyList()) }
+        var shown by remember { mutableStateOf<List<Float>>(if (still) digits.map { it.toFloat() } else emptyList()) }
         var wheels by remember { mutableStateOf(RollMath.wheels(shown, digits, up = true, first = shown.isEmpty())) }
         var last by remember { mutableStateOf(amount) }
         val time = remember { Animatable(if (still) 1f else 0f) }

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
@@ -94,7 +95,11 @@ private class ShaderAurora : Aurora {
     private val shader = RuntimeShader(SOURCE)
     private val brush = ShaderBrush(shader)
 
+    private val plain = PlainAurora()
+
     override fun paint(on: DrawScope, unit: Float, t: Float, glow: Glow, base: Color) = with(on) {
+        // Kanvas biasa (misalnya saat layar digambar ke gambar) tidak mengenal shader ini.
+        if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) return@with plain.paint(this, unit, t, glow, base)
         shader.setFloatUniform("unit", unit)
         shader.setFloatUniform("t", t)
         shader.setFloatUniform("high", glow.high.red, glow.high.green, glow.high.blue)

@@ -88,6 +88,8 @@ android {
         unitTests.all { test ->
             test.systemProperty("roborazzi.test.record", "true")
             test.maxHeapSize = "2g"
+            // v3.3: gaya yang digambar ikut menentukan hasil tes.
+            test.inputs.property("gaya", System.getenv("NOTARA_GAYA") ?: "")
             // Compose di Robolectric hanya hidup penuh untuk satu kelas tes per JVM.
             if (test.name.contains("Debug")) test.forkEvery = 1
         }

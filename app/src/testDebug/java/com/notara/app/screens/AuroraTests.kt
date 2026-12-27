@@ -1,0 +1,118 @@
+package com.notara.app.screens
+
+import android.content.Intent
+import android.os.Looper
+import com.notara.app.MainActivity
+import com.notara.app.data.Look
+import com.notara.app.data.Preferences
+import com.notara.app.data.Setup
+import com.notara.app.ui.AppViewModel
+import com.notara.app.ui.Motion
+import com.notara.app.ui.aurora.Opening
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
+
+/** v3.3: kartu dompet bertumpuk: diangkat, dibalik, dibekukan. Angka yang disembunyikan tidak boleh ada di mana pun. */
+class DeckTest : ScreenshotTest() {
+    override val look = Look.AURORA
+    override val shots = emptyList<Pair<String, Int>>()
+
+    private fun step(ms: Long) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)) }
+    /** Beberapa gambar di tengah gerak. */
+    private fun film(name: String, times: Int, every: Long) = repeat(times) { step(every); photo("$name-${(it + 1).toString().padStart(2, '0')}") }
+
+    override fun extra(activity: MainActivity, vm: AppViewModel, shot: (String) -> Unit) {
+        openTab(MainActivity.SCREEN_FINANCE); shot("cahaya-01-keuangan")
+        val money = listOf("2.300.000", "158.000", "2.133.000", "2.500.000", "85.000", "175.000", "25.000", "150.000")
+        fun open() = money.filter { m -> labels(activity).any { m in it } }
+        assertTrue("saldo terlihat: ${labels(activity)}", open().isNotEmpty())
+
+        // Balik kartu depan: rincian bulan ini di baliknya.
+        val front = labels(activity).first { it.startsWith("Balik kartu ") }
+        assertEquals(1, tap(activity, front)); shot("cahaya-02-dibalik")
+        assertTrue(labels(activity).toString(), labels(activity).any { it == "Riwayat" || "Riwayat" in it })
+        assertEquals(1, tap(activity, front.replace("Balik kartu", "Balik lagi kartu")))
+
+        // Kartu belakang maju ke depan.
+        val behind = labels(activity).first { it.startsWith("Bawa ") }
+        val name = behind.removePrefix("Bawa ").removeSuffix(" ke depan")
+        Motion.infinite = true
+        assertEquals(1, tapQuick(activity, behind)); film("cahaya-03-maju", 8, 70)
+        settle(20)
+        assertTrue("$name di depan", labels(activity).contains("Balik kartu $name"))
+        assertEquals(1, tapQuick(activity, "Balik kartu $name")); film("cahaya-04-balik", 7, 80)
+        settle(20)
+
+        // Sembunyi: membeku, dan angkanya hilang dari layar, dari balik kartu, dan dari pembaca layar.
+        assertEquals(1, tapQuick(activity, "Sembunyikan saldo")); film("cahaya-05-beku", 9, 110)
+        settle(30)
+        assertEquals("angka masih ada: ${labels(activity)}", emptyList<String>(), open()); shot("cahaya-06-tersembunyi")
+        tap(activity, "Balik lagi kartu $name"); shot("cahaya-07-tersembunyi-depan"); assertEquals(emptyList<String>(), open())
+        scrollUp(activity, 1); shot("cahaya-08-tersembunyi-bawah"); assertEquals(emptyList<String>(), open())
+        openTab(MainActivity.SCREEN_TODAY); openTab(MainActivity.SCREEN_FINANCE); assertEquals("setelah dibuka lagi", emptyList<String>(), open())
+        assertEquals(1, tapQuick(activity, "Tampilkan saldo")); film("cahaya-09-cair", 9, 110)
+        settle(30); assertTrue(open().isNotEmpty())
+        Motion.infinite = false
+
+        // Halaman gaya, dan ganti ke Daun lalu kembali tanpa keluar dari Notara.
+        openTab(MainActivity.SCREEN_SETTINGS); tap(activity, "Tampilan"); shot("cahaya-10-tampilan")
+        vm.setLook(Look.BOTANI); shot("cahaya-11-daun")
+        openTab(MainActivity.SCREEN_FINANCE); shot("cahaya-12-daun-keuangan")
+        vm.setLook(Look.AURORA); for (g in 1..4) { vm.setGlow(g); shot("cahaya-13-warna-$g") }
+    }
+}
+
+/** v3.3: pembuka dari ikon. */
+open class OpeningTest : ScreenshotTest() {
+    override val look = Look.AURORA
+    protected open val name = "buka"
+
+    protected fun fromIcon() = Intent(app, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+
+    @Test
+    override fun screens() {
+        Preferences(app).setup = Setup.DONE
+        controller = Robolectric.buildActivity(MainActivity::class.java, fromIcon()).setup()
+        assertTrue("pembuka diputar saat dibuka dari ikon", Opening.wanted)
+        val t = android.os.SystemClock.uptimeMillis()
+        var last = 0L
+        for (i in 1..40) {
+            // Data dibaca di thread lain, jadi waktunya harus sungguhan berjalan juga.
+            Thread.sleep(25)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60))
+            if (i <= 26) photo("$name-${i.toString().padStart(2, '0')}")
+            onStep()
+            last = android.os.SystemClock.uptimeMillis() - t
+            if (!Opening.wanted) break
+        }
+        println("UKUR pembuka selesai setelah $last ms (jam tes)")
+        assertFalse("pembuka selesai sendiri", Opening.wanted)
+        settle(10); photo("$name-akhir")
+        after()
+    }
+
+    protected open fun onStep() = Unit
+    protected open fun after() {
+        assertTrue(labels(controller.get()).toString(), labels(controller.get()).any { it == "Rencana" })
+        // Dibuka lagi sebentar kemudian: langsung ke isinya.
+        Opening.ask(); assertFalse("tidak diputar lagi sebelum lima menit", Opening.wanted)
+    }
+}
+
+/** v3.3: dengan kunci, yang dibuka cincin adalah layar kunci. Isinya tidak disusun sama sekali sebelum PIN benar. */
+class OpeningLockTest : OpeningTest() {
+    override val name = "buka-kunci"
+
+    @Before
+    override fun setUp() { super.setUp(); Preferences(app).setPin("2580") }
+
+    private val secrets = listOf("Rencana", "Bayar listrik", "Rapat OSIS", "Ide tugas akhir", "Rp")
+    override fun onStep() { val seen = labels(controller.get()); secrets.forEach { s -> assertFalse("$s terlihat sebelum PIN: $seen", seen.any { s in it }) } }
+    override fun after() { onStep(); assertTrue(labels(controller.get()).toString(), labels(controller.get()).contains("1")) }
+}

@@ -48,6 +48,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # v3.3: gerak gaya Cahaya (kartu, balik, beku, pembuka).
+          - nama: cahaya
+            tes: DeckTest OpeningTest OpeningLockTest
           - nama: utama
             tes: ScreenshotTest PlantScreenshotTest BackupSetupScreenshotTest
           - nama: editor
@@ -92,6 +95,8 @@ jobs:
           # v3.1: [hanya:jurnal] = cukup kelompok yang namanya diawali itu.
           HANYA=$(printf %s "$PESAN" | sed -n 's/.*\[hanya:\([a-z0-9-]*\)\].*/\1/p' | head -1)
           case "$NAMA" in "$HANYA"*) ;; *) echo "dilewati"; exit 0;; esac
+          # v3.3: [gaya:daun] = gambar gaya 3.2.
+          export NOTARA_GAYA=$(printf %s "$PESAN" | sed -n 's/.*\[gaya:\([a-z]*\)\].*/\1/p' | head -1)
           chmod +x ./gradlew
           PILIH=""; for t in ${{ matrix.tes }}; do PILIH="$PILIH --tests com.notara.app.screens.$t"; done
           # v3.0: tes yang macet dihentikan setelah 12 menit, dan letak macetnya dicetak.
