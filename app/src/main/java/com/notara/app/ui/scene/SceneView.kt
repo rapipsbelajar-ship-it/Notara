@@ -16,7 +16,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Matrix
@@ -61,6 +63,7 @@ import kotlinx.coroutines.withContext
 fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier, /** Warna langit di balik sapaan, supaya tintanya bisa menyesuaikan. */ onSky: (Int) -> Unit = {}) {
     val paper = Nt.colors.groupedBackground.toArgb()
     val dark = Nt.colors.dark
+    val glow = Nt.colors.glow
     val density = LocalDensity.current.density
     var size by remember { mutableStateOf(IntSize.Zero) }
     var visible by remember { mutableStateOf(true) }
@@ -78,7 +81,14 @@ fun MoodScene(mood: Int, hour: Int, modifier: Modifier = Modifier, /** Warna lan
     val watch = if (!loops) Modifier else Modifier.onGloballyPositioned { val b = it.boundsInWindow(); visible = b.width > 0f && b.height > 0f }
     Box(modifier.onSizeChanged { size = it }.then(watch)) {
         Crossfade(picture, animationSpec = tween(1100, easing = Nt.motion.ease), label = "suasana") { p ->
-            if (p != null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawScene(p, if (loops) clock.longValue / 1000f else STILL_AT, paper) }
+            val time = { if (loops) clock.longValue / 1000f else STILL_AT }
+            if (p != null && glow == null) Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawScene(p, time(), paper) }
+            // v3.3: di gaya Cahaya tidak ada kertas yang rata di belakangnya, jadi tepinya dibuat tembus dan langitnya ikut berwarna.
+            if (p != null && glow != null) Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
+                drawScene(p, time(), null)
+                drawRect(Brush.verticalGradient(0f to glow.high.copy(alpha = 0.40f), 0.30f to glow.low.copy(alpha = 0.22f), 0.72f to glow.high.copy(alpha = 0.16f), 1f to glow.high.copy(alpha = 0.10f)), blendMode = BlendMode.SrcAtop)
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.17f to Color.Black, 0.84f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+            }
         }
     }
 }
@@ -141,7 +151,7 @@ private fun DrawScope.piece(p: Piece) {
 }
 
 /** Gambar seluruh pemandangan pada detik ke-[t]. */
-internal fun DrawScope.drawScene(p: ScenePicture, t: Float, paper: Int) {
+internal fun DrawScope.drawScene(p: ScenePicture, t: Float, paper: Int?) {
     val s = p.scene
     val k = size.width / s.width
     fun DrawScope.image(image: ImageBitmap, top: Float) = drawImage(
@@ -152,7 +162,7 @@ internal fun DrawScope.drawScene(p: ScenePicture, t: Float, paper: Int) {
     image(p.land, 0f)
     scale(k, k, Offset.Zero) { s.mist.forEach { drift(it, t) } }
     // Tepi atas melebur ke kertas.
-    drawRect(Brush.verticalGradient(listOf(Color(paper), Color(fade(paper, 0f))), 0f, size.height * 0.16f), size = Size(size.width, size.height * 0.16f))
+    if (paper != null) drawRect(Brush.verticalGradient(listOf(Color(paper), Color(fade(paper, 0f))), 0f, size.height * 0.16f), size = Size(size.width, size.height * 0.16f))
     // Angin: gambar tanaman dimiringkan dari pangkalnya, makin tinggi makin jauh bergeser.
     p.plants.forEachIndexed { i, image ->
         val wind = (sin(t * (0.62f + 0.11f * i) + i * 2.1f) * 0.7f + sin(t * (1.45f + 0.2f * i) + i) * 0.3f) * 0.022f
@@ -161,7 +171,7 @@ internal fun DrawScope.drawScene(p: ScenePicture, t: Float, paper: Int) {
     }
     image(p.front, p.frontAt)
     scale(k, k, Offset.Zero) { s.motes.forEach { mote(it, s, t) } }
-    drawRect(Brush.verticalGradient(listOf(Color(fade(paper, 0f)), Color(paper)), size.height * 0.86f, size.height), Offset(0f, size.height * 0.86f), Size(size.width, size.height * 0.14f + 1f))
+    if (paper != null) drawRect(Brush.verticalGradient(listOf(Color(fade(paper, 0f)), Color(paper)), size.height * 0.86f, size.height), Offset(0f, size.height * 0.86f), Size(size.width, size.height * 0.14f + 1f))
 }
 
 private fun DrawScope.drift(d: Drift, t: Float) {

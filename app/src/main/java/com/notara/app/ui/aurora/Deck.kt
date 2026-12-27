@@ -235,11 +235,12 @@ private fun kindOf(name: String) = when (name.trim().lowercase()) {
 private fun Front(card: WalletCard, f: CardFinish, ink: Color, soft: Color, near: () -> Float, single: Boolean) {
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(walletIcon(card.name).first, null, tint = ink, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(9.dp))
-            Text(card.name, style = Nt.light.page, color = ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Text(kindOf(card.name), color = soft, fontSize = Nt.size.caption, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
-            Spacer(Modifier.weight(0.2f))
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Icon(walletIcon(card.name).first, null, tint = ink, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(9.dp))
+                Text(card.name, style = Nt.light.page, color = ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(kindOf(card.name), color = soft, fontSize = Nt.size.caption, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp))
+            }
             Box(contentAlignment = Alignment.CenterEnd) {
                 if (!single) Text(
                     fmtMoney(card.balance), style = Nt.text.number, color = ink, fontSize = Nt.size.callout, fontWeight = FontWeight.Medium, maxLines = 1,

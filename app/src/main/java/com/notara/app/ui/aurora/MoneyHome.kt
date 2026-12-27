@@ -65,16 +65,17 @@ internal fun BalanceHero(balance: Long, wallets: Int, net: Long, month: Long, hi
             Icon(
                 if (hidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = if (hidden) "Tampilkan saldo" else "Sembunyikan saldo", tint = c.secondaryLabel,
                 modifier = Modifier.clip(CircleShape).bounceClick(pressedScale = 0.86f) {
-                    Pill.show(if (hidden) "Nominal ditampilkan lagi" else "Nominal dibekukan. Ketuk mata untuk mencairkan", Icons.Rounded.AcUnit)
+                    Pill.show(if (hidden) "Nominal terlihat lagi" else "Nominal dibekukan", if (hidden) Icons.Rounded.Visibility else Icons.Rounded.AcUnit)
                     onToggleHidden()
                 }.padding(12.dp).size(19.dp)
             )
         }
-        VeiledAmount(balance, hidden, Nt.light.amount, 46.sp, if (balance < 0) c.red else c.label, if (balance < 0) c.red else c.secondaryLabel)
+        VeiledAmount(balance, hidden, Nt.light.amount, 46.sp, if (balance < 0) c.red else c.label, if (balance < 0) c.red else c.secondaryLabel, veilColor = c.label)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            val tint = if (net < 0) c.red else c.green
-            Icon(if (net < 0) Icons.Rounded.SouthEast else Icons.Rounded.NorthEast, null, tint = tint, modifier = Modifier.size(15.dp))
-            Text(fmtMoney(net, withSign = true), style = Nt.text.number, fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
+            // Saat disembunyikan, untung atau ruginya juga tidak terlihat.
+            val tint = if (hidden) c.secondaryLabel else if (net < 0) c.red else c.green
+            if (!hidden) Icon(if (net < 0) Icons.Rounded.SouthEast else Icons.Rounded.NorthEast, null, tint = tint, modifier = Modifier.size(15.dp))
+            Text(fmtMoney(net, withSign = true), style = Nt.text.number, fontSize = Nt.size.callout, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1, modifier = Modifier.padding(start = if (hidden) 0.dp else 5.dp))
             Text(
                 if (Fmt.monthYear(month) == Fmt.monthYear(System.currentTimeMillis())) " bulan ini" else " di ${Fmt.monthYear(month)}", fontSize = Nt.size.callout, color = c.secondaryLabel,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -94,7 +95,7 @@ internal fun WalletStage(
     var saved by rememberSaveable { mutableStateOf("") }
     // Dompet dengan saldo terbesar di depan sampai urutannya diubah; dompet baru masuk dari belakang.
     val order = remember(cards, saved) {
-        val names = cards.map { it.name }
+        val names = cards.sortedByDescending { it.balance }.map { it.name }
         val kept = saved.split('\n').filter { it in names }
         names.asReversed().filter { it !in kept } + kept
     }

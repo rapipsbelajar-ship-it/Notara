@@ -87,7 +87,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _look = MutableStateFlow(prefs.look)
     val look: StateFlow<com.notara.app.data.Look> = _look.asStateFlow()
-    fun setLook(v: com.notara.app.data.Look) { prefs.look = v; _look.value = v }
+    fun setLook(v: com.notara.app.data.Look) { prefs.look = v; _look.value = v; com.notara.app.widget.WidgetUpdater.updateAll(getApplication()) }
 
     private val _glow = MutableStateFlow(prefs.glowIndex)
     val glowIndex: StateFlow<Int> = _glow.asStateFlow()

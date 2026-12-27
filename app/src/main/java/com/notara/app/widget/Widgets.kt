@@ -71,7 +71,7 @@ class ReminderWidgetSmall : AppWidgetProvider() {
         runInBackground {
             val count = runCatching { todaysItems(context).size }.getOrDefault(0)
             appWidgetIds.forEach { id ->
-                val views = RemoteViews(context.packageName, R.layout.widget_small).apply {
+                val views = RemoteViews(context.packageName, lay(context, R.layout.widget_small, R.layout.widget_small_cahaya)).apply {
                     setTextViewText(R.id.widget_count, count.toString())
                     setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
                 }
@@ -101,7 +101,7 @@ class ReminderWidgetLarge : AppWidgetProvider() {
                 }
             }
             appWidgetIds.forEach { id ->
-                val views = RemoteViews(context.packageName, R.layout.widget_large).apply {
+                val views = RemoteViews(context.packageName, lay(context, R.layout.widget_large, R.layout.widget_large_cahaya)).apply {
                     setTextViewText(R.id.widget_list, text)
                     setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
                 }
@@ -126,6 +126,10 @@ internal fun AppWidgetProvider.runInBackground(block: () -> Unit) {
         }
     }
 }
+
+/** v3.3: widget mengikuti gaya yang dipilih di Tampilan. */
+internal fun lay(context: Context, daun: Int, cahaya: Int): Int =
+    if (runCatching { com.notara.app.data.Preferences(context).look }.getOrNull() == com.notara.app.data.Look.BOTANI) daun else cahaya
 
 /** Minta sistem menyegarkan semua widget (dipanggil setelah data berubah). */
 object WidgetUpdater {

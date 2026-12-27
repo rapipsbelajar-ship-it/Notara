@@ -24,7 +24,7 @@ class NotesWidget : AppWidgetProvider() {
                     .take(ROWS.size).map { it.id to it.title.ifBlank { com.notara.app.data.GlobalSearch.plain(it.content.take(200)).take(60).ifBlank { "Tanpa judul" } } }
             }
         }.getOrDefault(emptyList())
-        val views = RemoteViews(context.packageName, R.layout.widget_notes).apply {
+        val views = RemoteViews(context.packageName, lay(context, R.layout.widget_notes, R.layout.widget_notes_cahaya)).apply {
             setOnClickPendingIntent(R.id.notes_new, open(context, 9300, 0L))
             setViewVisibility(R.id.notes_empty, if (top.isEmpty()) View.VISIBLE else View.GONE)
             ROWS.forEachIndexed { i, row ->

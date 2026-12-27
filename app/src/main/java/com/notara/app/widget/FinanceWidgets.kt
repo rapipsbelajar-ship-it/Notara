@@ -52,7 +52,7 @@ private fun openFinanceIntent(context: Context): PendingIntent {
 /** Widget catat cepat (4x1). */
 class QuickAddWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        val views = RemoteViews(context.packageName, R.layout.widget_quick_add).apply {
+        val views = RemoteViews(context.packageName, lay(context, R.layout.widget_quick_add, R.layout.widget_quick_add_cahaya)).apply {
             setOnClickPendingIntent(R.id.quick_expense, quickAddIntent(context, 9101, "EXPENSE"))
             setOnClickPendingIntent(R.id.quick_income, quickAddIntent(context, 9102, "INCOME"))
             setOnClickPendingIntent(R.id.quick_scan, quickAddIntent(context, 9103, "SCAN"))
@@ -91,7 +91,7 @@ class FinanceSummaryWidget : AppWidgetProvider() {
             fun amount(v: Long, sign: Boolean = false) = if (hide) "Rp•••" else Money.format(v, withSign = sign)
             val monthName = SimpleDateFormat("MMMM", Locale("id", "ID")).format(Date(now))
             appWidgetIds.forEach { id ->
-                val views = RemoteViews(context.packageName, R.layout.widget_finance).apply {
+                val views = RemoteViews(context.packageName, lay(context, R.layout.widget_finance, R.layout.widget_finance_cahaya)).apply {
                     setTextViewText(R.id.fin_title, "Keuangan · $monthName")
                     setTextViewText(R.id.fin_toggle, if (hide) "Tampilkan" else "Sembunyikan")
                     if (data == null) {

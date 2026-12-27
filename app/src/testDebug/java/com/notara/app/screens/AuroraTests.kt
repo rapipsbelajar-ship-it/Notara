@@ -23,6 +23,9 @@ class DeckTest : ScreenshotTest() {
     override val look = Look.AURORA
     override val shots = emptyList<Pair<String, Int>>()
 
+    @Before
+    override fun setUp() { super.setUp(); motionOn(app) }
+
     private fun step(ms: Long) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)) }
     /** Beberapa gambar di tengah gerak. */
     private fun film(name: String, times: Int, every: Long) = repeat(times) { step(every); photo("$name-${(it + 1).toString().padStart(2, '0')}") }
@@ -54,10 +57,11 @@ class DeckTest : ScreenshotTest() {
         settle(30)
         assertEquals("angka masih ada: ${labels(activity)}", emptyList<String>(), open()); shot("cahaya-06-tersembunyi")
         tap(activity, "Balik lagi kartu $name"); shot("cahaya-07-tersembunyi-depan"); assertEquals(emptyList<String>(), open())
-        scrollUp(activity, 1); shot("cahaya-08-tersembunyi-bawah"); assertEquals(emptyList<String>(), open())
         openTab(MainActivity.SCREEN_TODAY); openTab(MainActivity.SCREEN_FINANCE); assertEquals("setelah dibuka lagi", emptyList<String>(), open())
         assertEquals(1, tapQuick(activity, "Tampilkan saldo")); film("cahaya-09-cair", 9, 110)
         settle(30); assertTrue(open().isNotEmpty())
+        tapQuick(activity, "Sembunyikan saldo"); settle(20)
+        scrollUp(activity, 1); shot("cahaya-08-tersembunyi-bawah"); assertEquals(emptyList<String>(), open())
         Motion.infinite = false
 
         // Halaman gaya, dan ganti ke Daun lalu kembali tanpa keluar dari Notara.
@@ -68,10 +72,16 @@ class DeckTest : ScreenshotTest() {
     }
 }
 
+/** Robolectric mematikan animasi; di tes ini geraknya yang diperiksa. */
+private fun motionOn(app: android.content.Context) { android.provider.Settings.Global.putFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
+
 /** v3.3: pembuka dari ikon. */
 open class OpeningTest : ScreenshotTest() {
     override val look = Look.AURORA
     protected open val name = "buka"
+
+    @Before
+    override fun setUp() { super.setUp(); motionOn(app) }
 
     protected fun fromIcon() = Intent(app, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 
