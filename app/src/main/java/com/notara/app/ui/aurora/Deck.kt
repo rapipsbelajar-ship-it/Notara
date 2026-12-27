@@ -203,9 +203,12 @@ private fun DeckCard(
                 cardEdge(finish, 20.dp.toPx())
             }
     ) {
-        val iced by remember(frost) { derivedStateOf { frost.value > 0.45f } }
-        val ink by animateColorAsState(if (iced) Frost.Ink else finish.ink, tween(if (still) 0 else 260), label = "tinta")
-        val soft by animateColorAsState(if (iced) Frost.Ink.copy(alpha = 0.86f) else finish.soft, tween(if (still) 0 else 260), label = "tintaLembut")
+        // Es datang dari kiri bawah dan perginya terakhir dari sana. Waktu mencair tintanya berganti lebih awal, supaya tidak
+        // sempat gelap di atas kartu yang sudah gelap.
+        val hidden = com.notara.app.ui.LocalHideAmounts.current
+        val iced by remember(frost, hidden) { derivedStateOf { frost.value > if (hidden) 0.45f else 0.58f } }
+        val ink by animateColorAsState(if (iced) Frost.Ink else finish.ink, tween(if (still) 0 else 170), label = "tinta")
+        val soft by animateColorAsState(if (iced) Frost.Ink.copy(alpha = 0.86f) else finish.soft, tween(if (still) 0 else 170), label = "tintaLembut")
         // Esnya di antara bahan kartu dan tulisannya, jadi nama dompet tetap terbaca saat beku.
         Spacer(Modifier.fillMaxSize().graphicsLayer { if (back) scaleX = -1f }.drawBehind { frost.draw(this) })
         if (!back) Front(card, finish, ink, soft, near = { (place.value - (n - 2)).coerceIn(0f, 1f) }, single = n == 1)
