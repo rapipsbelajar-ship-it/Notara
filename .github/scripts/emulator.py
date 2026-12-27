@@ -545,10 +545,18 @@ def money() -> None:
     tap("Balik kartu Tunai", wait=2)
     shot("82b-kartu-dibalik")
     check("baliknya memuat rincian", find("Riwayat") is not None and find("Balik lagi kartu Tunai") is not None)
-    toggle = find("Sembunyikan saldo")
-    if not toggle:
-        raise AssertionError("ikon mata tidak ditemukan")
+    # Uiautomator dapat sesaat mengembalikan pohon lama/kosong setelah kartu berbalik.
+    # Tunggu sampai ikon benar-benar ada, bukan menyimpulkan aplikasi kehilangan kontrolnya.
+    toggle = None
+    for _ in range(5):
+        toggle = find("Sembunyikan saldo")
+        if toggle is not None:
+            break
+        time.sleep(1)
+    if toggle is None:
+        raise AssertionError("ikon mata tidak ditemukan setelah lima pembacaan UI")
     eye = spot(toggle)
+    shot("82b-kartu-dibalik")
     sh(f"input tap {eye[0]} {eye[1]}")
     time.sleep(.15)
     samples = []
