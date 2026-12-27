@@ -35,6 +35,10 @@ class DeckTest : ScreenshotTest() {
 
     override fun extra(activity: MainActivity, vm: AppViewModel, shot: (String) -> Unit) {
         openTab(MainActivity.SCREEN_FINANCE); shot("cahaya-01-keuangan")
+        // Satu aksi utama transaksi: + bawah (atau + atas bila disembunyikan).
+        // Akses dompet tetap tersedia lewat Riwayat, bukan tombol Catat kedua.
+        assertEquals("tombol tambah utama", 1, count(activity, "Transaksi baru"))
+        assertEquals("tidak ada tombol Catat ganda di kartu", 0, count(activity, "Catat transaksi "))
         val money = listOf("2.300.000", "158.000", "2.133.000", "2.500.000", "85.000", "175.000", "25.000", "150.000")
         fun open() = money.filter { m -> labels(activity).any { m in it } }
         assertTrue("saldo terlihat: ${labels(activity)}", open().isNotEmpty())
