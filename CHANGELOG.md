@@ -44,9 +44,10 @@ tanpa menghapus apa pun.
 - APK rilisnya dicoba di emulator Android 14: dipasang menimpa 3.2 yang berisi catatan, curhatan, dan pengaturan lama.
 - Kartu dompetnya dicoba di emulator dengan dua cara menggambar: tiga transaksi dicatat, lalu kartunya diangkat, dibalik, dibekukan,
   dan dicairkan lagi.
-- Lama membuka sampai isinya lengkap, diukur di emulator yang sama (nilai tengah dari lima kali buka): 4,95 detik di 3.2 dan 5,20
-  detik di 3.3, sudah termasuk pembukanya. Dengan animasi HP mati 3,33 dan 3,85 detik. Emulator itu menggambar tanpa GPU, jadi
-  latar bercahayanya kemungkinan paling berat di sana.
+- Lama membuka diukur di emulator yang sama, tiga kali di mesin yang berbeda. Layar pertamanya sama cepat, sekitar 1,5 detik di 3.2
+  dan 3.3. Sampai isinya lengkap, 3.2 butuh 4,47 sampai 4,95 detik dan 3.3 4,23 sampai 5,20 detik, sudah termasuk pembukanya. Dengan
+  animasi HP mati 3.3 lebih lambat 0,5 sampai 1,1 detik (2,83 sampai 3,33 menjadi 3,35 sampai 4,29). Emulator itu menggambar tanpa GPU,
+  jadi latar bercahayanya kemungkinan paling berat di sana.
 - Gambar layarnya diperiksa satu per satu: HP kecil, huruf besar, HP miring, tablet, dan halaman kosong.
 
 ## Yang perlu diketahui
